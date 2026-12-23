@@ -49,7 +49,7 @@ export const esquina = (d: Pick<IndiceChunks, 'lado' | 'esquina'>, k: string): [
 interface Completo { suelo: Suelo; edificios: Edificios; muebles: Muebles }
 interface Cuadrado {
   k: string; x: number; z: number; base: number; casas: T.Mesh; suelo: T.Mesh; d: number;
-  estado: 'lejos' | 'bajando' | 'armando' | 'completo'; pasos: (() => void)[]; partes: Partial<Completo>; espera: number;
+  estado: 'lejos' | 'bajando' | 'armando' | 'completo'; pasos: (() => void)[]; partes: Partial<Completo>; espera: number; datos?: DatosChunk;
 }
 
 /** El mundo por cuadrados de 250 m: completos los cercanos, volúmenes los demás. */
@@ -106,7 +106,7 @@ export class Chunks {
     try {
       const d = await this.pedir(c.k, this.d.chunks[c.k].huella);
       if (c.d > RADIO.suelta) { c.estado = 'lejos'; return; } // se fue mientras bajaba
-      c.estado = 'armando';
+      c.estado = 'armando'; c.datos = d;
       c.pasos = [
         () => { c.partes.suelo = new Suelo(d, this.ms); },
         () => { c.partes.edificios = new Edificios(d, this.me); },
@@ -121,7 +121,7 @@ export class Chunks {
   }
   private soltar(c: Cuadrado) {
     for (const p of Object.values(c.partes)) { this.grupo.remove(p.grupo); p.soltar(); }
-    c.partes = {}; c.pasos = []; c.estado = 'lejos'; c.casas.visible = true;
+    c.partes = {}; c.pasos = []; c.datos = undefined; c.estado = 'lejos'; c.casas.visible = true;
   }
 
   private *completos() { for (const c of this.cuadrados) if (c.estado === 'completo') yield c.partes as Completo; }
@@ -130,6 +130,11 @@ export class Chunks {
   /** Si ya está completo todo lo que tiene que estarlo. */
   get listo() { return this.cuadrados.every((c) => c.estado === 'completo' || (c.estado === 'lejos' && c.d >= RADIO.pide)); }
 
+  /** Datos de los cuadrados que tocan un rectángulo, o null si alguno todavía no está completo. */
+  datosEn(x0: number, z0: number, x1: number, z1: number): DatosChunk[] | null {
+    const { lado } = this.d, l = this.cuadrados.filter((c) => c.x < x1 && c.x + lado > x0 && c.z < z1 && c.z + lado > z0);
+    return l.every((c) => c.estado === 'completo') ? l.map((c) => c.datos!) : null;
+  }
   escalon(x: number, z: number) { return this.manzanas.escalon(x, z); }
   veredaEn(x: number, z: number): string | null {
     if (this.escalon(x, z)) for (const c of this.completos()) { const v = c.suelo.veredaEn(x, z); if (v) return v; }

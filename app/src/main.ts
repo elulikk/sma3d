@@ -15,6 +15,7 @@ import { crearHitos } from './hitos';
 import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
+import { Pasto, Sembrador } from './pasto';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -90,6 +91,7 @@ async function iniciar() {
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, crearHitos(indice.hitos, granito), carteles3D.grupo, cielo, agua.grupo, camara);
 
+  const pasto = new Pasto(new Sembrador(relieve, mundo, indice, (x, z) => chunks.escalon(x, z)), (...c) => chunks.datosEn(...c), relieve, satelite, ruido); escena.add(pasto.grupo);
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
   Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });
@@ -239,6 +241,7 @@ async function iniciar() {
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
     sombrear(j.x, j.z, j.suelo());
     if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
+    pasto.actualizar(camara, alto, t);
     agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     render.render(escena, camara);
     if (jugando && nombres) ubicarCarteles();
@@ -253,7 +256,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, pasto } });
 
   $('barraCarga').hidden = true; $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

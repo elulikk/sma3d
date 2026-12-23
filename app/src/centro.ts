@@ -34,7 +34,7 @@ export class MaterialesSuelo {
     this.borde = bordeDeTierra(ruido, ripio);
     this.capas = {
       cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3),
-      pasto: granulado(ruido, [0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1),
+      pasto: granulado(ruido, ...PASTO),
       lote: granulado(ruido, ...LOTE),
       cebra: new T.MeshLambertMaterial({ color: 0xcfcfc8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     };
@@ -130,7 +130,10 @@ export function cajaDe(a: number[]) {
   return c;
 }
 
-const LOTE: [number[], number[], number] = [[0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3];
+/** Los dos tonos y los metros del ruido. Los usa también pasto.ts, para que las matas salgan del color del piso. */
+export type Terna = [number[], number[], number];
+export const PASTO: Terna = [[0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1];
+export const LOTE: Terna = [[0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3];
 const vec = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(',')})`;
 
 /** Del ripio de la calle al pasto del lote, sin una línea que los separe. */
