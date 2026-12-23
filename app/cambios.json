@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.15.0",
+    "fecha": "2026-12-23",
+    "titulo": "Luz nueva, cielo con nubes y el primer árbol realista",
+    "cambios": [
+      "Las sombras llegan a más de un kilómetro y son nítidas al lado tuyo; antes se cortaban a los 260 metros",
+      "Cielo con nubes con volumen, bruma en el valle, y rincones y aleros con su sombra",
+      "El lago refleja los cerros y el cielo, y las vidrieras reflejan la vereda de enfrente",
+      "La madera a la sombra ya no se ve negra",
+      "Los árboles de vereda y jardín tienen corteza, ramas y hojas, con tres formas distintas; las demás especies siguen con formas simples por ahora",
+      "Las casas de los barrios tienen ventanas, puerta y textura en paredes y techos. Son inventadas: no copian la casa real",
+      "Todo se apaga por separado en los ajustes gráficos (tecla G): iluminación, reflejos, sombra en los rincones, resplandor, árboles realistas y ventanas de los barrios"
+    ]
+  },
+  {
     "version": "0.14.0",
     "fecha": "2026-12-23",
     "titulo": "Montañas tupidas, arbustos y el modo Papa",

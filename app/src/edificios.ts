@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { cajaDe } from './centro';
+import { darVidrio } from './vidrios';
 import { dentroDe } from './relieve';
 import { darRelieve } from './normales';
 
@@ -209,6 +210,7 @@ export class MaterialesEdificios {
       const map = this.cargador.load(`./texturas/edificios/${this.catalogo.texturas[nombre]}?v=${this.version}`);
       map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
       this.hechos.set(nombre, (m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })));
+      if (/vidriera|ventana/.test(nombre)) darVidrio(m);
       const n = this.catalogo.relieves?.[nombre]; if (n) darRelieve(m as T.MeshLambertMaterial, `./texturas/edificios/${n}?v=${this.version}`);
     }
     return m;

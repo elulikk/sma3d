@@ -48,7 +48,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Bosque lejano (`manto.ts`, `13_bosque.py`, `datos/bosque.webp`): textura de copas y sombra horneada sobre el relieve, solo donde hay monte. No suma triángulos.
 - Maleza (`maleza.ts`, `convertir_maleza.py`): arbustos, coirones, yuyos y piedras. Es decorado sembrado por tipo de suelo, no un relevamiento.
 - «Papa» apaga todo; lo apagado desde el arranque no se baja. Medido: unos 3 ms por cuadro contra 8-9 en Alta (RTX 3060 Ti, con otras cosas usando la placa).
-- Falta: iluminación nueva (en marcha), con sus interruptores de reflejos, sombra en los rincones y resplandor.
+
+### Iluminación, ventanas en los barrios y árbol realista (v0.15, hecho)
+- Luz (`render.ts`, `atmosfera.ts`, `posproceso.ts`, `vidrios.ts`): tres mapas de sombra hasta 1,6 km, luz ambiente que sale del cielo, nubes, bruma, reflejos y oclusión. Tres niveles e interruptor por efecto.
+- Los materiales con sombreador propio reciben la luz porque se parchan los trozos de three: no repetir ahí nombres de variables (`cara`, `soleado`, `directa`).
+- Ventanas y puertas de las casas simples: dibujadas en el sombreador de `casas.ts`, sin mallas nuevas. Inventadas.
+- Árbol de vereda y jardín realista, hecho por código (`arboles_realistas.py`). Falta: coihue, lenga, ñire, ciprés, pino, álamo y araucaria (en marcha).
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

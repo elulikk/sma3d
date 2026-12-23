@@ -17,13 +17,14 @@ import { Arroyos, type DatosArroyos } from './arroyo';
 import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
-import { Casas } from './casas';
+import { Casas, usarDetalleCasas } from './casas';
 import { Pasto } from './pasto';
 import { Maleza } from './maleza';
 import { Suelos } from './suelos';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
+import { Motor, calidadRender, efectosRender } from './render';
 import { vigilarVersiones } from './actualizar';
 import { ajustes } from './ajustes';
 import { usarManto } from './manto';
@@ -74,11 +75,10 @@ async function iniciar() {
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: ajustes.valores.suavizado, powerPreference: 'high-performance' });
   ajustes.registrar('suavizado', () => {}); // el navegador lo fija al crear el lienzo: vale desde la próxima carga
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
-  const escena = new T.Scene(); escena.fog = new T.FogExp2(BRUMA, 0.000072);
+  const escena = new T.Scene();
   const camara = new T.PerspectiveCamera(ajustes.valores.campo, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
-  const luz = new T.DirectionalLight(0xfff0d8, 3.1); luz.position.copy(SOL);
-  const graficos = engancharGraficos(render, luz);
-  escena.add(luz, luz.target, new T.HemisphereLight(0xbcd6ea, 0x8a8672, 1.75));
+  const motor = new Motor(render, escena); // luces, sombras, cielo y posproceso: ver render.ts
+  const graficos = engancharGraficos(render, motor);
 
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
   const satelite = new T.CanvasTexture(imagen);
@@ -89,7 +89,7 @@ async function iniciar() {
   const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
-  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
+  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
@@ -109,14 +109,12 @@ async function iniciar() {
   const traerArboles = () => {
     pidiendo = true;
     Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas).then((a) => {
-      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
+      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
   ajustes.registrar('arboles', (k) => { if (arboles) arboles.alcanzar(k); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
   ajustes.registrar('bosqueLejano', (si) => arboles?.verLejanos(si));
   ajustes.registrar('arbolesRealistas', (si) => arboles?.realistas(si).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
-  const bruma = escena.fog; ajustes.registrar('bruma', (si) => { escena.fog = si ? bruma : null; });
-  ajustes.registrar('nubes', (si) => definir(cielo.material as T.Material, 'NUBES', si));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
   const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
@@ -126,15 +124,16 @@ async function iniciar() {
 
   let casas: Casas | undefined, pidiendoCasas = false;
   const verCasas = (si: boolean) => { // escondidas tampoco frenan el paso
-    chunks.verLejanos = si; chunks.lejanas = si ? casas : undefined; render.shadowMap.needsUpdate = true;
+    chunks.verLejanos = si; chunks.lejanas = si ? casas : undefined; motor.sombrasViejas();
     if (casas) { casas.grupo.visible = si; if (si) chunks.alCompletar(); return; }
     if (!si && !pidiendoCasas) hayCasas = true; // no van a llegar: el pasto no las espera
     if (!si || pidiendoCasas) return;
     pidiendoCasas = true;
-    Casas.cargar(dato('casas.bin')).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+    Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z)).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
       (e) => { pidiendoCasas = false; hayCasas = true; console.warn(e); avisar('No se pudieron cargar las casas'); });
   };
   ajustes.registrar('edificiosLejanos', verCasas);
+  ajustes.registrar('detalleCasas', usarDetalleCasas);
 
   // ---------- interfaz
   const elegir = (m: Modo) => {
@@ -280,16 +279,16 @@ async function iniciar() {
     vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
     const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
-    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) render.shadowMap.needsUpdate = true;
+    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas();
     if (jugando && alto < 60) RIPIO_N.pedir(__VERSION__);
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
-    graficos.sombrear(j.x, j.z, j.suelo());
-    if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
-    pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) render.shadowMap.needsUpdate = true;
+    motor.seguir(j.x, j.suelo(), j.z, alto);
+    if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
+    pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) motor.sombrasViejas();
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     graficos.paso(jugando ? ms : 0);
-    render.render(escena, camara);
+    motor.dibujar(escena, camara, alto);
     if (jugando) brujula(aRumbo(j.giro));
     if (jugando && ajustes.valores.nombres) ubicarCarteles();
     contados++;
@@ -308,7 +307,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, usarRelieve, pasto, ajustes, graficos } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, usarRelieve, pasto, ajustes, graficos, motor, calidadRender, efectosRender } });
 
   $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

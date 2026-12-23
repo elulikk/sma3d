@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { Mesh } from 'three';
-import { Casas, type Casa } from '../app/src/casas';
+import { Casas, mostrarCasas, usarDetalleCasas, type Casa } from '../app/src/casas';
 import { Relieve, dentroDe, type Mundo } from '../app/src/relieve';
 import { Jugador } from '../app/src/jugador';
 
@@ -14,7 +14,7 @@ const r = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
 const detalle = new Set<string>(readdirSync(ruta('chunks/')).filter((f) => /^\d+_\d+\.json$/.test(f))
   .flatMap((f) => (JSON.parse(readFileSync(ruta(`chunks/${f}`), 'utf-8')).edificios as { id: string }[]).map((e) => e.id)));
 const comprimido = readFileSync(ruta('casas.bin'));
-const casas = new Casas(new Uint8Array(inflateSync(comprimido)));
+const casas = new Casas(new Uint8Array(inflateSync(comprimido)), (x, z) => r.altura(x, z));
 
 /** Un punto bien adentro del contorno: el medio del triángulo más grande de los que arma con su primer vértice. */
 function medio({ anillo: a }: Casa): [number, number] | null {
@@ -83,5 +83,24 @@ describe('casas lejanas', () => {
       expect(p.array.every(Number.isFinite)).toBe(true);
       expect(Math.max(...(m.geometry.index!.array as Uint32Array).subarray(0, 1000))).toBeLessThan(p.count);
     }
+  });
+  it('a lo sumo una puerta por casa, lejos de las esquinas', () => {
+    let puertas = 0;
+    for (const m of casas.grupo.children as Mesh[]) {
+      const cara = m.geometry.getAttribute('cara'), rasgo = m.geometry.getAttribute('rasgo');
+      // el primer vértice de cada muro: metro 0 y bajo el piso
+      for (let i = 0; i < cara.count; i++) if (rasgo.getY(i) >= 0 && cara.getX(i) === 0 && cara.getZ(i) < 0) {
+        puertas++; const largo = cara.getY(i), u = rasgo.getY(i);
+        expect(largo).toBeGreaterThanOrEqual(1.99); expect(u).toBeGreaterThan(0.55); expect(u).toBeLessThan(largo - 0.55);
+      }
+    }
+    expect(puertas).toBeGreaterThan(9000); expect(puertas).toBeLessThanOrEqual(casas.todas.length);
+  });
+  it('los interruptores cambian el material y, ocultas, no se choca', () => {
+    const [m] = casas.grupo.children as Mesh[], con = m.material, p = medio(casas.todas[0])!;
+    let avisos = 0; casas.alCambiar = () => avisos++;
+    usarDetalleCasas(false); expect(m.material).not.toBe(con); usarDetalleCasas(true); expect(m.material).toBe(con);
+    mostrarCasas(false); expect(casas.grupo.visible).toBe(false); expect(casas.en(...p)).toBeNull();
+    mostrarCasas(true); expect(casas.grupo.visible).toBe(true); expect(casas.en(...p)).toBeTruthy(); expect(avisos).toBe(4);
   });
 });

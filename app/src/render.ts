@@ -1,0 +1,261 @@
+import * as T from 'three';
+import { definir } from './ambiente';
+import { AIRE_GLSL, BRUMA, SOL, SOL_GLSL, luzDelCielo, luzGLSL } from './atmosfera';
+import { Posproceso } from './posproceso';
+import { usarVidrios } from './vidrios';
+
+/**
+ * Motor de luz. `baja`: una sombra de 260 m y luz ambiente plana, lo más liviano. `media` y `alta`: sombras en tres mapas encajados,
+ * nítidas de cerca y hasta más de un kilómetro, luz ambiente, bruma y reflejos que salen del mismo cielo (atmosfera.ts), y posproceso
+ * (posproceso.ts). Se cambia en vivo con calidadRender(), y cada efecto por su cuenta con efectosRender(). En los sombreadores, `baja` es la
+ * que tiene luz plana (NUM_HEMI_LIGHTS > 0); lo demás se compila aparte, para que apagado no cueste nada.
+ */
+export type Nivel = 'baja' | 'media' | 'alta';
+export const NIVELES: Nivel[] = ['baja', 'media', 'alta'];
+const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
+
+/** Un mapa de sombras: `lado` en píxeles, `alcance` en metros para cada costado, `paso` cada cuántos metros se vuelve a calcular. */
+interface Mapa { lado: number; alcance: number; paso: number }
+const MAPAS: Record<Nivel, Mapa[]> = {
+  baja: [{ lado: tactil ? 2048 : 4096, alcance: 260, paso: 20 }],
+  media: [{ lado: 2048, alcance: 42, paso: 6 }, { lado: 2048, alcance: 190, paso: 20 }, { lado: 2048, alcance: 1100, paso: 100 }],
+  alta: [{ lado: 4096, alcance: 48, paso: 6 }, { lado: 4096, alcance: 240, paso: 24 }, { lado: 4096, alcance: 1600, paso: 120 }],
+};
+
+/** `reflejos`: lago y vidrios. `bruma` y `nubes`: simples en `baja`, con profundidad y volumen en los otros dos. */
+export interface Efectos { sombras: boolean; reflejos: boolean; oclusion: boolean; brillo: boolean; bruma: boolean; nubes: boolean }
+/** Los que trae prendidos cada nivel. */
+export const efectosDe = (n: Nivel): Efectos => ({ sombras: true, bruma: true, nubes: true, reflejos: n !== 'baja', oclusion: n !== 'baja', brillo: n !== 'baja' });
+
+let nivel: Nivel = tactil ? 'baja' : 'media', efectos = efectosDe(nivel), motor: Motor | undefined;
+/** Cambia la calidad en vivo y deja prendidos los efectos de ese nivel; sin argumento dice cuál está puesta. Se puede llamar antes de que arranque el motor. */
+export function calidadRender(n?: Nivel): Nivel {
+  if (n && n !== nivel) { nivel = n; efectos = efectosDe(n); motor?.aplicar(); }
+  return nivel;
+}
+/** Prende o apaga efectos sueltos, en cualquier nivel: `efectosRender({ sombras: false })`. Devuelve cómo quedaron todos. Va después de calidadRender(). */
+export function efectosRender(cambios: Partial<Efectos> = {}): Efectos {
+  const nuevos = { ...efectos, ...cambios };
+  if ((Object.keys(nuevos) as (keyof Efectos)[]).some((k) => nuevos[k] !== efectos[k])) { efectos = nuevos; motor?.aplicar(); }
+  return { ...efectos };
+}
+
+/* ---------- Sombras: tres luces iguales, cada una con su mapa; el sombreador usa la primera y busca en los mapas del más fino al más grueso. */
+const SOMBRAS = `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+  uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+  // \`n\`: la normal de la cara, en unidades del mapa por metro. El punto se despega de la superficie justo lo que abarca la muestra, así una cara no se tapa a sí misma.
+  // Borde: fino si lo que tapa está cerca del piso y más ancho si está lejos, como la sombra de una copa contra la de un cordón
+  float tapaSol(sampler2DShadow m, vec3 p, vec3 n, float px, float metro, float giro){
+    vec3 q = p + n * (.02 + .2 + px / metro); q.z -= 3. / LARGO_SOL; float lejos = 0.;
+    for (int k = 0; k < 4; k++) lejos += texture(m, vec3(q.xy + vogelDiskSample(k, 4, giro) * metro * .2, q.z)); // ¿algo tapa a más de 3 m?
+    float r = max(px * 1.1, metro * mix(.2, .03, lejos * .25)), s = 0.;
+    q = p + n * (.012 + (r + px * .8) / metro);
+    for (int k = 0; k < 7; k++) s += texture(m, vec3(q.xy + vogelDiskSample(k, 7, giro) * r, q.z));
+    return s / 7.;
+  }
+  float sombraSol(vec3 cara){
+    float s = 0., falta = 1., giro = interleavedGradientNoise(gl_FragCoord.xy) * PI2;
+    #pragma unroll_loop_start
+    for ( int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i ++ ) {
+      if (falta > .001) {
+        vec3 p = vDirectionalShadowCoord[ i ].xyz; vec2 b = abs(p.xy - .5); float f = 1. - smoothstep(.43, .495, max(b.x, b.y));
+        if (f > 0. && p.z < 1.) {
+          s += falta * f * tapaSol(directionalShadowMap[ i ], p, mat3(directionalShadowMatrix[ i ]) * cara, 1. / directionalLightShadows[ i ].shadowMapSize.x, directionalLightShadows[ i ].shadowRadius, giro); falta *= 1. - f;
+        }
+      }
+    }
+    #pragma unroll_loop_end
+    return s + falta;
+  }
+#endif`;
+const SOL_ALTO = 4.1; // fuerza del sol en `media` y `alta`: más contraste entre sol y sombra, como en una tarde clara
+const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del rayo de sol
+
+/* ---------- Bruma, vidrios y cuánta luz directa hay. */
+const VIDRIO = `
+#if defined( VIDRIO ) && defined( USE_MAP )
+  { // Los vidrios se reconocen por el celeste de la textura: adentro oscuro, y encima el cielo o la vereda de enfrente
+    #ifdef USE_NORMALMAP
+    float vidrio = smoothstep(.36, .1, mapN.z); // con relieve (normales.ts) el mapa dice justo dónde hay vidrio
+    #else
+    float vidrio = clamp((sampledDiffuseColor.b - sampledDiffuseColor.r * 1.08) / (sampledDiffuseColor.b + sampledDiffuseColor.r + .02) * 9., 0., 1.);
+    #endif
+    if (vidrio > 0.) {
+      vec3 v = transformDirectionByInverseViewMatrix(-normalize(vViewPosition), viewMatrix), n = transformNormalByInverseViewMatrix(normal, viewMatrix);
+      vec2 q = fract(sin(floor(vMapUv * vec2(2., 1.)) * mat2(12.99, 78.23, 39.35, 11.14)) * 4375.85) - .5; vec3 e = reflect(v, normalize(n + q.xyx * .05)); // cada paño, apenas torcido: no reflejan todos lo mismo
+      float roce = 1. - max(dot(-v, n), 0.), a = atan(e.z, e.x), techos = .13 + .05 * sin(a * 7.) * sin(a * 3.1 + 1.) + .03 * sin(a * 31.);
+      vec3 enfrente = mix(vec3(.1, .095, .085), vec3(.2, .17, .13), smoothstep(-.4, .05, e.y)) * (.8 + .2 * sin(a * 19.));
+      vec3 r = mix(enfrente, cieloBase(e), smoothstep(techos - .02, techos + .02, e.y));
+      vec3 c = mix(outgoingLight * .45, r, .1 + .85 * pow(roce, 4.)) + vec3(1., .88, .68) * pow(max(dot(e, SOL_DIR), 0.), 900.) * 12. * step(0., dot(n, SOL_DIR)) * soleado;
+      outgoingLight = mix(outgoingLight, c, vidrio); directa = mix(directa, .8, vidrio);
+    }
+  }
+#endif`;
+
+/** Se cambia una sola vez el sombreador de three, y así vale para todos los materiales sin tocarlos de a uno. */
+function parchar(sol: T.DirectionalLight) {
+  const C = T.ShaderChunk as Record<string, string>;
+  if (C.shadowmap_pars_fragment.includes('sombraSol')) return;
+  C.shadowmap_pars_fragment += SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1));
+  const antes = C.lights_fragment_begin, desde = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
+  if (!antes.includes(desde)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
+  // Bruma con profundidad: es la que se usa cuando la de la escena es T.Fog; con T.FogExp2 queda la simple de three
+  const honda = 'defined( USE_FOG ) && ! defined( FOG_EXP2 )';
+  C.fog_pars_vertex += `\n#if ${honda}\n varying vec3 vRayo;\n#endif\n`;
+  C.fog_vertex += `\n#if ${honda}\n vRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n`;
+  C.fog_pars_fragment += `\n#if ${honda}\n varying vec3 vRayo;\n#endif\n${AIRE_GLSL}\n`;
+  // Va antes de la curva de color, y así da lo mismo dibujar derecho a la pantalla o pasar por el posproceso
+  C.tonemapping_fragment = `#if ${honda}
+    gl_FragColor.rgb = aire(gl_FragColor.rgb, cameraPosition.y, vRayo);
+    #if defined( OPAQUE ) && ! defined( TONE_MAPPING )
+      gl_FragColor.a = mix(1., gl_FragColor.a, pasaAire(cameraPosition.y, vRayo).g);
+    #endif
+  #endif
+  ${C.tonemapping_fragment}`;
+  C.fog_fragment = `#if ! ( ${honda} )\n${C.fog_fragment}\n#endif`;
+  // En lo opaco, la transparencia no se usa: ahí va qué parte de la luz es directa, para que la oclusión del posproceso oscurezca solo la ambiente.
+  // Derecho a la pantalla (TONE_MAPPING) no: ahí la transparencia se vería
+  const conLuz = '( defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG ) )';
+  C.opaque_fragment = `#if ${conLuz}
+    // Hasta lo más oscuro devuelve un poco del cielo por el brillo de su superficie: sin esto, la madera barnizada en sombra queda negra
+    #ifdef LAMBERT
+    { vec3 r = irradiance * RECIPROCAL_PI * .035; reflectedLight.indirectDiffuse += r; outgoingLight += r; }
+    #endif
+    float directa = 1. - clamp(dot(reflectedLight.indirectDiffuse, vec3(.33)) / max(dot(outgoingLight, vec3(.33)), 1e-4), 0., 1.);
+    ${VIDRIO.replaceAll('SOL_DIR', SOL_GLSL)}
+  #endif
+  ${C.opaque_fragment}
+  #if ${conLuz} && defined( OPAQUE ) && ! defined( TONE_MAPPING )
+    gl_FragColor.a = directa;
+  #endif`;
+  const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
+  if (!antes.includes(plana)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
+  C.lights_pars_begin += luzGLSL(luzDelCielo(sol.color.clone().multiplyScalar(sol.intensity)));
+  C.lights_fragment_begin = antes.replace(plana, `#if NUM_HEMI_LIGHTS == 0
+    irradiance += luzCielo( transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ) );
+  #endif
+  ${plana}`).replace(desde, `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( RE_Direct )
+    getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+    float soleado = 1.;
+    vec3 cara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
+    if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {
+      if (dot(cara, directLight.direction) < 0.) cara = -cara;
+      soleado = sombraSol((vec4(cara, 0.) * viewMatrix).xyz * sqrt(1. - pow2(dot(cara, directLight.direction))));
+    }
+    directLight.color *= soleado;
+    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+    float soleado = 1.;`);
+}
+
+export class Motor {
+  readonly luz = new T.DirectionalLight(0xfff0d8, 3.1);
+  readonly pos: Posproceso;
+  private luces = [this.luz, new T.DirectionalLight(0, 0), new T.DirectionalLight(0, 0)];
+  private plana = new T.HemisphereLight(0xbcd6ea, 0xc2b69c, 1.85);
+  private mapas: Mapa[] = [];
+  private pendientes = new Set<number>();
+  private ejes = [new T.Vector3(), new T.Vector3()]; // a los costados del rayo de sol
+  private quiere: { lado?: number; alcance?: number } = {};
+
+  /** Grupo de los árboles, para que los lejanos también den sombra (ver sombraBosque). */
+  bosque?: T.Object3D;
+
+  constructor(private render: T.WebGLRenderer, private escena: T.Scene) {
+    this.luz.intensity = SOL_ALTO; parchar(this.luz); this.pos = new Posproceso(render); motor = this;
+    render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
+    render.shadowMap.autoUpdate = false; // nada se mueve: cada mapa se recalcula solo al desplazarse
+    const [x, y] = this.ejes; x.crossVectors(new T.Vector3(0, 1, 0), SOL).normalize(); y.crossVectors(SOL, x);
+    for (const l of this.luces) { l.shadow.autoUpdate = false; escena.add(l, l.target); }
+    escena.add(this.plana);
+    this.aplicar();
+  }
+
+  /** Para el panel de ajustes: `lado` del mapa en píxeles (0 = sin sombras) y `alcance` en metros, medido como en `baja` (260 es lo normal). */
+  ajustarSombras(quiere: { lado?: number; alcance?: number }) { Object.assign(this.quiere, quiere); this.aplicar(); }
+
+  aplicar() {
+    const { lado, alcance } = this.quiere, tope = this.render.capabilities.maxTextureSize, alto = nivel !== 'baja';
+    this.mapas = lado === 0 || !efectos.sombras ? [] : MAPAS[nivel].map((m, i) => ({ ...m, lado: Math.min(lado ?? m.lado, tope, nivel === 'media' && i ? 2048 : tope), alcance: m.alcance * (alcance ?? 260) / 260 }));
+    this.luces.forEach((l, i) => {
+      const m = this.mapas[i], s = l.shadow; l.castShadow = !!m; l.visible = !!m || !i;
+      if (!m || s.mapSize.x !== m.lado) { s.map?.depthTexture?.dispose(); s.map?.dispose(); s.map = null; }
+      if (!m) return;
+      const pixel = (2 * m.alcance) / m.lado;
+      s.mapSize.setScalar(m.lado); s.radius = alto ? 1 / (2 * m.alcance) : 1; // en cascada `radius` lleva cuánto mide un metro en el mapa
+      s.normalBias = alto ? 0 : Math.max(0.12, pixel / 2); s.bias = alto ? 0 : -0.0002; // en cascada lo despega el sombreador
+      Object.assign(s.camera, { left: -m.alcance, right: m.alcance, top: m.alcance, bottom: -m.alcance, near: 1, far: alto ? LARGO + 1 : 1600 }); s.camera.updateProjectionMatrix();
+      l.target.position.set(1e9, 0, 0); l.position.copy(l.target.position).addScaledVector(SOL, 800); l.target.updateMatrixWorld();
+    });
+    this.pendientes.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
+    this.luz.intensity = alto ? SOL_ALTO : 3.1;
+    this.sombrasViejas(); this.pos.usar(efectos, nivel); usarVidrios(efectos.reflejos); this.retocar = true;
+    this.escena.fog = !efectos.bruma ? null : alto ? this.honda : this.simple;
+    this.render.toneMappingExposure = alto ? 1.17 : 1.05; // sin posproceso, la misma exposición con la curva de three
+  }
+  private retocar = false;
+  private honda = new T.Fog(BRUMA); private simple = new T.FogExp2(BRUMA, 0.000072);
+
+  /** Dibuja el cuadro. `alto`: metros sobre el suelo, para que la oclusión abarque más desde el aire. */
+  dibujar(escena: T.Scene, camara: T.PerspectiveCamera, alto: number) {
+    if (this.retocar) { // los materiales propios sin luces no se enteran solos de que cambió el nivel
+      this.retocar = false;
+      escena.traverse((o) => {
+        const m = (o as T.Mesh).material as T.ShaderMaterial | undefined; if (!m?.isShaderMaterial) return;
+        m.needsUpdate = true; if (m.uniforms.pasos) m.uniforms.pasos.value = nivel === 'alta' ? 9 : 6;
+        if (!m.uniforms.pasos) return;
+        const lago = !!m.uniforms.tAlt; definir(m, 'NUBES', efectos.nubes); definir(m, lago ? 'REFLEJO' : 'CIELO', lago ? efectos.reflejos : nivel !== 'baja');
+        if (lago && !efectos.reflejos) m.uniforms.tAlt.value.dispose(); // devuelve la memoria; si se prende se vuelve a subir sola
+      });
+    }
+    if (this.pos.hace) this.pos.dibujar(escena, camara, alto); else this.render.render(escena, camara);
+  }
+
+  /** Cambió algo que da sombra (llegó un cuadrado, se reacomodaron los árboles): se rehacen los mapas, de a uno por cuadro. */
+  sombrasViejas() { this.mapas.forEach((_, i) => this.pendientes.add(i)); }
+
+  /**
+   * Una vez por cuadro. Cada mapa acompaña al que mira a saltos de un número entero de píxeles, medidos de costado al sol: los bordes caen
+   * siempre en el mismo lugar y no tiemblan al caminar. Se rehace a lo sumo uno por cuadro, el que haga más falta.
+   */
+  seguir(x: number, suelo: number, z: number, alto: number) {
+    const p = new T.Vector3(x, suelo, z), [ex, ey] = this.ejes, media = nivel === 'baja' ? 800 : LARGO / 2;
+    const donde = this.mapas.map((m, i) => {
+      const pixel = (2 * m.alcance) / m.lado, q = Math.max(1, Math.round(m.paso / pixel)) * pixel, r = (v: number, k = q) => Math.round(v / k) * k;
+      const c = new T.Vector3().addScaledVector(ex, r(p.dot(ex))).addScaledVector(ey, r(p.dot(ey))).addScaledVector(SOL, r(p.dot(SOL), 100));
+      if (c.distanceToSquared(this.luces[i].target.position) > pixel * pixel * 0.25 && !(i === 0 && this.mapas.length > 1 && alto > 90)) this.pendientes.add(i); // volando el más fino no se nota
+      return c;
+    });
+    const lejos = (i: number) => this.luces[i].target.position.distanceTo(p) / this.mapas[i].alcance;
+    const cual = [...this.pendientes].sort((a, b) => lejos(b) - lejos(a))[0];
+    if (cual === undefined) return;
+    this.pendientes.delete(cual);
+    const l = this.luces[cual]; l.target.position.copy(donde[cual]); l.position.copy(donde[cual]).addScaledVector(SOL, media); l.target.updateMatrixWorld(); l.updateMatrixWorld();
+    if (cual === 2 && this.bosque) sombraBosque(this.bosque, p);
+    l.shadow.needsUpdate = this.render.shadowMap.needsUpdate = true;
+  }
+}
+
+const hondos = new Map<T.Material, { m: T.MeshDepthMaterial; ojo: { value: T.Vector3 } }>();
+/**
+ * Los árboles lejanos se inflan y se acomodan en su sombreador: para que den sombra, el que escribe el mapa tiene que hacer la misma cuenta.
+ * Se arma uno a partir del material original, con la posición del que mira en lugar de la cámara (que ahí es la del sol).
+ */
+function sombraBosque(grupo: T.Object3D, ojo: T.Vector3) {
+  for (const o of grupo.children as T.Mesh[]) {
+    if (!o.geometry?.attributes.aPos) continue;
+    const original = o.material as T.Material; let h = hondos.get(original);
+    if (!h) {
+      const m = new T.MeshDepthMaterial({ side: T.DoubleSide }), u = { value: new T.Vector3() }; hondos.set(original, (h = { m, ojo: u }));
+      m.onBeforeCompile = (s, r) => {
+        s.vertexShader = s.vertexShader.replace(/#ifdef USE_DISPLACEMENTMAP[\s\S]*?#endif/, '#include <beginnormal_vertex>');
+        const fragmento = s.fragmentShader; original.onBeforeCompile(s, r); s.fragmentShader = fragmento; // del original interesa solo la forma
+        s.uniforms.ojoReal = u; s.vertexShader = s.vertexShader.replaceAll('cameraPosition', 'ojoReal').replace('#include <common>', '#include <common>\nuniform vec3 ojoReal;');
+      };
+      m.customProgramCacheKey = () => `sombra-${original.uuid}`;
+    }
+    if (JSON.stringify(h.m.defines) !== JSON.stringify(original.defines)) { h.m.defines = { ...original.defines }; h.m.needsUpdate = true; } // redondas o facetadas, la sombra igual que la copa
+    h.ojo.value.copy(ojo); o.customDepthMaterial = h.m; o.castShadow = true;
+  }
+}

@@ -1,8 +1,8 @@
 import * as T from 'three';
-import { BRUMA, SOL } from './ambiente';
+import { copiarVidrio } from './vidrios';
 
 /**
- * Relieve de cerca: mapas de normales y reflejo en los vidrios. Cada material común puede tener un gemelo con relieve,
+ * Relieve de cerca: mapas de normales. El reflejo de los vidrios es de render.ts. Cada material común puede tener un gemelo con relieve,
  * que solo llevan los cuadrados cercanos; el resto sigue con el común y no paga nada. Los mapas se bajan recién cuando hacen falta.
  */
 const ALCANCE = 60; // metros: a esta distancia el relieve ya se apagó del todo, y no se nota el cambio de material
@@ -11,7 +11,7 @@ export const CERCA = ALCANCE + 5;
 
 let prendido = true, sello = 0;
 /**
- * Prende o apaga todos los mapas de normales y los reflejos en los vidrios, en cualquier momento. Apagado, los shaders se arman
+ * Prende o apaga todos los mapas de normales, en cualquier momento. Apagado, los shaders se arman
  * sin esa parte y los mapas se sueltan de la placa; si arranca apagado, no se baja ninguno.
  */
 export function usarRelieve(si: boolean) {
@@ -43,36 +43,21 @@ export function acercar(grupo: T.Object3D, cerca: boolean) {
     const comun = comunes.get(o.material) ?? o.material, g = gemelos.get(comun);
     if (!g) return;
     if (estado && !g.material) {
-      const m = g.material = conRelieve(comun); comunes.set(m, comun);
+      const m = g.material = conRelieve(comun); copiarVidrio(comun, m); comunes.set(m, comun);
       m.normalMap = cargarNormal(g.url, () => { g.listo = true; sello++; });
     }
     o.material = estado && g.listo ? g.material! : comun;
   });
 }
 
-/** Copia de un material con normales que se apagan con la distancia. Donde el azul del mapa baja de la mitad hay vidrio, y refleja. */
+/** Copia de un material con normales que se apagan con la distancia. */
 function conRelieve(comun: T.MeshLambertMaterial) {
   const m = comun.clone();
   m.onBeforeCompile = (s) => {
-    s.uniforms.solR = { value: SOL }; s.uniforms.brumaR = { value: BRUMA };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 solR, brumaR;')
-      .replace('#include <normal_fragment_maps>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `
         vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz;
-        float vidrio = smoothstep(.36, .1, mapN.z);
         mapN.xy = (mapN.xy * 2. - 1.) * normalScale * (1. - smoothstep(${(ALCANCE * 0.5).toFixed(1)}, ${ALCANCE.toFixed(1)}, length(vViewPosition)));
-        normal = normalize(tbn * vec3(mapN.xy, sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)))));`)
-      .replace('#include <envmap_fragment>', `
-        if (vidrio > 0.) {
-          vec3 haciaV = normalize(vViewPosition); // cada paño, apenas torcido: no reflejan todos lo mismo
-          vec2 q = fract(sin(floor(vNormalMapUv * vec2(2., 1.)) * mat2(12.99, 78.23, 39.35, 11.14)) * 4375.85) - .5;
-          vec3 e = (vec4(reflect(-haciaV, normalize(nonPerturbedNormal + (tbn[0] * q.x + tbn[1] * q.y) * .05)), 0.) * viewMatrix).xyz;
-          float f = .1 + .9 * pow(1. - max(dot(nonPerturbedNormal, haciaV), 0.), 5.);
-          vec3 cielo = mix(brumaR, vec3(.10, .27, .56), 1. - exp(-max(e.y, 0.) * 4.2));
-          cielo = mix(vec3(.05, .06, .045), cielo, smoothstep(.04, .2, e.y + q.x * .03)); // abajo, lo de enfrente: casas y cerro
-          cielo += vec3(1., .9, .7) * pow(max(dot(e, solR), 0.), 900.) * 12. * min(1., reflectedLight.directDiffuse.g / (diffuseColor.g + .001));
-          float cerca = 1. - smoothstep(${(ALCANCE * 0.6).toFixed(1)}, ${ALCANCE.toFixed(1)}, length(vViewPosition));
-          outgoingLight = mix(outgoingLight, cielo, vidrio * f * cerca);
-        }`);
+        normal = normalize(tbn * vec3(mapN.xy, sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)))));`);
   };
   m.customProgramCacheKey = () => 'relieve';
   return m;

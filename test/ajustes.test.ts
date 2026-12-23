@@ -61,7 +61,7 @@ describe('ajustes gráficos', () => {
     soltar(); a.poner('pasto', 0.5); expect(pasto).toHaveBeenCalledTimes(2);
   });
   it('elegir un preajuste avisa una sola vez, con lo que cambió', () => {
-    const a = new Ajustes(undefined, false), fn = vi.fn(); a.alCambiar(fn); a.elegir('alta');
+    const a = new Ajustes(undefined, false), fn = vi.fn(); a.elegir('alta'); a.alCambiar(fn); a.elegir('alta');
     expect(fn).toHaveBeenCalledExactlyOnceWith(a.valores, [] as Clave[]);
   });
 });

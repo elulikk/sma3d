@@ -323,7 +323,7 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
         vec2 enPx = vMapUv * vec2(textureSize(map, 0)), pdx = dFdx(enPx), pdy = dFdy(enPx);
         diffuseColor.a *= 1. + max(0., .5 * log2(max(dot(pdx, pdx), dot(pdy, pdy)))) * .28;
         // Las tarjetas vistas de canto son una raya: se borran
-        vec3 cara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); diffuseColor.a *= smoothstep(.1, .38, abs(dot(cara, normalize(vViewPosition))));
+        vec3 tarjeta = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); diffuseColor.a *= smoothstep(.1, .38, abs(dot(tarjeta, normalize(vViewPosition))));
         diffuseColor.a = min(1., diffuseColor.a);
         #endif`);
     if (!hojas) return;
