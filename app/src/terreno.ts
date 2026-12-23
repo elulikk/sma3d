@@ -9,13 +9,16 @@ import { RELIEVE_RIPIO, RIPIO_N, shaderConRelieve } from './normales';
 const CELDAS = 50; // 1 km por bloque
 const PASOS = [1, 2, 5, 10];
 const DISTANCIAS = [2200, 4500, 9000, Infinity];
+const JUNTA = 4; // de lejos, los bloques van de a 4 × 4 en una sola malla: menos llamadas de dibujo
+const ORDEN = 5; // el suelo se pinta después de lo que tiene encima: lo tapado no se calcula
 
 /** Bloques de 1 km que se dibujan con más o menos triángulos según la distancia. */
 export class Terreno {
   readonly grupo = new T.Group();
   readonly material: T.MeshLambertMaterial;
   private bloques: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; x: number; z: number; y: number; nivel: number }[] = [];
-  private indices = PASOS.map((p) => indice(CELDAS / p));
+  private juntas: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; bloques: Terreno['bloques']; nivel: number }[] = [];
+  private indices = new Map<number, T.BufferAttribute>();
 
   constructor(private r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
     this.material = crearMaterial(r, satelite, vias, ripio);
@@ -24,13 +27,26 @@ export class Terreno {
       const malla = new T.Mesh(undefined, this.material); malla.receiveShadow = true;
       const x = r.x0 + (i + 0.5) * km, z = r.z0 + (j + 0.5) * km;
       this.bloques.push({ malla, geos: [], i: i * CELDAS, j: j * CELDAS, x, z, y: r.altura(x, z), nivel: -1 });
-      this.grupo.add(malla);
+      malla.matrixAutoUpdate = false; malla.renderOrder = ORDEN; this.grupo.add(malla);
+    }
+    for (let j = 0; j + JUNTA <= q; j += JUNTA) for (let i = 0; i + JUNTA <= q; i += JUNTA) {
+      const malla = new T.Mesh(undefined, this.material); malla.receiveShadow = true; malla.matrixAutoUpdate = malla.visible = false; malla.renderOrder = ORDEN; this.grupo.add(malla);
+      const adentro = (b: { i: number; j: number }) => { const c = b.i / CELDAS - i, f = b.j / CELDAS - j; return c >= 0 && c < JUNTA && f >= 0 && f < JUNTA; };
+      this.juntas.push({ malla, geos: [], i: i * CELDAS, j: j * CELDAS, bloques: this.bloques.filter(adentro), nivel: -1 });
     }
     this.grupo.add(this.faldon());
   }
 
   actualizar(cam: T.Vector3) {
+    for (const g of this.juntas) {
+      const d = Math.min(...g.bloques.map((b) => Math.hypot(cam.x - b.x, cam.y - b.y, cam.z - b.z))), pasa = (k: number) => d > DISTANCIAS[k] * (g.nivel > k ? 1 : 1.08);
+      const k = pasa(2) ? 3 : pasa(1) ? 2 : -1; // el detalle que le toca al bloque más cercano de los que junta
+      if (k === g.nivel) continue;
+      g.nivel = k; g.malla.visible = k >= 0; for (const b of g.bloques) b.malla.visible = k < 0;
+      if (k >= 0) g.malla.geometry = g.geos[k] ??= this.geometria(g.i, g.j, k, CELDAS * JUNTA);
+    }
     for (const b of this.bloques) {
+      if (b.nivel >= 0 && !b.malla.visible) continue;
       const d = Math.hypot(cam.x - b.x, cam.y - b.y, cam.z - b.z);
       let k = DISTANCIAS.findIndex((m) => d < m);
       if (b.nivel >= 0 && k > b.nivel && d < DISTANCIAS[b.nivel] * 1.08) k = b.nivel; // evita ir y venir en el límite
@@ -40,8 +56,8 @@ export class Terreno {
     }
   }
 
-  private geometria(i0: number, j0: number, nivel: number) {
-    const { r } = this, p = PASOS[nivel], c = CELDAS / p, n = c + 1;
+  private geometria(i0: number, j0: number, nivel: number, celdas = CELDAS) {
+    const { r } = this, p = PASOS[nivel], c = celdas / p, n = c + 1;
     const pos = new Float32Array((n * n + 4 * n) * 3);
     let o = 0;
     const poner = (i: number, j: number, baja: number) => {
@@ -56,7 +72,7 @@ export class Terreno {
     for (let k = 0; k < n; k++) poner(c, k, pollera);
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.BufferAttribute(pos, 3));
-    g.setIndex(this.indices[nivel]);
+    let i = this.indices.get(c); if (!i) this.indices.set(c, (i = indice(c))); g.setIndex(i);
     g.computeBoundingSphere();
     return g;
   }
@@ -79,6 +95,7 @@ export class Terreno {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const malla = new T.Mesh(g, new T.MeshLambertMaterial({ color: 0x7f9088, side: T.DoubleSide }));
+    malla.matrixAutoUpdate = false; malla.renderOrder = ORDEN;
     return malla;
   }
 }

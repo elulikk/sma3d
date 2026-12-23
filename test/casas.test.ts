@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { Mesh } from 'three';
+import { BatchedMesh, Mesh } from 'three';
 import { Casas, mostrarCasas, usarDetalleCasas, type Casa } from '../app/src/casas';
 import { Relieve, dentroDe, type Mundo } from '../app/src/relieve';
 import { Jugador } from '../app/src/jugador';
@@ -75,9 +75,9 @@ describe('casas lejanas', () => {
       for (let i = 0; i < 400; i++) { j.paso({ adelante: 1, costado: 0, vertical: 0, rapido: true, saltar: false }, 0.05); expect(casas.en(j.x, j.z)).toBeNull(); }
     }
   });
-  it('arma una malla por cuadrado, sin números rotos', async () => {
+  it('arma una figura por cuadrado, todas en una malla y sin números rotos', async () => {
     await casas.armar(async () => {});
-    expect(casas.grupo.children.length).toBeGreaterThan(50);
+    expect(casas.grupo.children.length).toBe(1); expect((casas.grupo.children[0] as BatchedMesh).instanceCount).toBeGreaterThan(50);
     for (const m of casas.grupo.children as Mesh[]) {
       const p = m.geometry.getAttribute('position');
       expect(p.array.every(Number.isFinite)).toBe(true);

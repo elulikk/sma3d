@@ -7,7 +7,7 @@ import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../ap
 import { huellas, parches } from '../app/src/vias';
 import { cantos } from '../app/src/asfalto';
 import { ubicarTapas } from '../app/src/tapas';
-import { BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, TextureLoader, Vector3 } from 'three';
+import { BatchedMesh, BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, TextureLoader, Vector3 } from 'three';
 import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
 import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
 import { HITOS } from '../app/src/hitos';
@@ -15,7 +15,7 @@ import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { MUEBLES } from '../app/src/muebles';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
-import { anchoDe, chocaTronco, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
+import { anchoDe, chocaTronco, cuantosHasta, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
@@ -140,7 +140,7 @@ describe('cuadrados', () => {
     c.grupo.traverse((o) => { if (o instanceof Mesh && !(o instanceof InstancedMesh) && o.name in catEdificios.texturas) { alta.add(o.geometry); vivas++; o.geometry.addEventListener('dispose', () => vivas--); } });
     expect(c.cuenta().completo).toBeGreaterThan(3); expect(vivas).toBeGreaterThan(10); expect(c.edificioEn(-81, -101) ?? c.mirado(new Vector3(81, 651, -72), new Vector3(0, 0, -1))).toBeTruthy();
     const hijos = c.grupo.children.length; await cargarEn(c, { x: -5000, y: 700, z: 0 });
-    expect(c.cuenta()).toMatchObject({ completo: 0, armando: 0 }); expect(vivas).toBe(0); expect(c.grupo.children.length).toBe(datosChunk.size * 2); expect(hijos).toBeGreaterThan(c.grupo.children.length);
+    expect(c.cuenta()).toMatchObject({ completo: 0, armando: 0 }); expect(vivas).toBe(0); expect(c.grupo.children.map((o) => (o as BatchedMesh).instanceCount)).toEqual([datosChunk.size, datosChunk.size]); expect(hijos).toBeGreaterThan(c.grupo.children.length);
   });
   it('en el borde no va y viene, y si una bajada falla se queda con el volumen', async () => {
     let pedidos = 0; const c = nuevoMundo(async (k) => { pedidos++; return datosChunk.get(k)!; }); await cargarEn(c); const antes = pedidos;
@@ -149,6 +149,9 @@ describe('cuadrados', () => {
     const roto = nuevoMundo(async () => { throw new Error('sin red'); }), w = console.warn; console.warn = () => {};
     for (let i = 0; i < 50; i++) { roto.actualizar(PLAZA, OJO); await Promise.resolve(); } console.warn = w;
     expect(roto.cuenta().lejos).toBe(datosChunk.size);
+  });
+  it('para la sombra se cuentan solo los árboles hasta donde llega el mapa', () => {
+    const l = [1, 5, 5, 9, 40]; expect([0, 1, 5, 39, 99].map((d) => cuantosHasta(l, 5, d))).toEqual([0, 1, 3, 4, 5]); expect(cuantosHasta(l, 3, 99)).toBe(3);
   });
   it('los hitos hechos a mano están en los datos', () => {
     expect(indiceChunks.hitos.edificios.map((e) => e.id).sort()).toEqual(Object.keys(HITOS).sort());

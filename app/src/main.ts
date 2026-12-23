@@ -115,7 +115,7 @@ async function iniciar() {
   const traerArboles = () => {
     pidiendo = true;
     Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas).then((a) => {
-      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
+      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
   ajustes.registrar('arboles', (k) => { if (arboles) arboles.alcanzar(k); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
@@ -304,7 +304,8 @@ async function iniciar() {
     if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }
     motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
-    pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) motor.sombrasViejas();
+    arboles?.recortar(camara);
+    pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     graficos.paso(jugando ? ms : 0);
     motor.dibujar(escena, camara, alto);

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { lote } from './lote';
 import type { Edificio } from './edificios';
 import { dentroDe } from './relieve';
 
@@ -218,13 +219,14 @@ export class Casas {
     }
   }
 
-  /** Arma las mallas de a un cuadrado, con pausas para no trabar la imagen. */
+  /** Arma las figuras de a un cuadrado, con pausas para no trabar la imagen. */
   async armar(pausa: () => Promise<unknown> = () => new Promise((r) => setTimeout(r))) {
-    let desde = performance.now();
+    let desde = performance.now(); const figuras: T.BufferGeometry[] = [];
     for (const c of this.cuadrados) {
-      const o = new T.Mesh(geometria(c.casas, this.colores, this.altura), conDetalle ? this.m.detallado : this.m.liso); o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = true; this.grupo.add(o);
+      figuras.push(geometria(c.casas, this.colores, this.altura));
       if (performance.now() - desde > 6) { await pausa(); desde = performance.now(); }
     }
+    if (figuras.length) { const o = lote(figuras, conDetalle ? this.m.detallado : this.m.liso); o.castShadow = o.receiveShadow = true; this.grupo.add(o); } // todas en una llamada
     return this;
   }
 

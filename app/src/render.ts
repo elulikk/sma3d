@@ -48,10 +48,12 @@ const SOMBRAS = `
   // Borde: fino si lo que tapa está cerca del piso y más ancho si está lejos, como la sombra de una copa contra la de un cordón
   float luzTapa(sampler2DShadow m, vec3 p, vec3 n, float px, float metro, float giro){
     vec3 q = p + n * (.02 + .2 + px / metro); q.z -= 3. / LARGO_SOL; float lejos = 0.;
-    for (int k = 0; k < 4; k++) lejos += texture(m, vec3(q.xy + vogelDiskSample(k, 4, giro) * metro * .2, q.z)); // ¿algo tapa a más de 3 m?
+    if (metro * .2 > px * 1.1) for (int k = 0; k < 4; k++) lejos += texture(m, vec3(q.xy + vogelDiskSample(k, 4, giro) * metro * .2, q.z)); // ¿algo tapa a más de 3 m? En los mapas gruesos no hace falta: el borde mide siempre un píxel
     float r = max(px * 1.1, metro * mix(.2, .03, lejos * .25)), s = 0.;
     q = p + n * (.012 + (r + px * .8) / metro);
-    for (int k = 0; k < 7; k++) s += texture(m, vec3(q.xy + vogelDiskSample(k, 7, giro) * r, q.z));
+    for (int k = 3; k < 7; k++) s += texture(m, vec3(q.xy + vogelDiskSample(k, 7, giro) * r, q.z));
+    if (s < .001 || s > 3.999) return s * .25; // si las cuatro de afuera coinciden, no es un borde
+    for (int k = 0; k < 3; k++) s += texture(m, vec3(q.xy + vogelDiskSample(k, 7, giro) * r, q.z));
     return s / 7.;
   }
   float luzSombra(vec3 cara){
@@ -86,6 +88,7 @@ const AL_SOL = 'if (receiveShadow && dot(geometryNormal, directLight.direction) 
 /** Las luces de un material de hojas: la sombra corta de arriba, y también en las caras que no miran al sol, que dejan pasar la luz. */
 export const lucesDeHojas = () => T.ShaderChunk.lights_fragment_begin.replace(AL_SOL, 'if (receiveShadow) luzSoleado = sombraHoja();\n    if (false) {');
 const SOL_ALTO = 4.1; // fuerza del sol en `media` y `alta`: más contraste entre sol y sombra, como en una tarde clara
+const JUNTAR = 20; // cuadros
 const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del rayo de sol
 
 /* ---------- Bruma, vidrios y cuánta luz directa hay. */
@@ -175,10 +178,14 @@ export class Motor {
   private luces = [this.luz, new T.DirectionalLight(0, 0), new T.DirectionalLight(0, 0)];
   private plana = new T.HemisphereLight(0xbcd6ea, 0xc2b69c, 1.85);
   private mapas: Mapa[] = [];
-  private pendientes = new Set<number>();
+  private pendientes = new Set<number>(); // mapas que ya no cubren donde está el que mira
+  private viejos = new Set<number>(); // los que cubren bien, pero cambió algo de lo que da sombra
+  private hechos = [0, 0, 0]; private cuadro = 0; // en qué cuadro se rehízo cada uno
   private ejes = [new T.Vector3(), new T.Vector3()]; // a los costados del rayo de sol
   private quiere: { lado?: number; alcance?: number } = {};
 
+  /** Dibujos que solo sirven para dar sombra: en la imagen no salen, y se saltean si no hay ningún mapa por rehacer. */
+  soloSombra: T.Object3D[] = [];
   /** Grupo de los árboles, para que los lejanos también den sombra (ver sombraBosque). */
   bosque?: T.Object3D;
 
@@ -210,7 +217,7 @@ export class Motor {
     });
     this.pendientes.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
     this.luz.intensity = alto ? SOL_ALTO : 3.1;
-    this.sombrasViejas(); this.pos.usar(efectos, nivel); usarVidrios(efectos.reflejos); this.retocar = true;
+    this.mapas.forEach((_, i) => this.pendientes.add(i)); this.pos.usar(efectos, nivel); usarVidrios(efectos.reflejos); this.retocar = true;
     this.escena.fog = !efectos.bruma ? null : alto ? this.honda : this.simple;
     this.render.toneMappingExposure = alto ? 1.17 : 1.05; // sin posproceso, la misma exposición con la curva de three
   }
@@ -229,28 +236,34 @@ export class Motor {
         if (lago && !efectos.reflejos) m.uniforms.tAlt.value.dispose(); // devuelve la memoria; si se prende se vuelve a subir sola
       });
     }
+    for (const o of this.soloSombra) o.visible = this.render.shadowMap.needsUpdate;
     if (this.pos.hace) this.pos.dibujar(escena, camara, alto); else this.render.render(escena, camara);
   }
 
-  /** Cambió algo que da sombra (llegó un cuadrado, se reacomodaron los árboles): se rehacen los mapas, de a uno por cuadro. */
-  sombrasViejas() { this.mapas.forEach((_, i) => this.pendientes.add(i)); }
+  /**
+   * Cambió algo que da sombra (llegó un cuadrado, se reacomodaron los árboles): se rehacen los `cuantos` mapas más finos, de a uno por cuadro. Los
+   * cambios seguidos se juntan: por esto, cada mapa se rehace a lo sumo una vez cada `JUNTAR` cuadros.
+   */
+  sombrasViejas(cuantos = 3) { this.mapas.forEach((_, i) => { if (i < cuantos) this.viejos.add(i); }); }
 
   /**
    * Una vez por cuadro. Cada mapa acompaña al que mira a saltos de un número entero de píxeles, medidos de costado al sol: los bordes caen
    * siempre en el mismo lugar y no tiemblan al caminar. Se rehace a lo sumo uno por cuadro, el que haga más falta.
    */
   seguir(x: number, suelo: number, z: number, alto: number) {
+    this.cuadro++; const altoFino = this.mapas.length > 1 && alto > 90; // volando el más fino no se nota
     const p = new T.Vector3(x, suelo, z), [ex, ey] = this.ejes, media = nivel === 'baja' ? 800 : LARGO / 2;
     const donde = this.mapas.map((m, i) => {
       const pixel = (2 * m.alcance) / m.lado, q = Math.max(1, Math.round(m.paso / pixel)) * pixel, r = (v: number, k = q) => Math.round(v / k) * k;
       const c = new T.Vector3().addScaledVector(ex, r(p.dot(ex))).addScaledVector(ey, r(p.dot(ey))).addScaledVector(SOL, r(p.dot(SOL), 100));
-      if (c.distanceToSquared(this.luces[i].target.position) > pixel * pixel * 0.25 && !(i === 0 && this.mapas.length > 1 && alto > 90)) this.pendientes.add(i); // volando el más fino no se nota
+      if (c.distanceToSquared(this.luces[i].target.position) > pixel * pixel * 0.25 && !(i === 0 && altoFino)) this.pendientes.add(i);
       return c;
     });
     const lejos = (i: number) => this.luces[i].target.position.distanceTo(p) / this.mapas[i].alcance;
-    const cual = [...this.pendientes].sort((a, b) => lejos(b) - lejos(a))[0];
+    const maduros = [...this.viejos].filter((i) => this.cuadro - this.hechos[i] >= JUNTAR && !(i === 0 && altoFino && this.luces[0].shadow.map));
+    const cual = [...this.pendientes].sort((a, b) => lejos(b) - lejos(a))[0] ?? maduros.sort((a, b) => this.hechos[a] - this.hechos[b])[0];
     if (cual === undefined) return;
-    this.pendientes.delete(cual);
+    this.pendientes.delete(cual); this.viejos.delete(cual); this.hechos[cual] = this.cuadro;
     const l = this.luces[cual]; l.target.position.copy(donde[cual]); l.position.copy(donde[cual]).addScaledVector(SOL, media); l.target.updateMatrixWorld(); l.updateMatrixWorld();
     if (cual === 2 && this.bosque) sombraBosque(this.bosque, p);
     l.shadow.needsUpdate = this.render.shadowMap.needsUpdate = true;

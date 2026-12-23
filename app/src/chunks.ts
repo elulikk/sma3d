@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Bulto } from './casas';
+import { lote } from './lote';
 import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo } from './centro';
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
 import { CERCA, acercar } from './normales';
@@ -51,7 +52,7 @@ export const esquina = (d: Pick<IndiceChunks, 'lado' | 'esquina'>, k: string): [
 
 interface Completo { suelo: Suelo; edificios: Edificios; muebles: Muebles }
 interface Cuadrado {
-  k: string; x: number; z: number; base: number; casas: T.Mesh; suelo: T.Mesh; d: number;
+  k: string; x: number; z: number; base: number; n: number; d: number;
   estado: 'lejos' | 'bajando' | 'armando' | 'completo'; pasos: (() => void)[]; partes: Partial<Completo>; espera: number; datos?: DatosChunk;
 }
 
@@ -60,6 +61,7 @@ export class Chunks {
   readonly grupo = new T.Group();
   private cuadrados: Cuadrado[];
   private manzanas: Manzanas;
+  private lejos?: { casas: T.BatchedMesh; suelo: T.BatchedMesh }; // el volumen de cada cuadrado, todos juntos: el número `n` es su lugar
   /** Los volúmenes de los cuadrados que no están completos (ajuste "Edificios lejanos"). Lo que se está armando se ve siempre. */
   verLejanos = true;
   /** Avisa que hay un cuadrado nuevo completo (para sacar al jugador si quedó adentro de una casa). */
@@ -71,17 +73,18 @@ export class Chunks {
   constructor(private d: IndiceChunks, lejos: Uint8Array | null, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
     this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde);
-    const deCasas = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }), dePiso = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA });
-    this.cuadrados = Object.keys(d.chunks).map((k) => {
-      const [x, y] = esquina(d, k), casas = new T.Mesh(new T.BufferGeometry(), deCasas), suelo = new T.Mesh(new T.BufferGeometry(), dePiso); casas.matrixAutoUpdate = suelo.matrixAutoUpdate = false; suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.grupo.add(suelo, casas);
-      return { k, x, z: -y, base: d.chunks[k].base, casas, suelo, d: Infinity, estado: 'lejos', pasos: [], partes: {}, espera: 0 };
+    this.cuadrados = Object.keys(d.chunks).map((k, n) => {
+      const [x, y] = esquina(d, k);
+      return { k, n, x, z: -y, base: d.chunks[k].base, d: Infinity, estado: 'lejos', pasos: [], partes: {}, espera: 0 };
     });
     if (lejos) this.ponerLejos(lejos);
   }
 
   ponerLejos(b: Uint8Array) {
     const v = leerLejos(b, this.d);
-    for (const c of this.cuadrados) { c.casas.geometry = geometria(v.get(c.k)!.casas); c.suelo.geometry = geometria(v.get(c.k)!.suelo); }
+    const casas = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.casas)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
+    const suelo = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.suelo)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA }));
+    suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.lejos = { casas, suelo }; this.grupo.add(suelo, casas);
   }
 
   /** Metros desde un punto hasta el cuadrado, 0 si está encima. */
@@ -99,8 +102,8 @@ export class Chunks {
     for (const c of this.cuadrados) {
       c.d = this.lejania(c, centro);
       if (c.d > RADIO.suelta && c.estado !== 'lejos' && c.estado !== 'bajando') { cambio ||= c.estado === 'completo'; this.soltar(c); }
-      c.casas.visible = c.estado !== 'completo' && (this.verLejanos || c.estado !== 'lejos');
-      c.suelo.visible = c.casas.visible && this.lejania(c, camara) < SUELO_LEJOS;
+      const simple = c.estado !== 'completo' && (this.verLejanos || c.estado !== 'lejos');
+      this.lejos?.casas.setVisibleAt(c.n, simple); this.lejos?.suelo.setVisibleAt(c.n, simple && this.lejania(c, camara) < SUELO_LEJOS);
       if (c.estado === 'completo') { const cerca = this.lejania(c, camara) < CERCA; for (const p of Object.values(c.partes)) acercar(p.grupo, cerca); }
     }
     let bajando = this.cuadrados.filter((c) => c.estado === 'bajando').length;
@@ -131,13 +134,13 @@ export class Chunks {
     } catch (e) { console.warn('cuadrado', c.k, e); c.estado = 'lejos'; c.espera = performance.now() + 15000; }
   }
   private completar(c: Cuadrado) {
-    c.estado = 'completo'; c.casas.visible = c.suelo.visible = false;
+    c.estado = 'completo'; this.lejos?.casas.setVisibleAt(c.n, false); this.lejos?.suelo.setVisibleAt(c.n, false);
     for (const p of Object.values(c.partes)) this.grupo.add(p.grupo);
     this.alCompletar();
   }
   private soltar(c: Cuadrado) {
     for (const p of Object.values(c.partes)) { this.grupo.remove(p.grupo); p.soltar(); }
-    c.partes = {}; c.pasos = []; c.datos = undefined; c.estado = 'lejos'; c.casas.visible = true;
+    c.partes = {}; c.pasos = []; c.datos = undefined; c.estado = 'lejos'; this.lejos?.casas.setVisibleAt(c.n, true);
   }
 
   private *completos() { for (const c of this.cuadrados) if (c.estado === 'completo') yield c.partes as Completo; }
