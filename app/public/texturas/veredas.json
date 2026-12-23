@@ -2,10 +2,12 @@
   "texturas": {
     "comun": {
       "archivo": "comun.jpg",
+      "relieve": "comun-n.jpg",
       "metros": 1.6
     },
     "laja": {
       "archivo": "laja.jpg",
+      "relieve": "laja-n.jpg",
       "metros": 2.4
     }
   },
