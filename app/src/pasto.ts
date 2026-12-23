@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { LOTE, PASTO, type Terna } from './centro';
+import { LOTE, MANCHONES, PASTO, type Terna } from './centro';
 import type { DatosChunk } from './chunks';
 import { CLASE, azarDe, manchon, resto, suave, type Suelos } from './suelos';
 
@@ -36,7 +36,7 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
     if (cuesta > 0.55 + a2 * 0.25) continue; // de ahí para arriba asoma la roca
 
     const m = manchon(x, z), lejos = suave(3, 14, sitio.casa);
-    const alto = clase === CLASE.pasto ? 0.075 + 0.035 * a1
+    const alto = clase === CLASE.pasto ? 0.055 + 0.035 * m + 0.029 * a1 // cortado, pero no con regla
       : clase === CLASE.terreno ? (0.1 + 0.3 * m * m) * (0.6 + 0.8 * a1)
       : (0.08 + 0.06 * m + 0.22 * m * lejos) * (0.65 + 0.7 * a1);
     const o = n * 4, norma = 127 / Math.hypot(px, 1, pz);
@@ -53,6 +53,9 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
 export const cuantas = (d: number) => (d < NIVEL.lleno ? 1 : (NIVEL.lleno / d) ** 1.25) * (d < NIVEL.alcance ? 1 : 0);
 
 interface Baldosa { i: number; j: number; n: number; nace: number; caja: T.Box3; s: Siembra; malla: T.Mesh<T.InstancedBufferGeometry> }
+
+/** Metros de un punto a una baldosa. */
+const lejania = (x: number, z: number, i: number, j: number) => Math.hypot(Math.max(i * BALDOSA - x, 0, x - i * BALDOSA - BALDOSA), Math.max(j * BALDOSA - z, 0, z - j * BALDOSA - BALDOSA));
 
 export class Pasto {
   readonly grupo = new T.Group();
@@ -76,33 +79,40 @@ export class Pasto {
   get densidad() { return this.uniformes.densidad.value; }
   set densidad(v: number) { this.uniformes.densidad.value = Math.min(1, Math.max(0, v || 0)); }
 
+  /** Va sembrando alrededor de un lugar donde todavía no hay nadie: en la pantalla de inicio, para que al entrar ya esté. */
+  preparar(x: number, z: number, t: number) { if (this.densidad > 0) { this.buscar(x, z, t); this.armar(); } this.grupo.visible = false; }
+
   /** Una vez por cuadro, con la cámara ya ubicada. `alto`: metros sobre el piso; `t`: segundos, para el viento. */
   actualizar(camara: T.PerspectiveCamera, alto: number, t: number) {
-    const { x, y, z } = camara.position, dens = this.densidad, R = NIVEL.alcance, L = BALDOSA; this.armado = 0;
+    const { x, y, z } = camara.position, dens = this.densidad; this.armado = 0;
     this.grupo.visible = dens > 0 && alto < NIVEL.techo;
     if (!this.grupo.visible) return;
     const dt = Math.min(0.1, Math.max(0, t - this.antes)); this.antes = t; this.uniformes.tiempo.value = t % 3600;
 
-    const ci = Math.floor(x / L), cj = Math.floor(z / L), lejania = (i: number, j: number) => Math.hypot(Math.max(i * L - x, 0, x - i * L - L), Math.max(j * L - z, 0, z - j * L - L));
-    if (ci !== this.ci || cj !== this.cj || t - this.mirado > 0.5) { // cada medio segundo se insiste con lo que todavía no estaba cargado
-      this.ci = ci; this.cj = cj; this.mirado = t;
-      for (const [k, b] of this.hechas) if (lejania(b.i, b.j) > R + L * 0.5) { b.malla.visible = false; this.libres.push(b); this.hechas.delete(k); }
-      if (this.obra && lejania(this.obra.b.i, this.obra.b.j) > R + L) { this.libres.push(this.obra.b); this.obra = null; }
-      this.faltan = []; const q = Math.ceil(R / L), o = this.obra?.b;
-      for (let j = cj - q; j <= cj + q; j++) for (let i = ci - q; i <= ci + q; i++)
-        if (lejania(i, j) < R && !this.hechas.has(`${i}_${j}`) && !(o && o.i === i && o.j === j)) this.faltan.push({ i, j });
-      this.faltan.sort((a, b) => lejania(b.i, b.j) - lejania(a.i, a.j)); // la más cercana, al final
-    }
-    this.armar();
+    this.buscar(x, z, t); this.armar();
 
     this.cono.setFromProjectionMatrix(this.m4.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse), camara.coordinateSystem);
     for (const b of this.hechas.values()) {
       b.nace = Math.min(1, b.nace + dt * 2.5);
-      const d = Math.hypot(lejania(b.i, b.j), Math.max(b.caja.min.y - y, 0, y - b.caja.max.y)), g = b.malla.geometry;
+      const d = Math.hypot(lejania(x, z, b.i, b.j), Math.max(b.caja.min.y - y, 0, y - b.caja.max.y)), g = b.malla.geometry;
       const n = Math.min(b.n, Math.ceil((b.n * cuantas(d) * dens) / SOBRA));
       if (!(b.malla.visible = n > 0 && this.cono.intersectsBox(b.caja))) continue;
       g.instanceCount = n; g.setDrawRange(...(d < DETALLE ? this.mata.curva : this.mata.simple));
       b.malla.matrixWorld.elements[13] = b.nace; // el sombreador lo lee de ahí: es lo único propio de cada baldosa
+    }
+  }
+
+  /** Anota qué baldosas faltan alrededor de un punto y recicla las que quedaron lejos. */
+  private buscar(x: number, z: number, t: number) {
+    const R = NIVEL.alcance, L = BALDOSA, ci = Math.floor(x / L), cj = Math.floor(z / L);
+    if (ci !== this.ci || cj !== this.cj || t - this.mirado > 0.5) { // cada medio segundo se insiste con lo que todavía no estaba cargado
+      this.ci = ci; this.cj = cj; this.mirado = t;
+      for (const [k, b] of this.hechas) if (lejania(x, z, b.i, b.j) > R + L * 0.5) { b.malla.visible = false; this.libres.push(b); this.hechas.delete(k); }
+      if (this.obra && lejania(x, z, this.obra.b.i, this.obra.b.j) > R + L) { this.libres.push(this.obra.b); this.obra = null; }
+      this.faltan = []; const q = Math.ceil(R / L), o = this.obra?.b;
+      for (let j = cj - q; j <= cj + q; j++) for (let i = ci - q; i <= ci + q; i++)
+        if (lejania(x, z, i, j) < R && !this.hechas.has(`${i}_${j}`) && !(o && o.i === i && o.j === j)) this.faltan.push({ i, j });
+      this.faltan.sort((a, b) => lejania(x, z, b.i, b.j) - lejania(x, z, a.i, a.j)); // la más cercana, al final
     }
   }
 
@@ -170,7 +180,7 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
     Object.assign(s.uniforms, uniformes, { tSat: { value: satelite }, tRui: { value: ruido }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 hoja, aPos, aDat, aNor; uniform float tiempo, densidad; uniform vec3 zona; uniform sampler2D tSat, tRui;
-        varying vec3 vPasto;
+        varying vec3 vPasto; ${MANCHONES}
         // El color del relieve de cerca (terreno.ts), sin roca ni calles. En a, cuánto pasto aguanta: nada sobre techos y suelo pelado
         vec4 relieve(vec2 pie) {
           vec3 suelo = texture2D(tSat, (pie - zona.xy) / zona.z).rgb;
@@ -189,6 +199,7 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
         float parte = (dist < ${num(NIVEL.lleno)} ? 1. : pow(${num(NIVEL.lleno)} / dist, 1.25)) * densidad;
         float tam = smoothstep(0., .1, parte - aDat.z / 255. * ${num(SOBRA)}) * (1. - smoothstep(${num(NIVEL.alcance * 0.5)}, ${num(NIVEL.alcance * 0.97)}, dist)) * modelMatrix[3].y;
         vec4 suelo = aDat.y < .5 ? vec4(${granulado(PASTO)}, 1.) : aDat.y < 2.5 ? vec4(${granulado(LOTE)}, 1.) : relieve(pie);
+        if (aDat.y < 2.5) suelo.rgb = manchones(suelo.rgb, pie, 1.);
         tam *= smoothstep(.1, .7, suelo.a);
         float corto = step(aDat.y, .5), alto = aPos.w * hoja.w * tam, h = position.y;
         float giro = azar * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro)); vec2 sale = g * hoja.xy;
@@ -200,7 +211,8 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
         if (tam < .02) transformed = vec3(0., -1e5, 0.);
         // Al pie, el color del piso un poco más oscuro; en la punta, más claro, unas más verdes y otras más secas. De lejos queda el del piso
         vec3 punta = suelo.rgb * mix(vec3(1.35, 1.5, 1.05), vec3(1.75, 1.6, 1.3), smoothstep(.55, 1., tono));
-        vPasto = mix(mix(suelo.rgb * .62, punta, h), suelo.rgb, smoothstep(${num(NIVEL.alcance * 0.35)}, ${num(NIVEL.alcance * 0.85)}, dist)) * (.88 + .24 * azar);`)
+        punta = mix(punta, dot(suelo.rgb, vec3(.35, .5, .15)) * vec3(2.5, 2.1, 1.15), step(.93, fract(azar * 7.7 + tono * 3.1)) * .8); // alguna brizna seca
+        vPasto = mix(mix(suelo.rgb * .55, punta, h), suelo.rgb, smoothstep(${num(NIVEL.alcance * 0.55)}, ${num(NIVEL.alcance * 0.95)}, dist)) * (.76 + .48 * azar);`)
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;')
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(aPos.xyz, 1.);'); // sombra: una por mata, la de su pie
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPasto;')

@@ -2,7 +2,7 @@ import * as T from 'three';
 import { dentroDe } from './relieve';
 import { RIPIO } from './ripio';
 import { ASFALTO_U, CORDON, GRANO_GLSL, cantos } from './asfalto';
-import { RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './normales';
+import { Mapa, RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './normales';
 
 /**
  * Piso de un cuadrado (ver chunks.ts). Las ternas son (este, norte, altura) relativas a `origen`.
@@ -35,9 +35,9 @@ export class MaterialesSuelo {
   constructor(readonly catalogo: CatalogoVeredas, ruido: T.Texture, ripio: T.Texture, private version: string) {
     this.borde = bordeDeTierra(ruido, ripio);
     this.capas = {
-      cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3, true),
-      pasto: granulado(ruido, ...PASTO),
-      lote: granulado(ruido, ...LOTE),
+      cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3, 'cordon'),
+      pasto: granulado(ruido, ...PASTO, 'cesped'),
+      lote: granulado(ruido, ...LOTE, 'cesped'),
       cebra: pintura(ruido),
     };
   }
@@ -140,6 +140,15 @@ export function cajaDe(a: number[]) {
 export type Terna = [number[], number[], number];
 export const PASTO: Terna = [[0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1];
 export const LOTE: Terna = [[0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3];
+/** Briznas vistas de arriba, en grises (herramientas/textura_cesped.py): el piso se ve de pasto aunque las matas no estén. Va con el ajuste de relieve. */
+export const CESPED = new Mapa('cesped.webp');
+/** GLSL: manchones más claros, más oscuros y medio secos. La misma cuenta en el piso y en las matas. */
+export const MANCHONES = `
+  vec3 manchones(vec3 c, vec2 p, float cuanto) {
+    vec3 a = texture2D(tRui, p / 3.1).rgb, b = texture2D(tRui, p.yx / 23.).rgb;
+    c *= 1. + ((a.r - .5) * .9 + (b.g - .5) * .7) * cuanto;
+    return mix(c, dot(c, vec3(.35, .5, .15)) * vec3(1.5, 1.2, .55), smoothstep(.52, .8, a.b * .45 + b.r * .55) * .55 * cuanto);
+  }`;
 const vec = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(',')})`;
 
 /** Del ripio de la calle al pasto del lote, sin una línea que los separe. */
@@ -163,8 +172,9 @@ function bordeDeTierra(ruido: T.Texture, ripio: T.Texture) {
 }
 
 /** Color entre dos tonos, mezclados con el ruido en metros del mundo. El promedio de los dos se usa de lejos (11_chunks.py). */
-function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, cordon = false) {
-  const m = new T.MeshLambertMaterial(ENCIMA); if (cordon) shaderConRelieve(m);
+function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, que: 'cordon' | 'cesped') {
+  const cordon = que === 'cordon';
+  const m = shaderConRelieve(new T.MeshLambertMaterial(ENCIMA));
   m.onBeforeCompile = (s) => {
     s.uniforms.tRui = { value: ruido };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
@@ -174,7 +184,17 @@ function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, c
         float fino = 1. - smoothstep(30., 160., distance(vMundo, cameraPosition)); // de lejos se notaría la repetición
         float g = mix(.5, texture2D(tRui, vMundo.xz / ${metros.toFixed(2)}).r, fino) * .5 + texture2D(tRui, vMundo.zx / ${(metros * 11).toFixed(2)}).g * .5;
         diffuseColor.rgb = mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, g));`);
-    if (!cordon) return;
+    if (!cordon) {
+      Object.assign(s.uniforms, { tCesped: CESPED.textura, cuantoC: CESPED.cuanto });
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D tCesped; uniform float cuantoC; ${MANCHONES}\nvoid main() {`)
+        .replace('#include <color_fragment>', `
+          diffuseColor.rgb = manchones(diffuseColor.rgb, vMundo.xz, fino);
+          #ifdef CON_RELIEVE
+          if (cuantoC > 0.) diffuseColor.rgb *= mix(1., texture2D(tCesped, vMundo.xz / 1.5).r * 2., .85);
+          #endif
+          #include <color_fragment>`);
+      return;
+    }
     Object.assign(s.uniforms, ASFALTO_U);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n#ifdef CON_RELIEVE\nattribute vec4 canto; varying vec4 vCanto;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CON_RELIEVE\nvCanto = canto;\n#endif');
     s.fragmentShader = s.fragmentShader.replace('void main() {', `${CORDON}\nvoid main() {`)
