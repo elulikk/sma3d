@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.16.1",
+    "fecha": "2026-12-23",
+    "titulo": "Cipreses y pinos más tupidos",
+    "cambios": [
+      "El ciprés y el pino ya no muestran el tronco pelado hasta arriba: la copa se cierra y termina en ramitas finas",
+      "La araucaria también tiene la copa más llena"
+    ]
+  },
+  {
     "version": "0.16.0",
     "fecha": "2026-12-23",
     "titulo": "Árboles de verdad, asfalto y mejor en el celular",
