@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { dentroDe } from './relieve';
 import { RIPIO } from './ripio';
+import { RELIEVE_RIPIO, RIPIO_N, darRelieve } from './normales';
 
 /**
  * Piso de un cuadrado (ver chunks.ts). Las ternas son (este, norte, altura) relativas a `origen`.
@@ -13,7 +14,7 @@ export interface DatosSuelo {
 }
 /** texturas/veredas.json: qué piso lleva cada vereda. Se edita a mano (ver texturas/LEEME.md). */
 export interface CatalogoVeredas {
-  texturas: Record<string, { archivo: string; metros: number }>;
+  texturas: Record<string, { archivo: string; metros: number; relieve?: string }>;
   veredas: Record<string, string>;
   /** Corrige a mano si una vereda da a la tierra o no; lo aplica herramientas/5_centro.py. */
   bordes?: Record<string, 'tierra' | 'vereda'>;
@@ -45,6 +46,7 @@ export class MaterialesSuelo {
       const map = this.cargador.load(`./texturas/veredas/${this.catalogo.texturas[nombre].archivo}?v=${this.version}`);
       map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
       this.pisos.set(nombre, (m = new T.MeshLambertMaterial({ map, ...ENCIMA })));
+      const { relieve } = this.catalogo.texturas[nombre]; if (relieve) darRelieve(m as T.MeshLambertMaterial, `./texturas/veredas/${relieve}?v=${this.version}`);
     }
     return m;
   }
@@ -137,17 +139,18 @@ const vec = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(',')})`;
 function bordeDeTierra(ruido: T.Texture, ripio: T.Texture) {
   const m = new T.MeshLambertMaterial(ENCIMA), [a, b, metros] = LOTE;
   m.onBeforeCompile = (s) => {
-    s.uniforms.tRui = { value: ruido }; s.uniforms.tRip = { value: ripio };
+    s.uniforms.tRui = { value: ruido }; s.uniforms.tRip = { value: ripio }; s.uniforms.tRipN = RIPIO_N.mapa; s.uniforms.cuantoN = RIPIO_N.cuanto;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float subida; varying float vSubida; varying vec3 vMundo;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vSubida = subida;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying float vSubida; uniform sampler2D tRui;\n${RIPIO}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying float vSubida; uniform sampler2D tRui;\n${RIPIO}${RELIEVE_RIPIO}`)
       .replace('#include <map_fragment>', `
         float dist = distance(vMundo, cameraPosition), fino = 1. - smoothstep(30., 160., dist);
         vec3 g1 = texture2D(tRui, vMundo.xz / 7.3).rgb, g2 = texture2D(tRui, vMundo.zx / 61.).rgb, g3 = texture2D(tRui, vMundo.xz / 1.7).rgb;
         float g = mix(.5, texture2D(tRui, vMundo.xz / ${metros.toFixed(2)}).r, fino) * .5 + texture2D(tRui, vMundo.zx / ${(metros * 11).toFixed(2)}).g * .5;
         vec3 pasto = mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, g));
         float corte = vSubida + ((g1.r - .5) * 1.3 + (g3.g - .5) * .9 + (g2.r - .5) * .8) * min(1., vSubida * 5.) * mix(.4, 1., fino); // arranca igual que la calle
-        diffuseColor.rgb = mix(ripio(vMundo.xz, dist, g1.g * .5 + g2.b * .5, 0.), pasto, smoothstep(.22, .5, corte));`);
+        diffuseColor.rgb = mix(ripio(vMundo.xz, dist, g1.g * .5 + g2.b * .5, 0.), pasto, smoothstep(.22, .5, corte));`)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(torcer(vec3(0., 1., 0.), vMundo.xz, dist, 3., 1. - smoothstep(.22, .5, corte)) - vec3(0., 1., 0.), 0.)).xyz);');
   };
   return m;
 }

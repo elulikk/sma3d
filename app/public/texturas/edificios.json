@@ -12,6 +12,19 @@
     "ladrillo": "ladrillo.jpg",
     "ladrillo-ventana": "ladrillo-ventana.jpg"
   },
+  "relieves": {
+    "madera": "madera-n.jpg",
+    "madera-ventana": "madera-ventana-n.jpg",
+    "piedra": "piedra-n.jpg",
+    "piedra-ventana": "piedra-ventana-n.jpg",
+    "revoque": "revoque-n.jpg",
+    "revoque-ventana": "revoque-ventana-n.jpg",
+    "vidriera": "vidriera-n.jpg",
+    "chapa": "chapa-n.jpg",
+    "tejuela": "tejuela-n.jpg",
+    "ladrillo": "ladrillo-n.jpg",
+    "ladrillo-ventana": "ladrillo-ventana-n.jpg"
+  },
   "edificios": {
     "451972974": {"hito": true, "pisos": 2, "alto": 2.35, "forma": "faldones", "muro": "madera", "planta_baja": "revoque", "color": "#ffe2b8", "color_bajo": "#f4f2ea", "techo": "tejuela", "color_techo": "#fff4e2", "alero": 0.8, "pendiente": 0.75},
     "815953968": {"hito": true, "pisos": 3, "forma": "faldones", "muro": "revoque", "planta_baja": "revoque", "color": "#f7f6f2", "ultimo": "madera", "color_ultimo": "#d9a58a", "techo": "chapa", "color_techo": "#5b6066", "alero": 1.6, "pendiente": 0.3},

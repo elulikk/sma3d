@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo } from './centro';
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
+import { CERCA, acercar } from './normales';
 import { Muebles, type DatosMuebles } from './muebles';
 
 /** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
@@ -86,6 +87,7 @@ export class Chunks {
       c.d = this.lejania(c, centro);
       if (c.d > RADIO.suelta && c.estado !== 'lejos' && c.estado !== 'bajando') { cambio ||= c.estado === 'completo'; this.soltar(c); }
       c.suelo.visible = c.estado !== 'completo' && this.lejania(c, camara) < SUELO_LEJOS;
+      if (c.estado === 'completo') { const cerca = this.lejania(c, camara) < CERCA; for (const p of Object.values(c.partes)) acercar(p.grupo, cerca); }
     }
     let bajando = this.cuadrados.filter((c) => c.estado === 'bajando').length;
     const costo = (c: Cuadrado) => c.d - 0.3 * ((c.x + lado / 2 - centro.x) * rumbo.x + (c.z + lado / 2 - centro.z) * rumbo.z);
