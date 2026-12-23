@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Color, Vector3 } from 'three';
 import { SOL } from '../app/src/atmosfera';
 import { CIELO, CIELO_GLSL, cieloBase, luzDelCielo, luzGLSL } from '../app/src/atmosfera';
-import { NIVELES, calidadRender } from '../app/src/render';
+import { NIVELES, calidadRender, efectosRender } from '../app/src/render';
 
 const sol = new Color(0xfff0d8).multiplyScalar(3.1), sh = luzDelCielo(sol), hacia = (x: number, y: number, z: number) => sh.getIrradianceAt(new Vector3(x, y, z).normalize(), new Vector3());
 
@@ -30,5 +30,10 @@ describe('luz del cielo', () => {
 describe('niveles', () => {
   it('se eligen antes de que arranque el motor', () => {
     expect(NIVELES).toContain(calidadRender()); expect(calidadRender('alta')).toBe('alta'); expect(calidadRender()).toBe('alta'); calidadRender('media');
+  });
+  it('cada efecto se apaga solo, y elegir un nivel los vuelve a su lugar', () => {
+    calidadRender('media'); expect(efectosRender({ oclusion: false })).toEqual({ sombras: true, reflejos: true, oclusion: false, brillo: true, bruma: true, cielo: true });
+    calidadRender('baja'); expect(efectosRender()).toEqual({ sombras: true, reflejos: false, oclusion: false, brillo: false, bruma: false, cielo: false });
+    expect(Object.values(efectosRender({ sombras: false })).some(Boolean)).toBe(false); calidadRender('media');
   });
 });

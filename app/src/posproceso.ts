@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import type { Nivel } from './render';
+import type { Efectos, Nivel } from './render';
 
 /**
  * Lo que se hace sobre la imagen ya dibujada: la escena va a una textura con luz sin recortar (HDR) y antialias de 4 muestras; de su
@@ -67,7 +67,7 @@ const SUBIR = `
     gl_FragColor = vec4(mix(textureLod(tA, vUv, 0.).rgb, s / 16., .62), 1.);
   }`;
 const FINAL = `
-  uniform sampler2D tC, tB, tO; uniform highp sampler2D tHondo; uniform vec4 lente; uniform vec2 medio; uniform float exposicion, brillo, fuerza;
+  uniform sampler2D tC, tB, tO; uniform highp sampler2D tHondo; uniform vec4 lente; uniform vec2 medio; uniform float exposicion, brillo;
   // Curva de película (ACES, ajuste de S. Hill)
   vec3 curva(vec3 c){
     c = mat3(.59719, .076, .0284, .35458, .90834, .13383, .04823, .01566, .83777) * c;
@@ -76,14 +76,19 @@ const FINAL = `
   }
   void main(){
     vec4 c = texture2D(tC, vUv); c.rgb = max(c.rgb, 0.);
-    if (fuerza > 0.) {
+    #ifdef OCLUSION
+    {
       // De media resolución a completa, eligiendo entre los cuatro vecinos los que están a la misma distancia
       float h = textureLod(tHondo, vUv, 0.).r, z = lente.z * lente.w / (lente.w - h * (lente.w - lente.z)), s = 0., p = 0.;
       vec2 g = vUv / medio - .5, f = fract(g), b = (floor(g) + .5) * medio;
       for (int k = 0; k < 4; k++) { vec2 e = vec2(k & 1, k >> 1), q = textureLod(tO, b + e * medio, 0.).rg; float w = mix(1. - f.x, f.x, e.x) * mix(1. - f.y, f.y, e.y) * exp(-abs(q.g - z) / (z * .015 + .04) * 3.) + 1e-5; s += q.r * w; p += w; }
-      float o = mix(1., s / p, fuerza); c.rgb *= mix(o, 1., clamp(c.a, 0., 1.) * .85);
+      float o = s / p; c.rgb *= mix(o, 1., clamp(c.a, 0., 1.) * .85);
     }
-    c.rgb = mix(c.rgb, texture2D(tB, vUv).rgb, brillo) * exposicion;
+    #endif
+    #ifdef BRILLO
+    c.rgb = mix(c.rgb, texture2D(tB, vUv).rgb, brillo);
+    #endif
+    c.rgb *= exposicion;
     c.rgb = curva(c.rgb);
     float l = dot(c.rgb, vec3(.2126, .7152, .0722)); c.rgb = max(mix(vec3(l), c.rgb, 1.06), 0.); // un poco de vida al color que apaga la curva
     gl_FragColor = vec4(c.rgb, 1.);
@@ -99,8 +104,9 @@ export class Posproceso {
   private lente = { value: new T.Vector4() };
   private mOclusion: T.ShaderMaterial; private mAlisar: T.ShaderMaterial; private mBajar: T.ShaderMaterial; private mSubir: T.ShaderMaterial; private mFinal: T.ShaderMaterial;
   private hoja = new FullScreenQuad(); private tam = new T.Vector2();
-  /** Para medir cada efecto por separado, y por si el panel de ajustes los quiere sueltos. */
-  readonly usa = { oclusion: true, brillo: true };
+  private usa = { oclusion: false, brillo: false };
+  /** Si hay algo para hacer; si no, la escena se dibuja derecho a la pantalla. */
+  get hace() { return this.usa.oclusion || this.usa.brillo; }
 
   constructor(private render: T.WebGLRenderer) {
     const destino = (type: T.TextureDataType, format: T.PixelFormat = T.RGBAFormat, mas = {}) => new T.WebGLRenderTarget(1, 1, { type, format, depthBuffer: false, ...mas });
@@ -111,12 +117,14 @@ export class Posproceso {
     this.mOclusion = pase(OCLUSION, { tHondo: v(this.escena.depthTexture), lente: this.lente, px: px(), radio: v(1.5) }, { CORTES: 2, PASOS: 4 });
     this.mAlisar = pase(ALISAR, { tO: v(this.ao[0].texture), px: px() });
     this.mBajar = pase(BAJAR, { tC: v(null), px: px(), tope: v(0) }); this.mSubir = pase(SUBIR, { tC: v(null), tA: v(null), px: px() });
-    this.mFinal = pase(FINAL, { tC: v(this.escena.texture), tB: v(this.sube[0].texture), tO: v(this.ao[1].texture), tHondo: v(this.escena.depthTexture), lente: this.lente, medio: px(), exposicion: v(1.95), brillo: v(0.06), fuerza: v(1) });
+    this.mFinal = pase(FINAL, { tC: v(this.escena.texture), tB: v(this.sube[0].texture), tO: v(this.ao[1].texture), tHondo: v(this.escena.depthTexture), lente: this.lente, medio: px(), exposicion: v(1.95), brillo: v(0.06) });
   }
 
-  calidad(n: Nivel) {
+  usar({ oclusion, brillo }: Efectos, n: Nivel) {
+    this.usa = { oclusion, brillo };
     const [c, p] = n === 'alta' ? [3, 6] : [2, 4]; Object.assign(this.mOclusion.defines, { CORTES: c, PASOS: p }); this.mOclusion.needsUpdate = true;
-    if (n === 'baja') for (const d of [this.escena, ...this.ao, ...this.halo, ...this.sube]) d.dispose(); // devuelve la memoria de video; si hace falta se vuelve a pedir sola
+    const f = this.mFinal; f.defines = { ...(oclusion && { OCLUSION: '' }), ...(brillo && { BRILLO: '' }) }; f.needsUpdate = true; f.uniforms.exposicion.value = n === 'baja' ? 1.75 : 1.95;
+    for (const d of [...(this.hace ? [] : [this.escena]), ...(oclusion ? [] : this.ao), ...(brillo ? [] : [...this.halo, ...this.sube])]) d.dispose(); // devuelve la memoria de video; si hace falta se vuelve a pedir sola
   }
 
   private medir() {
@@ -143,7 +151,7 @@ export class Posproceso {
       for (let i = 0; i < HALO; i++) { const t = i ? halo[i - 1] : this.escena; b.tC.value = t.texture; b.tope.value = i ? 1e4 : 24; de(this.mBajar, t); this.pasar(this.mBajar, halo[i]); }
       for (let i = HALO - 2; i >= 0; i--) { const t = i === HALO - 2 ? halo[HALO - 1] : sube[i + 1]; s.tC.value = t.texture; s.tA.value = halo[i].texture; de(this.mSubir, t); this.pasar(this.mSubir, sube[i]); }
     }
-    const f = this.mFinal.uniforms; f.fuerza.value = usa.oclusion ? 1 : 0; f.brillo.value = usa.brillo ? 0.06 : 0; (f.medio.value as T.Vector2).set(1 / ao[1].width, 1 / ao[1].height);
+    const f = this.mFinal.uniforms; (f.medio.value as T.Vector2).set(1 / ao[1].width, 1 / ao[1].height);
     this.pasar(this.mFinal, null); render.autoClear = limpia;
   }
 }

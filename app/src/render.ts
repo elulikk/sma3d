@@ -1,11 +1,13 @@
 import * as T from 'three';
-import { AIRE_GLSL, SOL, SOL_GLSL, luzDelCielo, luzGLSL } from './atmosfera';
+import { AIRE_GLSL, BRUMA, SOL, SOL_GLSL, luzDelCielo, luzGLSL } from './atmosfera';
 import { Posproceso } from './posproceso';
+import { usarVidrios } from './vidrios';
 
 /**
  * Motor de luz. `baja`: una sombra de 260 m y luz ambiente plana, lo más liviano. `media` y `alta`: sombras en tres mapas encajados,
  * nítidas de cerca y hasta más de un kilómetro, luz ambiente, bruma y reflejos que salen del mismo cielo (atmosfera.ts), y posproceso
- * (posproceso.ts). Se cambia en vivo con calidadRender(). En los sombreadores, `baja` es la que tiene luz plana: NUM_HEMI_LIGHTS > 0.
+ * (posproceso.ts). Se cambia en vivo con calidadRender(), y cada efecto por su cuenta con efectosRender(). En los sombreadores, `baja` es la
+ * que tiene luz plana (NUM_HEMI_LIGHTS > 0); lo demás se compila aparte, para que apagado no cueste nada.
  */
 export type Nivel = 'baja' | 'media' | 'alta';
 export const NIVELES: Nivel[] = ['baja', 'media', 'alta'];
@@ -19,11 +21,23 @@ const MAPAS: Record<Nivel, Mapa[]> = {
   alta: [{ lado: 4096, alcance: 48, paso: 6 }, { lado: 4096, alcance: 240, paso: 24 }, { lado: 4096, alcance: 1600, paso: 120 }],
 };
 
-let nivel: Nivel = tactil ? 'baja' : 'media', motor: Motor | undefined;
-/** Cambia la calidad en vivo; sin argumento dice cuál está puesta. Se puede llamar antes de que arranque el motor. */
+/** `reflejos`: lago y vidrios. `bruma`: la que tiene profundidad y altura; sin ella queda la simple. `cielo`: nubes con volumen. */
+export interface Efectos { sombras: boolean; reflejos: boolean; oclusion: boolean; brillo: boolean; bruma: boolean; cielo: boolean }
+const todos = (si: boolean): Efectos => ({ sombras: si, reflejos: si, oclusion: si, brillo: si, bruma: si, cielo: si });
+/** Los que trae prendidos cada nivel. */
+export const efectosDe = (n: Nivel): Efectos => (n === 'baja' ? { ...todos(false), sombras: true } : todos(true));
+
+let nivel: Nivel = tactil ? 'baja' : 'media', efectos = efectosDe(nivel), motor: Motor | undefined;
+/** Cambia la calidad en vivo y deja prendidos los efectos de ese nivel; sin argumento dice cuál está puesta. Se puede llamar antes de que arranque el motor. */
 export function calidadRender(n?: Nivel): Nivel {
-  if (n && n !== nivel) { nivel = n; motor?.aplicar(); }
+  if (n && n !== nivel) { nivel = n; efectos = efectosDe(n); motor?.aplicar(); }
   return nivel;
+}
+/** Prende o apaga efectos sueltos, en cualquier nivel: `efectosRender({ sombras: false })`. Devuelve cómo quedaron todos. Va después de calidadRender(). */
+export function efectosRender(cambios: Partial<Efectos> = {}): Efectos {
+  const nuevos = { ...efectos, ...cambios };
+  if ((Object.keys(nuevos) as (keyof Efectos)[]).some((k) => nuevos[k] !== efectos[k])) { efectos = nuevos; motor?.aplicar(); }
+  return { ...efectos };
 }
 
 /* ---------- Sombras: tres luces iguales, cada una con su mapa; el sombreador usa la primera y busca en los mapas del más fino al más grueso. */
@@ -60,7 +74,7 @@ const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del r
 
 /* ---------- Bruma, vidrios y cuánta luz directa hay. */
 const VIDRIO = `
-#if NUM_HEMI_LIGHTS == 0 && defined( VIDRIO ) && defined( USE_MAP )
+#if defined( VIDRIO ) && defined( USE_MAP )
   { // Los vidrios se reconocen por el celeste de la textura: adentro oscuro, y encima el cielo o la vereda de enfrente
     float vidrio = clamp((sampledDiffuseColor.b - sampledDiffuseColor.r * 1.08) / (sampledDiffuseColor.b + sampledDiffuseColor.r + .02) * 9., 0., 1.);
     if (vidrio > 0.) {
@@ -81,25 +95,29 @@ function parchar(sol: T.DirectionalLight) {
   C.shadowmap_pars_fragment += SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1));
   const antes = C.lights_fragment_begin, desde = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
   if (!antes.includes(desde)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
-  C.fog_pars_vertex += '\n#ifdef USE_FOG\n varying vec3 vRayo;\n#endif\n';
-  C.fog_vertex += '\n#ifdef USE_FOG\n vRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n';
-  C.fog_pars_fragment += `\n#ifdef USE_FOG\n varying vec3 vRayo;\n#endif\n#if NUM_HEMI_LIGHTS == 0\n${AIRE_GLSL}\n#endif\n`;
-  C.fog_fragment = `#if defined( USE_FOG ) && NUM_HEMI_LIGHTS == 0
+  // Bruma con profundidad: es la que se usa cuando la de la escena es T.Fog; con T.FogExp2 queda la simple de three
+  const honda = 'defined( USE_FOG ) && ! defined( FOG_EXP2 )';
+  C.fog_pars_vertex += `\n#if ${honda}\n varying vec3 vRayo;\n#endif\n`;
+  C.fog_vertex += `\n#if ${honda}\n vRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n`;
+  C.fog_pars_fragment += `\n#if ${honda}\n varying vec3 vRayo;\n#endif\n${AIRE_GLSL}\n`;
+  // Va antes de la curva de color, y así da lo mismo dibujar derecho a la pantalla o pasar por el posproceso
+  C.tonemapping_fragment = `#if ${honda}
     gl_FragColor.rgb = aire(gl_FragColor.rgb, cameraPosition.y, vRayo);
-    #ifdef OPAQUE
+    #if defined( OPAQUE ) && ! defined( TONE_MAPPING )
       gl_FragColor.a = mix(1., gl_FragColor.a, pasaAire(cameraPosition.y, vRayo).g);
     #endif
-  #else
-    ${C.fog_fragment}
-  #endif`;
-  // En lo opaco, la transparencia no se usa: ahí va qué parte de la luz es directa, para que la oclusión del posproceso oscurezca solo la ambiente
-  const conLuz = 'NUM_HEMI_LIGHTS == 0 && ( defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG ) )';
+  #endif
+  ${C.tonemapping_fragment}`;
+  C.fog_fragment = `#if ! ( ${honda} )\n${C.fog_fragment}\n#endif`;
+  // En lo opaco, la transparencia no se usa: ahí va qué parte de la luz es directa, para que la oclusión del posproceso oscurezca solo la ambiente.
+  // Derecho a la pantalla (TONE_MAPPING) no: ahí la transparencia se vería
+  const conLuz = '( defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG ) )';
   C.opaque_fragment = `#if ${conLuz}
     float directa = 1. - clamp(dot(reflectedLight.indirectDiffuse, vec3(.33)) / max(dot(outgoingLight, vec3(.33)), 1e-4), 0., 1.);
     ${VIDRIO.replaceAll('SOL_DIR', SOL_GLSL)}
   #endif
   ${C.opaque_fragment}
-  #if ${conLuz} && defined( OPAQUE )
+  #if ${conLuz} && defined( OPAQUE ) && ! defined( TONE_MAPPING )
     gl_FragColor.a = directa;
   #endif`;
   const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
@@ -135,7 +153,7 @@ export class Motor {
   /** Grupo de los árboles, para que los lejanos también den sombra (ver sombraBosque). */
   bosque?: T.Object3D;
 
-  constructor(private render: T.WebGLRenderer, escena: T.Scene) {
+  constructor(private render: T.WebGLRenderer, private escena: T.Scene) {
     this.luz.intensity = SOL_ALTO; parchar(this.luz); this.pos = new Posproceso(render); motor = this;
     render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
     render.shadowMap.autoUpdate = false; // nada se mueve: cada mapa se recalcula solo al desplazarse
@@ -150,7 +168,7 @@ export class Motor {
 
   aplicar() {
     const { lado, alcance } = this.quiere, tope = this.render.capabilities.maxTextureSize, alto = nivel !== 'baja';
-    this.mapas = lado === 0 ? [] : MAPAS[nivel].map((m) => ({ ...m, lado: Math.min(lado ?? m.lado, tope), alcance: m.alcance * (alcance ?? 260) / 260 }));
+    this.mapas = lado === 0 || !efectos.sombras ? [] : MAPAS[nivel].map((m) => ({ ...m, lado: Math.min(lado ?? m.lado, tope), alcance: m.alcance * (alcance ?? 260) / 260 }));
     this.luces.forEach((l, i) => {
       const m = this.mapas[i], s = l.shadow; l.castShadow = !!m; l.visible = !!m || !i;
       if (!m || s.mapSize.x !== m.lado) { s.map?.depthTexture?.dispose(); s.map?.dispose(); s.map = null; }
@@ -163,21 +181,26 @@ export class Motor {
     });
     this.pendientes.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
     this.luz.intensity = alto ? SOL_ALTO : 3.1;
-    this.sombrasViejas(); this.pos.calidad(nivel); this.retocar = true;
+    this.sombrasViejas(); this.pos.usar(efectos, nivel); usarVidrios(efectos.reflejos); this.retocar = true;
+    this.escena.fog = efectos.bruma ? this.honda : this.simple;
+    this.render.toneMappingExposure = alto ? 1.17 : 1.05; // sin posproceso, la misma exposición con la curva de three
   }
   private retocar = false;
+  private honda = new T.Fog(BRUMA); private simple = new T.FogExp2(BRUMA, 0.000072);
 
   /** Dibuja el cuadro. `alto`: metros sobre el suelo, para que la oclusión abarque más desde el aire. */
   dibujar(escena: T.Scene, camara: T.PerspectiveCamera, alto: number) {
     if (this.retocar) { // los materiales propios sin luces no se enteran solos de que cambió el nivel
-      this.retocar = false; const conPos = nivel !== 'baja';
+      this.retocar = false;
       escena.traverse((o) => {
         const m = (o as T.Mesh).material as T.ShaderMaterial | undefined; if (!m?.isShaderMaterial) return;
         m.needsUpdate = true; if (m.uniforms.pasos) m.uniforms.pasos.value = nivel === 'alta' ? 9 : 6;
-        if (m.side === T.BackSide) { m.depthTest = conPos; o.renderOrder = conPos ? 1000 : -1; } // el cielo al final: se calcula solo donde se ve
+        if (!m.uniforms.pasos) return;
+        const lago = !!m.uniforms.tAlt; m.defines = (lago ? efectos.reflejos : efectos.cielo) ? { [lago ? 'REFLEJO' : 'NUBES']: '' } : {};
+        if (lago && !efectos.reflejos) m.uniforms.tAlt.value.dispose(); // devuelve la memoria; si se prende se vuelve a subir sola
       });
     }
-    if (nivel === 'baja') this.render.render(escena, camara); else this.pos.dibujar(escena, camara, alto);
+    if (this.pos.hace) this.pos.dibujar(escena, camara, alto); else this.render.render(escena, camara);
   }
 
   /** Cambió algo que da sombra (llegó un cuadrado, se reacomodaron los árboles): se rehacen los mapas, de a uno por cuadro. */

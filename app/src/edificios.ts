@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { cajaDe } from './centro';
+import { darVidrio } from './vidrios';
 import { dentroDe } from './relieve';
 
 /** Lo que arma herramientas/6_edificios.py y reparte 11_chunks.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
@@ -207,7 +208,7 @@ export class MaterialesEdificios {
       const map = this.cargador.load(`./texturas/edificios/${this.catalogo.texturas[nombre]}?v=${this.version}`);
       map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
       this.hechos.set(nombre, (m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })));
-      if (/vidriera|ventana/.test(nombre)) m.defines = { VIDRIO: '' }; // que los vidrios reflejen: ver render.ts
+      if (/vidriera|ventana/.test(nombre)) darVidrio(m);
     }
     return m;
   }

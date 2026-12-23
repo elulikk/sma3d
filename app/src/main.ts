@@ -19,7 +19,7 @@ import { Arboles } from './arboles';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
-import { Motor, calidadRender } from './render';
+import { Motor, calidadRender, efectosRender } from './render';
 import { vigilarVersiones } from './actualizar';
 
 declare const __VERSION__: string;
@@ -66,7 +66,7 @@ async function iniciar() {
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: true, powerPreference: 'high-performance' });
   render.setPixelRatio(Math.min(devicePixelRatio, 2));
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
-  const escena = new T.Scene(); escena.fog = new T.FogExp2(BRUMA, 0.000072);
+  const escena = new T.Scene();
   const camara = new T.PerspectiveCamera(CAMPO, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
   const motor = new Motor(render, escena); // luces y sombras: ver render.ts
 
@@ -244,7 +244,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, motor, calidadRender } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, motor, calidadRender, efectosRender } });
 
   $('barraCarga').hidden = true; $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

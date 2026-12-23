@@ -4,18 +4,20 @@ import { BRUMA, CIELO_GLSL, NUBES_GLSL, SOL } from './atmosfera';
 
 export { BRUMA, SOL };
 
-/** Con `NUM_HEMI_LIGHTS == 0` (niveles `media` y `alta`, ver render.ts) se usa el cielo de atmosfera.ts; si no, el liviano. */
+/** Con el efecto `cielo` (NUBES, ver render.ts) se usa el de atmosfera.ts; si no, el liviano. Va último, así se calcula solo donde se ve. */
 export function crearCielo(ruido: T.Texture) {
   const m = new T.ShaderMaterial({
-    side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
+    side: T.BackSide, depthWrite: false, fog: false,
     uniforms: { sol: { value: SOL }, bruma: { value: BRUMA }, t: { value: 0 }, tRui: { value: ruido }, pasos: { value: 6 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 d; uniform vec3 sol, bruma; uniform float t;
-      #if NUM_HEMI_LIGHTS == 0
+      #ifdef NUBES
       uniform sampler2D tRui; uniform int pasos; ${CIELO_GLSL}${NUBES_GLSL}
       void main(){
         vec3 v = normalize(d), c = cieloBase(v); vec4 n = nubes(v, pasos * 2, t, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
         gl_FragColor = vec4((c + vec3(60., 54., 44.) * smoothstep(.99985, .99995, dot(v, sol))) * (1. - n.a) + n.rgb, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
       #else
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -35,7 +37,7 @@ export function crearCielo(ruido: T.Texture) {
       #endif`,
   });
   const malla = new T.Mesh(new T.SphereGeometry(1, 32, 24), m);
-  malla.frustumCulled = false; malla.renderOrder = -1;
+  malla.frustumCulled = false; malla.renderOrder = 1000;
   return malla;
 }
 
@@ -50,12 +52,12 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
       #include <fog_vertex>
       }`,
     fragmentShader: `varying vec3 w; uniform vec3 sol, bruma; uniform float t; uniform sampler2D r;
-      #if NUM_HEMI_LIGHTS == 0
+      #ifdef REFLEJO
       uniform sampler2D tAlt, tSat, tRui; uniform vec4 zona; uniform int pasos;
       #endif
       #include <common>
       #include <fog_pars_fragment>
-      #if NUM_HEMI_LIGHTS == 0
+      #ifdef REFLEJO
       ${NUBES_GLSL}
       float cota(vec2 p){ return textureLod(tAlt, ((p - zona.xy) / zona.z * (zona.w - 1.) + .5) / zona.w, 0.).r + 640.; }
       // Lo que se ve en el espejo: se avanza por el rayo a pasos cada vez más largos hasta dar contra un cerro; si no hay, el cielo
@@ -83,7 +85,7 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         vec3 n = normalize(vec3(o.x, 5. + d * .004, o.y));
         float f = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.);
         vec3 e = reflect(-v, n);
-        #if NUM_HEMI_LIGHTS == 0
+        #ifdef REFLEJO
           e = reflect(-v, normalize(n + vec3(0., 1.1, 0.))); e.y = max(e.y, .004); e = normalize(e); // más calma que baja: el espejo exagera las ondas
           vec3 fondo = vec3(.008, .046, .072) * (.8 + .2 * max(dot(v, sol), 0.));
           gl_FragColor = vec4(mix(fondo, espejo(e), min(f, 1.) * .92) + vec3(1., .88, .68) * pow(max(dot(e, sol), 0.), 420.) * 9., 1.);
@@ -92,9 +94,9 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         vec3 c = mix(vec3(.008, .05, .075), cielo, f * .85);
         c += vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 380.) * 2.5;
         gl_FragColor = vec4(c, 1.);
+        #endif
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
-        #endif
         #include <fog_fragment>
       }`,
   });
