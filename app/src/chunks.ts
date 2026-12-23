@@ -65,7 +65,7 @@ export class Chunks {
     this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde);
     const deCasas = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }), dePiso = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA });
     this.cuadrados = [...leerLejos(lejos, d)].map(([k, v]) => {
-      const [x, y] = esquina(d, k), casas = malla(v.casas, deCasas), suelo = malla(v.suelo, dePiso); suelo.receiveShadow = casas.receiveShadow = true; this.grupo.add(suelo, casas);
+      const [x, y] = esquina(d, k), casas = malla(v.casas, deCasas), suelo = malla(v.suelo, dePiso); suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.grupo.add(suelo, casas);
       return { k, x, z: -y, base: d.chunks[k].base, casas, suelo, d: Infinity, estado: 'lejos', pasos: [], partes: {}, espera: 0 };
     });
   }

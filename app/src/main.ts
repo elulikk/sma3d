@@ -19,6 +19,7 @@ import { Arboles } from './arboles';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
+import { Motor, calidadRender } from './render';
 import { vigilarVersiones } from './actualizar';
 
 declare const __VERSION__: string;
@@ -51,7 +52,6 @@ async function bajar(alAvanzar: (p: number) => void) {
 }
 
 const CAMPO = 68; // ángulo vertical normal de la cámara
-const SOMBRA = 260; // metros a la redonda con sombras
 
 async function iniciar() {
   const barra = $('barraCarga').firstElementChild as HTMLElement;
@@ -68,18 +68,7 @@ async function iniciar() {
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   const escena = new T.Scene(); escena.fog = new T.FogExp2(BRUMA, 0.000072);
   const camara = new T.PerspectiveCamera(CAMPO, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
-  const luz = new T.DirectionalLight(0xfff0d8, 3.1); luz.position.copy(SOL);
-  render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
-  render.shadowMap.autoUpdate = false; // nada se mueve: se recalcula solo al desplazarse
-  luz.castShadow = true; luz.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 2048 : 4096); luz.shadow.normalBias = 0.12; luz.shadow.bias = -0.0002;
-  Object.assign(luz.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: SOMBRA, bottom: -SOMBRA, near: 1, far: 1600 });
-  // La sombra acompaña al que mira, a saltos de 20 m para que los bordes no tiemblen al caminar
-  const sombrear = (x: number, z: number, y: number) => {
-    const X = Math.round(x / 20) * 20, Z = Math.round(z / 20) * 20;
-    if (luz.target.position.x === X && luz.target.position.z === Z) return;
-    luz.target.position.set(X, y, Z); luz.position.copy(luz.target.position).addScaledVector(SOL, 800); luz.target.updateMatrixWorld(); render.shadowMap.needsUpdate = true;
-  };
-  escena.add(luz, luz.target, new T.HemisphereLight(0xbcd6ea, 0x8a8672, 1.75));
+  const motor = new Motor(render, escena); // luces y sombras: ver render.ts
 
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
   const satelite = new T.CanvasTexture(imagen);
@@ -93,7 +82,7 @@ async function iniciar() {
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, crearHitos(indice.hitos, granito), arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
-  Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
+  Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => { arboles = a; escena.add(a.grupo); motor.bosque = a.grupo; if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });
   const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
@@ -237,10 +226,10 @@ async function iniciar() {
     vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
     const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
-    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) render.shadowMap.needsUpdate = true;
+    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas();
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
-    sombrear(j.x, j.z, j.suelo());
-    if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
+    motor.seguir(j.x, j.suelo(), j.z, alto);
+    if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
     arroyos.actualizar(camara.position, t); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     render.render(escena, camara);
     if (jugando && nombres) ubicarCarteles();
@@ -255,7 +244,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, motor, calidadRender } });
 
   $('barraCarga').hidden = true; $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

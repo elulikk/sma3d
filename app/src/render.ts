@@ -1,0 +1,170 @@
+import * as T from 'three';
+import { SOL } from './ambiente';
+import { luzDelCielo, luzGLSL } from './atmosfera';
+
+/**
+ * Motor de luz. `baja`: una sombra de 260 m y luz ambiente plana, lo más liviano. `media` y `alta`: sombras en tres mapas encajados,
+ * nítidas de cerca y hasta más de un kilómetro, y luz ambiente que sale del cielo (atmosfera.ts). Se cambia en vivo con calidadRender().
+ */
+export type Nivel = 'baja' | 'media' | 'alta';
+export const NIVELES: Nivel[] = ['baja', 'media', 'alta'];
+const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
+
+/** Un mapa de sombras: `lado` en píxeles, `alcance` en metros para cada costado, `paso` cada cuántos metros se vuelve a calcular. */
+interface Mapa { lado: number; alcance: number; paso: number }
+const MAPAS: Record<Nivel, Mapa[]> = {
+  baja: [{ lado: tactil ? 2048 : 4096, alcance: 260, paso: 20 }],
+  media: [{ lado: 2048, alcance: 42, paso: 6 }, { lado: 2048, alcance: 190, paso: 20 }, { lado: 2048, alcance: 1100, paso: 100 }],
+  alta: [{ lado: 4096, alcance: 48, paso: 6 }, { lado: 4096, alcance: 240, paso: 24 }, { lado: 4096, alcance: 1600, paso: 120 }],
+};
+
+let nivel: Nivel = tactil ? 'baja' : 'media', motor: Motor | undefined;
+/** Cambia la calidad en vivo; sin argumento dice cuál está puesta. Se puede llamar antes de que arranque el motor. */
+export function calidadRender(n?: Nivel): Nivel {
+  if (n && n !== nivel) { nivel = n; motor?.aplicar(); }
+  return nivel;
+}
+
+/* ---------- Sombras: tres luces iguales, cada una con su mapa; el sombreador usa la primera y busca en los mapas del más fino al más grueso. */
+const SOMBRAS = `
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
+  uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
+  // \`n\`: la normal de la cara, en unidades del mapa por metro. El punto se despega de la superficie justo lo que abarca la muestra, así una cara no se tapa a sí misma.
+  // Borde: fino si lo que tapa está cerca del piso y más ancho si está lejos, como la sombra de una copa contra la de un cordón
+  float tapaSol(sampler2DShadow m, vec3 p, vec3 n, float px, float metro, float giro){
+    vec3 q = p + n * (.02 + .2 + px / metro); q.z -= 3. / LARGO_SOL; float lejos = 0.;
+    for (int k = 0; k < 4; k++) lejos += texture(m, vec3(q.xy + vogelDiskSample(k, 4, giro) * metro * .2, q.z)); // ¿algo tapa a más de 3 m?
+    float r = max(px * 1.1, metro * mix(.2, .03, lejos * .25)), s = 0.;
+    q = p + n * (.012 + (r + px * .8) / metro);
+    for (int k = 0; k < 7; k++) s += texture(m, vec3(q.xy + vogelDiskSample(k, 7, giro) * r, q.z));
+    return s / 7.;
+  }
+  float sombraSol(vec3 cara){
+    float s = 0., falta = 1., giro = interleavedGradientNoise(gl_FragCoord.xy) * PI2;
+    #pragma unroll_loop_start
+    for ( int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i ++ ) {
+      if (falta > .001) {
+        vec3 p = vDirectionalShadowCoord[ i ].xyz; vec2 b = abs(p.xy - .5); float f = 1. - smoothstep(.43, .495, max(b.x, b.y));
+        if (f > 0. && p.z < 1.) {
+          s += falta * f * tapaSol(directionalShadowMap[ i ], p, mat3(directionalShadowMatrix[ i ]) * cara, 1. / directionalLightShadows[ i ].shadowMapSize.x, directionalLightShadows[ i ].shadowRadius, giro); falta *= 1. - f;
+        }
+      }
+    }
+    #pragma unroll_loop_end
+    return s + falta;
+  }
+#endif`;
+const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del rayo de sol
+
+/** Se cambia una sola vez el sombreador de three, y así vale para todos los materiales sin tocarlos de a uno. */
+function parchar(sol: T.DirectionalLight) {
+  const C = T.ShaderChunk as Record<string, string>;
+  if (C.shadowmap_pars_fragment.includes('sombraSol')) return;
+  C.shadowmap_pars_fragment += SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1));
+  const antes = C.lights_fragment_begin, desde = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
+  if (!antes.includes(desde)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
+  const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
+  if (!antes.includes(plana)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
+  C.lights_pars_begin += luzGLSL(luzDelCielo(sol.color.clone().multiplyScalar(sol.intensity)));
+  C.lights_fragment_begin = antes.replace(plana, `#if NUM_HEMI_LIGHTS == 0
+    irradiance += luzCielo( transformNormalByInverseViewMatrix( geometryNormal, viewMatrix ) );
+  #endif
+  ${plana}`).replace(desde, `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( RE_Direct )
+    getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+    vec3 cara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
+    if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {
+      if (dot(cara, directLight.direction) < 0.) cara = -cara;
+      directLight.color *= sombraSol((vec4(cara, 0.) * viewMatrix).xyz * sqrt(1. - pow2(dot(cara, directLight.direction))));
+    }
+    RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
+  #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )`);
+}
+
+export class Motor {
+  readonly luz = new T.DirectionalLight(0xfff0d8, 3.1);
+  private luces = [this.luz, new T.DirectionalLight(0, 0), new T.DirectionalLight(0, 0)];
+  private plana = new T.HemisphereLight(0xbcd6ea, 0x8a8672, 1.75);
+  private mapas: Mapa[] = [];
+  private pendientes = new Set<number>();
+  private ejes = [new T.Vector3(), new T.Vector3()]; // a los costados del rayo de sol
+  private quiere: { lado?: number; alcance?: number } = {};
+
+  /** Grupo de los árboles, para que los lejanos también den sombra (ver sombraBosque). */
+  bosque?: T.Object3D;
+
+  constructor(private render: T.WebGLRenderer, escena: T.Scene) {
+    parchar(this.luz); motor = this;
+    render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
+    render.shadowMap.autoUpdate = false; // nada se mueve: cada mapa se recalcula solo al desplazarse
+    const [x, y] = this.ejes; x.crossVectors(new T.Vector3(0, 1, 0), SOL).normalize(); y.crossVectors(SOL, x);
+    for (const l of this.luces) { l.shadow.autoUpdate = false; escena.add(l, l.target); }
+    escena.add(this.plana);
+    this.aplicar();
+  }
+
+  /** Para el panel de ajustes: `lado` del mapa en píxeles (0 = sin sombras) y `alcance` en metros, medido como en `baja` (260 es lo normal). */
+  ajustarSombras(quiere: { lado?: number; alcance?: number }) { Object.assign(this.quiere, quiere); this.aplicar(); }
+
+  aplicar() {
+    const { lado, alcance } = this.quiere, tope = this.render.capabilities.maxTextureSize, alto = nivel !== 'baja';
+    this.mapas = lado === 0 ? [] : MAPAS[nivel].map((m) => ({ ...m, lado: Math.min(lado ?? m.lado, tope), alcance: m.alcance * (alcance ?? 260) / 260 }));
+    this.luces.forEach((l, i) => {
+      const m = this.mapas[i], s = l.shadow; l.castShadow = !!m; l.visible = !!m || !i;
+      if (!m || s.mapSize.x !== m.lado) { s.map?.depthTexture?.dispose(); s.map?.dispose(); s.map = null; }
+      if (!m) return;
+      const pixel = (2 * m.alcance) / m.lado;
+      s.mapSize.setScalar(m.lado); s.radius = alto ? 1 / (2 * m.alcance) : 1; // en cascada `radius` lleva cuánto mide un metro en el mapa
+      s.normalBias = alto ? 0 : Math.max(0.12, pixel / 2); s.bias = alto ? 0 : -0.0002; // en cascada lo despega el sombreador
+      Object.assign(s.camera, { left: -m.alcance, right: m.alcance, top: m.alcance, bottom: -m.alcance, near: 1, far: alto ? LARGO + 1 : 1600 }); s.camera.updateProjectionMatrix();
+      l.target.position.set(1e9, 0, 0); l.position.copy(l.target.position).addScaledVector(SOL, 800); l.target.updateMatrixWorld();
+    });
+    this.pendientes.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
+    this.sombrasViejas();
+  }
+
+  /** Cambió algo que da sombra (llegó un cuadrado, se reacomodaron los árboles): se rehacen los mapas, de a uno por cuadro. */
+  sombrasViejas() { this.mapas.forEach((_, i) => this.pendientes.add(i)); }
+
+  /**
+   * Una vez por cuadro. Cada mapa acompaña al que mira a saltos de un número entero de píxeles, medidos de costado al sol: los bordes caen
+   * siempre en el mismo lugar y no tiemblan al caminar. Se rehace a lo sumo uno por cuadro, el que haga más falta.
+   */
+  seguir(x: number, suelo: number, z: number, alto: number) {
+    const p = new T.Vector3(x, suelo, z), [ex, ey] = this.ejes, media = nivel === 'baja' ? 800 : LARGO / 2;
+    const donde = this.mapas.map((m, i) => {
+      const pixel = (2 * m.alcance) / m.lado, q = Math.max(1, Math.round(m.paso / pixel)) * pixel, r = (v: number, k = q) => Math.round(v / k) * k;
+      const c = new T.Vector3().addScaledVector(ex, r(p.dot(ex))).addScaledVector(ey, r(p.dot(ey))).addScaledVector(SOL, r(p.dot(SOL), 100));
+      if (c.distanceToSquared(this.luces[i].target.position) > pixel * pixel * 0.25 && !(i === 0 && this.mapas.length > 1 && alto > 90)) this.pendientes.add(i); // volando el más fino no se nota
+      return c;
+    });
+    const lejos = (i: number) => this.luces[i].target.position.distanceTo(p) / this.mapas[i].alcance;
+    const cual = [...this.pendientes].sort((a, b) => lejos(b) - lejos(a))[0];
+    if (cual === undefined) return;
+    this.pendientes.delete(cual);
+    const l = this.luces[cual]; l.target.position.copy(donde[cual]); l.position.copy(donde[cual]).addScaledVector(SOL, media); l.target.updateMatrixWorld(); l.updateMatrixWorld();
+    if (cual === 2 && this.bosque) sombraBosque(this.bosque, p);
+    l.shadow.needsUpdate = this.render.shadowMap.needsUpdate = true;
+  }
+}
+
+const hondos = new Map<T.Material, { m: T.MeshDepthMaterial; ojo: { value: T.Vector3 } }>();
+/**
+ * Los árboles lejanos se inflan y se acomodan en su sombreador: para que den sombra, el que escribe el mapa tiene que hacer la misma cuenta.
+ * Se arma uno a partir del material original, con la posición del que mira en lugar de la cámara (que ahí es la del sol).
+ */
+function sombraBosque(grupo: T.Object3D, ojo: T.Vector3) {
+  for (const o of grupo.children as T.Mesh[]) {
+    if (!o.geometry?.attributes.aPos) continue;
+    const original = o.material as T.Material; let h = hondos.get(original);
+    if (!h) {
+      const m = new T.MeshDepthMaterial({ side: T.DoubleSide }), u = { value: new T.Vector3() }; hondos.set(original, (h = { m, ojo: u }));
+      m.onBeforeCompile = (s, r) => {
+        s.vertexShader = s.vertexShader.replace(/#ifdef USE_DISPLACEMENTMAP[\s\S]*?#endif/, '#include <beginnormal_vertex>');
+        const fragmento = s.fragmentShader; original.onBeforeCompile(s, r); s.fragmentShader = fragmento; // del original interesa solo la forma
+        s.uniforms.ojoReal = u; s.vertexShader = s.vertexShader.replaceAll('cameraPosition', 'ojoReal').replace('#include <common>', '#include <common>\nuniform vec3 ojoReal;');
+      };
+      m.customProgramCacheKey = () => `sombra-${original.uuid}`;
+    }
+    h.ojo.value.copy(ojo); o.customDepthMaterial = h.m; o.castShadow = true;
+  }
+}
