@@ -325,6 +325,7 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
     s.fragmentShader = s.fragmentShader
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;') // la del bulto de copa, se mire la tarjeta de donde se mire
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        reflectedLight.indirectDiffuse *= 1.35; // entre las hojas la luz rebota
         #if NUM_DIR_LIGHTS > 0
         reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, .5) * RECIPROCAL_PI * .5 * saturate(.35 - dot(normal, directLight.direction)); // a contraluz, la hoja deja pasar luz
         #endif`)

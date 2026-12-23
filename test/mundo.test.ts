@@ -392,7 +392,7 @@ describe('árboles', () => {
         expect(Math.abs(media.alto / cerca.alto - 1), `${t} ${k}`).toBeLessThan(0.06); // si no, al acercarse pega un salto
       }
     }
-    expect(peso).toBeLessThan(3.6e6);
+    expect(peso).toBeLessThan(3e6);
   });
   it('no pisan los muebles de la plaza', () => {
     const [ox, oy] = [PLAZA.x, -PLAZA.z], ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
