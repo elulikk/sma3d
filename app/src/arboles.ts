@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
+import { COLOR_MONTE, alcanceManto } from './manto';
 
 /** datos/arboles/indice.json (herramientas/10_arboles.py): qué teselas hay y cuántos árboles trae cada una. */
 export interface IndiceArboles { lado: number; celda: number; tipos: string[]; teselas: Record<string, number> }
@@ -55,6 +56,7 @@ export class Arboles {
 
   private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
+    alcanceManto(ALCANCE.lejos);
     this.material = materialLejano(this.tipos, this.uCentro, satelite, r);
   }
 
@@ -250,7 +252,8 @@ function materialLejano(tipos: TipoArbol[], centro: { value: T.Vector3 }, sateli
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 aPos, aDat; uniform vec3 centro, zona; uniform sampler2D tSat;
         uniform vec3 colorTipo[${tipos.length}]; uniform vec3 formaTipo[${tipos.length}];
-        varying vec3 vCopa;`)
+        varying vec3 vCopa;
+        ${COLOR_MONTE}`)
       .replace('#include <beginnormal_vertex>', `
         int tipo = int(aDat.y + .5); vec3 forma = formaTipo[tipo];
         float lejos = distance(aPos.xyz, cameraPosition) / ${ALCANCE.lejos.toFixed(1)};
@@ -267,7 +270,7 @@ function materialLejano(tipos: TipoArbol[], centro: { value: T.Vector3 }, sateli
         if (tam < .01) transformed = vec3(0., -1e5, 0.);
         // Con la distancia toma el color del satélite, y al final no se nota dónde terminan
         vec3 suelo = texture2D(tSat, (aPos.xz - zona.xy) / zona.z).rgb;
-        suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68);
+        suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; suelo = colorMonte(mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68), aPos.y); // el mismo del manto
         vCopa = mix(colorTipo[tipo] * (.8 + .4 * aDat.z), suelo * 1.05, .25 + .6 * smoothstep(.15, .9, lejos)) * (anillo < .5 ? .62 : anillo < 1.5 ? 1. : 1.12);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCopa;')
       .replace('#include <map_fragment>', 'diffuseColor.rgb = vCopa;');
