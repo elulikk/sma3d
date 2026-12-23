@@ -6,6 +6,7 @@ import { Relieve, calleCercana, type Mundo } from './relieve';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
 import { cargarRipio } from './ripio';
+import { CERCA, RIPIO_N, acercar, usarRelieve } from './normales';
 import { BRUMA, SOL, crearAgua, crearCielo } from './ambiente';
 import { MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
@@ -16,6 +17,7 @@ import { Arroyos, type DatosArroyos } from './arroyo';
 import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
+import { Casas } from './casas';
 import { Pasto } from './pasto';
 import { Maleza } from './maleza';
 import { Suelos } from './suelos';
@@ -23,6 +25,9 @@ import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
 import { vigilarVersiones } from './actualizar';
+import { ajustes } from './ajustes';
+import { engancharGraficos } from './graficos';
+import { crearBrujula, crearPanel } from './panel';
 
 declare const __VERSION__: string;
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -30,8 +35,10 @@ const dato = (n: string) => `./datos/${n}?v=${__VERSION__}`;
 
 let reloj = 0;
 function avisar(t: string) {
-  const a = $('aviso'); a.textContent = t; a.classList.add('ver');
-  clearTimeout(reloj); reloj = window.setTimeout(() => a.classList.remove('ver'), 3500);
+  const a = $('aviso'); a.textContent = t;
+  a.hidePopover?.(); a.showPopover?.(); // de nuevo arriba de todo, también de un diálogo abierto
+  a.classList.add('ver');
+  clearTimeout(reloj); reloj = window.setTimeout(() => { a.classList.remove('ver'); a.hidePopover?.(); }, 3500);
 }
 
 async function bajar(alAvanzar: (p: number) => void) {
@@ -53,9 +60,6 @@ async function bajar(alAvanzar: (p: number) => void) {
   return { mundo, alturas, imagen: await createImageBitmap(s) };
 }
 
-const CAMPO = 68; // ángulo vertical normal de la cámara
-const SOMBRA = 260; // metros a la redonda con sombras
-
 async function iniciar() {
   const barra = $('barraCarga').firstElementChild as HTMLElement;
   const extra = Promise.all([dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('arroyos.json')].map(async (u) => {
@@ -67,21 +71,11 @@ async function iniciar() {
   const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = await extra;
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: true, powerPreference: 'high-performance' });
-  render.setPixelRatio(Math.min(devicePixelRatio, 2));
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   const escena = new T.Scene(); escena.fog = new T.FogExp2(BRUMA, 0.000072);
-  const camara = new T.PerspectiveCamera(CAMPO, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
+  const camara = new T.PerspectiveCamera(ajustes.valores.campo, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
   const luz = new T.DirectionalLight(0xfff0d8, 3.1); luz.position.copy(SOL);
-  render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
-  render.shadowMap.autoUpdate = false; // nada se mueve: se recalcula solo al desplazarse
-  luz.castShadow = true; luz.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 2048 : 4096); luz.shadow.normalBias = 0.12; luz.shadow.bias = -0.0002;
-  Object.assign(luz.shadow.camera, { left: -SOMBRA, right: SOMBRA, top: SOMBRA, bottom: -SOMBRA, near: 1, far: 1600 });
-  // La sombra acompaña al que mira, a saltos de 20 m para que los bordes no tiemblen al caminar
-  const sombrear = (x: number, z: number, y: number) => {
-    const X = Math.round(x / 20) * 20, Z = Math.round(z / 20) * 20;
-    if (luz.target.position.x === X && luz.target.position.z === Z) return;
-    luz.target.position.set(X, y, Z); luz.position.copy(luz.target.position).addScaledVector(SOL, 800); luz.target.updateMatrixWorld(); render.shadowMap.needsUpdate = true;
-  };
+  const graficos = engancharGraficos(render, luz);
   escena.add(luz, luz.target, new T.HemisphereLight(0xbcd6ea, 0x8a8672, 1.75));
 
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
@@ -92,26 +86,31 @@ async function iniciar() {
   const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
-  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, crearHitos(indice.hitos, granito), arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
+  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
-  const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn = chunks.datosEn.bind(chunks);
+  const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
+  let hayCasas = false; // hasta saber dónde están, no se siembra
   const pasto = new Pasto(suelos, datosEn, satelite, ruido); escena.add(pasto.grupo);
   let maleza: Maleza | undefined; // arbustos, yuyos y piedras
-  Maleza.cargar(suelos, datosEn, __VERSION__).then((m) => { maleza = m; escena.add(m.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { maleza }); }, (e) => console.warn('maleza', e));
+  Maleza.cargar(suelos, datosEn, __VERSION__).then((m) => { maleza = m; ajustes.registrar('arbustos', (v) => { m.densidad = v; }); escena.add(m.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { maleza }); }, (e) => console.warn('maleza', e));
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
-  Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
+  Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => { arboles = a; ajustes.registrar('arboles', (k) => a.alcanzar(k)); escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });
   const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
-  let jugando = false, nombres = true;
+  let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
+
+  Casas.cargar(dato('casas.bin')).then((c) => { escena.add(c.grupo); chunks.lejanas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; chunks.alCompletar(); render.shadowMap.needsUpdate = true; if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+    (e) => { hayCasas = true; console.warn(e); avisar('No se pudieron cargar las casas'); });
 
   // ---------- interfaz
   const elegir = (m: Modo) => {
     j.cambiar(m); bici.grupo.visible = m === 'bici';
-    document.querySelectorAll('#barraModos button').forEach((b) => b.classList.toggle('activo', (b as HTMLElement).dataset.modo === m));
+    document.querySelectorAll('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.modo === m)));
+    document.body.dataset.modo = m;
   };
   const empezar = (m: Modo) => {
     jugando = control.activo = true; document.body.classList.remove('inicio');
@@ -130,6 +129,13 @@ async function iniciar() {
     const v = pisando(), e = mirando(), t = textoVista(vista()) + (v ? ` · vereda ${v}` : '') + (e ? ` · edificio ${e.id}${e.nombre && ` (${e.nombre})`}` : '');
     return navigator.clipboard.writeText(t).then(() => avisar(`Copiado: ${t}`), () => avisar(t));
   };
+  ajustes.registrar('campo', abrirCampo);
+  ajustes.registrar('relieve', usarRelieve);
+  ajustes.registrar('pasto', (v) => { pasto.densidad = v; });
+  ajustes.registrar('nombres', (v) => { $('carteles').hidden = !v; });
+  ajustes.registrar('cuadros', (v) => { $('dCuadros').hidden = !v; });
+  const brujula = crearBrujula($('brujula'));
+  crearPanel($('controlesAjustes'));
   const abrir = (id: string) => { document.exitPointerLock?.(); control.soltar(); $<HTMLDialogElement>(id).showModal(); };
   const abrirMapa = () => {
     Object.assign($('yo').style, {
@@ -146,19 +152,19 @@ async function iniciar() {
   };
   const viajar = (x: number, z: number) => {
     if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; }
-    abrirCampo(CAMPO);
+    abrirCampo(ajustes.valores.campo);
     $<HTMLDialogElement>('dMapa').close();
     return true;
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
     if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('bici'); else if (k === 'Digit3') elegir('volar');
-    else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyC') copiar();
-    else if (k === 'KeyN') $('carteles').hidden = !(nombres = !nombres);
+    else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyG') abrir('dAjustes'); else if (k === 'KeyC') copiar();
+    else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres);
   });
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => {
     jugando ? elegir(b.dataset.modo as Modo) : empezar(b.dataset.modo as Modo); b.blur();
   }));
-  $('bMapa').onclick = abrirMapa; $('bAyuda').onclick = () => abrir('dAyuda'); $('bAcerca').onclick = () => abrir('dAcerca'); $('dCoord').onclick = copiar;
+  $('bMapa').onclick = abrirMapa; $('bAjustes').onclick = $('bAjustes0').onclick = () => abrir('dAjustes'); $('bAyuda').onclick = () => abrir('dAyuda'); $('bAcerca').onclick = () => abrir('dAcerca'); $('bCopiar').onclick = copiar;
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
     if (e.target === d || (e.target as HTMLElement).closest('[data-cerrar]')) d.close();
   }));
@@ -217,13 +223,13 @@ async function iniciar() {
     render.setSize(innerWidth, innerHeight, false); camara.aspect = innerWidth / innerHeight; camara.updateProjectionMatrix();
   };
   addEventListener('resize', ajustar); ajustar();
-  let antes = performance.now(), t = 0, cuadro = 0;
+  let antes = performance.now(), t = 0, cuadro = 0, contados = 0, desde = antes;
   const dibujar = (ahora: number) => {
-    const dt = Math.min(0.05, Math.max(0.001, (ahora - antes) / 1000)); antes = ahora; t += dt; cuadro++;
+    const dt = Math.min(0.05, Math.max(0.001, (ahora - antes) / 1000)), ms = ahora - antes; antes = ahora; t += dt; cuadro++;
     if (jugando) {
       const e = control.leer(), quieto = !!document.querySelector('dialog[open]');
       if (!quieto) j.paso(e, dt);
-      if (j.vel > 0.5) abrirCampo(CAMPO);
+      if (j.vel > 0.5) abrirCampo(ajustes.valores.campo);
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
       camara.position.set(j.x, j.y + pie, j.z);
       camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
@@ -245,13 +251,22 @@ async function iniciar() {
     // En la portada se va cargando la plaza, que es de donde se sale
     const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) render.shadowMap.needsUpdate = true;
+    if (jugando && alto < 60) RIPIO_N.pedir(__VERSION__);
+    for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
-    sombrear(j.x, j.z, j.suelo());
+    graficos.sombrear(j.x, j.z, j.suelo());
     if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
     pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) render.shadowMap.needsUpdate = true;
-    arroyos.actualizar(camara.position, t); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
+    arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
+    graficos.paso(jugando ? ms : 0);
     render.render(escena, camara);
-    if (jugando && nombres) ubicarCarteles();
+    if (jugando) brujula(aRumbo(j.giro));
+    if (jugando && ajustes.valores.nombres) ubicarCarteles();
+    contados++;
+    if (ahora - desde > 500) {
+      $('dCuadros').textContent = `${Math.round((contados * 1000) / (ahora - desde))} cuadros/s · ${Math.round(graficos.escala * 100)} %`;
+      contados = 0; desde = ahora;
+    }
     if (jugando && cuadro % 6 === 0) {
       $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h`;
       $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : '');
@@ -263,18 +278,18 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, pasto } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, usarRelieve, pasto, ajustes, graficos } });
 
-  $('barraCarga').hidden = true; $('elegir').hidden = false;
+  $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
 }
 
 $('version').textContent = `versión ${__VERSION__}`;
 for (const c of cambios) {
-  const h = document.createElement('p'), u = document.createElement('ul');
-  h.innerHTML = '<strong></strong>'; h.firstElementChild!.textContent = `${c.version} · ${c.titulo}`; h.append(` (${c.fecha.split('-').reverse().join('/')})`);
+  const d = document.createElement('details'), h = document.createElement('summary'), u = document.createElement('ul'); d.open = c === cambios[0];
+  h.innerHTML = '<strong></strong> <small></small>'; h.firstElementChild!.textContent = `${c.version} · ${c.titulo}`; h.lastElementChild!.textContent = c.fecha.split('-').reverse().join('/');
   for (const l of c.cambios) { const i = document.createElement('li'); i.textContent = l; u.append(i); }
-  $('novedades').append(h, u);
+  d.append(h, u); $('novedades').append(d);
 }
 if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar);
 iniciar().catch((e) => {

@@ -34,13 +34,16 @@ const conCaja = (l: number[][][]): Fijo[] => l.map((a) => ({ a, ...cajaDe(a[0]) 
 export class Suelos {
   private vias: (Caja & { tipo: number; medio: number; p: number[] })[];
   private agua: (Fijo & { cota: number })[];
-  private asfalto: Fijo[]; private manzanas: Fijo[]; private huecos: Fijo[];
+  private asfalto: Fijo[]; private manzanas: Fijo[]; private huecos: Fijo[]; private casas: Fijo[] = [];
   /** `escalon`: cuánto se levanta el piso sobre el relieve. `huecos`: polígonos donde el terreno está sacado (los cauces de arroyo.ts). */
   constructor(readonly r: Relieve, m: Mundo, d: Pick<IndiceChunks, 'manzanas' | 'asfalto'>, readonly escalon: (x: number, z: number) => number, huecos: number[][][] = []) {
     this.vias = m.vias.map(([tipo, ancho, , p]) => ({ tipo, medio: ancho / 2, p, ...cajaDe(p) }));
     this.agua = [...conCaja(m.rios).map((a) => ({ ...a, cota: Infinity })), ...m.lagos.flatMap((l) => conCaja(l.area).map((a) => ({ ...a, cota: l.cota })))];
     this.asfalto = conCaja(d.asfalto); this.manzanas = conCaja(d.manzanas.map((a) => [a])); this.huecos = conCaja(huecos);
   }
+
+  /** Suma edificios que no vienen en los cuadrados (casas.ts): un contorno cada uno, en (este, norte). */
+  sumarCasas(anillos: number[][]) { this.casas = this.casas.concat(conCaja(anillos.map((a) => [a]))); }
 
   /** Junta lo que hay en una caja (este, norte), para después preguntar punto por punto sin recorrer todo el mapa. */
   *mirar(c: Caja, datos: DatosChunk[]): Generator<void, Sitio> {
@@ -55,6 +58,8 @@ export class Suelos {
       if (v.tipo === 2) tramo(t.costas, v.p[k], v.p[k + 1], v.p[k + 2], v.p[k + 3], v.medio, 2, v.medio + ORILLA);
     }
     for (const q of [...cerca(this.agua, ORILLA), ...cerca(this.huecos, ORILLA)]) for (const a of q.a) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) tramo(t.costas, a[j], a[j + 1], a[i], a[i + 1], 0, 2, ORILLA);
+    const ancha = { x0: c.x0 - 1, y0: c.y0 - 1, x1: c.x1 + 1, y1: c.y1 + 1 };
+    for (const { a, ...q } of cerca(this.casas, 16)) t.casas.push({ ...q, l: toca(q, c, 1) ? lados(a, ancha) : [] });
     yield;
     for (const d of datos) {
       const [ox, oy] = d.origen;
@@ -72,7 +77,7 @@ export class Suelos {
       yield;
       for (const e of d.edificios) {
         const b = cajaDe(e.anillos[0]), q = { x0: b.x0 + ox, x1: b.x1 + ox, y0: b.y0 + oy, y1: b.y1 + oy };
-        if (toca(q, c, 16)) t.casas.push({ ...q, l: toca(q, c, 1) ? lados(e.anillos, { x0: c.x0 - 1, y0: c.y0 - 1, x1: c.x1 + 1, y1: c.y1 + 1 }, ox, oy) : [] });
+        if (toca(q, c, 16)) t.casas.push({ ...q, l: toca(q, c, 1) ? lados(e.anillos, ancha, ox, oy) : [] });
       }
       yield;
     }

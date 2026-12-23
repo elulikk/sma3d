@@ -1,5 +1,7 @@
 /** Datos reales y reglas del suelo que comparten las pruebas del pasto y de la maleza. */
 import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
+import { Casas } from '../app/src/casas';
 import { cajaDe, Manzanas } from '../app/src/centro';
 import type { DatosChunk, IndiceChunks } from '../app/src/chunks';
 import { Suelos } from '../app/src/suelos';
@@ -13,8 +15,9 @@ export const manzanas = new Manzanas(indice.manzanas, indice.alto, indice.tierra
 const todos = Object.keys(indice.chunks).map((k) => json(`chunks/${k}.json`) as DatosChunk);
 export const cerca = (x: number, y: number) => todos.filter((d) => x > d.origen[0] - 60 && x < d.origen[0] + 310 && y < d.origen[1] + 60 && y > d.origen[1] - 310);
 export const arroyos = new Arroyos(json('arroyos.json')), suelos = new Suelos(r, mundo, indice, escalon, arroyos.d.huecos);
+const casas = new Casas(new Uint8Array(inflateSync(readFileSync(ruta('casas.bin'))))); suelos.sumarCasas(casas.todas.map((c) => c.anillo));
 
-export const LUGARES = { plaza: [81, -72, 200], avenida: [-150, 60, 120], altos: [1077, -904, 260], arroyo: [-60, -560, 200] } as const;
+export const LUGARES = { plaza: [81, -72, 200], avenida: [-150, 60, 120], altos: [1077, -904, 260], arroyo: [-60, -560, 200], casas: [4980, -2700, 160] } as const;
 /** Triángulos y tramos de calle repartidos en celdas de 10 m, para no recorrerlos todos con cada mata. */
 class Grilla<E> {
   private m = new Map<string, E[]>();
@@ -40,6 +43,7 @@ const pisa = (l: typeof rios, x: number, y: number) => l.some((q) => x > q.x0 &&
 export function pisando(m: { x: number; y: number; z: number; clase?: number }, mal: Record<string, number>) {
   const x = m.x, y = -m.z, anotar = (q: string) => (mal[q] = (mal[q] ?? 0) + 1), enManzana = indice.manzanas.some((a) => dentroDe([a], x, y));
   if (pisa(rios, x, y) || arroyos.enHueco(x, m.z) || cotaAgua(mundo.lagos, x, m.z) > m.y) anotar('agua');
+  if (casas.en(x, m.z)) anotar('casa simple');
   for (const { que, a } of pisos.en(x, y)) if ((que === 'casa' || enManzana) && dentroDe(a, x, y)) anotar(que);
   if (enManzana) return; // el asfalto se mete 30 cm debajo de manzanas y canteros, y ahí el piso tapa también lo pintado
   if (pisa(asfalto, x, y)) anotar('asfalto');

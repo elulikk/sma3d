@@ -5,13 +5,14 @@ import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
 import { huellas } from '../app/src/vias';
-import { BufferGeometry, InstancedMesh, Mesh, Texture, TextureLoader, Vector3 } from 'three';
+import { BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, TextureLoader, Vector3 } from 'three';
 import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
 import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
 import { HITOS } from '../app/src/hitos';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { MUEBLES } from '../app/src/muebles';
+import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
@@ -274,6 +275,37 @@ describe('edificios', async () => {
     j.x = cx + o[0]; j.z = -(cy + o[1]); expect(edificios.edificioEn(j.x, j.z)?.id).toBe(m.id);
     j.cambiar('caminar'); expect(pared(j.x, j.z)).toBe(false);
     for (let g = 0; g < 8; g++) { j.giro = (g * Math.PI) / 4; correr(j, { adelante: 1, rapido: true }, 6); expect(edificios.edificioEn(j.x, j.z)).toBeNull(); }
+  });
+});
+
+describe('mapas de normales', () => {
+  it('cada uno que se nombra existe y es de una textura que existe', () => {
+    for (const [t, f] of Object.entries(catEdificios.relieves!)) { expect(catEdificios.texturas, t).toHaveProperty([t]); expect(existsSync(ruta(`../texturas/edificios/${f}`)), f).toBe(true); }
+    for (const { relieve } of Object.values(catVeredas.texturas)) if (relieve) expect(existsSync(ruta(`../texturas/veredas/${relieve}`)), relieve).toBe(true);
+    for (const f of ['edificios/granito-n.jpg', 'suelos/ripio-n.jpg', 'suelos/lecho-n.jpg', 'suelos/roca-n.jpg']) expect(existsSync(ruta(`../texturas/${f}`)), f).toBe(true); // nombrados en el código
+  });
+  it('se bajan recién de cerca, y de lejos o apagados queda el material común', () => {
+    const original = TextureLoader.prototype.load, pedidos: string[] = []; let llego = () => {};
+    TextureLoader.prototype.load = function (u: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; pedidos.push(u); llego = () => listo?.(t); return t; };
+    try {
+      const comun = new MeshLambertMaterial(), m = new Mesh(new BufferGeometry(), comun), g = new Group().add(m); darRelieve(comun, 'x-n.jpg');
+      acercar(g, false); expect(pedidos).toEqual([]);
+      usarRelieve(false); acercar(g, true); expect(pedidos).toEqual([]); usarRelieve(true);
+      acercar(g, true); expect(pedidos).toEqual(['x-n.jpg']); expect(m.material).toBe(comun);
+      llego(); acercar(g, true); expect(m.material).not.toBe(comun); expect(m.material.normalMap).toBeTruthy();
+      acercar(g, false); expect(m.material).toBe(comun);
+      acercar(g, true); usarRelieve(false); acercar(g, true); expect(m.material).toBe(comun); expect(pedidos.length).toBe(1);
+    } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
+  });
+  it('en los shaders propios, apagado saca el código y no baja el mapa', () => {
+    const original = TextureLoader.prototype.load; let bajadas = 0, sueltas = 0;
+    TextureLoader.prototype.load = function (_: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; bajadas++; t.addEventListener('dispose', () => sueltas++); listo?.(t); return t; };
+    try {
+      const m = shaderConRelieve(new MeshLambertMaterial()), mapa = new Mapa('x-n.jpg'), antes = m.version; expect(m.defines).toHaveProperty('CON_RELIEVE');
+      usarRelieve(false); expect(m.defines).toEqual({}); expect(m.version).toBeGreaterThan(antes); mapa.pedir('0'); expect(bajadas).toBe(0);
+      usarRelieve(true); mapa.pedir('0'); mapa.pedir('0'); expect(bajadas).toBe(1); expect(mapa.cuanto.value).toBe(1); expect(m.defines).toHaveProperty('CON_RELIEVE');
+      usarRelieve(false); expect(sueltas).toBe(1);
+    } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
   });
 });
 
