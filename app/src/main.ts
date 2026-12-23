@@ -10,7 +10,7 @@ import { pedirAsfalto } from './asfalto';
 import { Tapas, ubicarTapas } from './tapas';
 import { CERCA, RIPIO_N, acercar, usarRelieve } from './normales';
 import { BRUMA, SOL, crearAgua, crearCielo, definir } from './ambiente';
-import { MaterialesSuelo, type CatalogoVeredas } from './centro';
+import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { Chunks, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
@@ -107,7 +107,7 @@ async function iniciar() {
     if (maleza) maleza.densidad = v;
     if (maleza || !v || pidiendoMaleza) return;
     pidiendoMaleza = true;
-    Maleza.cargar(suelos, datosEn, __VERSION__).then((m) => { maleza = m; m.densidad = ajustes.valores.arbustos; escena.add(m.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { maleza }); },
+    Maleza.cargar(suelos, datosEn, __VERSION__, ajustes.valores.arbolesRealistas).then((m) => { maleza = m; void m.realistas(ajustes.valores.arbolesRealistas); m.densidad = ajustes.valores.arbustos; escena.add(m.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { maleza }); },
       (e) => { pidiendoMaleza = false; console.warn('maleza', e); });
   });
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
@@ -121,6 +121,7 @@ async function iniciar() {
   ajustes.registrar('arboles', (k) => { if (arboles) arboles.alcanzar(k); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
   ajustes.registrar('bosqueLejano', (si) => arboles?.verLejanos(si));
   ajustes.registrar('arbolesRealistas', (si) => arboles?.realistas(si).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
+  ajustes.registrar('arbolesRealistas', (si) => maleza?.realistas(si).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
   const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
@@ -299,12 +300,13 @@ async function iniciar() {
     // En la portada se va cargando la plaza, que es de donde se sale
     const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas();
-    if (jugando && alto < 60) { RIPIO_N.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
+    if (jugando && alto < 60) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }
     motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
-    pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) motor.sombrasViejas();
+    if (jugando) pasto.actualizar(camara, alto, t); else pasto.preparar(salida.x, salida.z, t);
+    if (maleza?.actualizar(camara, alto, t)) motor.sombrasViejas();
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     graficos.paso(jugando ? ms : 0);
     motor.dibujar(escena, camara, alto);

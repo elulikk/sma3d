@@ -278,7 +278,33 @@ const sorteo = (s: number) => () => ((s = (s * 48271 + 11) % 2147483647) / 21474
 const GLSL_NIVEL = `
   uniform vec3 ojo, alcance; // alcance = media, lejos, cerca
   float partido(float limite, float banda, float d) { return 1. - smoothstep(limite - banda, limite + banda, d); }`;
-const GLSL_RUIDO = 'float ruidoPantalla() { vec3 p = fract(floor(gl_FragCoord.xyx) * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }';
+export const GLSL_RUIDO = 'float ruidoPantalla() { vec3 p = fract(floor(gl_FragCoord.xyx) * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }';
+
+/** Bordes suavizados también en el recorte de las hojas; el alfa del lienzo queda como estaba, o se vería la página por atrás. */
+export function bordeDeHojas(m: T.Material) {
+  m.alphaToCoverage = true; Object.assign(m, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor, blendEquationAlpha: T.MaxEquation });
+}
+/** GLSL, después de leer la textura: cuánto cubre una tarjeta de hojas. */
+export const GLSL_RECORTE = `// De lejos la textura promedia hojas y huecos: sin compensar, la copa se vaciaría con la distancia
+        vec2 enPx = vMapUv * vec2(textureSize(map, 0)), pdx = dFdx(enPx), pdy = dFdy(enPx);
+        diffuseColor.a *= 1. + max(0., .5 * log2(max(dot(pdx, pdx), dot(pdy, pdy)))) * .28;
+        // Las tarjetas vistas de canto son una raya: se borran
+        vec3 tarjeta = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); diffuseColor.a *= smoothstep(.1, .38, abs(dot(tarjeta, normalize(vViewPosition))));
+        diffuseColor.a = min(1., diffuseColor.a);`;
+/** Cómo le da la luz a un material de hojas. */
+export function luzDeFollaje(s: { fragmentShader: string }) {
+  s.fragmentShader = s.fragmentShader
+    .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;') // la del bulto de copa, se mire la tarjeta de donde se mire
+    .replace('#include <lights_fragment_begin>', lucesDeHojas)
+    .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      #if NUM_HEMI_LIGHTS > 0
+      reflectedLight.indirectDiffuse *= 1.35; // con luz plana, lo que rebota entre las hojas
+      #endif
+      #if NUM_DIR_LIGHTS > 0
+      reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, .5) * RECIPROCAL_PI * .5 * saturate(.35 - dot(normal, directLight.direction)); // a contraluz, la hoja deja pasar luz
+      #endif`)
+    .replace('#include <opaque_fragment>', 'float cubre = diffuseColor.a;\n#include <opaque_fragment>\ngl_FragColor.a = cubre;'); // lo que usa alphaToCoverage
+}
 
 /**
  * Los modelos sin mapas de relieve o brillo van con el material mate del resto de la app: más barato y sin velo blanco a contraluz.
@@ -288,9 +314,7 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
   const hojas = o.alphaTest > 0 && !!o.map, m = o.normalMap || o.roughnessMap || o.metalnessMap ? o
     : new T.MeshLambertMaterial({ map: o.map, color: o.color, vertexColors: o.vertexColors, flatShading: o.flatShading, alphaTest: o.alphaTest, side: o.side, name: o.name });
   if (m.map) m.map.anisotropy = 4;
-  if (hojas) { // bordes suavizados también en el recorte; el alfa del lienzo queda como estaba, o se vería la página por atrás
-    m.alphaToCoverage = true; Object.assign(m, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor, blendEquationAlpha: T.MaxEquation });
-  }
+  if (hojas) bordeDeHojas(m);
   m.defines = { ...m.defines, NIVEL: nivel, ...(hojas ? { HOJAS: '' } : {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { ojo: uOjo, alcance: uAlcance, tiempo: uTiempo });
@@ -320,25 +344,9 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
         if (vParte.x > 0. || vParte.y < 1.) { float q = ruidoPantalla(); if (q < vParte.x || q >= vParte.y) discard; }
         #include <map_fragment>
         #ifdef HOJAS
-        // De lejos la textura promedia hojas y huecos: sin compensar, la copa se vaciaría con la distancia
-        vec2 enPx = vMapUv * vec2(textureSize(map, 0)), pdx = dFdx(enPx), pdy = dFdy(enPx);
-        diffuseColor.a *= 1. + max(0., .5 * log2(max(dot(pdx, pdx), dot(pdy, pdy)))) * .28;
-        // Las tarjetas vistas de canto son una raya: se borran
-        vec3 tarjeta = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); diffuseColor.a *= smoothstep(.1, .38, abs(dot(tarjeta, normalize(vViewPosition))));
-        diffuseColor.a = min(1., diffuseColor.a);
+        ${GLSL_RECORTE}
         #endif`);
-    if (!hojas) return;
-    s.fragmentShader = s.fragmentShader
-      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;') // la del bulto de copa, se mire la tarjeta de donde se mire
-      .replace('#include <lights_fragment_begin>', lucesDeHojas)
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        #if NUM_HEMI_LIGHTS > 0
-        reflectedLight.indirectDiffuse *= 1.35; // con luz plana, lo que rebota entre las hojas
-        #endif
-        #if NUM_DIR_LIGHTS > 0
-        reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, .5) * RECIPROCAL_PI * .5 * saturate(.35 - dot(normal, directLight.direction)); // a contraluz, la hoja deja pasar luz
-        #endif`)
-      .replace('#include <opaque_fragment>', 'float cubre = diffuseColor.a;\n#include <opaque_fragment>\ngl_FragColor.a = cubre;'); // lo que usa alphaToCoverage
+    if (hojas) luzDeFollaje(s);
   };
   return m;
 }

@@ -69,7 +69,7 @@ function roca(semilla: number) {
   const s = suave(g); s.computeBoundingSphere(); return s;
 }
 /** Las normales promedian entre caras que comparten punto: la piedra se ve redonda y no facetada. */
-function suave(g: T.BufferGeometry) {
+export function suave(g: T.BufferGeometry) {
   const p = g.attributes.position, m = new Map<string, number>(), pos: number[] = [], idx: number[] = [];
   for (let i = 0; i < p.count; i++) {
     const v = [p.getX(i), p.getY(i), p.getZ(i)], k = v.map((q) => q.toFixed(3)).join(); let j = m.get(k);
@@ -78,7 +78,8 @@ function suave(g: T.BufferGeometry) {
   const s = new T.BufferGeometry(); s.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); s.setIndex(idx); s.computeVertexNormals(); return s;
 }
 
-const LECHO_N = new Mapa('lecho-n.jpg'), ROCA_N = new Mapa('roca-n.jpg');
+const LECHO_N = new Mapa('lecho-n.jpg');
+export const ROCA_N = new Mapa('roca-n.jpg');
 const PX = 8, FILAS = 48; // el mapa de espuma: 8 puntos por metro a lo largo, 48 a lo ancho
 
 export class Arroyos {

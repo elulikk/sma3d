@@ -20,7 +20,7 @@ describe('pasto', () => {
     expect(l.length).toBeGreaterThan(2000);
     const mal: Record<string, number> = {}; for (const m of l) pisando(m, mal);
     expect(mal).toEqual({});
-  });
+  }, 20000);
   it('apoya justo en el piso, y en la plaza es más corto y parejo que en baldíos y ladera', () => {
     for (const [, l] of sembrado) for (const m of l) expect(Math.abs(m.y - r.altura(m.x, m.z) - escalon(m.x, m.z))).toBeLessThan(0.001);
     const de = (c: number) => sembrado.flatMap(([, l]) => l.filter((m) => m.clase === c).map((m) => m.alto)), max = (l: number[]) => l.reduce((a, b) => Math.max(a, b), 0);

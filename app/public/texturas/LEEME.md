@@ -129,6 +129,12 @@ La especie de cada árbol es una suposición por altura y zona (`especies()` en 
 `maleza.json` trae las formas, ya convertidas por `herramientas/convertir_maleza.py`. No están relevados: se reparten por regla
 (`app/src/maleza.ts`), siempre iguales en cada lugar. Tamaños, colores y qué tan seguido sale cada uno están en `MODELOS` y `DE`, ahí mismo.
 
+Con "Árboles y arbustos realistas" prendido se usa `maleza-real.glb`, hecho por código con `herramientas/arbustos_realistas.py`: rosa mosqueta,
+radal (`mata`), retama (`redondo`), coirón, helecho (`hojas`) y las hojas de los arbustos recortados de la plaza (`seto`). Las piedras lisas las arma
+`roca` en `maleza.ts`. El césped del piso, `suelos/cesped.webp`, sale de `herramientas/textura_cesped.py`.
+
+Los de formas simples, para la calidad baja:
+
 | Modelo | Original | Autor (CC0) |
 |---|---|---|
 | mata, mosqueta, hojas | Bush_2, BushBerries_2, Plant_1 | [Quaternius](https://quaternius.itch.io/150-lowpoly-nature-models) |

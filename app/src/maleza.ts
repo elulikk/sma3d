@@ -1,16 +1,22 @@
 import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLSL_RECORTE, GLSL_RUIDO, bordeDeHojas, luzDeFollaje } from './arboles';
+import { ROCA_N, suave as suavizar } from './arroyo';
 import type { DatosChunk } from './chunks';
+import { shaderConRelieve } from './normales';
 import { CLASE, ORILLA, azarDe, manchon, resto, suave, type Suelos } from './suelos';
 
 /**
  * Arbustos, yuyos altos y piedras sueltas alrededor del que mira. No salen de un relevamiento: se reparten por regla, siempre iguales en cada lugar.
  * Se siembran por baldosas y se dibujan juntos: un dibujo instanciado por modelo y nivel de detalle, solo con lo que entra en el cuadro.
+ * Hay dos juegos de formas para lo mismo: el realista, con ramas y hojas (herramientas/arbustos_realistas.py) y piedras lisas, y el simple, facetado.
  */
 const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 export const LADO = 25; // metros de la baldosa
 /** Hasta dónde se ve lo más grande, desde dónde va el modelo simple, hasta dónde da sombra, y altura de vuelo desde la que no se dibuja. */
 const NIVEL = tactil ? { alcance: 80, cerca: 12, sombra: 0, techo: 60 } : { alcance: 160, cerca: 28, sombra: 60, techo: 120 };
 const POR_METRO = tactil ? 60 : 125, MINIMO = tactil ? 14 : 24; // cada cosa se ve hasta tantos metros por metro de alto
+const BANDA = 3; // metros a cada lado de `cerca` donde el modelo completo se deshace en el simple (solo el juego realista)
 const INTENTOS = 240; // puntos que se prueban por baldosa
 
 type Clase = 'arbusto' | 'yuyo' | 'piedra';
@@ -24,6 +30,7 @@ export const MODELOS: Record<string, Modelo> = {
   hojas: { clase: 'yuyo', ancho: 1.1, alto: [0.18, 0.45, 1.3], color: ['#4f6630', '#75803e'] },
   piedra1: { clase: 'piedra', ancho: 0.59, alto: [0.12, 0.9, 3.2] }, piedra2: { clase: 'piedra', ancho: 0.7, alto: [0.12, 1, 3.2] }, piedra3: { clase: 'piedra', ancho: 0.65, alto: [0.15, 1.1, 3.4] },
   canto: { clase: 'piedra', ancho: 0.92, alto: [0.06, 0.28, 1.8] },
+  seto: { clase: 'arbusto', ancho: 0.95, alto: [0.6, 1.4, 1] }, // no se siembra: son las hojas de los arbustos recortados de muebles.ts
 };
 export const NOMBRES = Object.keys(MODELOS);
 const DE: Record<Clase, number[]> = { arbusto: [0, 0, 1, 2], yuyo: [3, 3, 3, 4], piedra: [5, 6, 7, 8, 8, 8] };
@@ -64,11 +71,19 @@ export const alcanceDe = (alto: number) => Math.min(NIVEL.alcance, Math.max(MINI
 /** Formas ya listas para dibujar, por modelo: la de cerca y la de lejos (herramientas/convertir_maleza.py). */
 export type DatosMaleza = Record<string, Record<'cerca' | 'lejos', { p: number[]; t: number[]; b: number }>>;
 
+/** Los arbustos recortados de una baldosa. Existen en los datos: no dependen de la densidad (`azar` 0). El cuerpo lo dibuja muebles.ts. */
+export function setos(suelos: Suelos, i: number, j: number, datos: DatosChunk[]): Planta[] {
+  return datos.flatMap((d) => (d.puestos?.arbusto ?? []).flatMap(([a, b, giro, e]) => {
+    const x = a + d.origen[0], z = -b - d.origen[1]; if (Math.floor(x / LADO) !== i || Math.floor(z / LADO) !== j) return [];
+    return [{ modelo: NOMBRES.indexOf('seto'), x, y: suelos.r.altura(x, z) + suelos.escalon(x, z), z, alto: e, ancho: 1, giro, azar: 0 }];
+  }));
+}
+
 const PASO = 19; // números por planta: matriz y color
 interface Baldosa { i: number; j: number; l: Planta[]; d: Float32Array; caja: T.Sphere }
 /** Un modelo en un nivel de detalle: lo que se ve en este cuadro, seguido. */
 class Tanda {
-  n = 0; readonly malla: T.InstancedMesh; private cap = 0;
+  n = 0; readonly malla: T.InstancedMesh; private cap = 0; get triangulos() { return (this.n * (this.g.index ?? this.g.attributes.position).count) / 3; }
   constructor(readonly g: T.BufferGeometry, m: T.Material) { this.malla = new T.InstancedMesh(g, m, 0); this.malla.frustumCulled = this.malla.matrixAutoUpdate = false; this.crecer(64); }
   private crecer(cap: number) {
     const m = new Float32Array(cap * 16), c = new Float32Array(cap * 3); if (this.cap) { m.set(this.malla.instanceMatrix.array); c.set(this.malla.instanceColor!.array); this.malla.dispose(); }
@@ -86,33 +101,67 @@ class Tanda {
   }
 }
 
+/** Todo lo que hace falta para dibujar de una manera. `banda`: metros en que cerca y lejos se dibujan los dos. */
+interface Juego { cerca: Tanda[]; lejos: Tanda[]; sombra: Tanda[]; banda: number; real: boolean }
+
 export class Maleza {
   readonly grupo = new T.Group();
   /** Lo que tardó el armado en el último cuadro, en ms (para medir). */
   armado = 0;
   private hechas = new Map<string, Baldosa>(); private faltan: { i: number; j: number }[] = [];
-  private obra: { i: number; j: number; pasos: Generator<void, Planta[]> } | null = null;
-  private cerca: Tanda[]; private lejos: Tanda[]; private sombra: Tanda[];
+  private obra: { i: number; j: number; d: DatosChunk[]; pasos: Generator<void, Planta[]> } | null = null;
+  private juego!: Juego; private juegos = new Map<boolean, Promise<Juego>>(); private quiere = false;
   private ci = NaN; private cj = NaN; private mirado = 0; private cambio = true; private pos = new T.Vector3(1e9, 0, 0); private dir = new T.Vector3(); private cual = new T.Vector2(NaN, 0); // último cuadro armado
   private sx = NaN; private sz = NaN; private sombraVieja = false;
   private cono = new T.Frustum(); private m4 = new T.Matrix4(); private bola = new T.Sphere(); private v = new T.Vector3();
   private u = { tiempo: { value: 0 } }; private dens = 1;
 
-  constructor(formas: DatosMaleza, private suelos: Suelos, private datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, version: string) {
-    const planta = materialPlanta(this.u), mata = materialPlanta(this.u), piedra = materialPiedra(version), negro = new T.MeshBasicMaterial(); mata.defines = { ...mata.defines, FINO: '' }; // ver render.ts
-    const geos = NOMBRES.map((n) => { const { clase } = MODELOS[n]; return n === 'coiron' ? { cerca: coiron(18, true), lejos: coiron(9, false) } : { cerca: figura(formas[n].cerca, clase, clase === 'arbusto' ? 420 : 0), lejos: figura(formas[n].lejos, clase, clase === 'arbusto' ? 90 : 0) }; });
-    const tanda = (g: T.BufferGeometry, k: number) => { const t = new Tanda(g, MODELOS[NOMBRES[k]].clase === 'piedra' ? piedra : NOMBRES[k] === 'coiron' ? mata : planta); t.malla.receiveShadow = true; this.grupo.add(t.malla); return t; };
-    this.cerca = geos.map((g, k) => tanda(g.cerca, k)); this.lejos = geos.map((g, k) => tanda(g.lejos, k));
-    // La sombra se recalcula solo al desplazarse, y tiene que traer también lo que está fuera del cuadro: va en dibujos propios, que en la imagen no salen
-    this.sombra = NIVEL.sombra ? geos.map((g) => {
-      const t = new Tanda(g.lejos, negro), { malla } = t; malla.castShadow = true; malla.count = 0;
-      malla.onBeforeShadow = () => { malla.count = t.n; }; malla.onAfterShadow = () => { malla.count = 0; };
-      this.grupo.add(malla); return t;
-    }) : [];
+  private constructor(private suelos: Suelos, private datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, private version: string) {}
+  static async cargar(suelos: Suelos, datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, version: string, real: boolean) { const m = new Maleza(suelos, datos, version); await m.realistas(real); return m; }
+
+  /** Pasa al juego realista o al simple, en vivo. Cada uno se baja la primera vez que se pide; mientras tanto sigue el otro. */
+  async realistas(si: boolean) {
+    this.quiere = si;
+    if (!this.juegos.has(si)) this.juegos.set(si, si ? this.armarReal() : this.armarSimple());
+    try {
+      const j = await this.juegos.get(si)!; if (this.quiere !== si || j === this.juego) return;
+      if (this.juego) for (const t of [...this.juego.cerca, ...this.juego.lejos, ...this.juego.sombra]) { t.n = 0; t.malla.visible = false; }
+      this.juego = j; for (const b of [...this.hechas.values()]) this.plantar(b.i, b.j, b.l); // mismas plantas, otro color
+      this.cambio = this.sombraVieja = true;
+    } catch (e) { this.juegos.delete(si); throw e; }
   }
-  static async cargar(suelos: Suelos, datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, version: string) {
-    const r = await fetch(`./texturas/maleza.json?v=${version}`); if (!r.ok) throw new Error(`maleza.json: ${r.status}`);
-    return new Maleza(await r.json(), suelos, datos, version);
+
+  private async armarSimple(): Promise<Juego> {
+    const r = await fetch(`./texturas/maleza.json?v=${this.version}`); if (!r.ok) throw new Error(`maleza.json: ${r.status}`);
+    const formas: DatosMaleza = await r.json(), planta = materialPlanta(this.u), mata = materialPlanta(this.u), piedra = materialPiedra(this.version), negro = new T.MeshBasicMaterial(); mata.defines = { ...mata.defines, FINO: '' }; // ver render.ts
+    return this.juntas(NOMBRES.map((n) => {
+      if (n === 'seto') { const nada = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([], 3)); return { cerca: nada, lejos: nada, m: [planta, planta], negro }; } // el simple es la bola sola
+      const { clase } = MODELOS[n], m = clase === 'piedra' ? piedra : n === 'coiron' ? mata : planta;
+      return n === 'coiron' ? { cerca: coiron(18, true), lejos: coiron(9, false), m: [m, m], negro } : { cerca: figura(formas[n].cerca, clase, clase === 'arbusto' ? 420 : 0), lejos: figura(formas[n].lejos, clase, clase === 'arbusto' ? 90 : 0), m: [m, m], negro };
+    }), 0, false);
+  }
+
+  private async armarReal(): Promise<Juego> {
+    const { scene } = await new GLTFLoader().loadAsync(`./texturas/maleza-real.glb?v=${this.version}`), nodos = new Map(scene.children.map((o) => [o.name, o as T.Mesh]));
+    const { map } = nodos.get('mata-cerca')!.material as T.MeshStandardMaterial; map!.anisotropy = 4;
+    const hojas = [0, 1].map((n) => materialHojas(this.u, map!, n)), piedra = materialPiedra(this.version, true), negro = new T.MeshBasicMaterial(), calado = new T.MeshBasicMaterial({ map, alphaTest: 0.5, side: T.DoubleSide });
+    return this.juntas(NOMBRES.map((n, k) => {
+      const { clase, ancho } = MODELOS[n]; if (clase === 'piedra') return { cerca: roca(k, ancho, 5), lejos: roca(k, ancho, 2), m: [piedra, piedra], negro };
+      return { cerca: aMetros(nodos.get(`${n}-cerca`)!), lejos: aMetros(nodos.get(`${n}-lejos`)!), m: hojas, negro: calado };
+    }), BANDA, true);
+  }
+
+  private juntas(l: { cerca: T.BufferGeometry; lejos: T.BufferGeometry; m: T.Material[]; negro: T.Material }[], banda: number, real: boolean): Juego {
+    const tanda = (g: T.BufferGeometry, m: T.Material) => { const t = new Tanda(g, m); t.malla.receiveShadow = true; t.malla.visible = false; this.grupo.add(t.malla); return t; };
+    return {
+      banda, real, cerca: l.map((q) => tanda(q.cerca, q.m[0])), lejos: l.map((q) => tanda(q.lejos, q.m[1])),
+      // La sombra se recalcula solo al desplazarse, y tiene que traer también lo que está fuera del cuadro: va en dibujos propios, que en la imagen no salen
+      sombra: NIVEL.sombra ? l.map((q) => {
+        const t = new Tanda(q.lejos, q.negro), { malla } = t; malla.castShadow = true; malla.count = 0;
+        malla.onBeforeShadow = () => { malla.count = t.n; }; malla.onAfterShadow = () => { malla.count = 0; };
+        this.grupo.add(malla); return t;
+      }) : [],
+    };
   }
 
   /** De 0 (apagado, no gasta nada) a 1. Se puede cambiar en cualquier momento. */
@@ -133,6 +182,7 @@ export class Maleza {
       for (let j = cj - q; j <= cj + q; j++) for (let i = ci - q; i <= ci + q; i++) if (lejania(i, j) < R && !this.hechas.has(`${i}_${j}`) && !(this.obra?.i === i && this.obra.j === j)) this.faltan.push({ i, j });
       this.faltan.sort((a, b) => lejania(b.i, b.j) - lejania(a.i, a.j)); // la más cercana, al final
     }
+    if (this.juego.real) ROCA_N.pedir(this.version);
     this.armar();
     // Se rearma recién cuando la mirada cambió: quieto no cuesta nada. Por eso el recorte deja un margen
     camara.getWorldDirection(this.v);
@@ -150,10 +200,10 @@ export class Maleza {
       if (!this.obra) {
         const f = this.faltan.pop(); if (!f) break;
         const M = 53, d = this.datos(f.i * LADO - M, f.j * LADO - M, f.i * LADO + LADO + M, f.j * LADO + LADO + M); if (!d) continue;
-        this.obra = { ...f, pasos: sembrar(this.suelos, f.i, f.j, d) };
+        this.obra = { ...f, d, pasos: sembrar(this.suelos, f.i, f.j, d) };
       }
       const p = this.obra.pasos.next();
-      if (p.done) { this.plantar(this.obra.i, this.obra.j, p.value); this.obra = null; }
+      if (p.done) { this.plantar(this.obra.i, this.obra.j, [...p.value, ...setos(this.suelos, this.obra.i, this.obra.j, this.obra.d)]); this.obra = null; }
     } while (performance.now() - t0 < tope);
     this.armado = performance.now() - t0;
   }
@@ -164,7 +214,8 @@ export class Maleza {
       const { color, clase } = MODELOS[NOMBRES[a.modelo]], w = a.alto * a.ancho;
       e.set(clase === 'piedra' ? (a.azar - 0.5) * 0.5 : 0, a.giro, clase === 'piedra' ? (0.5 - a.azar) * 0.4 : 0);
       m.compose(p.set(a.x, a.y, a.z), q.setFromEuler(e), s.set(w, a.alto, w)).toArray(d, k * PASO); caja.expandByPoint(p);
-      if (color) c.set(color[0]).lerp(c2.set(color[1]), a.azar); else c.setScalar(0.75 + a.azar * 0.5);
+      if (color && this.juego.real) { const v = 0.84 + a.azar * 0.34, w = resto(a.azar * 7.13) * 0.18 - 0.09; c.setRGB(v + w, v, v - w * 0.5); } // el color ya está en las hojas: cada planta, apenas distinta
+      else if (color) c.set(color[0]).lerp(c2.set(color[1]), a.azar); else c.setScalar(0.75 + a.azar * 0.5);
       c.toArray(d, k * PASO + 16);
     });
     const bola = l.length ? caja.getBoundingSphere(new T.Sphere()) : new T.Sphere(); bola.radius += 2.5;
@@ -175,26 +226,27 @@ export class Maleza {
   /** Pone en cada tanda lo que se ve desde acá. */
   private juntar(camara: T.PerspectiveCamera) {
     this.cono.setFromProjectionMatrix(this.m4.multiplyMatrices(camara.projectionMatrix, camara.matrixWorldInverse), camara.coordinateSystem);
-    const { x, y, z } = camara.position; for (const t of this.cerca) t.n = 0; for (const t of this.lejos) t.n = 0;
+    const { x, y, z } = camara.position; const { cerca, lejos: simples, banda } = this.juego; for (const t of [...cerca, ...simples]) t.n = 0;
     for (const { l, d, caja } of this.hechas.values()) {
       const lejos = caja.center.distanceTo(camara.position); this.bola.copy(caja).radius += 1.5 + lejos * 0.05;
       if (!l.length || lejos - caja.radius > NIVEL.alcance || !this.cono.intersectsSphere(this.bola)) continue;
       for (let k = 0; k < l.length; k++) {
         const a = l[k]; if (a.azar >= this.dens && this.dens < 1) continue;
-        const D = Math.hypot(a.x - x, a.y - y, a.z - z) - 1.5;
-        if (D < alcanceDe(a.alto)) (D < NIVEL.cerca ? this.cerca : this.lejos)[a.modelo].poner(d, k * PASO);
+        const D = Math.hypot(a.x - x, a.y - y, a.z - z) - 1.5; if (D >= alcanceDe(a.alto)) continue; // el 1,5: lo que se puede caminar sin rearmar
+        if (D < NIVEL.cerca + banda) cerca[a.modelo].poner(d, k * PASO);
+        if (banda ? D + 3 > NIVEL.cerca - banda : D >= NIVEL.cerca) simples[a.modelo].poner(d, k * PASO);
       }
     }
-    for (const t of this.cerca) t.subir(); for (const t of this.lejos) t.subir();
+    for (const t of [...cerca, ...simples]) t.subir();
   }
 
   private sombrear(x: number, z: number): boolean {
-    if (!this.sombra.length) return false;
-    for (const t of this.sombra) t.n = 0;
+    const { sombra } = this.juego; if (!sombra.length) return false;
+    for (const t of sombra) t.n = 0;
     for (const { l, d } of this.hechas.values()) for (let k = 0; k < l.length; k++) {
-      const a = l[k]; if (a.alto > 0.25 && (a.azar < this.dens || this.dens === 1) && Math.hypot(a.x - x, a.z - z) < NIVEL.sombra) this.sombra[a.modelo].poner(d, k * PASO);
+      const a = l[k]; if (a.alto > 0.25 && (a.azar < this.dens || this.dens === 1) && Math.hypot(a.x - x, a.z - z) < NIVEL.sombra) sombra[a.modelo].poner(d, k * PASO);
     }
-    for (const t of this.sombra) { t.subir(); t.malla.count = 0; }
+    for (const t of sombra) { t.subir(); t.malla.count = 0; }
     return true;
   }
 
@@ -211,8 +263,8 @@ export class Maleza {
 
   /** Para mostrar o depurar. */
   cuenta() {
-    const s = (l: Tanda[]) => l.reduce((n, t) => n + t.n, 0), todas = [...this.cerca, ...this.lejos];
-    return { baldosas: this.hechas.size, faltan: this.faltan.length, cerca: s(this.cerca), lejos: s(this.lejos), sombra: s(this.sombra), dibujos: todas.filter((t) => t.n).length, triangulos: todas.reduce((n, t) => n + (t.n * t.g.attributes.position.count) / 3, 0) };
+    const s = (l: Tanda[]) => l.reduce((n, t) => n + t.n, 0), { cerca, lejos, sombra, real } = this.juego, todas = [...cerca, ...lejos];
+    return { real, baldosas: this.hechas.size, faltan: this.faltan.length, cerca: s(cerca), lejos: s(lejos), sombra: s(sombra), dibujos: todas.filter((t) => t.n).length, triangulos: todas.reduce((n, t) => n + t.triangulos, 0) };
   }
 }
 
@@ -271,20 +323,75 @@ function materialPlanta(u: Record<string, T.IUniform>) {
   return m;
 }
 
+/** Arbustos y yuyos con hojas recortadas, los dos niveles de una misma imagen. `nivel` 0 = cerca, 1 = lejos: en la banda del medio, lo que uno deja de pintar lo pinta el otro. */
+function materialHojas(u: Record<string, T.IUniform>, map: T.Texture, nivel: number) {
+  const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 }); bordeDeHojas(m); m.defines = { ...m.defines, NIVEL: nivel };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tiempo; varying float vCerca;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>${ACHICAR}
+        vCerca = 1. - smoothstep(${num(NIVEL.cerca - BANDA)}, ${num(NIVEL.cerca + BANDA)}, distance(pie, cameraPosition));
+        float mece = position.y * position.y * .03; transformed.xz += mece * vec2(sin(tiempo * 1.7 + pie.x * .8 + position.z * 3.), cos(tiempo * 1.4 + pie.z * .9 + position.x * 3.));`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vCerca;\n${GLSL_RUIDO}`)
+      .replace('#include <map_fragment>', `
+        if (vCerca > 0. && vCerca < 1. && (ruidoPantalla() < vCerca) != (NIVEL == 0)) discard;
+        #include <map_fragment>
+        ${GLSL_RECORTE}`);
+    luzDeFollaje(s);
+  };
+  return m;
+}
+
+/** La geometría de un nodo del .glb, que viene en enteros, en las medidas de verdad. */
+function aMetros(o: T.Mesh) {
+  o.updateMatrixWorld(true); const g = o.geometry, p = g.attributes.position, v = new T.Vector3(), l = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).toArray(l, i * 3);
+  g.setAttribute('position', new T.BufferAttribute(l, 3)); return g;
+}
+
+/** Piedra de `ancho` de radio, con caras gastadas y normales suaves. Más ancha que alta y bien enterrada: en la ladera no queda parada como un huevo. */
+export function roca(semilla: number, ancho: number, detalle: number) {
+  const g = new T.IcosahedronGeometry(1, detalle), p = g.attributes.position as T.BufferAttribute, v = new T.Vector3(), az = (k: number) => azarDe(semilla * 13 + 5, k), caja = new T.Box3();
+  const cortes = Array.from({ length: 12 }, (_, k) => ({ n: new T.Vector3(az(k) - 0.5, az(k + 20) - 0.35, az(k + 40) - 0.5).normalize(), d: 0.58 + az(k + 60) * 0.3 }));
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i).normalize(); const { x, y, z } = v;
+    let r = 1 + 0.08 * Math.sin(x * 3 + az(1) * 6) + 0.08 * Math.sin(z * 4 + az(2) * 6) + 0.03 * Math.sin(y * 8 + x * 6 + az(3) * 6) + 0.015 * Math.sin(x * 17 + z * 13);
+    for (const { n, d } of cortes) { const c = v.dot(n) * r; if (c > d) r *= 1 - (1 - d / c) * 0.86; }
+    p.setXYZ(i, x * r, y * r, z * r); caja.expandByPoint(v.multiplyScalar(r));
+  }
+  let radio = 0; for (let i = 0; i < p.count; i++) radio = Math.max(radio, Math.hypot(p.getX(i), p.getZ(i)));
+  const k = ancho / radio, alto = 1.3 / (caja.max.y - caja.min.y); for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * k, (p.getY(i) - caja.min.y) * alto - 0.55, p.getZ(i) * k);
+  const s = suavizar(g), y = s.attributes.position; s.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: y.count }, (_, i) => 0.6 + 0.44 * suave(-0.1, 0.45, y.getY(i))).flatMap((l) => [l, l, l]), 3)); return s; // al pie, más oscura
+}
+
 /** Piedra con la misma textura que las del arroyo, proyectada desde tres lados, y musgo arriba en algunas. */
-function materialPiedra(version: string) {
+function materialPiedra(version: string, real = false) {
   const m = new T.MeshLambertMaterial({ vertexColors: true }), t = new T.TextureLoader().load(`./texturas/suelos/roca.jpg?v=${version}`);
   t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4;
+  if (real) { shaderConRelieve(m); m.defines = { ...m.defines, REAL: '' }; }
   m.onBeforeCompile = (s) => {
-    s.uniforms.tRoca = { value: t };
+    Object.assign(s.uniforms, { tRoca: { value: t }, tRocaN: ROCA_N.textura, cuantoN: ROCA_N.cuanto });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo, vNor;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>${ACHICAR}\nvMundo = (instanceMatrix * vec4(position, 1.)).xyz; vNor = mat3(instanceMatrix) * objectNormal;`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo, vNor; uniform sampler2D tRoca;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo, vNor; uniform sampler2D tRoca, tRocaN; uniform float cuantoN;')
       .replace('#include <map_fragment>', `
-        vec3 n = normalize(vNor), w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z; vec3 q = vMundo / 1.6;
+        vec3 n = normalize(vNor), w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z;
+        #ifdef REAL
+        vec3 q = vMundo / .8; // piedras chicas: el grano, más cerrado
+        #else
+        vec3 q = vMundo / 1.6;
+        #endif
         diffuseColor.rgb *= (texture2D(tRoca, q.zy).rgb * w.x + texture2D(tRoca, q.xz).rgb * w.y + texture2D(tRoca, q.xy).rgb * w.z) * 1.35;`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .1, .035), smoothstep(.35, .85, n.y) * smoothstep(.2, .34, texture2D(tRoca, vMundo.xz / 4.3).r) * .5);`);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .1, .035), smoothstep(.35, .85, n.y) * smoothstep(.2, .34, texture2D(tRoca, vMundo.xz / 4.3).r) * .5);`)
+      .replace('#include <normal_fragment_maps>', `
+        #if defined(REAL) && defined(CON_RELIEVE)
+        float deCerca = cuantoN * (1. - smoothstep(12., 40., distance(vMundo, cameraPosition)));
+        if (deCerca > .01) {
+          vec3 nx = texture2D(tRocaN, q.zy).xyz * 2. - 1., ny = texture2D(tRocaN, q.xz).xyz * 2. - 1., nz = texture2D(tRocaN, q.xy).xyz * 2. - 1.;
+          normal = normalize(normal + (viewMatrix * vec4(vec3(0., nx.y, nx.x) * w.x + vec3(ny.x, 0., ny.y) * w.y + vec3(nz.x, nz.y, 0.) * w.z, 0.)).xyz * .8 * deCerca);
+        }
+        #endif`);
   };
   return m;
 }
