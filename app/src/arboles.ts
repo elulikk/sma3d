@@ -32,9 +32,9 @@ export function leerTesela(b: Uint8Array, lado: number, celda: number): Arbolado
 }
 
 const CUADRO = 250; // metros: lo que se descarta junto cuando queda fuera de la vista
-const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 /** Metros hasta donde llega cada versión: modelo completo, modelo simple, y volumen sin textura. Después queda el color del suelo. */
-export const ALCANCE = tactil ? { cerca: 45, media: 150, lejos: 1300 } : { cerca: 80, media: 260, lejos: 2200 };
+export const ALCANCE = { cerca: 80, media: 260, lejos: 2200 };
+const uAlcance = { value: new T.Vector2(ALCANCE.media, ALCANCE.lejos) }; // los mismos números, para el sombreador
 const LLENO = 0.27; // hasta esta parte del alcance lejano se dibujan todos; después cada vez menos y más anchos
 
 /** Árboles de un cuadro de 250 m, en orden sorteado: dibujar los primeros es dibujar una muestra pareja. */
@@ -85,6 +85,11 @@ export class Arboles {
       piezas.push({ malla, local: new T.Matrix4().makeScale(k, k, k).multiply(o.matrixWorld) }); this.grupo.add(malla);
     });
     return { piezas, alto: t.alto, radio: (Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z)) * k, n: 0 };
+  }
+
+  /** Estira o acorta todos los alcances (ajuste "Árboles", 1 = lo normal). */
+  alcanzar(k: number) {
+    Object.assign(ALCANCE, { cerca: 80 * k, media: 260 * k, lejos: 2200 * k }); uAlcance.value.set(ALCANCE.media, ALCANCE.lejos); alcanceManto(ALCANCE.lejos); this.cambio = true;
   }
 
   /** Pide y suelta teselas, y rearma lo cercano cada 20 m (60 volando). Devuelve true si cambió algo que da sombra. */
@@ -246,20 +251,20 @@ function materialLejano(tipos: TipoArbol[], centro: { value: T.Vector3 }, sateli
   const m = new T.MeshLambertMaterial({ flatShading: true }); // facetado, como los modelos
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-      centro, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
+      centro, alcance: uAlcance, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
       colorTipo: { value: tipos.map((t) => new T.Color(t.lejos.color)) }, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
     });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aPos, aDat; uniform vec3 centro, zona; uniform sampler2D tSat;
+        attribute vec4 aPos, aDat; uniform vec3 centro, zona; uniform vec2 alcance; uniform sampler2D tSat;
         uniform vec3 colorTipo[${tipos.length}]; uniform vec3 formaTipo[${tipos.length}];
         varying vec3 vCopa;
         ${COLOR_MONTE}`)
       .replace('#include <beginnormal_vertex>', `
         int tipo = int(aDat.y + .5); vec3 forma = formaTipo[tipo];
-        float lejos = distance(aPos.xyz, cameraPosition) / ${ALCANCE.lejos.toFixed(1)};
+        float lejos = distance(aPos.xyz, cameraPosition) / alcance.y; // alcance = media, lejos
         float parte = clamp((1. - lejos) / ${(1 - LLENO).toFixed(3)}, 0., 1.);
         float tam = smoothstep(0., .12, parte - aDat.w * .88) * min(1.6, inversesqrt(max(parte, .1))); // los que sobran se achican hasta desaparecer
-        if (distance(aPos.xyz, centro) < ${ALCANCE.media.toFixed(1)}) tam = 0.; // ahí ya está el modelo
+        if (distance(aPos.xyz, centro) < alcance.x) tam = 0.; // ahí ya está el modelo
         float giro = aDat.z * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro));
         float anillo = position.y, radio = anillo < .5 ? forma.y : anillo < 1.5 ? forma.z : 0.;
         vec2 lado = g * position.xz;

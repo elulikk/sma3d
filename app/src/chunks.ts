@@ -1,6 +1,8 @@
 import * as T from 'three';
+import type { Bulto } from './casas';
 import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo } from './centro';
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
+import { CERCA, acercar } from './normales';
 import { Muebles, type DatosMuebles } from './muebles';
 
 /** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
@@ -15,9 +17,10 @@ export interface IndiceChunks {
 /** datos/chunks/<columna>_<fila>.json: todo lo de un cuadrado, relativo a su esquina noroeste. */
 export type DatosChunk = DatosSuelo & DatosEdificios & DatosMuebles;
 
-const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 /** Metros: a menos de `pide` el cuadrado se arma completo; a más de `suelta` se libera. La diferencia evita que vaya y venga en el borde. */
-export const RADIO = tactil ? { pide: 240, suelta: 340 } : { pide: 360, suelta: 480 };
+export const RADIO = { pide: 360, suelta: 480 };
+/** Lo cambia el ajuste "Edificios con detalle", en vivo. */
+export const ponerRadio = (metros: number) => { RADIO.pide = metros; RADIO.suelta = metros * 7 / 6 + 60; };
 const SUELO_LEJOS = 1400; // más allá el relieve se dibuja con menos triángulos y el piso quedaría flotando: alcanza con lo pintado
 const A_LA_VEZ = 3;
 
@@ -49,7 +52,7 @@ export const esquina = (d: Pick<IndiceChunks, 'lado' | 'esquina'>, k: string): [
 interface Completo { suelo: Suelo; edificios: Edificios; muebles: Muebles }
 interface Cuadrado {
   k: string; x: number; z: number; base: number; casas: T.Mesh; suelo: T.Mesh; d: number;
-  estado: 'lejos' | 'bajando' | 'armando' | 'completo'; pasos: (() => void)[]; partes: Partial<Completo>; espera: number;
+  estado: 'lejos' | 'bajando' | 'armando' | 'completo'; pasos: (() => void)[]; partes: Partial<Completo>; espera: number; datos?: DatosChunk;
 }
 
 /** El mundo por cuadrados de 250 m: completos los cercanos, volúmenes los demás. */
@@ -59,6 +62,8 @@ export class Chunks {
   private manzanas: Manzanas;
   /** Avisa que hay un cuadrado nuevo completo (para sacar al jugador si quedó adentro de una casa). */
   alCompletar: () => void = () => {};
+  /** Los edificios sin detalle (casas.ts), que llegan después del arranque. */
+  lejanas?: { en(x: number, z: number, margen?: number): Bulto | null };
 
   constructor(private d: IndiceChunks, lejos: Uint8Array, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
@@ -86,6 +91,7 @@ export class Chunks {
       c.d = this.lejania(c, centro);
       if (c.d > RADIO.suelta && c.estado !== 'lejos' && c.estado !== 'bajando') { cambio ||= c.estado === 'completo'; this.soltar(c); }
       c.suelo.visible = c.estado !== 'completo' && this.lejania(c, camara) < SUELO_LEJOS;
+      if (c.estado === 'completo') { const cerca = this.lejania(c, camara) < CERCA; for (const p of Object.values(c.partes)) acercar(p.grupo, cerca); }
     }
     let bajando = this.cuadrados.filter((c) => c.estado === 'bajando').length;
     const costo = (c: Cuadrado) => c.d - 0.3 * ((c.x + lado / 2 - centro.x) * rumbo.x + (c.z + lado / 2 - centro.z) * rumbo.z);
@@ -106,7 +112,7 @@ export class Chunks {
     try {
       const d = await this.pedir(c.k, this.d.chunks[c.k].huella);
       if (c.d > RADIO.suelta) { c.estado = 'lejos'; return; } // se fue mientras bajaba
-      c.estado = 'armando';
+      c.estado = 'armando'; c.datos = d;
       c.pasos = [
         () => { c.partes.suelo = new Suelo(d, this.ms); },
         () => { c.partes.edificios = new Edificios(d, this.me); },
@@ -121,7 +127,7 @@ export class Chunks {
   }
   private soltar(c: Cuadrado) {
     for (const p of Object.values(c.partes)) { this.grupo.remove(p.grupo); p.soltar(); }
-    c.partes = {}; c.pasos = []; c.estado = 'lejos'; c.casas.visible = true;
+    c.partes = {}; c.pasos = []; c.datos = undefined; c.estado = 'lejos'; c.casas.visible = true;
   }
 
   private *completos() { for (const c of this.cuadrados) if (c.estado === 'completo') yield c.partes as Completo; }
@@ -130,18 +136,23 @@ export class Chunks {
   /** Si ya está completo todo lo que tiene que estarlo. */
   get listo() { return this.cuadrados.every((c) => c.estado === 'completo' || (c.estado === 'lejos' && c.d >= RADIO.pide)); }
 
+  /** Datos de los cuadrados que tocan un rectángulo, o null si alguno todavía no está completo. */
+  datosEn(x0: number, z0: number, x1: number, z1: number): DatosChunk[] | null {
+    const { lado } = this.d, l = this.cuadrados.filter((c) => c.x < x1 && c.x + lado > x0 && c.z < z1 && c.z + lado > z0);
+    return l.every((c) => c.estado === 'completo') ? l.map((c) => c.datos!) : null;
+  }
   escalon(x: number, z: number) { return this.manzanas.escalon(x, z); }
   veredaEn(x: number, z: number): string | null {
     if (this.escalon(x, z)) for (const c of this.completos()) { const v = c.suelo.veredaEn(x, z); if (v) return v; }
     return null;
   }
   /** Edificio que ocupa un punto, con `margen` metros de aire alrededor. */
-  edificioEn(x: number, z: number, margen = 0): Edificio | null {
+  edificioEn(x: number, z: number, margen = 0): Bulto | null {
     for (const c of this.completos()) { const e = c.edificios.en(x, z, margen); if (e) return e; }
-    return null;
+    return this.lejanas?.en(x, z, margen) ?? null;
   }
   /** Primer edificio en la dirección de la mirada, hasta `alcance` metros. */
-  mirado(o: T.Vector3, dir: T.Vector3, alcance = 90, paso = 0.5): Edificio | null {
+  mirado(o: T.Vector3, dir: T.Vector3, alcance = 90, paso = 0.5): Bulto | null {
     for (let s = paso; s < alcance; s += paso) {
       const e = this.edificioEn(o.x + dir.x * s, o.z + dir.z * s), y = o.y + dir.y * s;
       if (e && y > e.fondo && y < e.piso + e.pisos * e.alto + 3) return e;

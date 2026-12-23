@@ -37,6 +37,14 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - El terreno se recorta donde va el cauce solo a menos de unos 200 m; de más lejos se ve el agua pintada.
 - Supuesto: profundidad, piedras y modelo de los puentes. Se corrigen con fotos. Falta: que la baranda frene, sonido de agua, vegetación de orilla.
 
+### Pasto, relieve, casas simples y ajustes (v0.13, hecho)
+- Pasto (`pasto.ts`, `suelos.ts`): baldosas de 10 m alrededor del que mira, sin cruzar calles, veredas, casas con detalle ni cauces.
+- Relieve (`normales.ts`, `herramientas/normales.py`): mapas de normales a menos de 60 m; se bajan al acercarse.
+- Casas simples (`casas.ts`, `13_edificios_lejos.py`): 10.204 fuera de las zonas con detalle, sin ventanas. Contorno de OpenStreetMap; altura, color y techo supuestos.
+- Ajustes (`ajustes.ts`, `graficos.ts`, `panel.ts`): cada módulo registra su control. Todo tiene que poder apagarse sin costo.
+- Falta: preajuste «Papa», interruptores del arroyo y de las casas simples, arbustos, bosque lejano e iluminación (en marcha).
+- Texturas y modelos gratis para elegir: `docs/recursos-gratis.md`.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
