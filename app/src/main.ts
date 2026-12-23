@@ -6,6 +6,8 @@ import { Relieve, calleCercana, type Mundo } from './relieve';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
 import { cargarRipio } from './ripio';
+import { pedirAsfalto } from './asfalto';
+import { Tapas, ubicarTapas } from './tapas';
 import { CERCA, RIPIO_N, acercar, usarRelieve } from './normales';
 import { BRUMA, SOL, crearAgua, crearCielo, definir } from './ambiente';
 import { MaterialesSuelo, type CatalogoVeredas } from './centro';
@@ -89,8 +91,8 @@ async function iniciar() {
   const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
-  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
+  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   let hayCasas = false; // hasta saber dónde están, no se siembra
@@ -282,9 +284,9 @@ async function iniciar() {
     // En la portada se va cargando la plaza, que es de donde se sale
     const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas();
-    if (jugando && alto < 60) RIPIO_N.pedir(__VERSION__);
+    if (jugando && alto < 60) { RIPIO_N.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
-    if (jugando) carteles3D.actualizar(j.x, j.z, alto);
+    if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }
     motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
     pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) motor.sombrasViejas();
@@ -309,7 +311,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, usarRelieve, pasto, ajustes, graficos, motor, calidadRender, efectosRender } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, calidadRender, efectosRender } });
 
   $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

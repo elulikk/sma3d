@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { dentroDe } from './relieve';
 import { RIPIO } from './ripio';
+import { ASFALTO_U, CORDON, GRANO_GLSL, cantos } from './asfalto';
 import { RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './normales';
 
 /**
@@ -34,10 +35,10 @@ export class MaterialesSuelo {
   constructor(readonly catalogo: CatalogoVeredas, ruido: T.Texture, ripio: T.Texture, private version: string) {
     this.borde = bordeDeTierra(ruido, ripio);
     this.capas = {
-      cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3),
+      cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3, true),
       pasto: granulado(ruido, ...PASTO),
       lote: granulado(ruido, ...LOTE),
-      cebra: new T.MeshLambertMaterial({ color: 0xcfcfc8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
+      cebra: pintura(ruido),
     };
   }
   vereda(nombre: string) {
@@ -78,7 +79,10 @@ export class Suelo {
       const g = this.geometria(tierra); g.setAttribute('subida', new T.Float32BufferAttribute(subida, 1));
       this.grupo.add(new T.Mesh(g, m.borde));
     }
-    for (const capa of ['cordon', 'pasto', 'lote', 'cebra'] as const) if (d[capa].length) this.grupo.add(new T.Mesh(this.geometria(d[capa]), m.capas[capa]));
+    for (const capa of ['cordon', 'pasto', 'lote', 'cebra'] as const) if (d[capa].length) {
+      const g = this.geometria(d[capa]); if (capa === 'cordon') g.setAttribute('canto', new T.BufferAttribute(cantos(d.cordon), 4));
+      this.grupo.add(new T.Mesh(g, m.capas[capa]));
+    }
     this.grupo.traverse((o) => (o.receiveShadow = true));
   }
 
@@ -159,8 +163,8 @@ function bordeDeTierra(ruido: T.Texture, ripio: T.Texture) {
 }
 
 /** Color entre dos tonos, mezclados con el ruido en metros del mundo. El promedio de los dos se usa de lejos (11_chunks.py). */
-function granulado(ruido: T.Texture, a: number[], b: number[], metros: number) {
-  const m = new T.MeshLambertMaterial(ENCIMA);
+function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, cordon = false) {
+  const m = new T.MeshLambertMaterial(ENCIMA); if (cordon) shaderConRelieve(m);
   m.onBeforeCompile = (s) => {
     s.uniforms.tRui = { value: ruido };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
@@ -170,7 +174,31 @@ function granulado(ruido: T.Texture, a: number[], b: number[], metros: number) {
         float fino = 1. - smoothstep(30., 160., distance(vMundo, cameraPosition)); // de lejos se notaría la repetición
         float g = mix(.5, texture2D(tRui, vMundo.xz / ${metros.toFixed(2)}).r, fino) * .5 + texture2D(tRui, vMundo.zx / ${(metros * 11).toFixed(2)}).g * .5;
         diffuseColor.rgb = mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, g));`);
+    if (!cordon) return;
+    Object.assign(s.uniforms, ASFALTO_U);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n#ifdef CON_RELIEVE\nattribute vec4 canto; varying vec4 vCanto;\n#endif').replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef CON_RELIEVE\nvCanto = canto;\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `${CORDON}\nvoid main() {`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef CON_RELIEVE\ncordon(diffuseColor.rgb, vMundo, distance(vMundo, cameraPosition), texture2D(tRui, vMundo.xz / 1.7 + vMundo.y).rgb);\n#endif')
+      .replace('#include <normal_fragment_maps>', '#ifdef CON_RELIEVE\nnormal = normalize(normal + (viewMatrix * vec4(desvioN, 0.)).xyz);\n#endif');
   };
   m.customProgramCacheKey = () => `granulado${a}${b}${metros}`;
+  return m;
+}
+
+/** Pintura de las sendas peatonales. Con relieve, gastada: el asfalto asoma entre las piedritas y donde más se pisa. */
+function pintura(ruido: T.Texture) {
+  const m = shaderConRelieve(new T.MeshLambertMaterial({ color: 0xcfcfc8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, ASFALTO_U, { tRui: { value: ruido } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; uniform sampler2D tRui; ${GRANO_GLSL}`)
+      .replace('#include <map_fragment>', `
+        #ifdef CON_RELIEVE
+        vec2 u = vMundo.xz / 2.; vec3 t = granoDe(u, dFdx(u), dFdy(u)), g1 = texture2D(tRui, vMundo.xz / 7.3).rgb, g3 = texture2D(tRui, vMundo.xz / 1.7).rgb;
+        float queda = smoothstep(.2, .5, t.z * .55 + (g1.b - .5) * 1.1 + (g3.r - .5) * .9), k = cuantoA * (1. - smoothstep(25., 70., distance(vMundo, cameraPosition)));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.135, .135, .14) * t.z, diffuseColor.rgb * (.62 + .3 * t.z), .2 + .8 * queda), k);
+        #endif`)
+      .replace('#include <normal_fragment_maps>', '#ifdef CON_RELIEVE\nnormal = normalize(normal + (viewMatrix * vec4(t.x, 0., t.y, 0.)).xyz * k * .45);\n#endif');
+  };
   return m;
 }
