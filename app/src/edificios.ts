@@ -207,6 +207,7 @@ export class MaterialesEdificios {
       const map = this.cargador.load(`./texturas/edificios/${this.catalogo.texturas[nombre]}?v=${this.version}`);
       map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
       this.hechos.set(nombre, (m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })));
+      if (/vidriera|ventana/.test(nombre)) m.defines = { VIDRIO: '' }; // que los vidrios reflejen: ver render.ts
     }
     return m;
   }

@@ -1,5 +1,7 @@
 import * as T from 'three';
-import { SOL } from './ambiente';
+
+export const SOL = new T.Vector3(-0.55, 0.62, -0.56).normalize(); // tarde de verano: el sol al noroeste
+export const BRUMA = new T.Color(0xa9c1cc); // la de `baja`
 
 /**
  * El cielo de los niveles `media` y `alta`: una sola función, escrita dos veces. En GLSL la usan el cielo, la bruma y los reflejos; en TypeScript,
@@ -54,3 +56,41 @@ export function luzGLSL({ coefficients: c }: T.SphericalHarmonics3) {
       + ${v(6, 0.743125)} * (n.z * n.z - .33333) + ${v(7, 0.858086)} * (n.x * n.z) + ${v(8, 0.429043)} * (n.x * n.x - n.y * n.y));
   }`;
 }
+
+/**
+ * Bruma con profundidad y altura, igual para todos los materiales: más espesa en el valle que en las cumbres, se come primero el azul de lo
+ * que está lejos y le suma el color que tiene el cielo en esa dirección (tibio hacia el sol, celeste a sus espaldas).
+ */
+export const AIRE_GLSL = `${CIELO_GLSL}
+  // \`ojo\`: altura del que mira; \`rayo\`: de ahí al punto, en metros. Devuelve cuánto pasa de cada color.
+  vec3 pasaAire(float ojo, vec3 rayo){
+    float d = length(rayo), k = rayo.y / 1100., capa = exp(-max(ojo - 640., -200.) / 1100.) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
+    float lejos = d / 27000.; // cerca del borde del mapa se cierra
+    return exp(-(d * capa * vec3(1.15, 1.6, 2.5) * 1e-5 + lejos * lejos * lejos));
+  }
+  vec3 aire(vec3 c, float ojo, vec3 rayo){
+    vec3 v = normalize(rayo); v.y = clamp(v.y, .015, .12);
+    return mix(cieloBase(normalize(v)) * .96, c, pasaAire(ojo, rayo));
+  }`;
+
+/** Nubes de buen tiempo: una capa de 90 m de espesor recorrida en \`N\` pasos, con la base pareja, la cresta despareja y el lado del sol más claro. */
+export const NUBES_GLSL = `
+  float masa(vec2 p, float h, float m){ // \`m\`: metros que abarca un píxel a esa distancia
+    float n = textureLod(tRui, p / 14000., log2(m / 55.)).r * .64 + textureLod(tRui, p.yx / 4300. + .31, log2(m / 17.)).g * .25 + textureLod(tRui, p / 1300. + .7, log2(m / 5.)).b * .11;
+    return clamp((n - .56 - h * h * .09) * 8., 0., 1.);
+  }
+  vec4 nubes(vec3 v, int N, float t, float azar){
+    float y = max(v.y, 0.) + .045; vec4 r = vec4(0.); vec2 viento = vec2(t * 7., t * 4.), alSol = ${SOL_GLSL}.xz / ${SOL_GLSL}.y;
+    float s = max(dot(v, ${SOL_GLSL}), 0.), m = 2.2 / (y * y);
+    for (int i = 0; i < N; i++) {
+      float h = (float(i) + azar) / float(N); vec2 p = v.xz / y * (1500. + h * 90.) + viento;
+      float d = masa(p, h, m), a = 1. - exp(-d * 9. / float(N)), sombra = masa(p + alSol * 130., min(1., h + .3), m) + masa(p + alSol * 330., min(1., h + .75), m) * .6;
+      vec3 c = mix(vec3(.4, .48, .6), vec3(1.5, 1.42, 1.3), exp(-sombra * 1.7) * (.55 + .45 * h)) + vec3(1., .85, .65) * pow(s, 24.) * (1. - d) * 1.2;
+      r += vec4(c * a, a) * (1. - r.a);
+    }
+    float lejos = 1. - exp(-length(v.xz / y) * .075); r.rgb = mix(r.rgb, cieloBase(v) * r.a, lejos); // a lo lejos se funden con el horizonte
+    // Hilachas altas
+    vec2 q = v.xz / (y + .05); float alta = textureLod(tRui, vec2(q.x * .9 + q.y * .3, q.y * .16 - q.x * .05) * .32 + t * 2e-5, 0.).g * .6 + textureLod(tRui, q.yx * vec2(.13, .5) + .2, 0.).r * .4;
+    float w = smoothstep(.5, .85, alta) * .4 * (1. - r.a) * smoothstep(.03, .3, v.y);
+    return (r + vec4(vec3(.95, .98, 1.02) * w, w)) * smoothstep(.0, .06, v.y);
+  }`;

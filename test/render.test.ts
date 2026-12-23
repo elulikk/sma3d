@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Color, Vector3 } from 'three';
-import { SOL } from '../app/src/ambiente';
+import { SOL } from '../app/src/atmosfera';
 import { CIELO, CIELO_GLSL, cieloBase, luzDelCielo, luzGLSL } from '../app/src/atmosfera';
 import { NIVELES, calidadRender } from '../app/src/render';
 

@@ -1,10 +1,11 @@
 import * as T from 'three';
-import { SOL } from './ambiente';
-import { luzDelCielo, luzGLSL } from './atmosfera';
+import { AIRE_GLSL, SOL, SOL_GLSL, luzDelCielo, luzGLSL } from './atmosfera';
+import { Posproceso } from './posproceso';
 
 /**
  * Motor de luz. `baja`: una sombra de 260 m y luz ambiente plana, lo más liviano. `media` y `alta`: sombras en tres mapas encajados,
- * nítidas de cerca y hasta más de un kilómetro, y luz ambiente que sale del cielo (atmosfera.ts). Se cambia en vivo con calidadRender().
+ * nítidas de cerca y hasta más de un kilómetro, luz ambiente, bruma y reflejos que salen del mismo cielo (atmosfera.ts), y posproceso
+ * (posproceso.ts). Se cambia en vivo con calidadRender(). En los sombreadores, `baja` es la que tiene luz plana: NUM_HEMI_LIGHTS > 0.
  */
 export type Nivel = 'baja' | 'media' | 'alta';
 export const NIVELES: Nivel[] = ['baja', 'media', 'alta'];
@@ -54,7 +55,24 @@ const SOMBRAS = `
     return s + falta;
   }
 #endif`;
+const SOL_ALTO = 4.1; // fuerza del sol en `media` y `alta`: más contraste entre sol y sombra, como en una tarde clara
 const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del rayo de sol
+
+/* ---------- Bruma, vidrios y cuánta luz directa hay. */
+const VIDRIO = `
+#if NUM_HEMI_LIGHTS == 0 && defined( VIDRIO ) && defined( USE_MAP )
+  { // Los vidrios se reconocen por el celeste de la textura: adentro oscuro, y encima el cielo o la vereda de enfrente
+    float vidrio = clamp((sampledDiffuseColor.b - sampledDiffuseColor.r * 1.08) / (sampledDiffuseColor.b + sampledDiffuseColor.r + .02) * 9., 0., 1.);
+    if (vidrio > 0.) {
+      vec3 v = transformDirectionByInverseViewMatrix(-normalize(vViewPosition), viewMatrix), n = transformNormalByInverseViewMatrix(normal, viewMatrix), e = reflect(v, n);
+      float roce = 1. - max(dot(-v, n), 0.), a = atan(e.z, e.x), techos = .13 + .05 * sin(a * 7.) * sin(a * 3.1 + 1.) + .03 * sin(a * 31.);
+      vec3 enfrente = mix(vec3(.1, .095, .085), vec3(.2, .17, .13), smoothstep(-.4, .05, e.y)) * (.8 + .2 * sin(a * 19.));
+      vec3 r = mix(enfrente, cieloBase(e), smoothstep(techos - .02, techos + .02, e.y));
+      vec3 c = mix(outgoingLight * .45, r, .1 + .85 * pow(roce, 4.)) + vec3(1., .88, .68) * pow(max(dot(e, SOL_DIR), 0.), 900.) * 12. * step(0., dot(n, SOL_DIR)) * soleado;
+      outgoingLight = mix(outgoingLight, c, vidrio); directa = mix(directa, .8, vidrio);
+    }
+  }
+#endif`;
 
 /** Se cambia una sola vez el sombreador de three, y así vale para todos los materiales sin tocarlos de a uno. */
 function parchar(sol: T.DirectionalLight) {
@@ -63,6 +81,27 @@ function parchar(sol: T.DirectionalLight) {
   C.shadowmap_pars_fragment += SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1));
   const antes = C.lights_fragment_begin, desde = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
   if (!antes.includes(desde)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
+  C.fog_pars_vertex += '\n#ifdef USE_FOG\n varying vec3 vRayo;\n#endif\n';
+  C.fog_vertex += '\n#ifdef USE_FOG\n vRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n';
+  C.fog_pars_fragment += `\n#ifdef USE_FOG\n varying vec3 vRayo;\n#endif\n#if NUM_HEMI_LIGHTS == 0\n${AIRE_GLSL}\n#endif\n`;
+  C.fog_fragment = `#if defined( USE_FOG ) && NUM_HEMI_LIGHTS == 0
+    gl_FragColor.rgb = aire(gl_FragColor.rgb, cameraPosition.y, vRayo);
+    #ifdef OPAQUE
+      gl_FragColor.a = mix(1., gl_FragColor.a, pasaAire(cameraPosition.y, vRayo).g);
+    #endif
+  #else
+    ${C.fog_fragment}
+  #endif`;
+  // En lo opaco, la transparencia no se usa: ahí va qué parte de la luz es directa, para que la oclusión del posproceso oscurezca solo la ambiente
+  const conLuz = 'NUM_HEMI_LIGHTS == 0 && ( defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG ) )';
+  C.opaque_fragment = `#if ${conLuz}
+    float directa = 1. - clamp(dot(reflectedLight.indirectDiffuse, vec3(.33)) / max(dot(outgoingLight, vec3(.33)), 1e-4), 0., 1.);
+    ${VIDRIO.replaceAll('SOL_DIR', SOL_GLSL)}
+  #endif
+  ${C.opaque_fragment}
+  #if ${conLuz} && defined( OPAQUE )
+    gl_FragColor.a = directa;
+  #endif`;
   const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
   if (!antes.includes(plana)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
   C.lights_pars_begin += luzGLSL(luzDelCielo(sol.color.clone().multiplyScalar(sol.intensity)));
@@ -71,17 +110,21 @@ function parchar(sol: T.DirectionalLight) {
   #endif
   ${plana}`).replace(desde, `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( RE_Direct )
     getDirectionalLightInfo( directionalLights[ 0 ], directLight );
+    float soleado = 1.;
     vec3 cara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
     if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {
       if (dot(cara, directLight.direction) < 0.) cara = -cara;
-      directLight.color *= sombraSol((vec4(cara, 0.) * viewMatrix).xyz * sqrt(1. - pow2(dot(cara, directLight.direction))));
+      soleado = sombraSol((vec4(cara, 0.) * viewMatrix).xyz * sqrt(1. - pow2(dot(cara, directLight.direction))));
     }
+    directLight.color *= soleado;
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
-  #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )`);
+  #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
+    float soleado = 1.;`);
 }
 
 export class Motor {
   readonly luz = new T.DirectionalLight(0xfff0d8, 3.1);
+  readonly pos: Posproceso;
   private luces = [this.luz, new T.DirectionalLight(0, 0), new T.DirectionalLight(0, 0)];
   private plana = new T.HemisphereLight(0xbcd6ea, 0x8a8672, 1.75);
   private mapas: Mapa[] = [];
@@ -93,7 +136,7 @@ export class Motor {
   bosque?: T.Object3D;
 
   constructor(private render: T.WebGLRenderer, escena: T.Scene) {
-    parchar(this.luz); motor = this;
+    this.luz.intensity = SOL_ALTO; parchar(this.luz); this.pos = new Posproceso(render); motor = this;
     render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
     render.shadowMap.autoUpdate = false; // nada se mueve: cada mapa se recalcula solo al desplazarse
     const [x, y] = this.ejes; x.crossVectors(new T.Vector3(0, 1, 0), SOL).normalize(); y.crossVectors(SOL, x);
@@ -119,7 +162,22 @@ export class Motor {
       l.target.position.set(1e9, 0, 0); l.position.copy(l.target.position).addScaledVector(SOL, 800); l.target.updateMatrixWorld();
     });
     this.pendientes.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
-    this.sombrasViejas();
+    this.luz.intensity = alto ? SOL_ALTO : 3.1;
+    this.sombrasViejas(); this.pos.calidad(nivel); this.retocar = true;
+  }
+  private retocar = false;
+
+  /** Dibuja el cuadro. `alto`: metros sobre el suelo, para que la oclusión abarque más desde el aire. */
+  dibujar(escena: T.Scene, camara: T.PerspectiveCamera, alto: number) {
+    if (this.retocar) { // los materiales propios sin luces no se enteran solos de que cambió el nivel
+      this.retocar = false; const conPos = nivel !== 'baja';
+      escena.traverse((o) => {
+        const m = (o as T.Mesh).material as T.ShaderMaterial | undefined; if (!m?.isShaderMaterial) return;
+        m.needsUpdate = true; if (m.uniforms.pasos) m.uniforms.pasos.value = nivel === 'alta' ? 9 : 6;
+        if (m.side === T.BackSide) { m.depthTest = conPos; o.renderOrder = conPos ? 1000 : -1; } // el cielo al final: se calcula solo donde se ve
+      });
+    }
+    if (nivel === 'baja') this.render.render(escena, camara); else this.pos.dibujar(escena, camara, alto);
   }
 
   /** Cambió algo que da sombra (llegó un cuadrado, se reacomodaron los árboles): se rehacen los mapas, de a uno por cuadro. */

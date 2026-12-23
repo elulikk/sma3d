@@ -78,7 +78,7 @@ async function iniciar() {
   const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
-  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
+  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici();
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, crearHitos(indice.hitos, granito), arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
@@ -231,7 +231,7 @@ async function iniciar() {
     motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
     arroyos.actualizar(camara.position, t); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    render.render(escena, camara);
+    motor.dibujar(escena, camara, alto);
     if (jugando && nombres) ubicarCarteles();
     if (jugando && cuadro % 6 === 0) {
       $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h`;
