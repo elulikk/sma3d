@@ -162,7 +162,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias) {
         suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; // levanta el bosque sin quemar lo claro
         float cerca = 1. - smoothstep(60., 900., dist);
         vec3 g1 = texture2D(tRui, vMundo.xz / 7.3).rgb, g2 = texture2D(tRui, vMundo.zx / 61.).rgb, g3 = texture2D(tRui, vMundo.xz / 1.7).rgb;
-        float grano = (g1.r - .5) * 1.1 + (g2.g - .5) * .8 + (g3.b - .5) * 1.0 * (1. - smoothstep(8., 60., dist));
+        float grano = (g1.r - .5) * 1.1 * (1. - smoothstep(30., 160., dist)) + (g2.g - .5) * .8 + (g3.b - .5) * 1.0 * (1. - smoothstep(8., 60., dist));
         suelo *= 1. + grano * cerca;
         // Laderas empinadas: asoma la roca
         float roca = smoothstep(.72, .55, nMundo.y) * smoothstep(.35, .65, g2.b * .6 + g1.g * .4) * cerca;

@@ -3,13 +3,46 @@
 ## 1. Terreno (v0.1, hecha)
 Relieve, color de satélite, calles pintadas, lagos, caminar / bici / volar, mapa con coordenadas, aviso de versión nueva.
 
+## 1b. Centro con detalle (v0.2, en marcha)
+Hecho: 13 manzanas alrededor de la plaza con cordón, vereda y canteros (`5_centro.py`), y un catálogo para cambiarle la textura a
+cada vereda por separado (`app/public/texturas/LEEME.md`).
+Falta: sendas peatonales, rampas, el círculo embaldosado de la plaza central (OSM no lo tiene y hoy figura como pasto).
+
+## 1c. Imagen satelital nítida (falta decidir la fuente)
+La actual es de 10 m por píxel. Esri World Imagery tiene 34 cm en el centro (enero de 2026). No se puede bajar ni guardar en el repo:
+se carga en vivo, con cuenta y clave de Esri y su crédito a la vista. Google no permite este uso.
+Lo mejor sería una foto propia de dron, desde arriba y con mucha superposición: sin límites de uso y más nítida.
+
 ## 2. Árboles
 Mapa mundial de altura de copas a 1 m de Meta / WRI (cubre el pueblo; tesela `210233230`). Detectar cada copa como un
 máximo local: posición y altura de cada árbol. Separar especies por zona y altura (lenga, coihue, ñire, pino) y dibujarlos por
 instancias, con versión simple a lo lejos.
 
+## 2b. Piedras
+Ninguna fuente actual ve piedras sueltas (satélite 10 m, relieve 30 m). Entonces:
+- Roca grande: de OpenStreetMap, que ya trae acantilados, roca desnuda y acarreos en `3_bajar_osm.py`.
+- Piedras sueltas: cantidad estimada según pendiente, suelo desnudo, lechos de arroyo y costa. Es una estimación, no un conteo.
+- Las piedras conocidas, a mano, con coordenadas y foto.
+- Si aparece una imagen de 50 cm o menos con licencia que lo permita, contar ahí las de más de 2 m.
+
+## 2c. Modelos reemplazables (regla para árboles, piedras y todo lo que se repite)
+Las posiciones van separadas de los modelos. Los datos solo dicen "lenga, acá, 18 m, este giro"; un catálogo
+dice con qué archivo se dibuja cada tipo. Cambiar un árbol simple por uno detallado = cambiar el archivo en el catálogo.
+- Cada tipo: modelo glTF/GLB, altura real, apoyo en el suelo, variantes y versiones de cerca / media / lejos.
+- Se empieza con modelos simples propios y se reemplazan después, de a uno.
+- Antes de sumar un modelo bajado, revisar la licencia: el repo es público y muchas (Megascans entre ellas) pueden no
+  permitir que el archivo original quede descargable. Los CC0 no tienen ese problema.
+
+## Fotos de referencia
+El usuario va a pasar fotos de distintos lugares: de ahí salen los colores del suelo, las especies y las piedras de cada
+zona. Anotar de cada una lugar, coordenadas y época del año. No subirlas al repo, que es público.
+
 ## 3. Edificios
-Contornos de OpenStreetMap (ya bajados por `3_bajar_osm.py`), techos a dos aguas, madera y piedra.
+Los contornos están: 15.051 en OpenStreetMap (ya bajados por `3_bajar_osm.py`; 4.847 en el centro). Microsoft tiene 12.589 en
+la misma zona, sin alturas: sirve para contrastar. Lo que falta es todo lo demás: solo 182 tienen altura, 158 pisos y 237 forma de techo.
+- Contorno real + altura, techo y materiales inventados con reglas según tamaño, uso y barrio, siempre iguales para cada edificio.
+- Las reglas salen de las fotos del usuario: pendiente de techos, aleros, madera, piedra, chapa, colores.
+- Los edificios conocidos se corrigen a mano, de a uno, sin tocar las reglas (ver 4).
 
 ## 4. Lugares propios
 Modelos a mano de lo reconocible (plaza, costanera, muelle, centro cívico, base de Chapelco) con coordenadas y fotos de referencia.

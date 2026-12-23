@@ -6,6 +6,7 @@ import { Relieve, calleCercana, type Mundo } from './relieve';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
 import { BRUMA, SOL, crearAgua, crearCielo } from './ambiente';
+import { Centro, type CatalogoVeredas, type DatosCentro } from './centro';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -42,7 +43,13 @@ async function bajar(alAvanzar: (p: number) => void) {
 
 async function iniciar() {
   const barra = $('barraCarga').firstElementChild as HTMLElement;
+  const extra = Promise.all([dato('centro.json'), `./texturas/veredas.json?v=${__VERSION__}`].map(async (u) => {
+    const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json();
+  })) as Promise<[DatosCentro, CatalogoVeredas]>;
+  extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
   const { mundo, alturas, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
+
+  const [datosCentro, catalogo] = await extra;
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: true, powerPreference: 'high-performance' });
   render.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -55,11 +62,12 @@ async function iniciar() {
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
-  const vias = new Vias(mundo, 8), terreno = new Terreno(relieve, satelite, vias);
-  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, texturaRuido()), bici = crearBici();
-  camara.add(bici.grupo); escena.add(terreno.grupo, cielo, agua.grupo, camara);
+  const vias = new Vias(mundo, datosCentro.asfalto, 8), terreno = new Terreno(relieve, satelite, vias);
+  const ruido = texturaRuido(), centro = new Centro(datosCentro, catalogo, terreno.material, ruido, __VERSION__);
+  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
+  camara.add(bici.grupo); escena.add(terreno.grupo, centro.grupo, cielo, agua.grupo, camara);
 
-  const j = new Jugador(relieve, mundo.lagos);
+  const j = new Jugador(relieve, mundo.lagos, (x, z) => centro.escalon(x, z));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
   let jugando = false, nombres = true;
 
@@ -75,8 +83,11 @@ async function iniciar() {
     elegir(m);
   };
   const coordenadas = () => aGeo(j.x, j.z).map((v) => v.toFixed(6)).join(', ');
-  const copiar = () => navigator.clipboard.writeText(coordenadas())
-    .then(() => avisar(`Copiado: ${coordenadas()}`), () => avisar(coordenadas()));
+  const pisando = () => (j.modo === 'volar' ? null : centro.veredaEn(j.x, j.z));
+  const copiar = () => {
+    const v = pisando(), t = coordenadas() + (v ? ` · vereda ${v}` : '');
+    return navigator.clipboard.writeText(t).then(() => avisar(`Copiado: ${t}`), () => avisar(t));
+  };
   const abrir = (id: string) => { document.exitPointerLock?.(); control.soltar(); $<HTMLDialogElement>(id).showModal(); };
   const abrirMapa = () => {
     Object.assign($('yo').style, {
@@ -179,18 +190,19 @@ async function iniciar() {
     const cercano = Math.min(15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld();
-    vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position);
+    vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position); centro.actualizar(camara.position);
     agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     render.render(escena, camara);
     if (jugando && nombres) ubicarCarteles();
     if (jugando && cuadro % 6 === 0) {
       $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h`;
       $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : '');
+      const v = pisando(); $('dVereda').hidden = !v; if (v) $('dVereda').textContent = v;
       $('dCoord').textContent = aGeo(j.x, j.z).map((c) => c.toFixed(5)).join(', ');
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { j, render, camara, terreno, vias, escena, dibujar, relieve } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { centro, j, render, camara, terreno, vias, escena, dibujar, relieve } });
 
   $('barraCarga').hidden = true; $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

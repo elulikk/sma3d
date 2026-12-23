@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.2.0",
+    "fecha": "2026-12-22",
+    "titulo": "Cordones y veredas",
+    "cambios": [
+      "Las manzanas que rodean la Plaza San Martín tienen cordón, vereda y canteros en relieve",
+      "Las calles del pueblo pasan a tener hasta 12 metros de cordón a cordón, según el lugar",
+      "Cada vereda tiene nombre propio: se ve al pisarla y se copia con la tecla C"
+    ]
+  },
+  {
     "version": "0.1.0",
     "fecha": "2026-12-22",
     "titulo": "El terreno",

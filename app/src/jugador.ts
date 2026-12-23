@@ -14,18 +14,20 @@ export class Jugador {
   crucero = 60;                 // velocidad de vuelo elegida con la rueda
   inclinacion = 0;              // de la bici al doblar
   recorrido = 0;
+  private subida = 0;           // escalón ya subido: el ojo no salta de golpe en el cordón
   private vx = 0; private vy = 0; private vz = 0; private enSuelo = true;
 
-  constructor(private r: Relieve, private lagos: Lago[]) {}
+  /** `escalon`: cuánto se levanta el piso sobre el terreno (veredas). */
+  constructor(private r: Relieve, private lagos: Lago[], private escalon: (x: number, z: number) => number = () => 0) {}
 
-  suelo(x = this.x, z = this.z) { return this.r.altura(x, z); }
+  suelo(x = this.x, z = this.z) { return this.r.altura(x, z) + this.escalon(x, z); }
   /** Altura sobre el suelo o el agua, lo que esté más arriba. */
   sobreSuelo() { return this.y - Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)); }
 
   cambiar(m: Modo) {
     this.modo = m; this.vx = this.vy = this.vz = this.vel = this.inclinacion = 0;
     if (m === 'volar') this.y = Math.max(this.y, this.suelo() + 40);
-    else { this.salirDelAgua(); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
+    else { this.salirDelAgua(); this.subida = this.escalon(this.x, this.z); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
   }
 
   /** Mueve a un punto; devuelve false si queda fuera del mapa. */
@@ -94,7 +96,9 @@ export class Jugador {
   }
 
   private apoyar(e: Entrada, dt: number) {
-    const piso = this.suelo() + OJOS[this.modo];
+    const e1 = this.escalon(this.x, this.z);
+    this.subida += (e1 - this.subida) * (1 - Math.exp(-dt * 14));
+    const piso = this.suelo() - e1 + this.subida + OJOS[this.modo];
     if (this.enSuelo && e.saltar && this.modo === 'caminar') { this.vy = 4.2; this.enSuelo = false; }
     if (this.enSuelo) { this.y = piso; this.vy = 0; return; }
     this.vy -= 9.81 * dt; this.y += this.vy * dt;

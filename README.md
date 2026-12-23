@@ -29,6 +29,7 @@ python -m venv .venv
 .venv\Scripts\python herramientas\2_bajar_satelite.py
 .venv\Scripts\python herramientas\3_bajar_osm.py
 .venv\Scripts\python herramientas\4_hornear.py
+.venv\Scripts\python herramientas\5_centro.py
 ```
 
 | Qué | Fuente | Detalle |

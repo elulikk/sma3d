@@ -1,7 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, type Mundo } from '../app/src/relieve';
+import { Centro, texturaDe, type CatalogoVeredas, type DatosCentro } from '../app/src/centro';
+import { MeshLambertMaterial, Texture, TextureLoader } from 'three';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { esMayor } from '../app/src/actualizar';
 
@@ -79,6 +81,32 @@ describe('moverse', () => {
   it('volando no atraviesa el suelo', () => {
     const j = nuevo('volar'); j.cabeceo = -1.5; correr(j, { adelante: 1, rapido: true }, 5);
     expect(j.sobreSuelo()).toBeGreaterThanOrEqual(1.99);
+  });
+});
+
+describe('centro', () => {
+  const datos: DatosCentro = JSON.parse(readFileSync(ruta('centro.json'), 'utf-8'));
+  const catalogo: CatalogoVeredas = JSON.parse(readFileSync(ruta('../texturas/veredas.json'), 'utf-8'));
+  TextureLoader.prototype.load = () => new Texture();
+  const centro = new Centro(datos, catalogo, new MeshLambertMaterial(), new Texture(), 'x');
+
+  it('las veredas apoyan justo 15 cm sobre el relieve', () => {
+    for (const { v } of datos.veredas) for (let i = 0; i < v.length; i += 3)
+      expect(Math.abs(v[i + 2] - 0.15 - r.altura(v[i] + datos.origen[0], -v[i + 1] - datos.origen[1]))).toBeLessThan(0.03);
+  });
+  it('en la calle no hay escalón y en la vereda sí, con su nombre', () => {
+    const s = calleCercana(mundo, 80, -72); expect(centro.escalon(s.x, s.z)).toBe(0); expect(centro.veredaEn(s.x, s.z)).toBeNull();
+    const u = datos.veredas[0], m = [0, 1].map((k) => (u.v[k] + u.v[k + 3] + u.v[k + 6]) / 3 + datos.origen[k]);
+    expect(centro.escalon(m[0], -m[1])).toBe(0.15); expect(centro.veredaEn(m[0], -m[1])).toBe(u.id);
+  });
+  it('el catálogo solo nombra veredas, texturas y archivos que existen', () => {
+    const ids = new Set(datos.veredas.map((v) => v.id)); expect(ids.size).toBe(datos.veredas.length);
+    for (const [id, t] of Object.entries(catalogo.veredas)) { expect(ids, id).toContain(id); expect(catalogo.texturas, id).toHaveProperty([t]); }
+    for (const t of Object.values(catalogo.texturas)) { expect(t.metros).toBeGreaterThan(0); expect(existsSync(ruta(`../texturas/veredas/${t.archivo}`)), t.archivo).toBe(true); }
+  });
+  it('una vereda puede llevar otra textura sin tocar a las demás', () => {
+    const c = { texturas: { ...catalogo.texturas, laja: { archivo: 'laja.jpg', metros: 2 } }, veredas: { [datos.veredas[0].id]: 'laja', [datos.veredas[2].id]: 'no-existe' } };
+    expect(datos.veredas.slice(0, 3).map((v) => texturaDe(c, v.id))).toEqual(['laja', 'comun', 'comun']);
   });
 });
 

@@ -7,7 +7,7 @@ class Ventana {
   readonly caja = new T.Vector3(0, 0, 1); // esquina noroeste (x, z) y lado
   private c: CanvasRenderingContext2D;
   private cx = NaN; private cz = NaN;
-  constructor(private vias: Trazo[], private rios: Path2D, private lado: number, private px: number, private minPx: number, aniso: number) {
+  constructor(private vias: Trazo[], private rios: Path2D, private calzada: Path2D, private lado: number, private px: number, private minPx: number, aniso: number) {
     const lienzo = document.createElement('canvas');
     lienzo.width = lienzo.height = px;
     this.c = lienzo.getContext('2d', { alpha: false })!;
@@ -32,7 +32,7 @@ class Ventana {
       c.globalAlpha = Math.min(1, Math.max(0.25, v.ancho / w));
       c.lineWidth = w; c.strokeStyle = COLOR[v.tipo]; c.stroke(v.path);
     }
-    c.globalAlpha = 1;
+    c.globalAlpha = 1; c.fillStyle = COLOR[0]; c.fill(this.calzada, 'evenodd');
     // Borde negro: fuera de la ventana no hay nada.
     c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#000'; c.lineWidth = 4; c.strokeRect(0, 0, px, px);
     this.caja.set(ox, oz, lado);
@@ -44,7 +44,7 @@ const COLOR = ['#f00', '#0f0', '#00f'];
 
 export class Vias {
   readonly lejos: Ventana; readonly medio: Ventana; readonly cerca: Ventana;
-  constructor(m: Mundo, aniso: number) {
+  constructor(m: Mundo, asfalto: number[][][], aniso: number) {
     const trazos = m.vias.map(([tipo, ancho, , p]): Trazo => {
       const t: Trazo = { tipo, ancho, path: new Path2D(), x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
       for (let i = 0; i < p.length; i += 2) {
@@ -55,16 +55,20 @@ export class Vias {
       }
       return t;
     }).sort((a, b) => (b.tipo - a.tipo) || (a.ancho - b.ancho)); // el asfalto y lo más ancho, arriba
-    const rios = new Path2D();
-    for (const pol of m.rios) for (const a of pol) {
-      for (let i = 0; i < a.length; i += 2) i ? rios.lineTo(a[i], -a[i + 1]) : rios.moveTo(a[i], -a[i + 1]);
-      rios.closePath();
-    }
+    const relleno = (pols: number[][][]) => {
+      const f = new Path2D();
+      for (const pol of pols) for (const a of pol) {
+        for (let i = 0; i < a.length; i += 2) i ? f.lineTo(a[i], -a[i + 1]) : f.moveTo(a[i], -a[i + 1]);
+        f.closePath();
+      }
+      return f;
+    };
+    const rios = relleno(m.rios), calzada = relleno(asfalto);
     const lado = (m.n - 1) * m.paso;
-    this.lejos = new Ventana(trazos, rios, lado, 4096, 1, aniso);
+    this.lejos = new Ventana(trazos, rios, calzada, lado, 4096, 1, aniso);
     this.lejos.centrar(m.x0 + lado / 2, -m.y1 + lado / 2);
-    this.medio = new Ventana(trazos, rios, 4000, 2048, 1, aniso);
-    this.cerca = new Ventana(trazos, rios, 520, 2048, 1, aniso);
+    this.medio = new Ventana(trazos, rios, calzada, 4000, 2048, 1, aniso);
+    this.cerca = new Ventana(trazos, rios, calzada, 520, 2048, 1, aniso);
   }
   seguir(x: number, z: number, sobreSuelo: number) {
     if (sobreSuelo < 2500) this.medio.centrar(x, z);

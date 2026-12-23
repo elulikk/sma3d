@@ -1,0 +1,176 @@
+"""Zona detallada: manzanas con cordón y vereda alrededor de la Plaza San Martín -> datos/centro.json.
+
+Cada superficie se corta con los mismos triángulos del relieve, así queda apoyada exacta sobre el terreno.
+Se corre después de 4_hornear.py (usa sus alturas y sus anchos de calle).
+"""
+import json, re, unicodedata
+import numpy as np
+import shapely
+from shapely.geometry import LineString, Point, Polygon, box
+from shapely.ops import polygonize, unary_union
+from zona import *
+
+CENTRO, RADIO = (81, 72), 240       # plaza y manzanas vecinas
+CORDON, ALTO, VEREDA = 0.15, 0.15, 3.0
+ESQUINA = 5.0                       # radio de giro del cordón en las esquinas
+
+mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
+N, PASO = mundo["n"], mundo["paso"]
+h = np.fromfile(SALIDA / "terreno.bin", "<u2").reshape(N, N) / 20
+osm = json.loads((CRUDO / "osm.json").read_text(encoding="utf-8"))["elements"]
+linea = lambda e: list(zip(*A_LOCAL.transform([p["lon"] for p in e["geometry"]], [p["lat"] for p in e["geometry"]])))
+
+grande = Point(CENTRO).buffer(RADIO + 160)
+calles, nombres = [], []
+for tipo, ancho, nombre, p in mundo["vias"]:
+    l = LineString(list(zip(p[::2], p[1::2])))
+    if tipo == 0 and ancho >= 5 and l.intersects(grande):
+        calles.append((l, ancho)); nombres.append(nombre)
+calzada = unary_union([l.buffer(a / 2) for l, a in calles])
+# Las manzanas son lo que encierran las calles; lo angosto que queda entre dos calzadas es un cantero.
+manzanas, canteros = [], []
+for m in polygonize(unary_union([l for l, _ in calles])):
+    m = m.difference(calzada)
+    for q in getattr(m, "geoms", [m]):
+        if 12 < q.area <= 400 and q.centroid.distance(Point(CENTRO)) < RADIO:
+            c = q.buffer(-.6).buffer(.6, quad_segs=4)
+            canteros += [s.simplify(.03) for s in getattr(c, "geoms", [c]) if s.area > 12]
+        r = q.buffer(-ESQUINA).buffer(ESQUINA, quad_segs=6)
+        for s in getattr(r, "geoms", [r]):
+            if s.area > 400 and s.centroid.distance(Point(CENTRO)) < RADIO:
+                manzanas.append(s.simplify(0.03))
+
+verdes, sendas = [], []
+for e in osm:
+    t = e.get("tags", {})
+    if e["type"] != "way" or len(e["geometry"]) < 2:
+        continue
+    c = linea(e)
+    if t.get("leisure") == "park" and len(c) > 3 or t.get("landuse") == "grass" and len(c) > 3:
+        verdes.append(Polygon(c).buffer(0))
+    elif t.get("highway") in ("footway", "path", "pedestrian", "steps"):
+        sendas.append(LineString(c).buffer(1.25, cap_style="flat"))
+verdes, sendas = unary_union(verdes), unary_union(sendas)
+
+def alturas(p):
+    """Mismo cálculo que Relieve.altura en la app."""
+    u, v = (p[:, 0] - X0) / PASO, (Y1 - p[:, 1]) / PASO
+    i, j = np.floor(u + 1e-9).astype(int), np.floor(v + 1e-9).astype(int)
+    a, b = u - i, v - j
+    no, ne, so, se = h[j, i], h[j, i + 1], h[j + 1, i], h[j + 1, i + 1]
+    return np.where(a + b <= 1, no + a * (ne - no) + b * (so - no), se + (1 - a) * (so - se) + (1 - b) * (ne - se))
+
+def triangulos_relieve(g):
+    x0, y0, x1, y1 = g.bounds
+    for j in range(int((Y1 - y1) // PASO), int((Y1 - y0) // PASO) + 1):
+        for i in range(int((x0 - X0) // PASO), int((x1 - X0) // PASO) + 1):
+            a, b, c, d = [(X0 + (i + k) * PASO, Y1 - (j + m) * PASO) for k, m in ((0, 0), (1, 0), (0, 1), (1, 1))]
+            yield Polygon([a, b, c]); yield Polygon([b, d, c])
+
+def tapa(g):
+    """Triángulos planos (x, y, altura) de un polígono, apoyados sobre el relieve y levantados ALTO."""
+    out = []
+    shapely.prepare(g)
+    for t in triangulos_relieve(g):
+        if not g.intersects(t):
+            continue
+        q = g.intersection(t)
+        for s in getattr(q, "geoms", [q]):
+            if s.geom_type != "Polygon" or s.area < 1e-4:
+                continue
+            for k in shapely.constrained_delaunay_triangles(s).geoms:
+                p = np.array(shapely.geometry.polygon.orient(k, 1).exterior.coords)[:3, :2]
+                out.append(np.column_stack([p, alturas(p) + ALTO]))
+    return out
+
+def frente(g):
+    """Cara vertical del cordón."""
+    lineas = unary_union([t.exterior for t in triangulos_relieve(g)])
+    out = []
+    for anillo in [shapely.geometry.polygon.orient(g, 1).exterior]:
+        c = [Point(p) for p in anillo.coords]
+        for a, b in zip(c, c[1:]):
+            cortes = LineString([a, b]).intersection(lineas)
+            ds = sorted({0.0, a.distance(b), *[a.distance(p) for p in getattr(cortes, "geoms", [cortes]) if p.geom_type == "Point"]})
+            pts = np.array([a.coords[0]] + [(a.x + (b.x - a.x) * d / a.distance(b), a.y + (b.y - a.y) * d / a.distance(b)) for d in ds[1:]])
+            z = alturas(pts)
+            for k in range(len(pts) - 1):
+                p, q = [*pts[k], z[k] - .05], [*pts[k + 1], z[k + 1] - .05]
+                P, Q = [*pts[k], z[k] + ALTO], [*pts[k + 1], z[k + 1] + ALTO]
+                out += [np.array([p, q, Q]), np.array([p, Q, P])]
+    return out
+
+def clave(t):
+    t = unicodedata.normalize("NFD", t.lower()).encode("ascii", "ignore").decode()
+    t = re.sub(r"^(avenida|teniente (coronel|general)|brigadier general juan manuel de|capitan|bernardino|mariano|manuel|gabriel|senador|general|perito(?= x))\s+", "", t)
+    return re.sub(r"[^a-z0-9]+", "-", t).strip("-") or "sin-nombre"
+
+def lados(m):
+    """Parte una manzana en sus cuatro veredas: (nombre, dirección, región)."""
+    c = np.array(shapely.geometry.polygon.orient(m.minimum_rotated_rectangle, 1).exterior.coords)[:4]
+    d = [(c[(i + 1) % 4] - c[i]) / np.linalg.norm(c[(i + 1) % 4] - c[i]) for i in range(4)]
+    medio = min(np.linalg.norm(c[1] - c[0]), np.linalg.norm(c[2] - c[1])) / 2
+    fuera = [c[i] + (d[i - 1] - d[i]) * 5 for i in range(4)]
+    adentro = [c[i] + (d[i] - d[i - 1]) * medio * .999 for i in range(4)]
+    def calle(i):
+        # la calle con nombre que corre paralela a este lado y le pasa más cerca por afuera
+        p = Point((c[i] + c[(i + 1) % 4]) / 2)
+        def costo(k):
+            l = calles[k][0]; s = l.project(p); a, b = l.interpolate(max(0, s - 3)), l.interpolate(s + 3)
+            v = np.array([b.x - a.x, b.y - a.y]); v /= np.linalg.norm(v) or 1
+            return l.distance(p) + 200 * (1 - abs(v @ d[i])) + 500 * (not nombres[k])
+        return clave(nombres[min(range(len(calles)), key=costo)])
+    n = [calle(i) for i in range(4)]
+    for i in range(4):
+        j = (i + 1) % 4
+        afuera = np.array([d[i][1], -d[i][0]])            # hacia la calle
+        rumbo = ("oeste" if afuera[0] > 0 else "este") if abs(afuera[0]) > abs(afuera[1]) else ("sur" if afuera[1] > 0 else "norte")
+        yield (f"{n[i]}-entre-{'-y-'.join(sorted([n[i - 1], n[j]]))}-{rumbo}", d[i], c[i],
+               Polygon([fuera[i], fuera[j], adentro[j], adentro[i]]))
+
+ox, oy = CENTRO
+def plano(t):
+    v = np.concatenate(t)
+    return np.column_stack([v[:, 0] - ox, v[:, 1] - oy, v[:, 2]]).round(2).ravel().tolist()
+
+capas, veredas = {"cordon": [], "pasto": [], "lote": []}, []
+def vereda(nombre, eje, desde, g):
+    if not g.is_empty and g.area > .5:
+        veredas.append({"id": nombre, "eje": [round(float(v), 4) for v in eje], "desde": [round(float(v), 2) for v in desde], "v": plano(tapa(g))})
+
+for m in manzanas:
+    dentro = m.buffer(-CORDON)
+    fondo = dentro.buffer(-VEREDA)
+    plaza = fondo.intersection(verdes)
+    camino = plaza.intersection(sendas)
+    capas["cordon"] += tapa(m.difference(dentro)) + frente(m)
+    partes = list(lados(m))
+    for nombre, eje, desde, region in partes:
+        vereda(nombre, eje, desde, dentro.difference(fondo).intersection(region))
+    vereda("caminos-" + partes[0][0], partes[0][1], partes[0][2], camino)
+    for nombre, g in (("pasto", plaza.difference(camino)), ("lote", fondo.difference(verdes))):
+        if not g.is_empty:
+            capas[nombre] += tapa(g)
+for m in canteros:
+    capas["cordon"] += tapa(m.difference(m.buffer(-CORDON))) + frente(m)
+    capas["pasto"] += tapa(m.buffer(-CORDON))
+
+ids = [v["id"] for v in veredas]
+assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
+solidos = manzanas + canteros
+zona = unary_union(manzanas).convex_hull
+# Asfalto completo de la zona, metido 30 cm por debajo de las veredas para que no quede luz en las esquinas
+asfalto = zona.intersection(calzada.buffer(3)).difference(unary_union([m.buffer(-.3) for m in solidos]))
+anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
+sal = {"origen": [ox, oy], "alto": ALTO, "manzanas": [anillo(m.exterior) for m in solidos],
+       "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
+       "veredas": veredas, **{k: plano(t) for k, t in capas.items()}}
+(SALIDA / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
+
+edif = [Polygon(linea(e)).buffer(0) for e in osm if e["type"] == "way" and "building" in e.get("tags", {}) and len(e["geometry"]) > 3]
+edif = [b for b in edif if b.within(zona)]
+calle = zona.difference(unary_union(manzanas))
+print("manzanas", len(manzanas), [round(m.area) for m in manzanas], "anchos", sorted({a for _, a in calles}))
+print("edificios", len(edif), "pisan la calzada >2 m2:", sum(b.intersection(calle).area > 2 for b in edif))
+print("canteros", len(canteros), "veredas", len(veredas)); print("\n".join(sorted(ids)))
+print(round((SALIDA / "centro.json").stat().st_size / 1e6, 2), "MB")
