@@ -2,6 +2,7 @@ import * as T from 'three';
 import type { Relieve } from './relieve';
 import { TIERRA, type Vias } from './vias';
 import { RIPIO } from './ripio';
+import { ASFALTO, ASFALTO_U } from './asfalto';
 import { MANTO, MANTO_GLSL, MANTO_SUELO, conManto } from './manto';
 import { RELIEVE_RIPIO, RIPIO_N, shaderConRelieve } from './normales';
 
@@ -140,7 +141,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
   const tNor = { value: texturaNormales(r) }, tRui = { value: texturaRuido() }; // afuera: el sombreador se vuelve a armar al cambiar ajustes
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, MANTO, {
-      tSat: { value: satelite }, tNor, tRui, tRip: { value: ripio }, tRipN: RIPIO_N.textura, cuantoN: RIPIO_N.cuanto,
+      tSat: { value: satelite }, tNor, tRui, tRip: { value: ripio }, tRipN: RIPIO_N.textura, cuantoN: RIPIO_N.cuanto, ...ASFALTO_U,
       tV0: { value: vias.lejos.textura }, tV1: { value: vias.medio.textura }, tV2: { value: vias.cerca.textura },
       v1: { value: vias.medio.caja }, v2: { value: vias.cerca.caja },
       zona: { value: new T.Vector4(r.x0, r.z0, r.lado, r.n) },
@@ -154,7 +155,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         varying vec3 vMundo;
         uniform sampler2D tSat, tNor, tRui, tV0, tV1, tV2;
         uniform vec3 v1, v2; uniform vec4 zona;
-        ${RIPIO}${RELIEVE_RIPIO}
+        ${RIPIO}${RELIEVE_RIPIO}${ASFALTO}
         ${MANTO_GLSL}
         // Cuánto pesa una ventana: 1 adentro, se apaga llegando al borde
         float peso(vec2 u){ vec2 d = min(u, 1. - u); return smoothstep(0., .06, min(d.x, d.y)); }`)
@@ -189,6 +190,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         via = mix(via, texture2D(tV2, u2).rgb, peso(u2));
         float hueco = min(via.g, via.b); if (hueco > .5) discard; // cauce hundido
         via.gb -= hueco;
+        vec3 calle = via; via.gb *= 1. - smoothstep(.3, .8, via.r); // sobre el asfalto, verde y azul dicen cómo está gastado
         float rugoso = 1. + grano * .35 * cerca;
         float visible = mix(1., .55, smoothstep(1500., 9000., dist));
         suelo = mix(suelo, vec3(.055, .11, .12) * rugoso, via.b * .85 * visible);
@@ -199,7 +201,8 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         float huella = smoothstep(${(TIERRA + 0.03).toFixed(2)}, .97, via.g) * smoothstep(.2, .5, g1.b * .6 + g2.r * .4) * fina;
         suelo = mix(suelo, ripio(vMundo.xz, dist, g1.g * .5 + g2.b * .5, huella), tierra * mix(.85, 1., fina) * visible);
         suelo = mix(suelo, vec3(.135, .135, .14) * rugoso, via.r * .95 * visible);
-        nMundo = torcer(nMundo, vMundo.xz, dist, via.r > .5 ? 1.1 : 3., via.r > .5 ? .5 : tierra * (1. - huella * .5)); // el asfalto, la misma piedra más chica
+        nMundo = torcer(nMundo, vMundo.xz, dist, 3., tierra * (1. - huella * .5) * (1. - via.r));
+        asfalto(suelo, nMundo, vMundo.xz, dist, calle, g1, g2);
         diffuseColor.rgb = suelo;`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(nMundo, 0.)).xyz);');
   };
