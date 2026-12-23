@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { Relieve } from './relieve';
 import { TIERRA, type Vias } from './vias';
 import { RIPIO } from './ripio';
-import { RELIEVE_RIPIO, RIPIO_N } from './normales';
+import { RELIEVE_RIPIO, RIPIO_N, shaderConRelieve } from './normales';
 
 const CELDAS = 50; // 1 km por bloque
 const PASOS = [1, 2, 5, 10];
@@ -135,10 +135,10 @@ export function texturaRuido(px = 256) {
 }
 
 function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
-  const m = new T.MeshLambertMaterial();
+  const m = shaderConRelieve(new T.MeshLambertMaterial());
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-      tSat: { value: satelite }, tNor: { value: texturaNormales(r) }, tRui: { value: texturaRuido() }, tRip: { value: ripio }, tRipN: RIPIO_N.mapa, cuantoN: RIPIO_N.cuanto,
+      tSat: { value: satelite }, tNor: { value: texturaNormales(r) }, tRui: { value: texturaRuido() }, tRip: { value: ripio }, tRipN: RIPIO_N.textura, cuantoN: RIPIO_N.cuanto,
       tV0: { value: vias.lejos.textura }, tV1: { value: vias.medio.textura }, tV2: { value: vias.cerca.textura },
       v1: { value: vias.medio.caja }, v2: { value: vias.cerca.caja },
       zona: { value: new T.Vector4(r.x0, r.z0, r.lado, r.n) },
@@ -182,6 +182,8 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         vec2 u1 = (vMundo.xz - v1.xy) / v1.z, u2 = (vMundo.xz - v2.xy) / v2.z;
         via = mix(via, texture2D(tV1, u1).rgb, peso(u1));
         via = mix(via, texture2D(tV2, u2).rgb, peso(u2));
+        float hueco = min(via.g, via.b); if (hueco > .5) discard; // cauce hundido
+        via.gb -= hueco;
         float rugoso = 1. + grano * .35 * cerca;
         float visible = mix(1., .55, smoothstep(1500., 9000., dist));
         suelo = mix(suelo, vec3(.055, .11, .12) * rugoso, via.b * .85 * visible);

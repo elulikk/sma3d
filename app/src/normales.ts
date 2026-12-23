@@ -10,14 +10,21 @@ const ALCANCE = 60; // metros: a esta distancia el relieve ya se apagó del todo
 export const CERCA = ALCANCE + 5;
 
 let prendido = true, sello = 0;
-/** Prende o apaga todos los mapas de normales y los reflejos. Se puede llamar en cualquier momento; apagado de entrada, no se baja ninguno. */
-export function usarRelieve(si: boolean) { if (si !== prendido) { prendido = si; sello++; } }
+/**
+ * Prende o apaga todos los mapas de normales y los reflejos en los vidrios, en cualquier momento. Apagado, los shaders se arman
+ * sin esa parte y los mapas se sueltan de la placa; si arranca apagado, no se baja ninguno.
+ */
+export function usarRelieve(si: boolean) {
+  if (si === prendido) return;
+  prendido = si; sello++; propios.forEach(definir);
+  if (!si) for (const t of bajados) t.dispose(); // si se vuelve a prender, suben solos otra vez
+}
 export const hayRelieve = () => prendido;
 
-const cargador = new T.TextureLoader();
+const cargador = new T.TextureLoader(), bajados: T.Texture[] = [];
 function cargarNormal(url: string, listo: () => void) {
   const t = cargador.load(url, listo, undefined, () => console.info('sin relieve:', url)); // si falta el archivo, queda sin relieve
-  t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4;
+  t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; bajados.push(t);
   return t;
 }
 
@@ -71,20 +78,32 @@ function conRelieve(comun: T.MeshLambertMaterial) {
   return m;
 }
 
-/** Relieve del ripio, para los suelos que se pintan en metros del mundo (terreno.ts y centro.ts). `cuanto` queda en 0 hasta que baja el mapa. */
-export const RIPIO_N = { mapa: { value: null as T.Texture | null }, cuanto: { value: 0 } };
-let ripioListo = false;
-/** Se llama en cada cuadro cerca del piso: la primera vez baja el mapa. */
-export function relieveSuelo(version: string) {
-  if (prendido && !RIPIO_N.mapa.value) RIPIO_N.mapa.value = cargarNormal(`./texturas/suelos/ripio-n.jpg?v=${version}`, () => { ripioListo = true; });
-  RIPIO_N.cuanto.value = +(prendido && ripioListo);
+/** Un mapa para materiales que arman su propio shader. `cuanto` queda en 0 hasta que baja. */
+export class Mapa {
+  readonly textura = { value: null as T.Texture | null }; readonly cuanto = { value: 0 };
+  constructor(private archivo: string) {}
+  /** Se llama en cada cuadro cerca de donde se usa: la primera vez, si el relieve está prendido, lo baja. */
+  pedir(version: string) {
+    if (prendido) this.textura.value ??= cargarNormal(`./texturas/suelos/${this.archivo}?v=${version}`, () => { this.cuanto.value = 1; });
+  }
 }
+const propios: T.Material[] = [];
+const definir = (m: T.Material) => { m.defines = prendido ? { ...m.defines, CON_RELIEVE: 1 } : {}; m.needsUpdate = true; };
+/** Para esos materiales: lo que esté entre `#ifdef CON_RELIEVE` y `#endif` solo existe con el relieve prendido. */
+export function shaderConRelieve<M extends T.Material>(m: M): M { propios.push(m); definir(m); return m; }
+
+/** El ripio lo comparten los suelos que se pintan en metros del mundo (terreno.ts y centro.ts). */
+export const RIPIO_N = new Mapa('ripio-n.jpg');
 /** GLSL: tuerce una normal del mundo según el ripio. `metros`: lo que abarca la imagen; `fuerza` en 0 no lee nada. */
 export const RELIEVE_RIPIO = `
+  #ifdef CON_RELIEVE
   uniform sampler2D tRipN; uniform float cuantoN;
   vec3 torcer(vec3 n, vec2 p, float dist, float metros, float fuerza) {
     vec2 u = p / metros, dx = dFdx(u), dy = dFdy(u); fuerza *= cuantoN * (1. - smoothstep(15., 45., dist));
     if (fuerza < .01) return n;
     vec2 t = textureGrad(tRipN, u, dx, dy).xy * 2. - 1.;
     return normalize(n + vec3(t.x, 0., t.y) * fuerza);
-  }`;
+  }
+  #else
+  #define torcer(n, p, dist, metros, fuerza) (n)
+  #endif`;

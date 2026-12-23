@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { dentroDe } from './relieve';
 import { RIPIO } from './ripio';
-import { RELIEVE_RIPIO, RIPIO_N, darRelieve } from './normales';
+import { RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './normales';
 
 /**
  * Piso de un cuadrado (ver chunks.ts). Las ternas son (este, norte, altura) relativas a `origen`.
@@ -137,9 +137,9 @@ const vec = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(',')})`;
 
 /** Del ripio de la calle al pasto del lote, sin una línea que los separe. */
 function bordeDeTierra(ruido: T.Texture, ripio: T.Texture) {
-  const m = new T.MeshLambertMaterial(ENCIMA), [a, b, metros] = LOTE;
+  const m = shaderConRelieve(new T.MeshLambertMaterial(ENCIMA)), [a, b, metros] = LOTE;
   m.onBeforeCompile = (s) => {
-    s.uniforms.tRui = { value: ruido }; s.uniforms.tRip = { value: ripio }; s.uniforms.tRipN = RIPIO_N.mapa; s.uniforms.cuantoN = RIPIO_N.cuanto;
+    s.uniforms.tRui = { value: ruido }; s.uniforms.tRip = { value: ripio }; s.uniforms.tRipN = RIPIO_N.textura; s.uniforms.cuantoN = RIPIO_N.cuanto;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float subida; varying float vSubida; varying vec3 vMundo;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vSubida = subida;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying float vSubida; uniform sampler2D tRui;\n${RIPIO}${RELIEVE_RIPIO}`)

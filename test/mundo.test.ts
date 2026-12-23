@@ -12,9 +12,10 @@ import { HITOS } from '../app/src/hitos';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { MUEBLES } from '../app/src/muebles';
-import { acercar, darRelieve, usarRelieve } from '../app/src/normales';
+import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { Jugador, type Entrada } from '../app/src/jugador';
+import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
 import { esMayor } from '../app/src/actualizar';
 
 const ruta = (f: string) => new URL(`../app/public/datos/${f}`, import.meta.url);
@@ -281,7 +282,7 @@ describe('mapas de normales', () => {
   it('cada uno que se nombra existe y es de una textura que existe', () => {
     for (const [t, f] of Object.entries(catEdificios.relieves!)) { expect(catEdificios.texturas, t).toHaveProperty([t]); expect(existsSync(ruta(`../texturas/edificios/${f}`)), f).toBe(true); }
     for (const { relieve } of Object.values(catVeredas.texturas)) if (relieve) expect(existsSync(ruta(`../texturas/veredas/${relieve}`)), relieve).toBe(true);
-    for (const f of ['edificios/granito-n.jpg', 'suelos/ripio-n.jpg']) expect(existsSync(ruta(`../texturas/${f}`)), f).toBe(true); // nombrados en el código
+    for (const f of ['edificios/granito-n.jpg', 'suelos/ripio-n.jpg', 'suelos/lecho-n.jpg', 'suelos/roca-n.jpg']) expect(existsSync(ruta(`../texturas/${f}`)), f).toBe(true); // nombrados en el código
   });
   it('se bajan recién de cerca, y de lejos o apagados queda el material común', () => {
     const original = TextureLoader.prototype.load, pedidos: string[] = []; let llego = () => {};
@@ -295,6 +296,39 @@ describe('mapas de normales', () => {
       acercar(g, false); expect(m.material).toBe(comun);
       acercar(g, true); usarRelieve(false); acercar(g, true); expect(m.material).toBe(comun); expect(pedidos.length).toBe(1);
     } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
+  });
+  it('en los shaders propios, apagado saca el código y no baja el mapa', () => {
+    const original = TextureLoader.prototype.load; let bajadas = 0, sueltas = 0;
+    TextureLoader.prototype.load = function (_: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; bajadas++; t.addEventListener('dispose', () => sueltas++); listo?.(t); return t; };
+    try {
+      const m = shaderConRelieve(new MeshLambertMaterial()), mapa = new Mapa('x-n.jpg'), antes = m.version; expect(m.defines).toHaveProperty('CON_RELIEVE');
+      usarRelieve(false); expect(m.defines).toEqual({}); expect(m.version).toBeGreaterThan(antes); mapa.pedir('0'); expect(bajadas).toBe(0);
+      usarRelieve(true); mapa.pedir('0'); mapa.pedir('0'); expect(bajadas).toBe(1); expect(mapa.cuanto.value).toBe(1); expect(m.defines).toHaveProperty('CON_RELIEVE');
+      usarRelieve(false); expect(sueltas).toBe(1);
+    } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
+  });
+});
+
+describe('arroyos', () => {
+  const d: DatosArroyos = JSON.parse(readFileSync(ruta('arroyos.json'), 'utf-8')), a = new Arroyos(d), suelo = (x: number, z: number) => r.altura(x, z) - a.hondura(x, z, r.altura(x, z));
+  it('el agua baja siempre, y corre por debajo de las orillas', () => {
+    for (const { nombre, e } of d.cauces) for (let i = 7; i < e.length; i += 7) {
+      expect(e[i + 6] - e[i - 1], nombre).toBeLessThan(0.05); expect(Math.min(e[i + 4], e[i + 5]) - e[i + 6], nombre).toBeGreaterThan(0.3);
+      for (const [x, y, z] of [[e[i], e[i + 1], e[i + 4]], [e[i + 2], e[i + 3], e[i + 5]]]) expect(Math.abs(r.altura(x, -y) - z), nombre).toBeLessThan(0.05);
+    }
+  });
+  it('en el cauce se baja hasta el lecho; en las calles y pasarelas se cruza por arriba', () => {
+    const e = d.cauces[0].e; let bajo = 0, cruces = 0;
+    for (let i = 0; i < e.length; i += 7) { const x = (e[i] + e[i + 2]) / 2, z = -(e[i + 1] + e[i + 3]) / 2; if (a.enHueco(x, z) && a.hondura(x, z, r.altura(x, z))) { bajo++; expect(suelo(x, z)).toBeLessThan(e[i + 6]); } else cruces++; }
+    expect(bajo).toBeGreaterThan(800); expect(cruces).toBeGreaterThan(40);
+    for (const [x0, y0, x1, y1] of d.pasarelas) expect(a.hondura((x0 + x1) / 2, -(y0 + y1) / 2, 650)).toBe(0);
+    for (const l of mundo.vias.filter((v) => v[0] === 0 && v[1] >= 5)) for (let i = 0; i < l[3].length; i += 2) expect(a.enHueco(l[3][i], -l[3][i + 1]), l[2]).toBe(false);
+    expect(d.puentes.length).toBeGreaterThan(20); for (const p of d.puentes) expect(p.piso.length % 6).toBe(0);
+  });
+  it('las piedras están adentro del cauce y son siempre las mismas', () => {
+    const b = new Arroyos(d).piedras; let n = 0;
+    a.piedras.forEach((l, k) => l.forEach((p, i) => { n++; expect(Math.abs(p.t)).toBeLessThan(0.9); expect(p.r).toBeLessThan(1.6); expect(b[k][i].x).toBe(p.x); }));
+    expect(n).toBeGreaterThan(3000);
   });
 });
 
