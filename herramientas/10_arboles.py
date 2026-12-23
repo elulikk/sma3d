@@ -65,7 +65,12 @@ muebles = [Point(q[0] + ox, q[1] + oy).buffer(ANCHO.get(t, .8)) for t, l in json
 postes = [Point(q[0], q[1]).buffer(1.2) for q in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
 entradas = [Point(31.4 + ox, 64.8 + oy).buffer(3.6), Point(-65 + ox, -30.5 + oy).buffer(4.5)]
 centro_a_mano = [g for g in partes(shapely.union_all([g.buffer(.02) for g in pisos if g.area > 1e-3])) if g.area > .5] + muebles + postes + entradas
-prohibido = edificios + calles + centro_a_mano
+galerias = []       # techos sobre la vereda, de 6_edificios.py
+for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]:
+    if "galeria" in e.get("detalle", {}):
+        lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
+        galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in e["detalle"]["galeria"]]
+prohibido = edificios + calles + centro_a_mano + galerias
 indice = STRtree(prohibido)
 manzanas = shapely.union_all([pol([m]) for m in centro["manzanas"]]).buffer(12)
 

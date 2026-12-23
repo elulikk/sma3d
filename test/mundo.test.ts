@@ -5,7 +5,7 @@ import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { MaterialesSuelo, texturaDe, type CatalogoVeredas } from '../app/src/centro';
 import { BufferGeometry, InstancedMesh, Mesh, Texture, TextureLoader, Vector3 } from 'three';
-import { Edificios, MaterialesEdificios, armarCaras, type CatalogoEdificios } from '../app/src/edificios';
+import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
 import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
 import { HITOS } from '../app/src/hitos';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
@@ -179,6 +179,27 @@ describe('edificios', async () => {
   it('el catálogo a mano solo nombra edificios que existen', () => {
     const ids = new Set(todos.map((e) => e.id));
     for (const id of Object.keys(catalogo.edificios)) expect(ids, id).toContain(id);
+  });
+  it('las galerías de la avenida no pisan la calle, ni un tronco, ni un cartel', () => {
+    const indice: IndiceArboles = JSON.parse(readFileSync(ruta('arboles/indice.json'), 'utf-8')), postes = (JSON.parse(readFileSync(ruta('carteles.json'), 'utf-8')) as DatosCarteles).postes.map((p) => [p[0], p[1]]), troncos: number[][] = [];
+    for (const k of ['11_8', '11_9', '10_8', '10_9', '12_8']) {
+      const [i, j] = k.split('_').map(Number), t = leerTesela(new Uint8Array(inflateSync(readFileSync(ruta(`arboles/${k}.bin`)))), indice.lado, indice.celda);
+      for (let q = 0; q < t.n; q++) troncos.push([mundo.x0 + i * indice.lado + t.este[q], mundo.y1 - j * indice.lado - t.sur[q]]);
+    }
+    let galerias = 0; const mal: string[] = [];
+    for (const d of datosChunk.values()) for (const e of d.edificios) for (const [k, sale] of e.detalle?.galeria ?? []) {
+      const l = ladoDe(e, k), q = [l.p(0, 0.05, 0), l.p(l.largo, 0.05, 0), l.p(l.largo, sale, 0), l.p(0, sale, 0)].map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]), zona = [q.flat()]; galerias++;
+      for (const [x, y] of [q[2], q[3], [(q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2]]) if (indiceChunks.asfalto.some((a) => dentroDe(a, x, y))) mal.push(`${e.id} calle`);
+      for (const [que, ps] of [['tronco', troncos], ['cartel', postes]] as const) for (const p of ps) if (dentroDe(zona, p[0], p[1])) mal.push(`${e.id} ${que} ${p.map((v) => v.toFixed(1))}`);
+    }
+    expect(galerias).toBeGreaterThan(40); expect(mal).toEqual([]);
+  });
+  it('cada rasgo del frente cae sobre un lado que existe', () => {
+    for (const e of todos) if (e.detalle) {
+      const f = e.detalle, lados = [...(f.galeria ?? []), ...(f.hastiales ?? []), ...(f.porches ?? []), ...(f.balcon ?? []), ...(f.torres ?? [])].map((q) => q[0] as number).concat(f.entramado ?? [], f.cartel ? [f.cartel[0]] : []);
+      for (const k of lados) expect(ladoDe(e, k).largo, e.id).toBeGreaterThan(0.9);
+      for (const [k, c, ancho] of [...(f.hastiales ?? []), ...(f.porches ?? [])]) { const l = ladoDe(e, k).largo; expect(c - ancho / 2, e.id).toBeGreaterThan(-0.02); expect(c + ancho / 2, e.id).toBeLessThan(l + 0.02); }
+    }
   });
   it('no se atraviesan las paredes, y si se aterriza adentro se sale afuera', () => {
     const o = [...datosChunk.values()].find((d) => d.edificios.some((e) => e.nombre.startsWith('Municipalidad')))!.origen;

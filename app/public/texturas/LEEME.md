@@ -35,11 +35,21 @@ Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia.
 }
 ```
 
-- `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra` o `revoque`. `techo`: `chapa` o `tejuela`.
+- `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra`, `revoque` o `ladrillo`. `techo`: `chapa` o `tejuela`.
 - `ultimo` y `color_ultimo`: material y color del último piso, si es distinto. `alero` (metros) y `pendiente` (0.3 = suave) ajustan el techo.
 - `liso`: `true` le saca las ventanas comunes, para edificios con frente propio en `app/src/hitos.ts`.
 - Después hay que correr, en `herramientas/`, `6_edificios.py` y `11_chunks.py`.
 - `hito`: `true` si tiene un modelo propio en `app/src/hitos.ts`; así se ve también de lejos.
+
+Sobre la avenida San Martín, además, se pueden sumar rasgos al frente. `en` es el lugar, de 0 (izquierda) a 1 (derecha) mirando desde la calle:
+
+- `vidriera`: `true` pone locales en la planta baja. `galeria`: color del techo sobre la vereda (sale hasta 2,4 m, según el ancho que haya).
+- `hastiales`: frentes en punta. Un número los reparte parejos; o una lista, `[{ "en": 0.5, "ancho": 6, "desde": 1, "cristal": true }]` (`desde`: piso donde arranca).
+- `porches`: techitos a dos aguas con postes, `[{ "en": 0.2, "ancho": 4 }]`. `balcon`: pisos con balcón corrido, `[1, 2]`. `entramado`: `true`.
+- `torres`: `[{ "en": 0, "ancho": 4, "pisos": 4, "punta": 3 }]` (`punta`: alto del techo).
+- `cartel`: nombre del comercio; sin esto usa el de OpenStreetMap, y `""` lo saca.
+
+Si cambia una galería conviene correr también `10_arboles.py`, que saca los troncos de abajo.
 
 Para cambiar una textura en todos lados, reemplazar su archivo en `edificios/`: abarca 3 m de ancho por 2,9 m de alto (un piso).
 

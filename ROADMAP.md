@@ -19,6 +19,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - El detalle va siempre por los catálogos (`edificios.json`, `veredas.json`, `hitos.ts`), así ampliar o regenerar no pisa lo corregido a mano.
 - Para ampliar más: `RADIO` en `5_centro.py` y `6_edificios.py`, y volver a correr del 5 al 11.
 
+### Avenida San Martín (v0.10, hecho)
+85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
+
 ### Chunks (v0.9, hecho: `11_chunks.py` y `app/src/chunks.ts`)
 - Cuadrados de 250 m con piso, edificios y muebles, uno por archivo. Lo que cruza un borde va entero al cuadrado de su centro.
 - Completos a menos de 360 m (240 en celular) y se sueltan a los 480, liberando la memoria. Primero los de adelante, y se arma una parte por cuadro.
@@ -100,7 +103,8 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
   modelos en `app/src/muebles.ts`). Reales: explanada, monumento, fuentes y cruces. El resto está puesto por regla y se corrige con fotos.
   Falta la forma verdadera del monumento, el sendero de la cuarta esquina (OpenStreetMap no lo tiene) y las rampas. Los árboles van aparte.
 - Hecho en v0.6: Administración de Parques. Para comparar: pegar en el mapa el enlace de Street View y sacar la captura desde el mismo punto (`vista.ts`).
-- Galerías techadas sobre la vereda con postes de madera, cordón amarillo en las esquinas, atrio con escalones en la parroquia.
+- Llevar al resto del centro los frentes de la avenida (galerías, hastiales, porches): hoy el generador solo los pone en la avenida.
+- Cordón amarillo en las esquinas, atrio con escalones en la parroquia.
 - Hecho en v0.4.1: Municipalidad. Le faltan los ventanales anchos, el ciervo de bronce, los rosales y los escalones de la entrada.
 - Alturas de los carteles: solo 139 de 2222 tablas tienen dato; el resto se completa con direcciones nuevas en OpenStreetMap o a mano.
 

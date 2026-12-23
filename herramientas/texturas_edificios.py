@@ -53,6 +53,17 @@ def granito():
 def revoque():
     return color(.86 + ruido(1.1, 1.1) * .018 + ruido(35, 35) * .018, (1, 1, 1))
 
+def ladrillo():
+    """Ladrillo a la vista, trabado: 12 por hilada y 36 hiladas en un piso."""
+    global r
+    guardado, r = r, np.random.default_rng(1810)     # azar propio: no cambia las demás texturas
+    k, c = 36, 12; f = (y * k // S).astype(int); corr = (x + (f % 2) * S / c / 2) % S; i = (corr * c // S).astype(int)
+    d, l = (y * k / S) % 1, (corr * c / S) % 1
+    v = r.uniform(.78, 1.05, (k, c))[f, i] + ruido(1, 1) * .03
+    im = np.where(((d < .14) | (l < .045))[..., None], np.array([.60, .54, .49]), color(v, (.60, .36, .27)))
+    r = guardado
+    return np.clip(im, 0, 1)
+
 def con(fondo, dibujo):
     im = Image.fromarray((fondo * 255).astype("uint8")); dibujo(ImageDraw.Draw(im), im); return np.asarray(im) / 255
 
@@ -92,9 +103,9 @@ def tejuela():
     v *= np.where(l < .05, .5, 1) * np.where(d > .9, .5, .8 + .2 * d)
     return color(v, (.60, .54, .48))
 
-M, P, R = madera(), piedra(), revoque()
+M, P, R, L = madera(), piedra(), revoque(), ladrillo()
 for n, t in {"madera": M, "madera-ventana": con(M, ventana), "piedra": P, "piedra-ventana": con(P, ventana), "revoque": R,
-             "revoque-ventana": con(R, ventana), "vidriera": con(P, vidriera), "chapa": chapa(), "tejuela": tejuela(), "granito": granito()}.items():
+             "revoque-ventana": con(R, ventana), "ladrillo": L, "ladrillo-ventana": con(L, ventana), "vidriera": con(P, vidriera), "chapa": chapa(), "tejuela": tejuela(), "granito": granito()}.items():
     Image.fromarray((t * 255).astype("uint8")).save(OUT / f"{n}.jpg", quality=86)
 fs = sorted(OUT.glob("*.jpg")); hoja = Image.new("RGB", (len(fs) * 256, 512))
 for i, f in enumerate(fs):

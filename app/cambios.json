@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.10.0",
+    "fecha": "2026-12-23",
+    "titulo": "La avenida San Martín",
+    "cambios": [
+      "85 edificios de la avenida rehechos uno por uno, con sus pisos, colores, materiales y techos según fotos de febrero de 2025",
+      "Galerías sobre la vereda, frentes en punta, porches, balcones, torres, entramado de madera y ladrillo a la vista",
+      "Carteles de madera con el nombre de los comercios que figuran en OpenStreetMap: puede haber alguno viejo"
+    ]
+  },
+  {
     "version": "0.9.0",
     "fecha": "2026-12-23",
     "titulo": "Todo el casco céntrico",
