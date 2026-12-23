@@ -35,8 +35,8 @@ for e in leer():
                 lista.append((f"{e['id']}" + (f"-{k}" if k else ""), t, orient(p, 1)))
 arbol = STRtree([p for _, _, p in lista])
 
-MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6"], "madera": ["#ffffff", "#f0e0cc", "#dcc5aa", "#c9a888"], "piedra": ["#ffffff"]}
-TECHOS = [("chapa", "#55595d", 5), ("chapa", "#58735f", 3), ("chapa", "#96594a", 2), ("chapa", "#b4b9bd", 2), ("tejuela", "#ffffff", 3)]
+MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"]}
+TECHOS = [("chapa", "#484e56", 8), ("chapa", "#58735f", 3), ("chapa", "#96594a", 2), ("chapa", "#b4b9bd", 2), ("tejuela", "#ffffff", 3)]
 
 def numero(v, d=None):
     try:
@@ -122,7 +122,7 @@ for id_, t, p in lista:
             m = (u + v) / 2; n = np.array([v[1] - u[1], u[0] - v[0]]); n /= np.linalg.norm(n) or 1
             tapada = any(lista[k][2].distance(Point(m + n * .8)) < .1 for k in arbol.query(Point(m + n * .8).buffer(.2)) if lista[k][0] != id_)
             al_frente = not manzanas.contains(Point(m + n * 7))
-            caras.append(0 if tapada else 2 if comercio and al_frente else 1)   # 0 medianera, 1 ventanas, 2 vidriera
+            caras.append(0 if tapada or mano.get("liso") else 2 if comercio and al_frente else 1)   # 0 medianera, 1 ventanas, 2 vidriera
     z = [altura(x, y) for x, y in p.exterior.coords]
     red = lambda tris: [round(float(v), 2) for k in tris for q in k for v in (q[0] - ox, q[1] - oy, q[2])]
     nombre = t.get("name", "")

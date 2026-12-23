@@ -51,6 +51,13 @@ Modelos a mano de lo reconocible (plaza, costanera, muelle, centro cívico, base
 ## 5. Vida
 Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 
+## 5b. Detalles vistos en las capturas de referencia
+- Hecho en v0.4: carteles de madera, laja, torre de la Parroquia San José (`app/src/hitos.ts`, para sumar otros hitos).
+- Plaza San Martín, esquina de Pérez y Rosas: monolito con placas y murito de piedra, canteros con piedras, bancos, farolas altas curvas
+  y parada de colectivo. Cipreses muy altos y una araucaria (van con los árboles).
+- Galerías techadas sobre la vereda con postes de madera, cordón amarillo en las esquinas, atrio con escalones en la parroquia.
+- Alturas de los carteles: solo 139 de 2222 tablas tienen dato; el resto se completa con direcciones nuevas en OpenStreetMap o a mano.
+
 ## 6. Rendimiento
 - Nivel de detalle para edificios, árboles y piedras: de cerca completo, a media distancia simple, lejos solo volumen o color. El terreno ya lo hace.
 - Experimental (idea del usuario): caminando a mitad de cuadra, dibujar solo las manzanas pegadas, porque las casas tapan el resto.

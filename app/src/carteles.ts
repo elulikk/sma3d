@@ -1,0 +1,122 @@
+import * as T from 'three';
+
+/** Lo que arma herramientas/7_carteles.py. Cada poste: este, norte y dos calles (dirección, nombre, sentido); al final, la altura de cada cuadra o -1. */
+export interface DatosCarteles { nombres: string[]; postes: number[][] }
+
+const CERCA = 170, MAXIMO = 90; // de más lejos un cartel no llega a verse
+const ALTO = 3.1, TABLA = { ancho: 0.98, alto: 0.42 }, FLECHA = 0.34;
+
+const CORTAS: [RegExp, string][] = [
+  [/\bAvenida\b/, 'Av.'], [/\bTeniente\b/, 'Tte.'], [/\bGeneral\b/, 'Gral.'], [/\bCoronel\b/, 'Cnel.'], [/\bCapitán\b/, 'Cap.'], [/\bBrigadier\b/, 'Brig.'],
+  [/\bPresidente\b/, 'Pte.'], [/\bGobernador\b/, 'Gdor.'], [/\bSenador\b/, 'Sen.'], [/\bDoctor\b/, 'Dr.'], [/\bDoctora\b/, 'Dra.'], [/\bIngeniero\b/, 'Ing.'],
+  [/\bComandante\b/, 'Cte.'], [/\bSargento\b/, 'Sgto.'], [/\bAlmirante\b/, 'Alte.'], [/\bPasaje\b/, 'Pje.'], [/\bProfesora?\b/, 'Prof.'],
+];
+/** Nombre como se pinta en el cartel: abreviado y en una o dos líneas parejas. */
+export function renglones(nombre: string): string[] {
+  const n = CORTAS.reduce((s, [a, b]) => s.replace(a, b), nombre);
+  if (n.length <= 13) return [n];
+  let corte = -1;
+  for (let i = n.indexOf(' '); i >= 0; i = n.indexOf(' ', i + 1)) if (corte < 0 || Math.abs(i - n.length / 2) < Math.abs(corte - n.length / 2)) corte = i;
+  return corte < 0 ? [n] : [n.slice(0, corte), n.slice(corte + 1)];
+}
+
+/** Postes de madera con las calles de la esquina. Solo existen los que están cerca del jugador. */
+export class Carteles {
+  readonly grupo = new T.Group();
+  private madera: T.InstancedMesh;
+  private textos = new Map<string, T.Material>();
+  private tablas = new T.Group();
+  private ux = NaN; private uz = NaN;
+  private planoTabla = new T.PlaneGeometry(TABLA.ancho, TABLA.alto);
+  private planoFlecha = new T.PlaneGeometry(FLECHA, TABLA.alto);
+
+  constructor(private d: DatosCarteles, private piso: (x: number, z: number) => number, version: string) {
+    const map = new T.TextureLoader().load(`./texturas/edificios/madera.jpg?v=${version}`);
+    map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(0.25, 0.4); map.rotation = Math.PI / 2;
+    this.madera = new T.InstancedMesh(poste(), new T.MeshLambertMaterial({ map, color: 0xd9ab84 }), MAXIMO);
+    this.madera.count = 0; this.madera.castShadow = this.madera.receiveShadow = true; this.madera.frustumCulled = false;
+    this.grupo.add(this.madera, this.tablas);
+  }
+
+  /** Rehace los carteles cercanos cuando el jugador se movió lo suficiente. */
+  actualizar(x: number, z: number, sobreSuelo: number) {
+    this.grupo.visible = sobreSuelo < 150;
+    if (!this.grupo.visible || Math.hypot(x - this.ux, z - this.uz) < 20) return;
+    this.ux = x; this.uz = z; this.tablas.clear();
+    const cerca = this.d.postes.map((p) => ({ p, d: Math.hypot(p[0] - x, -p[1] - z) })).filter((c) => c.d < CERCA).sort((a, b) => a.d - b.d).slice(0, MAXIMO);
+    const m = new T.Matrix4();
+    cerca.forEach(({ p }, i) => {
+      const px = p[0], pz = -p[1], y = this.piso(px, pz);
+      this.madera.setMatrixAt(i, m.makeRotationY(Math.atan2(p[3], p[2])).setPosition(px, y, pz));
+      for (const [o, alto] of [[2, 2.52], [6, 2.0]]) this.calle(px, y + alto, pz, p[o], p[o + 1], this.d.nombres[p[o + 2]], p[o + 3], p[o === 2 ? 10 : 11]);
+    });
+    this.madera.count = cerca.length; this.madera.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Tabla con el nombre de un lado del poste y la de las flechas del otro, las dos a lo largo de su calle. */
+  private calle(x: number, y: number, z: number, ux: number, uy: number, nombre: string, sentido: number, altura: number) {
+    const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(uy, ux); // +x local = se aleja de la esquina por la calle
+    const canto = this.material('canto'), a = 0.1 + TABLA.ancho / 2, b = -0.1 - FLECHA / 2;
+    const tabla = new T.Mesh(new T.BoxGeometry(TABLA.ancho, TABLA.alto, 0.045), canto); tabla.position.x = a; tabla.castShadow = true;
+    const chica = new T.Mesh(new T.BoxGeometry(FLECHA, TABLA.alto, 0.045), canto); chica.position.x = b; chica.castShadow = true;
+    g.add(tabla, chica);
+    for (const cara of [1, -1]) {
+      const n = new T.Mesh(this.planoTabla, this.material(`n:${nombre}|${altura}`)); n.position.set(a, 0, 0.024 * cara);
+      const f = new T.Mesh(this.planoFlecha, this.material(`f:${sentido * cara}`)); f.position.set(b, 0, 0.024 * cara);
+      if (cara < 0) n.rotation.y = f.rotation.y = Math.PI;
+      g.add(n, f);
+    }
+    this.tablas.add(g);
+  }
+
+  /** Pinta una tabla una sola vez y la comparte entre todos los carteles que la usan. */
+  private material(clave: string): T.Material {
+    let m = this.textos.get(clave);
+    if (m) return m;
+    if (clave === 'canto') m = new T.MeshLambertMaterial({ color: 0x8a5230 });
+    else {
+      const esFlecha = clave[0] === 'f', c = document.createElement('canvas'); c.width = esFlecha ? 128 : 512; c.height = esFlecha ? 160 : 220;
+      const k = c.getContext('2d')!, w = c.width, h = c.height;
+      k.fillStyle = '#a5643a'; k.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 3) { // veta
+        k.fillStyle = `rgba(${y % 2 ? '60,28,10' : '225,160,105'},${0.05 + 0.1 * Math.abs(Math.sin(y * 12.9 + clave.length * 7))})`; k.fillRect(0, y + Math.sin(y) * 2, w, 2);
+      }
+      k.strokeStyle = k.fillStyle = '#f4f1e8'; k.lineCap = k.lineJoin = 'round'; k.textAlign = 'center'; k.textBaseline = 'middle';
+      if (esFlecha) {
+        const s = +clave.slice(2), flecha = (y: number, dir: number) => {
+          k.lineWidth = 11; k.beginPath(); k.moveTo(w / 2 - 34, y); k.lineTo(w / 2 + 34, y);
+          k.moveTo(w / 2 + dir * 12, y - 22); k.lineTo(w / 2 + dir * 36, y); k.lineTo(w / 2 + dir * 12, y + 22); k.stroke();
+        };
+        if (s) flecha(h / 2, s); else { flecha(h * 0.3, -1); flecha(h * 0.7, 1); }
+      } else {
+        k.lineWidth = 6; k.beginPath(); k.roundRect(16, 16, w - 32, h - 32, 34); k.stroke();
+        const [nombre, altura] = clave.slice(2).split('|'), r = renglones(nombre), medio = +altura < 0 ? h / 2 + 5 : h / 2 - 20;
+        let t = (r.length > 1 ? 74 : 92) - (+altura < 0 ? 0 : 16);
+        const fuente = () => (k.font = `600 ${t}px "Trebuchet MS", "Segoe UI", sans-serif`);
+        for (fuente(); t > 24 && r.some((l) => k.measureText(l).width > w - 72); fuente()) t -= 3;
+        r.forEach((l, i) => k.fillText(l, w / 2, medio + (i - (r.length - 1) / 2) * t * 1.02));
+        if (+altura >= 0) { k.font = '600 40px "Trebuchet MS", "Segoe UI", sans-serif'; k.fillText(altura, w * 0.24, h - 48); k.fillText(`${+altura + 100}`, w * 0.76, h - 48); }
+      }
+      const map = new T.CanvasTexture(c); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+      m = new T.MeshLambertMaterial({ map });
+    }
+    this.textos.set(clave, m);
+    return m;
+  }
+}
+
+/** Poste cuadrado con cuello y remate, en pocas caras. */
+function poste(): T.BufferGeometry {
+  const partes: [number, number, number][] = [[0.17, 0, ALTO - 0.34], [0.11, ALTO - 0.34, ALTO - 0.28], [0.21, ALTO - 0.28, ALTO - 0.22], [0.17, ALTO - 0.22, ALTO], [0.24, 2.76, 2.8]];
+  const pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
+  for (const [l, y0, y1] of partes) {
+    const g = new T.BoxGeometry(l, y1 - y0, l).translate(0, (y0 + y1) / 2, 0), b = pos.length / 3, p = g.getAttribute('position'), u = g.getAttribute('uv');
+    pos.push(...p.array); nor.push(...g.getAttribute('normal').array);
+    for (let i = 0; i < p.count; i++) uv.push(u.getX(i) * l * 2, p.getY(i));
+    idx.push(...[...g.index!.array].map((i) => i + b));
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}

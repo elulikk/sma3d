@@ -35,6 +35,7 @@ Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia.
 ```
 
 - `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra` o `revoque`. `techo`: `chapa` o `tejuela`.
+- `liso`: `true` le saca las ventanas comunes, para edificios con frente propio en `app/src/hitos.ts`.
 - Después hay que correr `.venv\Scripts\python herramientas\6_edificios.py`.
 
 Para cambiar una textura en todos lados, reemplazar su archivo en `edificios/`: abarca 3 m de ancho por 2,9 m de alto (un piso).

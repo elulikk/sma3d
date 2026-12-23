@@ -1,10 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
-import { Relieve, calleCercana, cotaAgua, type Mundo } from '../app/src/relieve';
+import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { Centro, texturaDe, type CatalogoVeredas, type DatosCentro } from '../app/src/centro';
 import { Texture, TextureLoader } from 'three';
 import { Edificios, armarCaras, type CatalogoEdificios, type DatosEdificios } from '../app/src/edificios';
+import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { esMayor } from '../app/src/actualizar';
 
@@ -133,6 +134,23 @@ describe('edificios', () => {
     j.x = cx + datos.origen[0]; j.z = -(cy + datos.origen[1]); expect(edificios.en(j.x, j.z)?.id).toBe(m.id);
     j.cambiar('caminar'); expect(pared(j.x, j.z)).toBe(false);
     for (let g = 0; g < 8; g++) { j.giro = (g * Math.PI) / 4; correr(j, { adelante: 1, rapido: true }, 6); expect(edificios.en(j.x, j.z)).toBeNull(); }
+  });
+});
+
+describe('carteles', () => {
+  const d: DatosCarteles = JSON.parse(readFileSync(ruta('carteles.json'), 'utf-8'));
+  const centro: DatosCentro = JSON.parse(readFileSync(ruta('centro.json'), 'utf-8'));
+  it('están completos, con dos calles distintas, y en el centro pisan la vereda', () => {
+    const [ox, oy] = centro.origen; let enCentro = 0;
+    for (const p of d.postes) {
+      expect(p).toHaveLength(12); expect(p[4]).not.toBe(p[8]); expect(d.nombres[p[4]] && d.nombres[p[8]]).toBeTruthy();
+      expect(centro.asfalto.some((a) => dentroDe(a, p[0], p[1])), `${p}`).toBe(false);
+      if (Math.hypot(p[0] - ox, p[1] - oy) < 120) enCentro++;
+    }
+    expect(enCentro).toBeGreaterThan(6);
+  });
+  it('abrevia como en los carteles', () => {
+    expect(renglones('Teniente General Roca')).toEqual(['Tte. Gral.', 'Roca']); expect(renglones('Belgrano')).toEqual(['Belgrano']);
   });
 });
 

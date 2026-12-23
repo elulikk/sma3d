@@ -20,7 +20,7 @@ def madera():
     k = 18; t = S / k; f = (y // t).astype(int) % k; d = (y % t) / t
     v = .78 + r.normal(0, .06, k)[f] + ruido(.7, 40) * .05 + ruido(4, 120) * .035
     v *= np.where(d < .09, .45, 1 - .12 * d)
-    return color(v, (.86, .68, .49))
+    return color(v, (.76, .64, .53))
 
 def piedra():
     n = 95; p = r.random((n, 2)) * S

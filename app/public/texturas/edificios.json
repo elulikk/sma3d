@@ -6,5 +6,8 @@
     "vidriera": "vidriera.jpg",
     "chapa": "chapa.jpg", "tejuela": "tejuela.jpg"
   },
-  "edificios": {}
+  "edificios": {
+    "836815437": { "pisos": 2, "forma": "faldones", "muro": "revoque", "planta_baja": "revoque", "color": "#f5f2ea", "techo": "chapa", "color_techo": "#484e56", "liso": true },
+    "836815436": { "pisos": 2, "muro": "madera", "techo": "chapa", "color_techo": "#8d969e" }
+  }
 }

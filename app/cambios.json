@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.4.0",
+    "fecha": "2026-12-22",
+    "titulo": "Carteles y la parroquia",
+    "cambios": [
+      "Carteles de madera con el nombre y el sentido de las calles en las esquinas de todo el pueblo",
+      "La altura de la cuadra, donde OpenStreetMap tiene direcciones",
+      "La Parroquia San José con su torre y campanario",
+      "Vereda de laja en Roca y Belgrano, y maderas y techos con tonos más parecidos a los del centro"
+    ]
+  },
+  {
     "version": "0.3.0",
     "fecha": "2026-12-22",
     "titulo": "Los primeros edificios",

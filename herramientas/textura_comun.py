@@ -14,3 +14,24 @@ v = .60 + tono + fino * .025 + manchas * .025
 v = np.where(borde < 3, .36 + fino * .02, v * (1 - .08 * np.exp(-borde / 8)))
 im = np.stack([v * 1.02, v, v * .95], -1)
 Image.fromarray((np.clip(im, 0, 1) * 255).astype("uint8")).save(RAIZ / "app/public/texturas/veredas/comun.jpg", quality=88)
+
+# Laja irregular, típica del centro: piedras grandes y planas con junta fina y oscura (2,4 m por imagen)
+from scipy.spatial import cKDTree
+r = np.random.default_rng(4); n = 34
+p = r.random((n, 2)) * S
+grilla = np.stack([y, x], -1).reshape(-1, 2).astype(float)
+for _ in range(2):      # lleva cada punto al medio de su piedra, para que no queden astillas
+    t = np.concatenate([p + [i * S, j * S] for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    i = cKDTree(t).query(grilla)[1]; k = i % n; resto = grilla - (t[i] - p[k])
+    p = np.stack([np.bincount(k, resto[:, e], n) / np.maximum(1, np.bincount(k, minlength=n)) for e in (0, 1)], -1) % S
+t = np.concatenate([p + [i * S, j * S] for i in (-1, 0, 1) for j in (-1, 0, 1)])
+def ruido(s):
+    v = nd.gaussian_filter(r.normal(size=(S, S)), s, mode="wrap"); return v / v.std()
+q = np.stack([y + ruido(16) * 5 + ruido(4) * 1.5, x + ruido(16) * 5 + ruido(4) * 1.5], -1).reshape(-1, 2)
+d, i = cKDTree(t).query(q, k=2)
+b = (d[:, 1] - d[:, 0]).reshape(S, S); i = i[:, 0].reshape(S, S) % n
+v = r.uniform(.46, .60, n)[i] + ruido(1.5) * .018 + ruido(28) * .03 + ruido(7) * .012
+c = r.uniform(-.03, .05, n)[i]
+im = np.stack([v * (1 + c), v, v * (1.03 - c)], -1) * np.clip(.75 + b / 40, 0, 1)[..., None]
+im = np.where((b < 7)[..., None], (.24 + fino * .03)[..., None] * np.array([1, 1.02, .92]), im)
+Image.fromarray((np.clip(im, 0, 1) * 255).astype("uint8")).save(RAIZ / "app/public/texturas/veredas/laja.jpg", quality=88)

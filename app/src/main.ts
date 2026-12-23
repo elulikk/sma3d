@@ -8,6 +8,8 @@ import { Terreno, texturaRuido } from './terreno';
 import { BRUMA, SOL, crearAgua, crearCielo } from './ambiente';
 import { Centro, type CatalogoVeredas, type DatosCentro } from './centro';
 import { Edificios, type CatalogoEdificios, type DatosEdificios } from './edificios';
+import { Carteles, type DatosCarteles } from './carteles';
+import { crearHitos } from './hitos';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -46,13 +48,13 @@ const SOMBRA = 260; // metros a la redonda con sombras
 
 async function iniciar() {
   const barra = $('barraCarga').firstElementChild as HTMLElement;
-  const extra = Promise.all([dato('centro.json'), `./texturas/veredas.json?v=${__VERSION__}`, dato('edificios.json'), `./texturas/edificios.json?v=${__VERSION__}`].map(async (u) => {
+  const extra = Promise.all([dato('centro.json'), `./texturas/veredas.json?v=${__VERSION__}`, dato('edificios.json'), `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json')].map(async (u) => {
     const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json();
-  })) as Promise<[DatosCentro, CatalogoVeredas, DatosEdificios, CatalogoEdificios]>;
+  })) as Promise<[DatosCentro, CatalogoVeredas, DatosEdificios, CatalogoEdificios, DatosCarteles]>;
   extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
   const { mundo, alturas, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
 
-  const [datosCentro, catalogo, datosEdificios, catalogoEdificios] = await extra;
+  const [datosCentro, catalogo, datosEdificios, catalogoEdificios, datosCarteles] = await extra;
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: true, powerPreference: 'high-performance' });
   render.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -78,8 +80,9 @@ async function iniciar() {
   const vias = new Vias(mundo, datosCentro.asfalto, 8), terreno = new Terreno(relieve, satelite, vias);
   const ruido = texturaRuido(), centro = new Centro(datosCentro, catalogo, ruido, __VERSION__);
   const edificios = new Edificios(datosEdificios, catalogoEdificios, __VERSION__);
+  const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + centro.escalon(x, z), __VERSION__);
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
-  camara.add(bici.grupo); escena.add(terreno.grupo, centro.grupo, edificios.grupo, cielo, agua.grupo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, centro.grupo, edificios.grupo, crearHitos(datosEdificios), carteles3D.grupo, cielo, agua.grupo, camara);
 
   const j = new Jugador(relieve, mundo.lagos, (x, z) => centro.escalon(x, z), (x, z) => !!edificios.en(x, z, 0.35));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
@@ -207,6 +210,7 @@ async function iniciar() {
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld();
     vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position); centro.actualizar(camara.position);
+    if (jugando) carteles3D.actualizar(j.x, j.z, alto);
     sombrear(j.x, j.z, j.suelo());
     agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     render.render(escena, camara);
@@ -220,7 +224,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { edificios, centro, j, render, camara, terreno, vias, escena, dibujar, relieve } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { carteles3D, edificios, centro, j, render, camara, terreno, vias, escena, dibujar, relieve } });
 
   $('barraCarga').hidden = true; $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
