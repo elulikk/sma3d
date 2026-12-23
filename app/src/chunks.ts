@@ -17,9 +17,10 @@ export interface IndiceChunks {
 /** datos/chunks/<columna>_<fila>.json: todo lo de un cuadrado, relativo a su esquina noroeste. */
 export type DatosChunk = DatosSuelo & DatosEdificios & DatosMuebles;
 
-const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 /** Metros: a menos de `pide` el cuadrado se arma completo; a más de `suelta` se libera. La diferencia evita que vaya y venga en el borde. */
-export const RADIO = tactil ? { pide: 240, suelta: 340 } : { pide: 360, suelta: 480 };
+export const RADIO = { pide: 360, suelta: 480 };
+/** Lo cambia el ajuste "Edificios con detalle", en vivo. */
+export const ponerRadio = (metros: number) => { RADIO.pide = metros; RADIO.suelta = metros * 7 / 6 + 60; };
 const SUELO_LEJOS = 1400; // más allá el relieve se dibuja con menos triángulos y el piso quedaría flotando: alcanza con lo pintado
 const A_LA_VEZ = 3;
 
