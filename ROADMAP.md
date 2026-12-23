@@ -42,8 +42,13 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Relieve (`normales.ts`, `herramientas/normales.py`): mapas de normales a menos de 60 m; se bajan al acercarse.
 - Casas simples (`casas.ts`, `13_edificios_lejos.py`): 10.204 fuera de las zonas con detalle, sin ventanas. Contorno de OpenStreetMap; altura, color y techo supuestos.
 - Ajustes (`ajustes.ts`, `graficos.ts`, `panel.ts`): cada módulo registra su control. Todo tiene que poder apagarse sin costo.
-- Falta: preajuste «Papa», interruptores del arroyo y de las casas simples, arbustos, bosque lejano e iluminación (en marcha).
 - Texturas y modelos gratis para elegir: `docs/recursos-gratis.md`.
+
+### Bosque lejano, maleza y modo Papa (v0.14, hecho)
+- Bosque lejano (`manto.ts`, `13_bosque.py`, `datos/bosque.webp`): textura de copas y sombra horneada sobre el relieve, solo donde hay monte. No suma triángulos.
+- Maleza (`maleza.ts`, `convertir_maleza.py`): arbustos, coirones, yuyos y piedras. Es decorado sembrado por tipo de suelo, no un relevamiento.
+- «Papa» apaga todo; lo apagado desde el arranque no se baja. Medido: unos 3 ms por cuadro contra 8-9 en Alta (RTX 3060 Ti, con otras cosas usando la placa).
+- Falta: iluminación nueva (en marcha), con sus interruptores de reflejos, sombra en los rincones y resplandor.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

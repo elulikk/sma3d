@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.14.0",
+    "fecha": "2026-12-23",
+    "titulo": "Montañas tupidas, arbustos y el modo Papa",
+    "cambios": [
+      "Las montañas se ven tapadas de bosque hasta el fondo: ya no asoma el piso entre las copas. Donde hay roca, nieve o claros, quedan como estaban",
+      "Arbustos, coirones, yuyos y piedras sueltas en el terreno abierto, las laderas, las calles de tierra y la orilla de los arroyos. Son decorado: no salen de un mapa",
+      "Modo «Papa» en los ajustes gráficos (tecla G): apaga de un toque todo lo que se puede apagar, para equipos flojos",
+      "Cada efecto se prende y se apaga por separado: sombras, relieve, agua, bruma, nubes, árboles, bosque lejano, arbustos, pasto y edificios lejanos",
+      "Lo que está apagado desde el arranque tampoco se descarga"
+    ]
+  },
+  {
     "version": "0.13.0",
     "fecha": "2026-12-23",
     "titulo": "Pasto, relieve, todas las casas y ajustes gráficos",

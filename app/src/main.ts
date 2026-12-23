@@ -19,6 +19,7 @@ import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
 import { Casas } from './casas';
 import { Pasto } from './pasto';
+import { Maleza } from './maleza';
 import { Suelos } from './suelos';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
@@ -91,8 +92,18 @@ async function iniciar() {
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
-  const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn = chunks.datosEn.bind(chunks);
+  const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
+  let hayCasas = false; // hasta saber dónde están, no se siembra
   const pasto = new Pasto(suelos, datosEn, satelite, ruido); escena.add(pasto.grupo);
+  let maleza: Maleza | undefined; // arbustos, yuyos y piedras
+  let pidiendoMaleza = false;
+  ajustes.registrar('arbustos', (v) => { // apagados desde el arranque, ni se bajan
+    if (maleza) maleza.densidad = v;
+    if (maleza || !v || pidiendoMaleza) return;
+    pidiendoMaleza = true;
+    Maleza.cargar(suelos, datosEn, __VERSION__).then((m) => { maleza = m; m.densidad = ajustes.valores.arbustos; escena.add(m.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { maleza }); },
+      (e) => { pidiendoMaleza = false; console.warn('maleza', e); });
+  });
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
   let pidiendo = false;
   const traerArboles = () => {
@@ -106,7 +117,7 @@ async function iniciar() {
   const bruma = escena.fog; ajustes.registrar('bruma', (si) => { escena.fog = si ? bruma : null; });
   ajustes.registrar('nubes', (si) => definir(cielo.material as T.Material, 'NUBES', si));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
@@ -116,10 +127,11 @@ async function iniciar() {
   const verCasas = (si: boolean) => { // escondidas tampoco frenan el paso
     chunks.verLejanos = si; chunks.lejanas = si ? casas : undefined; render.shadowMap.needsUpdate = true;
     if (casas) { casas.grupo.visible = si; if (si) chunks.alCompletar(); return; }
+    if (!si && !pidiendoCasas) hayCasas = true; // no van a llegar: el pasto no las espera
     if (!si || pidiendoCasas) return;
     pidiendoCasas = true;
-    Casas.cargar(dato('casas.bin')).then((c) => { casas = c; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
-      (e) => { pidiendoCasas = false; console.warn(e); avisar('No se pudieron cargar las casas'); });
+    Casas.cargar(dato('casas.bin')).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+      (e) => { pidiendoCasas = false; hayCasas = true; console.warn(e); avisar('No se pudieron cargar las casas'); });
   };
   ajustes.registrar('edificiosLejanos', verCasas);
 
@@ -273,7 +285,7 @@ async function iniciar() {
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
     graficos.sombrear(j.x, j.z, j.suelo());
     if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
-    pasto.actualizar(camara, alto, t);
+    pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) render.shadowMap.needsUpdate = true;
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     graficos.paso(jugando ? ms : 0);
     render.render(escena, camara);

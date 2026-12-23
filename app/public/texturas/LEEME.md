@@ -118,3 +118,15 @@ De dónde salen los actuales (las dos fuentes son CC0; no son las especies reale
 
 Se rehacen con `modelos_arboles.py` y después `convertir_arboles.py`, en `herramientas/` (pisan los archivos con esos nombres).
 La especie de cada árbol es una suposición por altura y zona (`especies()` en `herramientas/10_arboles.py`).
+
+# Arbustos, yuyos y piedras
+
+`maleza.json` trae las formas, ya convertidas por `herramientas/convertir_maleza.py`. No están relevados: se reparten por regla
+(`app/src/maleza.ts`), siempre iguales en cada lugar. Tamaños, colores y qué tan seguido sale cada uno están en `MODELOS` y `DE`, ahí mismo.
+
+| Modelo | Original | Autor (CC0) |
+|---|---|---|
+| mata, mosqueta, hojas | Bush_2, BushBerries_2, Plant_1 | [Quaternius](https://quaternius.itch.io/150-lowpoly-nature-models) |
+| piedra1, piedra2, piedra3 | Rock_3, Rock_5, Rock_7 | Quaternius |
+| redondo, canto | bush_3, stone_1 | [flo-bit](https://flo-bit.itch.io/low-poly-nature-pack) |
+| coirón, y las hojas sueltas de los arbustos | — | propios |
