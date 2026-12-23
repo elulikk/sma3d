@@ -62,14 +62,8 @@ Falta:
 - Un hueco del mapa de origen: unos 2 x 3,5 km al norte (x de -5.000 a -3.000, y de 5.500 a 9.000) donde el satélite muestra bosque y
   el mapa casi nada; al lado, una zona a cuadros poco confiable. Probar con la versión 2 del mapa (CHMv2).
 - Arbustos y pasto (menos de 3 m no entra). Movimiento con el viento. Que los carteles se tapen con los árboles.
-- Reemplazar las formas mínimas provisorias (26 a 52 triángulos) por modelos gratuitos bajados, con licencia revisada, de a uno (`app/public/texturas/LEEME.md`).
-
-### Modelos gratis bajados para reemplazar los provisorios
-Los tres son CC0 y están en `datos/crudo/modelos/` (fuera del repo): Trekkerac (9 pinos), flo-bit (3 pinos y 3 de hoja), Quaternius (pinos, de hoja,
-abedules y sauces; con color propio, porque los suyos salen muy oscuros). Tienen entre 800 y 3.000 triángulos contra 26 a 52 de los provisorios:
-van solo en `cerca` (80 m), midiendo la fluidez en el monte.
-- Propuesta: conífera = Trekkerac; pino = PineTree_3; coihue = CommonTree_1; lenga = CommonTree_2; vereda = CommonTree_5; ñire = common_tree_2.
-- Sin modelo parecido todavía: álamo y araucaria, siguen los provisorios. Faltan ciprés y haya de Sketchfab, que piden cuenta.
+- Ya hay modelos CC0 de cerca para 7 de los 8 tipos. Falta una araucaria (la única libre encontrada es un escaneo de 3 millones de caras) y
+  probar el ciprés y la haya de Sketchfab, que piden cuenta para bajarlos (`app/public/texturas/LEEME.md`).
 
 ## 2b. Piedras
 Ninguna fuente actual ve piedras sueltas (satélite 10 m, relieve 30 m). Entonces:

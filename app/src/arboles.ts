@@ -227,7 +227,7 @@ const sorteo = (s: number) => () => ((s = (s * 48271 + 11) % 2147483647) / 21474
 /** Los modelos sin mapas de relieve o brillo van con el material mate del resto de la app: más barato y sin velo blanco a contraluz. */
 function mate(m: T.MeshStandardMaterial): T.MeshStandardMaterial | T.MeshLambertMaterial {
   if (m.normalMap || m.roughnessMap || m.metalnessMap) return m;
-  return new T.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, alphaTest: m.alphaTest, side: m.side, name: m.name });
+  return new T.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, flatShading: m.flatShading, alphaTest: m.alphaTest, side: m.side, name: m.name });
 }
 
 /** Copa de lejos: dos anillos de cinco lados y la punta, 15 triángulos. `position` = (dirección x, anillo 0/1/2, dirección z). */

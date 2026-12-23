@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.8.0",
+    "fecha": "2026-12-22",
+    "titulo": "Árboles con mejor forma",
+    "cambios": [
+      "De cerca, los árboles usan modelos de Quaternius y flo-bit, con copas y troncos más parecidos a los reales",
+      "La araucaria sigue con su forma provisoria"
+    ]
+  },
+  {
     "version": "0.7.0",
     "fecha": "2026-12-22",
     "titulo": "Los árboles",
