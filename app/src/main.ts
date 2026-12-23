@@ -16,6 +16,7 @@ import { Arroyos, type DatosArroyos } from './arroyo';
 import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
+import { Casas } from './casas';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -100,6 +101,9 @@ async function iniciar() {
   let jugando = false, nombres = true;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
+
+  Casas.cargar(dato('casas.bin')).then((c) => { escena.add(c.grupo); chunks.lejanas = c; chunks.alCompletar(); render.shadowMap.needsUpdate = true; if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+    (e) => { console.warn(e); avisar('No se pudieron cargar las casas'); });
 
   // ---------- interfaz
   const elegir = (m: Modo) => {

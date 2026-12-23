@@ -1,4 +1,5 @@
 import * as T from 'three';
+import type { Bulto } from './casas';
 import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo } from './centro';
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
 import { Muebles, type DatosMuebles } from './muebles';
@@ -59,6 +60,8 @@ export class Chunks {
   private manzanas: Manzanas;
   /** Avisa que hay un cuadrado nuevo completo (para sacar al jugador si quedó adentro de una casa). */
   alCompletar: () => void = () => {};
+  /** Los edificios sin detalle (casas.ts), que llegan después del arranque. */
+  lejanas?: { en(x: number, z: number, margen?: number): Bulto | null };
 
   constructor(private d: IndiceChunks, lejos: Uint8Array, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
@@ -136,12 +139,12 @@ export class Chunks {
     return null;
   }
   /** Edificio que ocupa un punto, con `margen` metros de aire alrededor. */
-  edificioEn(x: number, z: number, margen = 0): Edificio | null {
+  edificioEn(x: number, z: number, margen = 0): Bulto | null {
     for (const c of this.completos()) { const e = c.edificios.en(x, z, margen); if (e) return e; }
-    return null;
+    return this.lejanas?.en(x, z, margen) ?? null;
   }
   /** Primer edificio en la dirección de la mirada, hasta `alcance` metros. */
-  mirado(o: T.Vector3, dir: T.Vector3, alcance = 90, paso = 0.5): Edificio | null {
+  mirado(o: T.Vector3, dir: T.Vector3, alcance = 90, paso = 0.5): Bulto | null {
     for (let s = paso; s < alcance; s += paso) {
       const e = this.edificioEn(o.x + dir.x * s, o.z + dir.z * s), y = o.y + dir.y * s;
       if (e && y > e.fondo && y < e.piso + e.pisos * e.alto + 3) return e;
