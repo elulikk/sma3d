@@ -237,8 +237,9 @@ export class Edificios {
   }
   /** Edificio que ocupa un punto, con `margen` metros de aire alrededor. */
   en(x: number, z: number, margen = 0): Edificio | null {
-    const px = x - this.d.origen[0], py = -z - this.d.origen[1], adentro = (c: { x0: number; y0: number; x1: number; y1: number }) => px > c.x0 - margen && px < c.x1 + margen && py > c.y0 - margen && py < c.y1 + margen;
-    if (!adentro(this.limite)) return null;
+    const px = x - this.d.origen[0], py = -z - this.d.origen[1], { x0, y0, x1, y1 } = this.limite;
+    if (px < x0 - margen || px > x1 + margen || py < y0 - margen || py > y1 + margen) return null;
+    const adentro = (c: { x0: number; y0: number; x1: number; y1: number }) => px > c.x0 - margen && px < c.x1 + margen && py > c.y0 - margen && py < c.y1 + margen;
     const puntos = margen ? [[margen, 0], [-margen, 0], [0, margen], [0, -margen]] : [[0, 0]];
     for (const c of this.cajas) if (adentro(c) && puntos.some(([a, b]) => dentroDe(c.e.anillos, px + a, py + b))) return c.e;
     return null;

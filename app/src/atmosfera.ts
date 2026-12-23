@@ -84,7 +84,8 @@ export const NUBES_GLSL = `
     float s = max(dot(v, ${SOL_GLSL}), 0.), m = 2.2 / (y * y);
     for (int i = 0; i < N; i++) {
       float h = (float(i) + azar) / float(N); vec2 p = v.xz / y * (1500. + h * 90.) + viento;
-      float d = luzMasa(p, h, m), a = 1. - exp(-d * 9. / float(N)), sombra = luzMasa(p + alSol * 130., min(1., h + .3), m) + luzMasa(p + alSol * 330., min(1., h + .75), m) * .6;
+      float d = luzMasa(p, h, m); if (d <= 0.) continue;
+      float a = 1. - exp(-d * 9. / float(N)), sombra = luzMasa(p + alSol * 130., min(1., h + .3), m) + luzMasa(p + alSol * 330., min(1., h + .75), m) * .6;
       vec3 c = mix(vec3(.4, .48, .6), vec3(1.5, 1.42, 1.3), exp(-sombra * 1.7) * (.55 + .45 * h)) + vec3(1., .85, .65) * pow(s, 24.) * (1. - d) * 1.2;
       r += vec4(c * a, a) * (1. - r.a);
     }

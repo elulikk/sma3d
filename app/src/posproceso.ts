@@ -26,6 +26,7 @@ const OCLUSION = `
     vec3 N = normalize(cross(abs(a.z) < abs(b.z) ? a : b, abs(c.z) < abs(d.z) ? c : d));
     P += N * z * .0015;
     float largo = min(.5 * r / (z * lente.y), .16); // radio en pantalla
+    if (largo < px.y * .5) { gl_FragColor = vec4(1., z, 0., 1.); return; } // tan lejos que no se notaría
     vec2 celda = mod(floor(gl_FragCoord.xy), 4.); float azar = fract((celda.x + celda.y * 4.) * .4375 + .031), azar2 = fract((celda.x * 2. + celda.y) * .3125 + .17), suma = 0.;
     for (int i = 0; i < CORTES; i++) {
       float f = (float(i) + azar) * 3.14159265 / float(CORTES); vec2 o = vec2(cos(f), sin(f));

@@ -129,7 +129,7 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
     const pts = (a: number[]) => Array.from({ length: a.length / 2 }, (_, i) => new T.Vector2(a[i * 2], a[i * 2 + 1]));
     const s = new T.Shape(pts(fuera)); s.holes.push(...islas.map((a) => new T.Path(pts(a))));
     const g = new T.ShapeGeometry(s); g.rotateX(-Math.PI / 2); g.translate(0, l.cota, 0);
-    grupo.add(new T.Mesh(g, m));
+    const malla = new T.Mesh(g, m); malla.renderOrder = 6; grupo.add(malla); // después del suelo: así no se calcula lo que tapa la costa
   }
   return { grupo, material: m };
 }

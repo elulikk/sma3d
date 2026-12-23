@@ -41,17 +41,22 @@ export const ALCANCE = { cerca: 80, media: 260, lejos: 2200 };
 const uAlcance = { value: new T.Vector3(ALCANCE.media, ALCANCE.lejos, ALCANCE.cerca) }; // los mismos números, para el sombreador
 const uOjo = { value: new T.Vector3(1e9, 0, 0) }, uTiempo = { value: 0 };
 const BANDA = [5, 14]; // metros a cada lado del límite cerca-media y media-lejos donde una versión se va deshaciendo en la otra
+const MARGEN = T.MathUtils.degToRad(5), COS_MARGEN = Math.cos(MARGEN / 2); // el giro de un cuaternión va por la mitad del ángulo
 const LLENO = 0.27; // hasta esta parte del alcance lejano se dibujan todos; después cada vez menos y más anchos
 
 /** Árboles de un cuadro de 250 m, en orden sorteado: dibujar los primeros es dibujar una muestra pareja. */
 interface Cuadro { x: number; z: number; y: number; n: number; pos: Float32Array; dat: Float32Array; malla: T.Mesh<T.InstancedBufferGeometry> }
-interface Pieza { malla: T.InstancedMesh; local: T.Matrix4 }
-interface Modelo { piezas: Pieza[]; alto: number; radio: number; n: number }
+/** `malla` lleva solo los que entran en la imagen (ver `recortar`); `sombra`, todos, y se dibuja solo al rehacer los mapas de sombra. `tonos`: el color de cada uno. */
+interface Pieza { malla: T.InstancedMesh; sombra: T.InstancedMesh; tonos: Float32Array; local: T.Matrix4 }
+/** `bultos`: centro y radio de cada árbol, del más cercano al más lejano. `lejania`: sus distancias al centro del reparto. */
+interface Modelo { piezas: Pieza[]; alto: number; radio: number; n: number; bultos: Float32Array; lejania: Float32Array }
 type Juego = Record<'cerca' | 'media', Modelo[]>[]; // por tipo de árbol; en cada nivel, sus variantes
 type Tesela = { cuadros: Cuadro[] } | 'bajando' | 'falló';
 
 export class Arboles {
   readonly grupo = new T.Group();
+  /** Los dibujos que solo dan sombra (ver `soloSombra` en render.ts). */
+  readonly sombras = new T.Group();
   private teselas = new Map<string, Tesela>();
   private bajando = 0;
   private modelos: Juego = [];
@@ -64,7 +69,7 @@ export class Arboles {
 
   private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
-    alcanceManto(ALCANCE.lejos);
+    alcanceManto(ALCANCE.lejos); this.grupo.add(this.sombras);
     this.material = materialLejano(this.tipos, satelite, r, this.uColores); this.colorear(false);
   }
 
@@ -83,7 +88,7 @@ export class Arboles {
     if (!this.juegos.has(si)) this.juegos.set(si, this.bajarModelos(si));
     try {
       const j = await this.juegos.get(si)!; if (this.quiere !== si || j === this.modelos) return;
-      for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) { m.n = 0; for (const { malla } of m.piezas) malla.visible = false; }
+      for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) { m.n = 0; for (const { malla, sombra } of m.piezas) malla.visible = sombra.visible = false; }
       this.modelos = j; this.cambio = true; this.colorear(si);
       const m = this.material as T.MeshLambertMaterial; m.flatShading = !si; definir(m, 'REDONDO', si); m.needsUpdate = true; // las copas lejanas acompañan: redondas o facetadas
     } catch (e) { this.juegos.delete(si); throw e; }
@@ -107,14 +112,19 @@ export class Arboles {
   private preparar(escena: T.Object3D, t: TipoArbol, nivel: 0 | 1, igualA = escena): Modelo {
     escena.updateMatrixWorld(true); igualA.updateMatrixWorld(true);
     const caja = new T.Box3().setFromObject(igualA), piezas: Pieza[] = [], k = t.alto / caja.max.y; // y = 0 es el nivel del suelo
+    const modelo: Modelo = { piezas, alto: t.alto, radio: Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z) * k, n: 0, bultos: new Float32Array(0), lejania: new Float32Array(0) };
     escena.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
       const m = mate(o.material as T.MeshStandardMaterial, nivel);
-      const malla = new T.InstancedMesh(o.geometry, m, 0); malla.frustumCulled = false; malla.castShadow = malla.receiveShadow = true;
+      const malla = new T.InstancedMesh(o.geometry, m, 0); malla.frustumCulled = false; malla.receiveShadow = true;
+      const sombra = new T.InstancedMesh(o.geometry, m, 0), pieza: Pieza = { malla, sombra, tonos: new Float32Array(0), local: new T.Matrix4() }; sombra.frustumCulled = false; sombra.castShadow = true;
+      // A un mapa de sombras chico solo le tocan los árboles cercanos: están en orden, así que alcanza con dibujar los primeros
+      sombra.onBeforeShadow = (_r, _o, _c, luz) => { const hasta = (luz as T.OrthographicCamera).right * 2.6 + 30; sombra.count = cuantosHasta(modelo.lejania, modelo.n, hasta); };
+      sombra.onAfterShadow = () => { sombra.count = 0; };
       if (!/corteza|tronco|bark|trunk|wood/i.test(m.name)) m.color.multiply(new T.Color(t.color)); // el tinte es para el follaje
-      piezas.push({ malla, local: new T.Matrix4().makeScale(k, k, k).multiply(o.matrixWorld) }); this.grupo.add(malla);
+      pieza.local.makeScale(k, k, k).multiply(o.matrixWorld); piezas.push(pieza); this.grupo.add(malla); this.sombras.add(sombra);
     });
-    return { piezas, alto: t.alto, radio: (Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z)) * k, n: 0 };
+    return modelo;
   }
 
   /** Estira o acorta todos los alcances (ajuste "Árboles", 1 = lo normal). */
@@ -218,28 +228,66 @@ export class Arboles {
     arboles.sort((a, b) => a[0] - b[0]);
     for (const [d, { pos, dat }, i] of arboles) {
       const t = listas[dat[i + 1]], datos = [pos[i], pos[i + 1], pos[i + 2], pos[i + 3], dat[i], dat[i + 2]], v = (n: number) => Math.floor(((dat[i + 2] * 977) % 1) * n);
-      if (d < cerca) t.cerca[v(t.cerca.length)].push(...datos);
+      datos.push(d); if (d < cerca) t.cerca[v(t.cerca.length)].push(...datos);
       if (d > desde) t.media[v(t.media.length)].push(...datos);
     }
-    const antes = this.hay, m4 = new T.Matrix4(), q = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), e = new T.Vector3(), o = new T.Vector3(), color = new T.Color(); this.hay = arboles.length > 0;
+    const antes = this.hay, m4 = new T.Matrix4(), q = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), e = new T.Vector3(), o = new T.Vector3(); this.hay = arboles.length > 0;
     this.modelos.forEach((par, t) => (['cerca', 'media'] as const).forEach((nivel) => par[nivel].forEach((m, v) => {
-      const l = listas[t][nivel][v]; m.n = l.length / 6;
-      for (const { malla, local } of m.piezas) {
-        if (malla.instanceMatrix.count < m.n) { // crece de a saltos, para no pedir memoria a cada paso
-          malla.dispose(); const cap = Math.ceil(m.n * 1.4) + 32;
+      const l = listas[t][nivel][v]; m.n = l.length / 7;
+      if (m.lejania.length < m.n) { const cap = Math.ceil(m.n * 1.4) + 32; m.lejania = new Float32Array(cap); m.bultos = new Float32Array(cap * 4); } // crece de a saltos, para no pedir memoria a cada paso
+      for (let i = 0; i < m.n; i++) {
+        const k = i * 7, s = l[k + 3] / m.alto; m.lejania[i] = l[k + 6];
+        m.bultos.set([l[k], l[k + 1] + l[k + 3] / 2, l[k + 2], Math.hypot(l[k + 3] / 2, m.radio * anchoDe(l[k + 4], m.radio * s) * s)], i * 4);
+      }
+      for (const p of m.piezas) {
+        const { malla, sombra, local } = p, cap = m.lejania.length;
+        if (sombra.instanceMatrix.count < m.n) {
+          malla.dispose(); sombra.dispose(); p.tonos = new Float32Array(cap * 3); sombra.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(cap * 16), 16);
           malla.instanceMatrix = new T.InstancedBufferAttribute(new Float32Array(cap * 16), 16); malla.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
         }
-        malla.count = m.n; malla.visible = m.n > 0;
+        sombra.count = 0; sombra.visible = malla.visible = m.n > 0;
         for (let i = 0; i < m.n; i++) {
-          const k = i * 6, copa = l[k + 4], azar = l[k + 5], s = l[k + 3] / m.alto;
+          const k = i * 7, copa = l[k + 4], azar = l[k + 5], s = l[k + 3] / m.alto;
           e.set(anchoDe(copa, m.radio * s) * s, s, 0); e.z = e.x;
-          malla.setMatrixAt(i, m4.compose(o.set(l[k], l[k + 1], l[k + 2]), q.setFromAxisAngle(arriba, azar * Math.PI * 2), e).multiply(local));
-          malla.setColorAt(i, color.setRGB(...tono(azar)));
+          sombra.setMatrixAt(i, m4.compose(o.set(l[k], l[k + 1], l[k + 2]), q.setFromAxisAngle(arriba, azar * Math.PI * 2), e).multiply(local));
+          p.tonos.set(tono(azar), i * 3);
         }
-        malla.instanceMatrix.needsUpdate = true; if (malla.instanceColor) malla.instanceColor.needsUpdate = true;
+        sombra.instanceMatrix.needsUpdate = true;
       }
     })));
+    this.corte.length = 0; // lo que se ve hay que elegirlo de nuevo
     return this.hay || antes;
+  }
+
+  private corte: number[] = []; // desde dónde y hacia dónde se eligió lo que se ve
+  /**
+   * Una vez por cuadro, con la cámara ya ubicada: deja en el dibujo solo los árboles que entran en la imagen, con un margen de 5° y 3 m para no
+   * rehacerlo a cada rato. Lo que queda atrás es la mayor parte, y son miles de hojas cada uno.
+   */
+  recortar(cam: T.PerspectiveCamera) {
+    const { x, y, z } = cam.position, q = cam.quaternion, c = this.corte;
+    if (c.length && Math.hypot(x - c[0], y - c[1], z - c[2]) < 3 && Math.abs(q.x * c[3] + q.y * c[4] + q.z * c[5] + q.w * c[6]) > COS_MARGEN && c[7] === cam.fov && c[8] === cam.aspect) return;
+    this.corte = [x, y, z, q.x, q.y, q.z, q.w, cam.fov, cam.aspect];
+    const alto = Math.tan(T.MathUtils.degToRad(cam.fov) / 2), ay = Math.atan(alto) + MARGEN, ax = Math.atan(alto * cam.aspect) + MARGEN;
+    const lados = [[Math.cos(ax), 0, -Math.sin(ax)], [-Math.cos(ax), 0, -Math.sin(ax)], [0, Math.cos(ay), -Math.sin(ay)], [0, -Math.cos(ay), -Math.sin(ay)]].map(([a, b, d]) => new T.Vector3(a, b, d).applyQuaternion(q));
+    for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) {
+      if (!m.n) continue;
+      let n = 0;
+      for (let i = 0; i < m.n; i++) {
+        const k = i * 4, dx = m.bultos[k] - x, dy = m.bultos[k + 1] - y, dz = m.bultos[k + 2] - z, r = m.bultos[k + 3] + 3;
+        if (lados.some((l) => l.x * dx + l.y * dy + l.z * dz < -r)) continue;
+        for (const { malla, sombra, tonos } of m.piezas) {
+          const de = sombra.instanceMatrix.array, a = malla.instanceMatrix.array, tinte = malla.instanceColor!.array;
+          for (let w = 0; w < 16; w++) a[n * 16 + w] = de[i * 16 + w];
+          for (let w = 0; w < 3; w++) tinte[n * 3 + w] = tonos[i * 3 + w];
+        }
+        n++;
+      }
+      for (const { malla } of m.piezas) {
+        malla.count = n; malla.visible = n > 0;
+        for (const [b, de] of [[malla.instanceMatrix, 16], [malla.instanceColor!, 3]] as const) { b.clearUpdateRanges(); b.addUpdateRange(0, n * de); b.needsUpdate = true; }
+      }
+    }
   }
 
   choca(x: number, z: number, deX: number, deZ: number): boolean {
@@ -272,6 +320,8 @@ export const muestra = (d: number) => Math.min(1, Math.max(0, (1 - d) / (1 - LLE
 export const anchoDe = (copa: number, radioModelo: number) => Math.min(1.5, Math.max(0.7, copa / radioModelo));
 /** Variación de color de cada árbol, chica y siempre igual. */
 const tono = (azar: number): [number, number, number] => { const a = 0.82 + azar * 0.36, b = ((azar * 7.13) % 1) * 0.16 - 0.08; return [a + b, a, a - b * 0.5]; };
+/** En una lista de menor a mayor, cuántos de los primeros `n` no pasan de `hasta`. */
+export function cuantosHasta(l: ArrayLike<number>, n: number, hasta: number) { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (l[m] <= hasta) a = m + 1; else b = m; } return a; }
 const sorteo = (s: number) => () => ((s = (s * 48271 + 11) % 2147483647) / 2147483647);
 
 /** GLSL: qué parte de cada versión se ve a una distancia. Las dos usan el mismo ruido de pantalla: lo que una deja de pintar lo pinta la otra. */

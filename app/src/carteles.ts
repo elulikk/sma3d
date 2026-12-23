@@ -25,27 +25,25 @@ export class Carteles {
   readonly grupo = new T.Group();
   private madera: T.InstancedMesh;
   private textos = new Map<string, T.Material>();
-  private tablas = new T.Group();
+  private tablas = new Map<string, T.InstancedMesh>(); // una por dibujo: cantos, cada flecha y cada nombre
+  private puestas = new Map<string, T.Matrix4[]>();
   private ux = NaN; private uz = NaN;
-  // Compartidas por todos los carteles: se rehacen seguido, y crear figuras nuevas cada vez llenaría la memoria
-  private cajaTabla = new T.BoxGeometry(TABLA.ancho, TABLA.alto, 0.045);
-  private cajaFlecha = new T.BoxGeometry(FLECHA, TABLA.alto, 0.045);
-  private planoTabla = new T.PlaneGeometry(TABLA.ancho, TABLA.alto);
-  private planoFlecha = new T.PlaneGeometry(FLECHA, TABLA.alto);
+  private canto = new T.BoxGeometry(1, TABLA.alto, 0.045);
+  private frente = new T.PlaneGeometry(1, TABLA.alto);
 
   constructor(private d: DatosCarteles, private piso: (x: number, z: number) => number, version: string) {
     const map = new T.TextureLoader().load(`./texturas/edificios/madera.jpg?v=${version}`);
     map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(0.25, 0.4); map.rotation = Math.PI / 2;
     this.madera = new T.InstancedMesh(poste(), new T.MeshLambertMaterial({ map, color: 0xd9ab84 }), MAXIMO);
     this.madera.count = 0; this.madera.castShadow = this.madera.receiveShadow = true; this.madera.frustumCulled = false;
-    this.grupo.add(this.madera, this.tablas);
+    this.grupo.add(this.madera);
   }
 
   /** Rehace los carteles cercanos cuando el jugador se movió lo suficiente. */
   actualizar(x: number, z: number, sobreSuelo: number) {
     this.grupo.visible = sobreSuelo < 150;
     if (!this.grupo.visible || Math.hypot(x - this.ux, z - this.uz) < 20) return;
-    this.ux = x; this.uz = z; this.tablas.clear();
+    this.ux = x; this.uz = z; this.puestas.clear();
     const cerca = this.d.postes.map((p) => ({ p, d: Math.hypot(p[0] - x, -p[1] - z) })).filter((c) => c.d < CERCA).sort((a, b) => a.d - b.d).slice(0, MAXIMO);
     const m = new T.Matrix4();
     cerca.forEach(({ p }, i) => {
@@ -54,22 +52,27 @@ export class Carteles {
       for (const [o, alto] of [[2, 2.52], [6, 2.0]]) this.calle(px, y + alto, pz, p[o], p[o + 1], this.d.nombres[p[o + 2]], p[o + 3], p[o === 2 ? 10 : 11]);
     });
     this.madera.count = cerca.length; this.madera.instanceMatrix.needsUpdate = true;
+    for (const [clave, m] of this.tablas) if (!this.puestas.has(clave)) { this.grupo.remove(m); m.dispose(); this.tablas.delete(clave); }
+    for (const [clave, l] of this.puestas) {
+      let m = this.tablas.get(clave);
+      if (!m || m.instanceMatrix.count < l.length) {
+        if (m) { this.grupo.remove(m); m.dispose(); }
+        m = new T.InstancedMesh(clave === 'canto' ? this.canto : this.frente, this.material(clave), l.length + 4); m.matrixAutoUpdate = false; m.castShadow = clave === 'canto'; this.tablas.set(clave, m); this.grupo.add(m);
+      }
+      l.forEach((q, i) => m.setMatrixAt(i, q)); m.count = l.length; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere();
+    }
   }
 
   /** Tabla con el nombre de un lado del poste y la de las flechas del otro, las dos a lo largo de su calle. */
   private calle(x: number, y: number, z: number, ux: number, uy: number, nombre: string, sentido: number, altura: number) {
-    const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(uy, ux); // +x local = se aleja de la esquina por la calle
-    const canto = this.material('canto'), a = 0.1 + TABLA.ancho / 2, b = -0.1 - FLECHA / 2;
-    const tabla = new T.Mesh(this.cajaTabla, canto); tabla.position.x = a; tabla.castShadow = true;
-    const chica = new T.Mesh(this.cajaFlecha, canto); chica.position.x = b; chica.castShadow = true;
-    g.add(tabla, chica);
-    for (const cara of [1, -1]) {
-      const n = new T.Mesh(this.planoTabla, this.material(`n:${nombre}|${altura}`)); n.position.set(a, 0, 0.024 * cara);
-      const f = new T.Mesh(this.planoFlecha, this.material(`f:${sentido * cara}`)); f.position.set(b, 0, 0.024 * cara);
-      if (cara < 0) n.rotation.y = f.rotation.y = Math.PI;
-      g.add(n, f);
-    }
-    this.tablas.add(g);
+    const lugar = new T.Matrix4().makeRotationY(Math.atan2(uy, ux)).setPosition(x, y, z); // +x local = se aleja de la esquina por la calle
+    const poner = (clave: string, centro: number, ancho: number, cara = 0) => {
+      const l = this.puestas.get(clave) ?? []; if (!l.length) this.puestas.set(clave, l);
+      l.push(new T.Matrix4().makeRotationY(cara < 0 ? Math.PI : 0).scale(new T.Vector3(ancho, 1, 1)).setPosition(centro, 0, 0.024 * cara).premultiply(lugar));
+    };
+    const a = 0.1 + TABLA.ancho / 2, b = -0.1 - FLECHA / 2;
+    poner('canto', a, TABLA.ancho); poner('canto', b, FLECHA);
+    for (const cara of [1, -1]) { poner(`n:${nombre}|${altura}`, a, TABLA.ancho, cara); poner(`f:${sentido * cara}`, b, FLECHA, cara); }
   }
 
   /** Pinta una tabla una sola vez y la comparte entre todos los carteles que la usan. */
