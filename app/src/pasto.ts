@@ -1,11 +1,11 @@
 import * as T from 'three';
-import { LOTE, PASTO, cajaDe, type Terna } from './centro';
-import type { DatosChunk, IndiceChunks } from './chunks';
-import type { Mundo, Relieve } from './relieve';
+import { LOTE, PASTO, type Terna } from './centro';
+import type { DatosChunk } from './chunks';
+import { CLASE, azarDe, manchon, resto, suave, type Suelos } from './suelos';
 
 /**
  * Pasto en 3D alrededor del que mira. Se siembra por baldosas que se reciclan: cada una es un solo dibujo instanciado de matas de pocas hojas.
- * Dónde nace cada mata se decide acá, con los mismos datos que dibujan el piso; el color sale en el sombreador, con la misma cuenta que el piso de abajo.
+ * Dónde nace cada mata lo dice suelos.ts, con los mismos datos que dibujan el piso; el color sale en el sombreador, con la misma cuenta que el piso de abajo.
  */
 const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
 export const BALDOSA = 10; // metros de lado
@@ -14,133 +14,39 @@ const NIVEL = tactil ? { matas: 1800, alcance: 30, lleno: 5, techo: 20 } : { mat
 const DETALLE = tactil ? 6 : 13; // más cerca que esto las hojas se curvan; más lejos son un triángulo
 const SOBRA = 0.87; // la última mata termina de achicarse antes de salir de la cuenta
 
-/** Qué pisa una mata: de eso dependen el alto y el color. */
-export const CLASE = { pasto: 0, lote: 1, borde: 2, terreno: 3 } as const;
 /** Matas de una baldosa: `pos` = (x, y, z, alto); `dat` = (azar, clase, orden, tono) y `nor` = (x, z) de la normal del piso, en un byte. */
 export interface Siembra { pos: Float32Array; dat: Uint8Array; nor: Int8Array }
 export const nuevaSiembra = (n = NIVEL.matas): Siembra => ({ pos: new Float32Array(n * 4), dat: new Uint8Array(n * 4), nor: new Int8Array(n * 4) });
 
-interface Caja { x0: number; y0: number; x1: number; y1: number }
-const toca = (a: Caja, b: Caja, m = 0) => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.y0 < b.y1 + m && a.y1 > b.y0 - m;
-const suave = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-const resto = (v: number) => v - Math.floor(v);
-const azarDe = (a: number, b: number) => resto(Math.sin(a * 127.1 + b * 311.7) * 43758.5453);
-/** Manchones de varios metros, de 0 a 1: dónde el pasto crece más y dónde menos. */
-const manchon = (x: number, z: number) => 0.5 + 0.25 * (Math.sin(x * 0.31 + 2.1 * Math.sin(z * 0.17)) + Math.sin(z * 0.43 - 1.7 * Math.sin(x * 0.23)));
+/** Siembra una baldosa en `s` y devuelve cuántas matas entraron. Se corta cada tanto para repartir el trabajo entre cuadros. */
+export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk[], s: Siembra): Generator<void, number> {
+  const { r } = suelos, L = BALDOSA, x0 = i * L, z0 = j * L, total = s.pos.length / 4;
+  if (!r.adentro(x0, z0, L) || !r.adentro(x0 + L, z0 + L, L)) return 0;
+  const sitio = yield* suelos.mirar({ x0, y0: -z0 - L, x1: x0 + L, y1: -z0 }, datos);
+  let n = 0; const h1 = azarDe(i, j), h2 = azarDe(j + 57, i);
+  for (let k = 0; k < total; k++) {
+    if (k % 128 === 127) yield;
+    // Sucesión que cubre parejo desde el principio: dibujar las primeras matas es ralear sin dejar claros
+    const a1 = azarDe(k, h1 * 91), a2 = azarDe(k + 0.5, h2 * 57), a3 = resto(a1 * 77.7 + a2 * 13.3);
+    const x = x0 + resto(h1 + k * 0.7548776662466927 + a1 * 0.012) * L, z = z0 + resto(h2 + k * 0.5698402909980532 + a2 * 0.012) * L;
+    if (!sitio.en(x, z)) continue;
+    const { clase, piso } = sitio, vigor = clase === CLASE.terreno ? sitio.vigor * (1 - suave(1500, 1750, piso)) : sitio.vigor; // arriba de los últimos árboles es piedra y nieve
+    if (vigor < 0.02 + a3 * 0.6) continue;
+    const [px, pz] = r.pendiente(x, z, 0.5), cuesta = Math.hypot(px, pz);
+    if (cuesta > 0.55 + a2 * 0.25) continue; // de ahí para arriba asoma la roca
 
-/** Lados de un polígono que importan para saber si un punto de la caja está adentro (se mira hacia el este): en una baldosa quedan muy pocos. */
-function lados(anillos: number[][], c: Caja, ox = 0, oy = 0): number[] {
-  const l: number[] = [];
-  for (const a of anillos) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) {
-    const ax = a[i] + ox, ay = a[i + 1] + oy, bx = a[j] + ox, by = a[j + 1] + oy;
-    if (Math.max(ay, by) >= c.y0 && Math.min(ay, by) <= c.y1 && Math.max(ax, bx) >= c.x0) l.push(ax, ay, bx, by);
+    const m = manchon(x, z), lejos = suave(3, 14, sitio.casa);
+    const alto = clase === CLASE.pasto ? 0.075 + 0.035 * a1
+      : clase === CLASE.terreno ? (0.1 + 0.3 * m * m) * (0.6 + 0.8 * a1)
+      : (0.08 + 0.06 * m + 0.22 * m * lejos) * (0.65 + 0.7 * a1);
+    const o = n * 4, norma = 127 / Math.hypot(px, 1, pz);
+    s.pos[o] = x; s.pos[o + 1] = piso + suelos.escalon(x, z); s.pos[o + 2] = z; s.pos[o + 3] = alto * (0.45 + 0.55 * vigor);
+    s.dat[o] = a2 * 255; s.dat[o + 1] = clase; s.dat[o + 3] = resto(a3 * 5.3 + 0.35 * m) * 255;
+    s.nor[o] = -px * norma; s.nor[o + 1] = -pz * norma;
+    n++;
   }
-  return l;
-}
-function dentro(l: number[], x: number, y: number) {
-  let s = false;
-  for (let i = 0; i < l.length; i += 4) if (l[i + 1] > y !== l[i + 3] > y && x < ((l[i + 2] - l[i]) * (y - l[i + 1])) / (l[i + 3] - l[i + 1]) + l[i]) s = !s;
-  return s;
-}
-
-/** Sabe qué hay en cada punto y siembra baldosas. No usa la placa de video: se prueba solo. */
-export class Sembrador {
-  private vias: (Caja & { tipo: number; medio: number; p: number[] })[];
-  private agua: (Caja & { a: number[][]; cota: number })[];
-  private asfalto: (Caja & { a: number[][] })[];
-  private manzanas: (Caja & { a: number[][] })[];
-  /** `escalon`: cuánto se levanta el piso sobre el relieve. `libre`: filtro opcional, false donde no tiene que salir pasto (un cauce, por ejemplo). */
-  constructor(private r: Relieve, m: Mundo, d: Pick<IndiceChunks, 'manzanas' | 'asfalto'>, private escalon: (x: number, z: number) => number, private libre?: (x: number, z: number) => boolean) {
-    this.vias = m.vias.map(([tipo, ancho, , p]) => ({ tipo, medio: ancho / 2, p, ...cajaDe(p) }));
-    this.agua = [...m.rios.map((a) => ({ a, cota: Infinity, ...cajaDe(a[0]) })), ...m.lagos.flatMap((l) => l.area.map((a) => ({ a, cota: l.cota, ...cajaDe(a[0]) })))];
-    this.asfalto = d.asfalto.map((a) => ({ a, ...cajaDe(a[0]) }));
-    this.manzanas = d.manzanas.map((a) => ({ a: [a], ...cajaDe(a) }));
-  }
-
-  /** Siembra una baldosa en `s` y devuelve cuántas matas entraron. Se corta cada tanto para repartir el trabajo entre cuadros. */
-  *sembrar(i: number, j: number, datos: DatosChunk[], s: Siembra): Generator<void, number> {
-    const { r } = this, L = BALDOSA, x0 = i * L, z0 = j * L, c: Caja = { x0, y0: -z0 - L, x1: x0 + L, y1: -z0 }, total = s.pos.length / 4;
-    if (!r.adentro(x0, z0, L) || !r.adentro(x0 + L, z0 + L, L)) return 0;
-    const cerca = <E extends Caja>(l: E[], m = 0) => l.filter((q) => toca(q, c, m));
-    const manzanas = cerca(this.manzanas).map((q) => lados(q.a, c)), asfalto = cerca(this.asfalto).map((q) => lados(q.a, c));
-    const agua = cerca(this.agua).map((q) => ({ l: lados(q.a, c), cota: q.cota }));
-    // Tramos de calle y arroyo que pasan cerca: extremos, medio ancho y tipo
-    const tramos: number[] = [];
-    for (const v of cerca(this.vias, 10)) for (let k = 0; k + 3 < v.p.length; k += 2) {
-      const [ax, ay, bx, by] = [v.p[k], v.p[k + 1], v.p[k + 2], v.p[k + 3]];
-      if (toca({ x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) }, c, v.medio + 2)) tramos.push(ax, ay, bx - ax, by - ay, v.medio, v.tipo);
-    }
-    yield;
-    // Triángulos del piso: clase (-1 si no lleva pasto), tres vértices, 1/área y la parte de la subida en cada vértice
-    const tris: number[][] = [], casas: (Caja & { l: number[] })[] = [];
-    for (const d of datos) {
-      const [ox, oy] = d.origen;
-      const juntar = (v: number[], n: number, clase: number) => {
-        for (let k = 0; k < v.length; k += n * 3) {
-          const ax = v[k] + ox, ay = v[k + 1] + oy, bx = v[k + n] + ox, by = v[k + n + 1] + oy, ex = v[k + 2 * n] + ox, ey = v[k + 2 * n + 1] + oy;
-          if (Math.max(ax, bx, ex) < c.x0 || Math.min(ax, bx, ex) > c.x1 || Math.max(ay, by, ey) < c.y0 || Math.min(ay, by, ey) > c.y1) continue;
-          const area = (bx - ax) * (ey - ay) - (ex - ax) * (by - ay); if (Math.abs(area) < 1e-6) continue;
-          tris.push([clase, ax, ay, bx, by, ex, ey, 1 / area, ...(n === 4 ? [v[k + 3], v[k + 7], v[k + 11]] : [1, 1, 1])]);
-        }
-      };
-      for (const v of d.veredas) juntar(v.v, 3, -1); // primero: donde se tocan, manda la baldosa
-      juntar(d.pasto, 3, CLASE.pasto); juntar(d.lote, 3, CLASE.lote);
-      for (const v of d.veredas) if (v.borde) juntar(v.borde, 4, CLASE.borde);
-      yield;
-      for (const e of d.edificios) {
-        const b = cajaDe(e.anillos[0]), q = { x0: b.x0 + ox, x1: b.x1 + ox, y0: b.y0 + oy, y1: b.y1 + oy };
-        if (toca(q, c, 16)) casas.push({ ...q, l: toca(q, c, 1) ? lados(e.anillos, { x0: c.x0 - 1, y0: c.y0 - 1, x1: c.x1 + 1, y1: c.y1 + 1 }, ox, oy) : [] });
-      }
-      yield;
-    }
-
-    let n = 0; const h1 = azarDe(i, j), h2 = azarDe(j + 57, i);
-    for (let k = 0; k < total; k++) {
-      if (k % 128 === 127) yield;
-      // Sucesión que cubre parejo desde el principio: dibujar las primeras matas es ralear sin dejar claros
-      const a1 = azarDe(k, h1 * 91), a2 = azarDe(k + 0.5, h2 * 57), a3 = resto(a1 * 77.7 + a2 * 13.3);
-      const x = x0 + resto(h1 + k * 0.7548776662466927 + a1 * 0.012) * L, z = z0 + resto(h2 + k * 0.5698402909980532 + a2 * 0.012) * L, y = -z, piso = r.altura(x, z);
-      let clase: number = CLASE.terreno, parte = 1;
-      if (manzanas.some((l) => dentro(l, x, y))) {
-        clase = -1;
-        for (const t of tris) {
-          const u = ((t[3] - t[1]) * (y - t[2]) - (x - t[1]) * (t[4] - t[2])) * t[7], v = ((x - t[1]) * (t[6] - t[2]) - (t[5] - t[1]) * (y - t[2])) * t[7]; // pesos del tercer vértice y del segundo
-          if (u >= 0 && v >= 0 && u + v <= 1) { clase = t[0]; parte = t[8] * (1 - u - v) + t[9] * v + t[10] * u; break; }
-        }
-        if (clase < 0) continue; // vereda, sendero o cordón
-      }
-      // Ralo y bajo contra lo que lo corta, hasta desaparecer
-      let vigor = clase === CLASE.borde ? suave(0.22, 0.8, parte) : 1;
-      if (clase === CLASE.terreno) {
-        if (asfalto.some((l) => dentro(l, x, y))) continue;
-        for (let q = 0; q < tramos.length && vigor > 0; q += 6) {
-          const dx = tramos[q + 2], dy = tramos[q + 3], px = x - tramos[q], py = y - tramos[q + 1], f = Math.min(1, Math.max(0, (px * dx + py * dy) / (dx * dx + dy * dy || 1)));
-          const d = Math.hypot(px - dx * f, py - dy * f) - tramos[q + 4], orilla = Math.min(1, tramos[q + 4] / 2); // el borde de la tierra se pinta en degradé (ver vias.ts)
-          vigor = Math.min(vigor, tramos[q + 5] === 1 ? suave(0.45 * orilla, 1.6 * orilla, d) : suave(0.3, 1, d));
-        }
-        vigor *= 1 - suave(1500, 1750, piso); // arriba de los últimos árboles es piedra y nieve
-      }
-      if (vigor < 0.02 + a3 * 0.6 || agua.some((w) => piso < w.cota + 0.15 && dentro(w.l, x, y))) continue;
-      let casa = 16; // metros a la casa más cercana: lejos de todas es baldío
-      for (const q of casas) casa = Math.min(casa, Math.hypot(Math.max(q.x0 - x, 0, x - q.x1), Math.max(q.y0 - y, 0, y - q.y1)));
-      if (casa < 0.3 && casas.some((q) => q.l.length && (dentro(q.l, x, y) || dentro(q.l, x + 0.25, y) || dentro(q.l, x - 0.25, y) || dentro(q.l, x, y + 0.25) || dentro(q.l, x, y - 0.25)))) continue;
-      if (this.libre && !this.libre(x, z)) continue;
-      const [px, pz] = r.pendiente(x, z, 0.5), cuesta = Math.hypot(px, pz);
-      if (cuesta > 0.55 + a2 * 0.25) continue; // de ahí para arriba asoma la roca
-
-      const m = manchon(x, z), lejos = suave(3, 14, casa);
-      const alto = clase === CLASE.pasto ? 0.075 + 0.035 * a1
-        : clase === CLASE.terreno ? (0.1 + 0.3 * m * m) * (0.6 + 0.8 * a1)
-        : (0.08 + 0.06 * m + 0.22 * m * lejos) * (0.65 + 0.7 * a1);
-      const o = n * 4, norma = 127 / Math.hypot(px, 1, pz);
-      s.pos[o] = x; s.pos[o + 1] = piso + this.escalon(x, z); s.pos[o + 2] = z; s.pos[o + 3] = alto * (0.45 + 0.55 * vigor);
-      s.dat[o] = a2 * 255; s.dat[o + 1] = clase; s.dat[o + 3] = resto(a3 * 5.3 + 0.35 * m) * 255;
-      s.nor[o] = -px * norma; s.nor[o + 1] = -pz * norma;
-      n++;
-    }
-    for (let k = 0; k < n; k++) s.dat[k * 4 + 2] = (k / n) * 255;
-    return n;
-  }
+  for (let k = 0; k < n; k++) s.dat[k * 4 + 2] = (k / n) * 255;
+  return n;
 }
 
 /** Parte de las matas que se dibuja a `d` metros. Igual que en el sombreador. */
@@ -162,8 +68,8 @@ export class Pasto {
   private material: T.Material;
 
   /** `datos`: lo que hay en un rectángulo (x0, z0, x1, z1), o null si todavía se está cargando. */
-  constructor(private sembrador: Sembrador, private datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, r: Relieve, satelite: T.Texture, ruido: T.Texture) {
-    this.material = crearMaterial(this.uniformes, r, satelite, ruido);
+  constructor(private suelos: Suelos, private datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, satelite: T.Texture, ruido: T.Texture) {
+    this.material = crearMaterial(this.uniformes, suelos.r, satelite, ruido);
   }
 
   /** De 0 (apagado, no gasta nada) a 1. Se puede cambiar en cualquier momento. */
@@ -209,7 +115,7 @@ export class Pasto {
         // Las casas van en el cuadrado de su centro: se mira también alrededor
         const L = BALDOSA, M = 50, d = this.datos(f.i * L - M, f.j * L - M, f.i * L + L + M, f.j * L + L + M); if (!d) continue;
         const b = this.libres.pop() ?? this.nueva(); b.i = f.i; b.j = f.j;
-        this.obra = { b, pasos: this.sembrador.sembrar(f.i, f.j, d, b.s) };
+        this.obra = { b, pasos: sembrar(this.suelos, f.i, f.j, d, b.s) };
       }
       const p = this.obra.pasos.next();
       if (p.done) { this.plantar(this.obra.b, p.value); this.obra = null; }
@@ -258,7 +164,7 @@ const num = (v: number) => v.toFixed(4), vec = (c: number[]) => `vec3(${c.map(nu
 /** Mismo color que `granulado` en centro.ts, en el pie de la mata. */
 const granulado = ([a, b, metros]: Terna) => `mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, texture2D(tRui, pie / ${num(metros)}).r * .5 + texture2D(tRui, pie.yx / ${num(metros * 11)}).g * .5))`;
 
-function crearMaterial(uniformes: Record<string, T.IUniform>, r: Relieve, satelite: T.Texture, ruido: T.Texture) {
+function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], satelite: T.Texture, ruido: T.Texture) {
   const m = new T.MeshLambertMaterial({ side: T.DoubleSide });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformes, { tSat: { value: satelite }, tRui: { value: ruido }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) } });

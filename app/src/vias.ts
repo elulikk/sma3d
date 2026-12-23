@@ -3,6 +3,7 @@ import type { Mundo } from './relieve';
 
 /**
  * Calles y arroyos pintados en un lienzo que sigue al jugador. Rojo = asfalto, verde = tierra, azul = agua.
+ * Verde y azul juntos, solo de cerca: donde se saca el terreno porque el cauce va hundido (arroyo.ts).
  * El verde lleva además el detalle de la tierra: hasta TIERRA, cuánta hay (de cerca, en degradé hacia el borde, para que
  * terreno.ts lo recorte irregular); de TIERRA a 1, las huellas de las ruedas.
  */
@@ -18,7 +19,7 @@ class Ventana {
   readonly caja = new T.Vector3(0, 0, 1); // esquina noroeste (x, z) y lado
   private c: CanvasRenderingContext2D;
   private cx = NaN; private cz = NaN;
-  constructor(private vias: Trazo[], private rios: Path2D, private calzada: Path2D, private lado: number, private px: number, private minPx: number, aniso: number, private fina = false) {
+  constructor(private vias: Trazo[], private rios: Path2D, private calzada: Path2D, private huecos: Path2D, private lado: number, private px: number, private minPx: number, aniso: number, private fina = false) {
     const lienzo = document.createElement('canvas');
     lienzo.width = lienzo.height = px;
     this.c = lienzo.getContext('2d', { alpha: false })!;
@@ -35,7 +36,7 @@ class Ventana {
     c.fillStyle = '#000'; c.fillRect(0, 0, px, px);
     c.setTransform(e, 0, 0, e, -ox * e, -oz * e);
     c.lineCap = c.lineJoin = 'round';
-    c.fillStyle = '#00f'; c.fill(this.rios, 'evenodd');
+    c.fillStyle = COLOR[2]; c.fill(this.rios, 'evenodd');
     const aca = this.vias.filter((v) => !(v.x1 < ox || v.z1 < oz || v.x0 > ox + lado || v.z0 > oz + lado));
     const trazar = (v: Trazo) => {
       // Lo más fino que un píxel se dibuja de un píxel pero más tenue, así de lejos no titila.
@@ -45,9 +46,11 @@ class Ventana {
     };
     aca.filter((v) => v.tipo === 2 || (v.tipo === 1 && !this.fina)).forEach(trazar);
     c.globalAlpha = 1;
+    if (this.fina) { c.lineWidth = 5; c.strokeStyle = '#000'; c.stroke(this.huecos); } // la orilla no lleva agua pintada
     if (this.fina) this.tierra(aca.filter((v) => v.tipo === 1));
     aca.filter((v) => v.tipo === 0).forEach(trazar); // el asfalto, arriba de la tierra
     c.globalAlpha = 1; c.fillStyle = COLOR[0]; c.fill(this.calzada, 'evenodd');
+    if (this.fina) { c.fillStyle = '#0ff'; c.fill(this.huecos, 'evenodd'); }
     // Borde negro: fuera de la ventana no hay nada.
     c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#000'; c.lineWidth = 4; c.strokeRect(0, 0, px, px);
     this.caja.set(ox, oz, lado);
@@ -70,7 +73,7 @@ const COLOR = ['#f00', verde(TIERRA), '#00f'];
 
 export class Vias {
   readonly lejos: Ventana; readonly medio: Ventana; readonly cerca: Ventana;
-  constructor(m: Mundo, asfalto: number[][][], aniso: number) {
+  constructor(m: Mundo, asfalto: number[][][], cauces: number[][][], aniso: number) {
     const trazos = m.vias.map(([tipo, ancho, , p]): Trazo => {
       const t: Trazo = { tipo, ancho, path: new Path2D(), x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
       for (let i = 0; i < p.length; i += 2) {
@@ -89,12 +92,12 @@ export class Vias {
       }
       return f;
     };
-    const rios = relleno(m.rios), calzada = relleno(asfalto);
+    const rios = relleno(m.rios), calzada = relleno(asfalto), huecos = relleno(cauces);
     const lado = (m.n - 1) * m.paso;
-    this.lejos = new Ventana(trazos, rios, calzada, lado, 4096, 1, aniso);
+    this.lejos = new Ventana(trazos, rios, calzada, huecos, lado, 4096, 1, aniso);
     this.lejos.centrar(m.x0 + lado / 2, -m.y1 + lado / 2);
-    this.medio = new Ventana(trazos, rios, calzada, 4000, 2048, 1, aniso);
-    this.cerca = new Ventana(trazos, rios, calzada, 520, 2048, 1, aniso, true);
+    this.medio = new Ventana(trazos, rios, calzada, huecos, 4000, 2048, 1, aniso);
+    this.cerca = new Ventana(trazos, rios, calzada, huecos, 520, 2048, 1, aniso, true);
   }
   seguir(x: number, z: number, sobreSuelo: number) {
     if (sobreSuelo < 2500) this.medio.centrar(x, z);

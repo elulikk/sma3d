@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { cajaDe, Manzanas } from '../app/src/centro';
 import type { DatosChunk, IndiceChunks } from '../app/src/chunks';
-import { BALDOSA, CLASE, Sembrador, cuantas, nuevaSiembra } from '../app/src/pasto';
+import { BALDOSA, cuantas, nuevaSiembra, sembrar } from '../app/src/pasto';
+import { CLASE, Suelos } from '../app/src/suelos';
+import { Arroyos } from '../app/src/arroyo';
 import { Relieve, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 
 const ruta = (f: string) => new URL(`../app/public/datos/${f}`, import.meta.url), json = (f: string) => JSON.parse(readFileSync(ruta(f), 'utf-8'));
@@ -11,14 +13,14 @@ const r = new Relieve(Float32Array.from(new Uint16Array(crudo.buffer.slice(crudo
 const manzanas = new Manzanas(indice.manzanas, indice.alto, indice.tierra, indice.borde), escalon = (x: number, z: number) => manzanas.escalon(x, z);
 const todos = Object.keys(indice.chunks).map((k) => json(`chunks/${k}.json`) as DatosChunk);
 const cerca = (x: number, y: number) => todos.filter((d) => x > d.origen[0] - 60 && x < d.origen[0] + 310 && y < d.origen[1] + 60 && y > d.origen[1] - 310);
-const sembrador = new Sembrador(r, mundo, indice, escalon);
+const arroyos = new Arroyos(json('arroyos.json')), suelos = new Suelos(r, mundo, indice, escalon, arroyos.d.huecos);
 
 interface Mata { x: number; y: number; z: number; alto: number; clase: number }
 /** Todas las matas de un cuadrado de `lado` metros con centro en (x, z). */
-function matas(x: number, z: number, lado: number, s = sembrador, tope = 700): Mata[] {
+function matas(x: number, z: number, lado: number, s = suelos, tope = 700): Mata[] {
   const l: Mata[] = [], q = nuevaSiembra(tope);
   for (let j = Math.floor((z - lado / 2) / BALDOSA); j * BALDOSA < z + lado / 2; j++) for (let i = Math.floor((x - lado / 2) / BALDOSA); i * BALDOSA < x + lado / 2; i++) {
-    const g = s.sembrar(i, j, cerca(i * BALDOSA + 5, -j * BALDOSA - 5), q); let p = g.next(); while (!p.done) p = g.next();
+    const g = sembrar(s, i, j, cerca(i * BALDOSA + 5, -j * BALDOSA - 5), q); let p = g.next(); while (!p.done) p = g.next();
     for (let k = 0; k < p.value; k++) l.push({ x: q.pos[k * 4], y: q.pos[k * 4 + 1], z: q.pos[k * 4 + 2], alto: q.pos[k * 4 + 3], clase: q.dat[k * 4 + 1] });
   }
   return l;
@@ -52,7 +54,7 @@ describe('pasto', () => {
     const mal: Record<string, number> = {}, anotar = (q: string) => (mal[q] = (mal[q] ?? 0) + 1);
     for (const m of l) {
       const x = m.x, y = -m.z;
-      if (pisa(rios, x, y) || cotaAgua(mundo.lagos, x, m.z) > m.y) anotar('agua');
+      if (pisa(rios, x, y) || arroyos.enHueco(x, m.z) || cotaAgua(mundo.lagos, x, m.z) > m.y) anotar('agua');
       for (const { que, a } of pisos.en(x, y)) if ((que === 'casa' || m.clase !== CLASE.terreno) && dentroDe(a, x, y)) anotar(que);
       if (m.clase !== CLASE.terreno) continue; // el asfalto se mete 30 cm debajo de manzanas y canteros, y ahí el piso tapa también lo pintado
       if (pisa(asfalto, x, y)) anotar('asfalto');
@@ -69,10 +71,9 @@ describe('pasto', () => {
     for (const c of Object.values(CLASE)) expect(de(c).length, `clase ${c}`).toBeGreaterThan(50);
     expect(max(de(CLASE.pasto))).toBeLessThan(0.12); expect(max(de(CLASE.lote))).toBeGreaterThan(0.3); expect(max(de(CLASE.terreno))).toBeGreaterThan(0.3); expect(max(de(CLASE.terreno))).toBeLessThan(0.6);
   });
-  it('no sale en paredones, en la cumbre ni donde el filtro dice que no', () => {
+  it('no sale en paredones ni en la cumbre', () => {
     const chapelco = mundo.lugares.find((l) => l[1] === 'Cerro Chapelco Grande')!; expect(matas(chapelco[2], -chapelco[3], 40)).toEqual([]);
     for (const [, l] of sembrado) for (const m of l) expect(Math.hypot(...r.pendiente(m.x, m.z, 0.5))).toBeLessThan(0.81);
-    const mitad = matas(1900, -1500, 40, new Sembrador(r, mundo, indice, escalon, (x) => x < 1900)); expect(mitad.length).toBeGreaterThan(500); expect(mitad.every((m) => m.x < 1900)).toBe(true);
   });
   it('siembra siempre lo mismo, y ralea con la distancia sin saltos', () => {
     expect(matas(1077, -904, 20)).toEqual(matas(1077, -904, 20));
