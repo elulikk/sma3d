@@ -1,0 +1,184 @@
+import * as T from 'three';
+import type { Relieve } from './relieve';
+import type { Vias } from './vias';
+
+const CELDAS = 50; // 1 km por bloque
+const PASOS = [1, 2, 5, 10];
+const DISTANCIAS = [2200, 4500, 9000, Infinity];
+
+/** Bloques de 1 km que se dibujan con más o menos triángulos según la distancia. */
+export class Terreno {
+  readonly grupo = new T.Group();
+  readonly material: T.MeshLambertMaterial;
+  private bloques: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; x: number; z: number; y: number; nivel: number }[] = [];
+  private indices = PASOS.map((p) => indice(CELDAS / p));
+
+  constructor(private r: Relieve, satelite: T.Texture, vias: Vias) {
+    this.material = crearMaterial(r, satelite, vias);
+    const q = (r.n - 1) / CELDAS, km = CELDAS * r.paso;
+    for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) {
+      const malla = new T.Mesh(undefined, this.material);
+      const x = r.x0 + (i + 0.5) * km, z = r.z0 + (j + 0.5) * km;
+      this.bloques.push({ malla, geos: [], i: i * CELDAS, j: j * CELDAS, x, z, y: r.altura(x, z), nivel: -1 });
+      this.grupo.add(malla);
+    }
+    this.grupo.add(this.faldon());
+  }
+
+  actualizar(cam: T.Vector3) {
+    for (const b of this.bloques) {
+      const d = Math.hypot(cam.x - b.x, cam.y - b.y, cam.z - b.z);
+      let k = DISTANCIAS.findIndex((m) => d < m);
+      if (b.nivel >= 0 && k > b.nivel && d < DISTANCIAS[b.nivel] * 1.08) k = b.nivel; // evita ir y venir en el límite
+      if (k === b.nivel) continue;
+      b.nivel = k;
+      b.malla.geometry = b.geos[k] ??= this.geometria(b.i, b.j, k);
+    }
+  }
+
+  private geometria(i0: number, j0: number, nivel: number) {
+    const { r } = this, p = PASOS[nivel], c = CELDAS / p, n = c + 1;
+    const pos = new Float32Array((n * n + 4 * n) * 3);
+    let o = 0;
+    const poner = (i: number, j: number, baja: number) => {
+      const gi = i0 + i * p, gj = j0 + j * p;
+      pos[o++] = r.x0 + gi * r.paso; pos[o++] = r.h[gj * r.n + gi] - baja; pos[o++] = r.z0 + gj * r.paso;
+    };
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) poner(i, j, 0);
+    const pollera = 12 * p; // tapa las rendijas entre bloques de distinto detalle
+    for (let k = 0; k < n; k++) poner(k, 0, pollera);
+    for (let k = 0; k < n; k++) poner(k, c, pollera);
+    for (let k = 0; k < n; k++) poner(0, k, pollera);
+    for (let k = 0; k < n; k++) poner(c, k, pollera);
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(pos, 3));
+    g.setIndex(this.indices[nivel]);
+    g.computeBoundingSphere();
+    return g;
+  }
+
+  /** Extiende el borde del mapa hacia afuera, para que volando no se vea un corte. */
+  private faldon() {
+    const { r } = this, m = r.n - 1, pos: number[] = [], idx: number[] = [], lejos = 30000;
+    const cx = r.x0 + r.lado / 2, cz = r.z0 + r.lado / 2;
+    const borde: [number, number][] = [];
+    for (let k = 0; k < m; k += 10) borde.push([k, 0]);
+    for (let k = 0; k < m; k += 10) borde.push([m, k]);
+    for (let k = m; k > 0; k -= 10) borde.push([k, m]);
+    for (let k = m; k > 0; k -= 10) borde.push([0, k]);
+    for (const [i, j] of borde) {
+      const x = r.x0 + i * r.paso, z = r.z0 + j * r.paso, y = r.h[j * r.n + i], f = 1 + lejos / r.lado * 2;
+      pos.push(x, y, z, cx + (x - cx) * f, 900 + (y - 900) * 0.4, cz + (z - cz) * f);
+    }
+    const t = borde.length;
+    for (let k = 0; k < t; k++) { const a = k * 2, b = ((k + 1) % t) * 2; idx.push(a, a + 1, b, b, a + 1, b + 1); }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const malla = new T.Mesh(g, new T.MeshLambertMaterial({ color: 0x7f9088, side: T.DoubleSide }));
+    return malla;
+  }
+}
+
+function indice(c: number): T.BufferAttribute {
+  const n = c + 1, v: number[] = [];
+  for (let j = 0; j < c; j++) for (let i = 0; i < c; i++) {
+    const a = j * n + i;
+    v.push(a, a + n, a + 1, a + 1, a + n, a + n + 1);
+  }
+  const lados: [(k: number) => number, boolean][] = [[(k) => k, true], [(k) => c * n + k, false], [(k) => k * n, false], [(k) => k * n + c, true]];
+  lados.forEach(([borde, giro], l) => {
+    const s = n * n + l * n;
+    for (let k = 0; k < c; k++) {
+      const a = borde(k), b = borde(k + 1), d = s + k, e = s + k + 1;
+      giro ? v.push(a, b, d, b, e, d) : v.push(a, d, b, b, d, e);
+    }
+  });
+  return new T.BufferAttribute(new Uint16Array(v), 1);
+}
+
+function texturaNormales(r: Relieve) {
+  const { n, h, paso } = r, d = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i, x = Math.max(1, Math.min(n - 2, i)), y = Math.max(1, Math.min(n - 2, j)), q = y * n + x;
+    const nx = -(h[q + 1] - h[q - 1]) / (2 * paso), nz = -(h[q + n] - h[q - n]) / (2 * paso), s = 1 / Math.hypot(nx, 1, nz);
+    d[k * 4] = (nx * s * 0.5 + 0.5) * 255; d[k * 4 + 1] = s * 255; d[k * 4 + 2] = (nz * s * 0.5 + 0.5) * 255; d[k * 4 + 3] = 255;
+  }
+  const t = new T.DataTexture(d, n, n);
+  t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
+
+/** Grano que se repite sin costura: da textura al suelo de cerca, donde el satélite (10 m) no llega. */
+export function texturaRuido(px = 256) {
+  const d = new Uint8Array(px * px * 4);
+  let semilla = 7;
+  const azar = () => ((semilla = (semilla * 16807) % 2147483647) / 2147483647);
+  for (let canal = 0; canal < 3; canal++) {
+    const suma = new Float32Array(px * px);
+    for (let f = 8, amp = 1; f <= px / 2; f *= 2, amp *= 0.62) {
+      const g = Float32Array.from({ length: f * f }, azar), e = f / px;
+      for (let y = 0; y < px; y++) for (let x = 0; x < px; x++) {
+        const u = x * e, v = y * e, i = u | 0, j = v | 0, i1 = (i + 1) % f, j1 = (j + 1) % f;
+        const a = (u - i) ** 2 * (3 - 2 * (u - i)), b = (v - j) ** 2 * (3 - 2 * (v - j));
+        suma[y * px + x] += amp * ((g[j * f + i] * (1 - a) + g[j * f + i1] * a) * (1 - b) + (g[j1 * f + i] * (1 - a) + g[j1 * f + i1] * a) * b - 0.5);
+      }
+    }
+    for (let k = 0; k < px * px; k++) d[k * 4 + canal] = Math.max(0, Math.min(255, 128 + suma[k] * 130));
+  }
+  for (let k = 3; k < d.length; k += 4) d[k] = 255;
+  const t = new T.DataTexture(d, px, px);
+  t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true;
+  return t;
+}
+
+function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias) {
+  const m = new T.MeshLambertMaterial();
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, {
+      tSat: { value: satelite }, tNor: { value: texturaNormales(r) }, tRui: { value: texturaRuido() },
+      tV0: { value: vias.lejos.textura }, tV1: { value: vias.medio.textura }, tV2: { value: vias.cerca.textura },
+      v1: { value: vias.medio.caja }, v2: { value: vias.cerca.caja },
+      zona: { value: new T.Vector4(r.x0, r.z0, r.lado, r.n) },
+    });
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.,1.,0.);')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', `#include <common>
+        varying vec3 vMundo;
+        uniform sampler2D tSat, tNor, tRui, tV0, tV1, tV2;
+        uniform vec3 v1, v2; uniform vec4 zona;
+        // Cuánto pesa una ventana: 1 adentro, se apaga llegando al borde
+        float peso(vec2 u){ vec2 d = min(u, 1. - u); return smoothstep(0., .06, min(d.x, d.y)); }`)
+      .replace('#include <map_fragment>', `
+        vec2 uvZ = (vMundo.xz - zona.xy) / zona.z;
+        float dist = distance(vMundo, cameraPosition);
+        vec2 uvN = (uvZ * (zona.w - 1.) + .5) / zona.w;
+        vec3 nMundo = texture2D(tNor, uvN).xyz * vec3(2., 1., 2.) - vec3(1., 0., 1.);
+        nMundo = normalize(nMundo);
+        vec3 suelo = texture2D(tSat, uvZ).rgb;
+        suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; // levanta el bosque sin quemar lo claro
+        float cerca = 1. - smoothstep(60., 900., dist);
+        vec3 g1 = texture2D(tRui, vMundo.xz / 7.3).rgb, g2 = texture2D(tRui, vMundo.zx / 61.).rgb, g3 = texture2D(tRui, vMundo.xz / 1.7).rgb;
+        float grano = (g1.r - .5) * 1.1 + (g2.g - .5) * .8 + (g3.b - .5) * 1.0 * (1. - smoothstep(8., 60., dist));
+        suelo *= 1. + grano * cerca;
+        // Laderas empinadas: asoma la roca
+        float roca = smoothstep(.72, .55, nMundo.y) * smoothstep(.35, .65, g2.b * .6 + g1.g * .4) * cerca;
+        suelo = mix(suelo, vec3(.19, .18, .165) * (.7 + g1.b * .6), roca * .7);
+
+        vec3 via = texture2D(tV0, uvZ).rgb;
+        vec2 u1 = (vMundo.xz - v1.xy) / v1.z, u2 = (vMundo.xz - v2.xy) / v2.z;
+        via = mix(via, texture2D(tV1, u1).rgb, peso(u1));
+        via = mix(via, texture2D(tV2, u2).rgb, peso(u2));
+        float rugoso = 1. + grano * .35 * cerca;
+        float visible = mix(1., .55, smoothstep(1500., 9000., dist));
+        suelo = mix(suelo, vec3(.055, .11, .12) * rugoso, via.b * .85 * visible);
+        suelo = mix(suelo, vec3(.33, .255, .175) * rugoso, via.g * .85 * visible);
+        suelo = mix(suelo, vec3(.135, .135, .14) * rugoso, via.r * .95 * visible);
+        diffuseColor.rgb = suelo;`)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(nMundo, 0.)).xyz);');
+  };
+  return m;
+}

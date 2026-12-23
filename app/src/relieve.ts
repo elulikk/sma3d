@@ -1,0 +1,61 @@
+export interface Lago { nombre: string; cota: number; area: number[][][] }
+export interface Mundo {
+  x0: number; y1: number; paso: number; n: number;
+  lagos: Lago[]; rios: number[][][];
+  vias: [tipo: number, ancho: number, nombre: string, puntos: number[]][];
+  lugares: [clase: 'cerro' | 'barrio', nombre: string, x: number, y: number, mayor: number][];
+}
+
+/** Alturas en grilla regular. `altura` sigue los mismos triángulos que se dibujan, para no flotar ni hundirse. */
+export class Relieve {
+  readonly x0: number; readonly z0: number; readonly lado: number;
+  constructor(readonly h: Float32Array, readonly n: number, readonly paso: number, x0: number, y1: number) {
+    this.x0 = x0; this.z0 = -y1; this.lado = (n - 1) * paso;
+  }
+  altura(x: number, z: number): number {
+    const { n, h } = this, m = n - 1.001;
+    const u = Math.min(m, Math.max(0, (x - this.x0) / this.paso)), v = Math.min(m, Math.max(0, (z - this.z0) / this.paso));
+    const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, k = j * n + i;
+    const no = h[k], ne = h[k + 1], so = h[k + n], se = h[k + n + 1];
+    // Diagonal de NE a SO
+    return a + b <= 1 ? no + a * (ne - no) + b * (so - no) : se + (1 - a) * (so - se) + (1 - b) * (ne - se);
+  }
+  adentro(x: number, z: number, margen = 0): boolean {
+    return x > this.x0 + margen && z > this.z0 + margen && x < this.x0 + this.lado - margen && z < this.z0 + this.lado - margen;
+  }
+  /** Pendiente (dh/dx, dh/dz) promediada en `d` metros. */
+  pendiente(x: number, z: number, d = 6): [number, number] {
+    return [(this.altura(x + d, z) - this.altura(x - d, z)) / (2 * d), (this.altura(x, z + d) - this.altura(x, z - d)) / (2 * d)];
+  }
+}
+
+export function dentroDe(anillos: number[][], x: number, y: number): boolean {
+  let s = false;
+  for (const a of anillos)
+    for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2)
+      if (a[i + 1] > y !== a[j + 1] > y && x < ((a[j] - a[i]) * (y - a[i + 1])) / (a[j + 1] - a[i + 1]) + a[i]) s = !s;
+  return s;
+}
+
+/** Cota del agua en un punto, o -Infinity si no hay lago. */
+export function cotaAgua(lagos: Lago[], x: number, z: number): number {
+  for (const l of lagos) for (const p of l.area) if (dentroDe(p, x, -z)) return l.cota;
+  return -Infinity;
+}
+
+/** Punto más cercano sobre una calle asfaltada, mirando a lo largo de ella hacia el lago (oeste). */
+export function calleCercana(m: Mundo, x: number, z: number) {
+  let mejor = Infinity, r = { x, z, giro: Math.PI / 2 };
+  for (const [tipo, ancho, , p] of m.vias) {
+    if (tipo !== 0 || ancho < 5) continue;
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = p[i], az = -p[i + 1], dx = p[i + 2] - ax, dz = -p[i + 3] - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+      const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+      if (d >= mejor) continue;
+      mejor = d; const s = dx > 0 ? -1 : 1;
+      r = { x: ax + dx * t, z: az + dz * t, giro: Math.atan2(-dx * s, -dz * s) };
+    }
+  }
+  return r;
+}

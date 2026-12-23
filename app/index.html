@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>SMA 3D · San Martín de los Andes</title>
+<meta name="description" content="San Martín de los Andes en 3D: caminá, andá en bici o volá sobre el terreno real. Tiniebla Studio.">
+<meta name="theme-color" content="#12262b">
+<link rel="icon" href="./icono-192.png">
+<link rel="apple-touch-icon" href="./icono-192.png">
+</head>
+<body class="inicio">
+<canvas id="lienzo" aria-label="Vista 3D"></canvas>
+<div id="carteles" aria-hidden="true"></div>
+
+<section id="portada">
+  <h1>San Martín <span>de los Andes</span></h1>
+  <p id="estado">Cargando el terreno…</p>
+  <div class="barra" id="barraCarga"><i></i></div>
+  <div class="modos" id="elegir" hidden>
+    <button data-modo="volar"><b>Volar</b><span>Desde el aire, sobre el lago</span></button>
+    <button data-modo="caminar"><b>Caminar</b><span>Desde la plaza San Martín</span></button>
+    <button data-modo="bici"><b>Bici</b><span>Desde la plaza San Martín</span></button>
+  </div>
+</section>
+
+<div id="hud">
+  <nav id="barraModos" aria-label="Modo">
+    <button data-modo="caminar">Caminar <kbd>1</kbd></button><button data-modo="bici">Bici <kbd>2</kbd></button><button data-modo="volar">Volar <kbd>3</kbd></button>
+  </nav>
+  <div id="menu">
+    <button id="bMapa">Mapa <kbd>M</kbd></button><button id="bAyuda">Controles <kbd>H</kbd></button><button id="bAcerca">Acerca de</button>
+  </div>
+  <div id="datos"><strong id="dVel"></strong><span id="dAlt"></span><button id="dCoord" title="Copiar coordenadas (C)"></button></div>
+  <div id="tactil"><div id="palanca"><i></i></div><div id="subebaja"><button id="tSube" aria-label="Subir o saltar">▲</button><button id="tBaja" aria-label="Bajar">▼</button></div></div>
+</div>
+<p id="aviso" role="status"></p>
+<button id="actualizar" hidden></button>
+
+<dialog id="dMapa"><header><h2>¿A dónde vamos?</h2><button data-cerrar aria-label="Cerrar">✕</button></header>
+  <div id="mapa"><img alt="Mapa satelital de la zona" draggable="false"><div id="marcas"></div><i id="yo"></i></div>
+  <form id="ir"><label for="irA">Coordenadas</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form>
+</dialog>
+
+<dialog id="dAyuda"><header><h2>Controles</h2><button data-cerrar aria-label="Cerrar">✕</button></header>
+  <dl>
+    <dt>W A S D</dt><dd>Moverse. En la bici: pedalear, doblar y frenar</dd>
+    <dt>Mouse</dt><dd>Mirar: clic en la vista para tomarlo, Esc para soltarlo</dd>
+    <dt>Shift</dt><dd>Correr, pedalear fuerte o volar rápido</dd>
+    <dt>Espacio</dt><dd>Saltar. Volando: subir</dd>
+    <dt>Q</dt><dd>Volando: bajar</dd>
+    <dt>Rueda</dt><dd>Volando: cambiar la velocidad</dd>
+    <dt>1 2 3</dt><dd>Caminar, bici, volar</dd>
+    <dt>C</dt><dd>Copiar las coordenadas donde estás</dd>
+    <dt>N</dt><dd>Mostrar u ocultar los nombres</dd>
+  </dl>
+  <p>En el celular: palanca a la izquierda, arrastrar a la derecha para mirar.</p>
+</dialog>
+
+<dialog id="dAcerca"><header><h2>SMA 3D <small id="version"></small></h2><button data-cerrar aria-label="Cerrar">✕</button></header>
+  <p>San Martín de los Andes recorrible en el navegador, hecho con datos geográficos reales.</p>
+  <img class="logo" src="./tiniebla.svg" alt="Tiniebla Studio">
+  <p>Hecho por <strong>Tiniebla Studio</strong> · San Martín de los Andes, Argentina</p>
+  <h3>Novedades</h3><div id="novedades"></div>
+  <h3>Datos</h3>
+  <ul>
+    <li>Relieve: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, provisto por la Unión Europea y la ESA bajo COPERNICUS; todos los derechos reservados. Modificado.</li>
+    <li>Imagen: contiene datos modificados de Copernicus Sentinel, 30 de enero de 2024.</li>
+    <li>Calles, agua y nombres: © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL).</li>
+  </ul>
+</dialog>
+<script type="module" src="./src/main.ts"></script>
+</body>
+</html>

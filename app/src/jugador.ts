@@ -1,0 +1,117 @@
+import { cotaAgua, type Lago, type Relieve } from './relieve';
+
+export type Modo = 'caminar' | 'bici' | 'volar';
+export interface Entrada { adelante: number; costado: number; vertical: number; rapido: boolean; saltar: boolean }
+const OJOS = { caminar: 1.7, bici: 1.55, volar: 0 };
+const VADEO = 1.1; // hasta acá se puede entrar al agua
+
+/** Posición y física del que recorre. No sabe nada de three.js, así se puede probar solo. */
+export class Jugador {
+  x = 0; y = 0; z = 0;          // y = altura de los ojos
+  giro = 0; cabeceo = 0;        // giro 0 = norte, crece hacia el oeste
+  modo: Modo = 'volar';
+  vel = 0;                      // m/s, para mostrar
+  crucero = 60;                 // velocidad de vuelo elegida con la rueda
+  inclinacion = 0;              // de la bici al doblar
+  recorrido = 0;
+  private vx = 0; private vy = 0; private vz = 0; private enSuelo = true;
+
+  constructor(private r: Relieve, private lagos: Lago[]) {}
+
+  suelo(x = this.x, z = this.z) { return this.r.altura(x, z); }
+  /** Altura sobre el suelo o el agua, lo que esté más arriba. */
+  sobreSuelo() { return this.y - Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)); }
+
+  cambiar(m: Modo) {
+    this.modo = m; this.vx = this.vy = this.vz = this.vel = this.inclinacion = 0;
+    if (m === 'volar') this.y = Math.max(this.y, this.suelo() + 40);
+    else { this.salirDelAgua(); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
+  }
+
+  /** Mueve a un punto; devuelve false si queda fuera del mapa. */
+  ir(x: number, z: number): boolean {
+    if (!this.r.adentro(x, z, 30)) return false;
+    this.x = x; this.z = z;
+    if (this.modo === 'volar') this.y = Math.max(this.suelo(), cotaAgua(this.lagos, x, z)) + 250;
+    this.cambiar(this.modo);
+    return true;
+  }
+
+  private hondo(x: number, z: number) { return cotaAgua(this.lagos, x, z) - this.suelo(x, z) > VADEO; }
+
+  /** Si se aterriza en medio del lago, busca la orilla más cercana. */
+  private salirDelAgua() {
+    if (!this.hondo(this.x, this.z)) return;
+    for (let d = 20; d < 12000; d += 20)
+      for (let k = 0; k < 32; k++) {
+        const x = this.x + d * Math.cos((k * Math.PI) / 16), z = this.z + d * Math.sin((k * Math.PI) / 16);
+        if (this.r.adentro(x, z, 30) && !this.hondo(x, z)) { this.x = x; this.z = z; return; }
+      }
+  }
+
+  paso(e: Entrada, dt: number) {
+    const fx = -Math.sin(this.giro), fz = -Math.cos(this.giro);
+    if (this.modo === 'volar') this.volar(e, dt, fx, fz);
+    else {
+      if (this.modo === 'bici') this.pedalear(e, dt, fx, fz); else this.andar(e, dt, fx, fz);
+      this.apoyar(e, dt);
+    }
+  }
+
+  private volar(e: Entrada, dt: number, fx: number, fz: number) {
+    const v = this.crucero * (e.rapido ? 5 : 1), c = Math.cos(this.cabeceo), k = 1 - Math.exp(-dt * 4);
+    let dx = fx * c * e.adelante - fz * e.costado, dy = Math.sin(this.cabeceo) * e.adelante + e.vertical, dz = fz * c * e.adelante + fx * e.costado;
+    const l = Math.max(1, Math.hypot(dx, dy, dz));
+    this.vx += ((dx / l) * v - this.vx) * k; this.vy += ((dy / l) * v - this.vy) * k; this.vz += ((dz / l) * v - this.vz) * k;
+    this.mover(this.vx * dt, this.vz * dt);
+    const piso = Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)) + 2;
+    this.y = Math.min(7000, Math.max(piso, this.y + this.vy * dt));
+    this.vel = Math.hypot(this.vx, this.vy, this.vz);
+  }
+
+  private andar(e: Entrada, dt: number, fx: number, fz: number) {
+    const l = Math.max(1, Math.hypot(e.adelante, e.costado)), k = 1 - Math.exp(-dt * (this.enSuelo ? 10 : 1.5));
+    const dx = (fx * e.adelante - fz * e.costado) / l, dz = (fz * e.adelante + fx * e.costado) / l;
+    const [px, pz] = this.r.pendiente(this.x, this.z), sube = px * dx + pz * dz;
+    const v = (e.rapido ? 6 : 2) * Math.min(1.15, Math.max(0.12, 1 - sube * 1.1)); // cuesta arriba se va más lento
+    this.vx += (dx * v - this.vx) * k; this.vz += (dz * v - this.vz) * k;
+    this.vel = this.mover(this.vx * dt, this.vz * dt) / dt;
+  }
+
+  private pedalear(e: Entrada, dt: number, fx: number, fz: number) {
+    const [px, pz] = this.r.pendiente(this.x, this.z), sube = px * fx + pz * fz;
+    let v = this.vel;
+    const potencia = e.adelante > 0 ? (e.rapido ? 420 : 200) * e.adelante : 0, masa = 85;
+    let a = Math.min(2.2, potencia / (masa * Math.max(v, 1.5)));
+    a -= 9.81 * (sube / Math.hypot(1, sube)) + (v > 0.05 ? 0.06 : 0) + 0.0032 * v * v;
+    if (e.adelante < 0) a -= 5;
+    v = Math.min(23, Math.max(0, v + a * dt));
+    if (e.adelante > 0) v = Math.max(v, 1.1); // en la subida más dura, empuja la bici
+    const doblar = -e.costado * Math.min(1.5, 7 / Math.max(v, 2)) * Math.min(1, v / 1.5);
+    this.giro += doblar * dt;
+    this.inclinacion += (Math.atan((v * doblar) / 9.81) * 0.6 - this.inclinacion) * (1 - Math.exp(-dt * 6));
+    this.vel = this.mover(fx * v * dt, fz * v * dt) / dt;
+  }
+
+  private apoyar(e: Entrada, dt: number) {
+    const piso = this.suelo() + OJOS[this.modo];
+    if (this.enSuelo && e.saltar && this.modo === 'caminar') { this.vy = 4.2; this.enSuelo = false; }
+    if (this.enSuelo) { this.y = piso; this.vy = 0; return; }
+    this.vy -= 9.81 * dt; this.y += this.vy * dt;
+    if (this.y <= piso) { this.y = piso; this.vy = 0; this.enSuelo = true; }
+  }
+
+  /** Avanza lo que se pueda (borde del mapa, agua honda) y devuelve la distancia. */
+  private mover(dx: number, dz: number): number {
+    const libre = (x: number, z: number) => this.r.adentro(x, z, 5) && (this.modo === 'volar' || !this.hondo(x, z));
+    let nx = this.x + dx, nz = this.z + dz;
+    if (!libre(nx, nz)) {
+      if (libre(nx, this.z)) nz = this.z;
+      else if (libre(this.x, nz)) nx = this.x;
+      else { nx = this.x; nz = this.z; }
+    }
+    const d = Math.hypot(nx - this.x, nz - this.z);
+    this.x = nx; this.z = nz; this.recorrido += d;
+    return d;
+  }
+}

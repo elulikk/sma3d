@@ -1,0 +1,26 @@
+import { defineConfig } from 'vitest/config';
+import { readFileSync, readdirSync } from 'node:fs';
+
+const leer = (f: string) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf-8'));
+const version: string = leer('./package.json').version;
+
+export default defineConfig({
+  root: 'app',
+  base: './',
+  define: { __VERSION__: JSON.stringify(version) },
+  build: { outDir: '../dist', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 900 },
+  server: { port: 5190, strictPort: true },
+  plugins: [{
+    // version.json: lo que consulta la app para saber si hay versión nueva y qué archivos bajar
+    name: 'version',
+    apply: 'build',
+    generateBundle(_, paquete) {
+      const datos = readdirSync(new URL('./app/public/datos', import.meta.url)).map((f) => `./datos/${f}?v=${version}`);
+      this.emitFile({
+        type: 'asset', fileName: 'version.json',
+        source: JSON.stringify({ version, cambios: leer('./app/cambios.json'), archivos: [...Object.keys(paquete).filter((f) => f !== 'index.html').map((f) => './' + f), ...datos, './'] }),
+      });
+    },
+  }],
+  test: { root: import.meta.dirname, include: ['test/**/*.test.ts'] },
+});

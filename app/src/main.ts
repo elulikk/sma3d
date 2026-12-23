@@ -1,0 +1,210 @@
+import * as T from 'three';
+import './estilo.css';
+import cambios from '../cambios.json';
+import { aGeo, aLocal, leerCoordenadas } from './geo';
+import { Relieve, calleCercana, type Mundo } from './relieve';
+import { Vias } from './vias';
+import { Terreno, texturaRuido } from './terreno';
+import { BRUMA, SOL, crearAgua, crearCielo } from './ambiente';
+import { Jugador, type Modo } from './jugador';
+import { Controles } from './controles';
+import { crearBici } from './bici';
+import { vigilarVersiones } from './actualizar';
+
+declare const __VERSION__: string;
+const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
+const dato = (n: string) => `./datos/${n}?v=${__VERSION__}`;
+
+let reloj = 0;
+function avisar(t: string) {
+  const a = $('aviso'); a.textContent = t; a.classList.add('ver');
+  clearTimeout(reloj); reloj = window.setTimeout(() => a.classList.remove('ver'), 3500);
+}
+
+async function bajar(alAvanzar: (p: number) => void) {
+  const leidos = [0, 0, 0], pesos = [2.9e6, 4.1e6, 0.8e6];
+  const uno = async (n: string, i: number) => {
+    const r = await fetch(dato(n));
+    if (!r.ok || !r.body) throw new Error(`${n}: ${r.status}`);
+    const partes: BlobPart[] = [], l = r.body.getReader();
+    for (;;) {
+      const { done, value } = await l.read();
+      if (done) return new Blob(partes, { type: n.endsWith('jpg') ? 'image/jpeg' : '' });
+      partes.push(value); leidos[i] += value.length;
+      alAvanzar(leidos.reduce((s, v, k) => s + Math.min(v, pesos[k]), 0) / 7.8e6);
+    }
+  };
+  const [t, s, m] = await Promise.all(['terreno.bin', 'satelite.jpg', 'mundo.json'].map(uno));
+  const mundo: Mundo = JSON.parse(await m.text());
+  const alturas = Float32Array.from(new Uint16Array(await t.arrayBuffer()), (v) => v / 20);
+  return { mundo, alturas, imagen: await createImageBitmap(s) };
+}
+
+async function iniciar() {
+  const barra = $('barraCarga').firstElementChild as HTMLElement;
+  const { mundo, alturas, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
+
+  const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: true, powerPreference: 'high-performance' });
+  render.setPixelRatio(Math.min(devicePixelRatio, 2));
+  render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
+  const escena = new T.Scene(); escena.fog = new T.FogExp2(BRUMA, 0.000072);
+  const camara = new T.PerspectiveCamera(68, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
+  const luz = new T.DirectionalLight(0xfff0d8, 3.1); luz.position.copy(SOL);
+  escena.add(luz, new T.HemisphereLight(0xbcd6ea, 0x6d6a55, 1.25));
+
+  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
+  const satelite = new T.CanvasTexture(imagen);
+  satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
+  const vias = new Vias(mundo, 8), terreno = new Terreno(relieve, satelite, vias);
+  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, texturaRuido()), bici = crearBici();
+  camara.add(bici.grupo); escena.add(terreno.grupo, cielo, agua.grupo, camara);
+
+  const j = new Jugador(relieve, mundo.lagos);
+  const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
+  let jugando = false, nombres = true;
+
+  // ---------- interfaz
+  const elegir = (m: Modo) => {
+    j.cambiar(m); bici.grupo.visible = m === 'bici';
+    document.querySelectorAll('#barraModos button').forEach((b) => b.classList.toggle('activo', (b as HTMLElement).dataset.modo === m));
+  };
+  const empezar = (m: Modo) => {
+    jugando = control.activo = true; document.body.classList.remove('inicio');
+    if (m === 'volar') { j.modo = m; j.ir(-2600, 700); j.y = 1080; j.giro = -1.25; j.cabeceo = -0.16; }
+    else { j.x = salida.x; j.z = salida.z; j.giro = salida.giro; j.cabeceo = 0.02; }
+    elegir(m);
+  };
+  const coordenadas = () => aGeo(j.x, j.z).map((v) => v.toFixed(6)).join(', ');
+  const copiar = () => navigator.clipboard.writeText(coordenadas())
+    .then(() => avisar(`Copiado: ${coordenadas()}`), () => avisar(coordenadas()));
+  const abrir = (id: string) => { document.exitPointerLock?.(); control.soltar(); $<HTMLDialogElement>(id).showModal(); };
+  const abrirMapa = () => {
+    Object.assign($('yo').style, {
+      left: `${((j.x - relieve.x0) / relieve.lado) * 100}%`, top: `${((j.z - relieve.z0) / relieve.lado) * 100}%`, transform: `rotate(${-j.giro}rad)`,
+    });
+    abrir('dMapa');
+    // Sin encimar nombres: primero el pueblo, después cerros y barrios mientras haya lugar
+    const puestos: DOMRect[] = [];
+    for (const m of [...$('marcas').children].sort((a, b) => +a.classList.contains('menor') - +b.classList.contains('menor')) as HTMLElement[]) {
+      m.style.visibility = ''; const a = m.getBoundingClientRect();
+      if (puestos.some((b) => a.left < b.right + 3 && b.left < a.right + 3 && a.top < b.bottom && b.top < a.bottom)) m.style.visibility = 'hidden';
+      else puestos.push(a);
+    }
+  };
+  const viajar = (x: number, z: number) => {
+    if (!j.ir(x, z)) return avisar('Ese punto queda fuera del mapa');
+    $<HTMLDialogElement>('dMapa').close();
+  };
+  const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
+    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('bici'); else if (k === 'Digit3') elegir('volar');
+    else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyC') copiar();
+    else if (k === 'KeyN') $('carteles').hidden = !(nombres = !nombres);
+  });
+  document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => {
+    jugando ? elegir(b.dataset.modo as Modo) : empezar(b.dataset.modo as Modo); b.blur();
+  }));
+  $('bMapa').onclick = abrirMapa; $('bAyuda').onclick = () => abrir('dAyuda'); $('bAcerca').onclick = () => abrir('dAcerca'); $('dCoord').onclick = copiar;
+  document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
+    if (e.target === d || (e.target as HTMLElement).closest('[data-cerrar]')) d.close();
+  }));
+  const mapa = $('mapa');
+  mapa.querySelector('img')!.src = dato('satelite.jpg');
+  mapa.onclick = (e) => {
+    const b = mapa.getBoundingClientRect();
+    viajar(relieve.x0 + ((e.clientX - b.left) / b.width) * relieve.lado, relieve.z0 + ((e.clientY - b.top) / b.height) * relieve.lado);
+  };
+  $('ir').onsubmit = (e) => {
+    e.preventDefault();
+    const c = leerCoordenadas($<HTMLInputElement>('irA').value);
+    c ? viajar(...aLocal(...c)) : avisar('Escribí latitud y longitud, por ejemplo -40.1575, -71.3535');
+  };
+
+  // ---------- nombres
+  const carteles = mundo.lugares.map(([clase, nombre, x, y, mayor]) => {
+    const e = document.createElement('span'); e.textContent = nombre; e.className = clase; $('carteles').append(e);
+    if (clase === 'cerro' || mayor) {
+      const m = document.createElement('span'); m.textContent = nombre; m.className = nombre.includes('San Martín') ? '' : 'menor';
+      m.style.left = `${((x - relieve.x0) / relieve.lado) * 100}%`; m.style.top = `${((-y - relieve.z0) / relieve.lado) * 100}%`; $('marcas').append(m);
+    }
+    return { e, alcance: clase === 'cerro' ? 14000 : mayor ? 7000 : 2200, p: new T.Vector3(x, relieve.altura(x, -y) + (clase === 'cerro' ? 25 : 30), -y), w: 0 };
+  });
+  {
+    const e = document.createElement('span'); e.textContent = 'Lago Lácar'; e.className = 'lago'; $('carteles').append(e);
+    carteles.push({ e, alcance: 12000, p: new T.Vector3(-5200, 646, 600), w: 0 });
+  }
+  const v = new T.Vector3();
+  const tapado = (p: T.Vector3) => { // ¿hay un cerro en el medio?
+    for (let k = 1; k < 24; k++) { v.lerpVectors(camara.position, p, k / 24); if (relieve.altura(v.x, v.z) > v.y + 4) return true; }
+    return false;
+  };
+  const ubicarCarteles = () => {
+    const puestos: number[][] = [];
+    for (const c of carteles.map((c) => ({ c, d: c.p.distanceTo(camara.position) })).sort((a, b) => a.d / a.c.alcance - b.d / b.c.alcance)) {
+      const { e, alcance, p } = c.c; v.copy(p).project(camara);
+      const x = (v.x * 0.5 + 0.5) * innerWidth, y = (0.5 - v.y * 0.5) * innerHeight, w = (c.c.w ||= e.offsetWidth);
+      const ver = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && c.d < alcance && c.d > 60
+        && !puestos.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 + 8 && Math.abs(q[1] - y) < 20) && !tapado(p);
+      e.style.visibility = ver ? 'visible' : 'hidden';
+      if (!ver) continue;
+      puestos.push([x, y, w]);
+      e.style.opacity = String(Math.min(1, (1 - c.d / alcance) * 3)); e.style.transform = `translate(${x - w / 2}px,${y - 10}px)`;
+    }
+  };
+
+  // ---------- bucle
+  const ajustar = () => {
+    render.setSize(innerWidth, innerHeight, false); camara.aspect = innerWidth / innerHeight; camara.updateProjectionMatrix();
+  };
+  addEventListener('resize', ajustar); ajustar();
+  let antes = performance.now(), t = 0, cuadro = 0;
+  const dibujar = (ahora: number) => {
+    const dt = Math.min(0.05, Math.max(0.001, (ahora - antes) / 1000)); antes = ahora; t += dt; cuadro++;
+    if (jugando) {
+      const e = control.leer(), quieto = !!document.querySelector('dialog[open]');
+      if (!quieto) j.paso(e, dt);
+      const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
+      camara.position.set(j.x, j.y + pie, j.z);
+      camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
+      if (j.modo === 'bici') {
+        bici.grupo.position.set(0, -0.5, -0.86); bici.grupo.rotation.x = -j.cabeceo; bici.grupo.position.applyAxisAngle(new T.Vector3(1, 0, 0), -j.cabeceo);
+        bici.direccion.rotation.y = T.MathUtils.lerp(bici.direccion.rotation.y, quieto ? 0 : -e.costado * 0.22, 0.12);
+        bici.rueda.rotation.x = -j.recorrido / 0.35;
+      }
+    } else { // portada: vuelta lenta sobre la bahía
+      const a = 2.2 + t * 0.02;
+      camara.position.set(Math.sin(a) * 2900 - 300, 1450, Math.cos(a) * 2900); camara.lookAt(200, 640, 0);
+      [j.x, j.y, j.z] = camara.position.toArray();
+    }
+    const alto = Math.max(0, j.sobreSuelo());
+    const cercano = Math.min(15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
+    if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
+    camara.updateMatrixWorld();
+    vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position);
+    agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
+    render.render(escena, camara);
+    if (jugando && nombres) ubicarCarteles();
+    if (jugando && cuadro % 6 === 0) {
+      $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h`;
+      $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : '');
+      $('dCoord').textContent = aGeo(j.x, j.z).map((c) => c.toFixed(5)).join(', ');
+    }
+  };
+  render.setAnimationLoop(dibujar);
+  if (import.meta.env.DEV) Object.assign(window, { sma: { j, render, camara, terreno, vias, escena, dibujar, relieve } });
+
+  $('barraCarga').hidden = true; $('elegir').hidden = false;
+  $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
+}
+
+$('version').textContent = `versión ${__VERSION__}`;
+for (const c of cambios) {
+  const h = document.createElement('p'), u = document.createElement('ul');
+  h.innerHTML = '<strong></strong>'; h.firstElementChild!.textContent = `${c.version} · ${c.titulo}`; h.append(` (${c.fecha.split('-').reverse().join('/')})`);
+  for (const l of c.cambios) { const i = document.createElement('li'); i.textContent = l; u.append(i); }
+  $('novedades').append(h, u);
+}
+if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar);
+iniciar().catch((e) => {
+  console.error(e); $('barraCarga').hidden = true;
+  $('estado').textContent = /webgl/i.test(String(e)) ? 'Este navegador no puede mostrar 3D: activá la aceleración por hardware y recargá.' : 'No se pudo cargar el terreno. Revisá la conexión y recargá la página.';
+});

@@ -1,0 +1,14 @@
+[
+  {
+    "version": "0.1.0",
+    "fecha": "2026-12-22",
+    "titulo": "El terreno",
+    "cambios": [
+      "24 x 24 km de relieve real: el pueblo, la punta este del Lácar, Vega Maipú y Chapelco",
+      "Colores reales de satélite sobre el relieve",
+      "Calles, senderos y arroyos de OpenStreetMap dibujados sobre el suelo",
+      "Tres formas de moverse: caminar, bici y volar",
+      "Mapa para viajar a cualquier punto y copiar coordenadas"
+    ]
+  }
+]

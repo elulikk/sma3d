@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.venv/
+__pycache__/
+.claude/
+# Descargas originales: se regeneran con herramientas/
+datos/crudo/

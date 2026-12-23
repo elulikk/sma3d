@@ -1,0 +1,41 @@
+# SMA 3D
+
+San Martín de los Andes en 3D, en el navegador: caminando, en bici o volando sobre el terreno real.
+Por **Tiniebla Studio** · San Martín de los Andes, Argentina.
+
+- App: https://elulikk.github.io/sma3d/
+
+## Desarrollo
+
+```
+npm install
+npm run dev       # http://localhost:5190
+npm run check     # tipos + tests
+npm run build     # arma dist/
+```
+
+Cada push a `main` publica en GitHub Pages. La versión sale de `package.json`; las novedades, de `app/cambios.json`
+(se ven en "Acerca de" y en el botón de actualizar). Al cambiar los datos hay que subir la versión.
+
+## Datos
+
+La zona (24 x 24 km) y la proyección están en `herramientas/zona.py`. El mundo se mide en metros, con origen en la plaza
+San Martín: x = este, z = sur. `app/src/geo.ts` convierte de y a latitud/longitud.
+
+```
+python -m venv .venv
+.venv\Scripts\pip install -r herramientas\requirements.txt
+.venv\Scripts\python herramientas\1_bajar_elevacion.py
+.venv\Scripts\python herramientas\2_bajar_satelite.py
+.venv\Scripts\python herramientas\3_bajar_osm.py
+.venv\Scripts\python herramientas\4_hornear.py
+```
+
+| Qué | Fuente | Detalle |
+|---|---|---|
+| Relieve | Copernicus DEM GLO-30 | 30 m |
+| Color | Sentinel-2, 30/01/2024 | 10 m |
+| Calles, agua, nombres | OpenStreetMap (ODbL) | vectorial |
+
+Límites conocidos: el relieve de 30 m redondea los picos filosos (Chapelco Grande queda unos 40 m bajo) y no
+muestra barrancos chicos; de cerca, el color del satélite se ve borroso.
