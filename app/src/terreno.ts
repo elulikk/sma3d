@@ -17,7 +17,7 @@ export class Terreno {
     this.material = crearMaterial(r, satelite, vias);
     const q = (r.n - 1) / CELDAS, km = CELDAS * r.paso;
     for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) {
-      const malla = new T.Mesh(undefined, this.material);
+      const malla = new T.Mesh(undefined, this.material); malla.receiveShadow = true;
       const x = r.x0 + (i + 0.5) * km, z = r.z0 + (j + 0.5) * km;
       this.bloques.push({ malla, geos: [], i: i * CELDAS, j: j * CELDAS, x, z, y: r.altura(x, z), nivel: -1 });
       this.grupo.add(malla);
@@ -160,6 +160,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias) {
         nMundo = normalize(nMundo);
         vec3 suelo = texture2D(tSat, uvZ).rgb;
         suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; // levanta el bosque sin quemar lo claro
+        suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68) * vec3(1., .96, .97); // bosque oliva apagado, no verde brillante
         float cerca = 1. - smoothstep(60., 900., dist);
         vec3 g1 = texture2D(tRui, vMundo.xz / 7.3).rgb, g2 = texture2D(tRui, vMundo.zx / 61.).rgb, g3 = texture2D(tRui, vMundo.xz / 1.7).rgb;
         float grano = (g1.r - .5) * 1.1 * (1. - smoothstep(30., 160., dist)) + (g2.g - .5) * .8 + (g3.b - .5) * 1.0 * (1. - smoothstep(8., 60., dist));

@@ -23,7 +23,7 @@ export class Centro {
   private caja: [number, number, number, number];
   private mitad: T.Vector3;
 
-  constructor(private d: DatosCentro, catalogo: CatalogoVeredas, terreno: T.Material, ruido: T.Texture, version: string) {
+  constructor(private d: DatosCentro, catalogo: CatalogoVeredas, ruido: T.Texture, version: string) {
     const sueltas = d.manzanas.flat(), xs = sueltas.filter((_, i) => !(i % 2)), ys = sueltas.filter((_, i) => i % 2);
     this.caja = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
     this.mitad = new T.Vector3((this.caja[0] + this.caja[2]) / 2, d.veredas[0].v[2], -(this.caja[1] + this.caja[3]) / 2);
@@ -52,9 +52,10 @@ export class Centro {
     }
     this.grupo.add(
       new T.Mesh(this.geometria(d.cordon), granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3)),
-      new T.Mesh(this.geometria(d.pasto), granulado(ruido, [0.12, 0.2, 0.045], [0.055, 0.105, 0.02], 2.1)),
-      new T.Mesh(this.geometria(d.lote), terreno), // los lotes siguen con el color del satélite hasta que haya edificios
+      new T.Mesh(this.geometria(d.pasto), granulado(ruido, [0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1)),
+      new T.Mesh(this.geometria(d.lote), granulado(ruido, [0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3)),
     );
+    this.grupo.traverse((o) => (o.receiveShadow = true));
   }
 
   private geometria(v: number[]) {

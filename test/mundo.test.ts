@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, type Mundo } from '../app/src/relieve';
 import { Centro, texturaDe, type CatalogoVeredas, type DatosCentro } from '../app/src/centro';
-import { MeshLambertMaterial, Texture, TextureLoader } from 'three';
+import { Texture, TextureLoader } from 'three';
+import { Edificios, armarCaras, type CatalogoEdificios, type DatosEdificios } from '../app/src/edificios';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { esMayor } from '../app/src/actualizar';
 
@@ -88,7 +89,7 @@ describe('centro', () => {
   const datos: DatosCentro = JSON.parse(readFileSync(ruta('centro.json'), 'utf-8'));
   const catalogo: CatalogoVeredas = JSON.parse(readFileSync(ruta('../texturas/veredas.json'), 'utf-8'));
   TextureLoader.prototype.load = () => new Texture();
-  const centro = new Centro(datos, catalogo, new MeshLambertMaterial(), new Texture(), 'x');
+  const centro = new Centro(datos, catalogo, new Texture(), 'x');
 
   it('las veredas apoyan justo 15 cm sobre el relieve', () => {
     for (const { v } of datos.veredas) for (let i = 0; i < v.length; i += 3)
@@ -107,6 +108,31 @@ describe('centro', () => {
   it('una vereda puede llevar otra textura sin tocar a las demás', () => {
     const c = { texturas: { ...catalogo.texturas, laja: { archivo: 'laja.jpg', metros: 2 } }, veredas: { [datos.veredas[0].id]: 'laja', [datos.veredas[2].id]: 'no-existe' } };
     expect(datos.veredas.slice(0, 3).map((v) => texturaDe(c, v.id))).toEqual(['laja', 'comun', 'comun']);
+  });
+});
+
+describe('edificios', () => {
+  const datos: DatosEdificios = JSON.parse(readFileSync(ruta('edificios.json'), 'utf-8'));
+  const catalogo: CatalogoEdificios = JSON.parse(readFileSync(ruta('../texturas/edificios.json'), 'utf-8'));
+  TextureLoader.prototype.load = () => new Texture();
+  const edificios = new Edificios(datos, catalogo, 'x');
+  it('cada cara tiene textura en el catálogo y ningún número roto', () => {
+    for (const [t, l] of armarCaras(datos)) {
+      expect(existsSync(ruta(`../texturas/edificios/${catalogo.texturas[t]}`)), t).toBe(true);
+      expect(l.pos.length / 3).toBe(l.uv.length / 2); expect([...l.pos, ...l.uv, ...l.col].every(Number.isFinite), t).toBe(true);
+    }
+  });
+  it('el catálogo a mano solo nombra edificios que existen', () => {
+    const ids = new Set(datos.edificios.map((e) => e.id)); expect(ids.size).toBe(datos.edificios.length);
+    for (const id of Object.keys(catalogo.edificios)) expect(ids, id).toContain(id);
+  });
+  it('no se atraviesan las paredes, y si se aterriza adentro se sale afuera', () => {
+    const m = datos.edificios.find((e) => e.nombre.startsWith('Municipalidad'))!, a = m.anillos[0];
+    const pared = (x: number, z: number) => !!edificios.en(x, z, 0.35), j = new Jugador(r, mundo.lagos, () => 0, pared);
+    const cx = a.filter((_, i) => !(i % 2)).reduce((s, v) => s + v, 0) / (a.length / 2), cy = a.filter((_, i) => i % 2).reduce((s, v) => s + v, 0) / (a.length / 2);
+    j.x = cx + datos.origen[0]; j.z = -(cy + datos.origen[1]); expect(edificios.en(j.x, j.z)?.id).toBe(m.id);
+    j.cambiar('caminar'); expect(pared(j.x, j.z)).toBe(false);
+    for (let g = 0; g < 8; g++) { j.giro = (g * Math.PI) / 4; correr(j, { adelante: 1, rapido: true }, 6); expect(edificios.en(j.x, j.z)).toBeNull(); }
   });
 });
 

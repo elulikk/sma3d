@@ -42,6 +42,7 @@ Los contornos están: 15.051 en OpenStreetMap (ya bajados por `3_bajar_osm.py`; 
 la misma zona, sin alturas: sirve para contrastar. Lo que falta es todo lo demás: solo 182 tienen altura, 158 pisos y 237 forma de techo.
 - Contorno real + altura, techo y materiales inventados con reglas según tamaño, uso y barrio, siempre iguales para cada edificio.
 - Las reglas salen de las fotos del usuario: pendiente de techos, aleros, madera, piedra, chapa, colores.
+- Hecho en v0.3: las 13 manzanas de la plaza (`6_edificios.py`). Falta el resto del pueblo.
 - Los edificios conocidos se corrigen a mano, de a uno, sin tocar las reglas (ver 4).
 
 ## 4. Lugares propios
@@ -49,6 +50,12 @@ Modelos a mano de lo reconocible (plaza, costanera, muelle, centro cívico, base
 
 ## 5. Vida
 Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
+
+## 6. Rendimiento
+- Nivel de detalle para edificios, árboles y piedras: de cerca completo, a media distancia simple, lejos solo volumen o color. El terreno ya lo hace.
+- Experimental (idea del usuario): caminando a mitad de cuadra, dibujar solo las manzanas pegadas, porque las casas tapan el resto.
+  Cuidado: las casas son bajas y hay pendiente, así que por arriba de los techos se ve lo de atrás. Lo seguro es calcular de antemano
+  qué se ve desde cada cuadra. En las bocacalles y volando, apagado.
 
 ## Pendientes sueltos
 - Relieve más fino: buscar si el IGN tiene el modelo de 5 m para la zona.

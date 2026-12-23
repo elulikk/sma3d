@@ -1,0 +1,86 @@
+"""Texturas propias de muros y techos, dibujadas de cero. Cada una abarca 3 m de ancho por un piso (2,9 m) y se repite."""
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter
+from scipy import ndimage as nd
+from scipy.spatial import cKDTree
+from zona import RAIZ
+S = 512; PX = S / 3
+OUT = RAIZ / "app/public/texturas/edificios"
+r = np.random.default_rng(1898)
+y, x = np.mgrid[:S, :S]
+
+def ruido(sy, sx):
+    n = nd.gaussian_filter(r.normal(size=(S, S)), (sy, sx), mode="wrap")
+    return n / n.std()
+
+def color(v, c):
+    return np.clip(v[..., None] * np.array(c), 0, 1)
+
+def madera():
+    k = 18; t = S / k; f = (y // t).astype(int) % k; d = (y % t) / t
+    v = .78 + r.normal(0, .06, k)[f] + ruido(.7, 40) * .05 + ruido(4, 120) * .035
+    v *= np.where(d < .09, .45, 1 - .12 * d)
+    return color(v, (.86, .68, .49))
+
+def piedra():
+    n = 95; p = r.random((n, 2)) * S
+    todo = np.concatenate([p + [i * S, j * S] for i in (-1, 0, 1) for j in (-1, 0, 1)])
+    q = np.stack([y * 1.35 % (S * 1.35) / 1.35 + ruido(5, 5) * 2.2, x + ruido(5, 5) * 2.2], -1).reshape(-1, 2)
+    d, i = cKDTree(todo).query(q, k=2)
+    b = (d[:, 1] - d[:, 0]).reshape(S, S); i = i[:, 0].reshape(S, S) % n
+    tono, calido = r.uniform(.45, .8, n)[i], r.uniform(-.05, .07, n)[i]
+    v = tono + ruido(1.3, 1.3) * .035 + ruido(9, 9) * .03
+    v = v * np.clip(.6 + b / 22, 0, 1)
+    im = np.stack([v * (1 + calido), v, v * (.97 - calido)], -1)
+    return np.clip(np.where((b < 3.2)[..., None], .36, im) * .82, 0, 1)
+
+def revoque():
+    return color(.86 + ruido(1.1, 1.1) * .018 + ruido(35, 35) * .018, (1, 1, 1))
+
+def con(fondo, dibujo):
+    im = Image.fromarray((fondo * 255).astype("uint8")); dibujo(ImageDraw.Draw(im), im); return np.asarray(im) / 255
+
+def vidrio(d, im, a, b, c, e):
+    """Vidrio con reflejo del cielo, en metros desde abajo a la izquierda del módulo."""
+    X0, X1, Y0, Y1 = int(a * PX), int(b * PX), int(S - e * S / 2.9), int(S - c * S / 2.9)
+    g = np.linspace(0, 1, max(1, Y1 - Y0))[:, None, None]
+    base = np.array([.42, .52, .58]) * (1 - g) + np.array([.07, .09, .10]) * g
+    diag = ((np.arange(X1 - X0)[None, :] + np.arange(Y1 - Y0)[:, None] * .6) % 190 < 45)[..., None] * .05
+    im.paste(Image.fromarray((np.clip(np.broadcast_to(base, (Y1 - Y0, X1 - X0, 3)) + diag, 0, 1) * 255).astype("uint8")), (X0, Y0))
+
+def caja(d, a, b, c, e, col):
+    d.rectangle((a * PX, S - e * S / 2.9, b * PX, S - c * S / 2.9), fill=col)
+
+def ventana(d, im):
+    M, m = (74, 48, 30), (96, 64, 40)
+    caja(d, .78, 2.22, .82, 2.32, (40, 30, 22)); caja(d, .80, 2.20, .86, 2.30, M)
+    for a in (.90, 1.55):
+        vidrio(d, im, a, a + .55, .98, 2.18)
+        caja(d, a, a + .55, 1.72, 1.765, m)
+    caja(d, .72, 2.28, .76, .86, m)
+
+def vidriera(d, im):
+    M = (66, 43, 28)
+    caja(d, .28, 2.72, .0, 2.42, M); vidrio(d, im, .40, 1.72, .42, 2.28); vidrio(d, im, 1.86, 2.60, .06, 2.28)
+    caja(d, 2.50, 2.55, .95, 1.25, (190, 180, 160)); caja(d, 0, 3, 2.42, 2.9, (92, 62, 40)); caja(d, 0, 3, 2.42, 2.47, (50, 33, 22))
+
+def chapa():
+    o = np.cos(x / S * 2 * np.pi * 14); v = .8 + o * .12 + ruido(60, 2) * .02
+    v *= np.where((y % (S // 2)) < 3, .75, 1)
+    return color(v, (1, 1, 1))
+
+def tejuela():
+    k, c = 16, 14; f = (y * k // S).astype(int); corr = (x + (f % 2) * S / c / 2) % S; i = (corr * c // S).astype(int)
+    d, l = (y * k / S) % 1, (corr * c / S) % 1
+    v = r.uniform(.6, .95, (k, c))[f, i] + ruido(12, .8) * .04
+    v *= np.where(l < .05, .5, 1) * np.where(d > .9, .5, .8 + .2 * d)
+    return color(v, (.60, .54, .48))
+
+M, P, R = madera(), piedra(), revoque()
+for n, t in {"madera": M, "madera-ventana": con(M, ventana), "piedra": P, "piedra-ventana": con(P, ventana), "revoque": R,
+             "revoque-ventana": con(R, ventana), "vidriera": con(P, vidriera), "chapa": chapa(), "tejuela": tejuela()}.items():
+    Image.fromarray((t * 255).astype("uint8")).save(OUT / f"{n}.jpg", quality=86)
+fs = sorted(OUT.glob("*.jpg")); hoja = Image.new("RGB", (len(fs) * 256, 512))
+for i, f in enumerate(fs):
+    hoja.paste(Image.open(f).resize((256, 256)), (i * 256, 0)); hoja.paste(Image.open(f).resize((256, 256)), (i * 256, 256))
+hoja.save(RAIZ / "datos/crudo/texturas.png"); print(sum(f.stat().st_size for f in fs) // 1000, "kB")

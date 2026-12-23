@@ -17,8 +17,9 @@ export class Jugador {
   private subida = 0;           // escalón ya subido: el ojo no salta de golpe en el cordón
   private vx = 0; private vy = 0; private vz = 0; private enSuelo = true;
 
-  /** `escalon`: cuánto se levanta el piso sobre el terreno (veredas). */
-  constructor(private r: Relieve, private lagos: Lago[], private escalon: (x: number, z: number) => number = () => 0) {}
+  /** `pared`: si hay un edificio en ese punto. `escalon`: cuánto se levanta el piso sobre el terreno (veredas). */
+  constructor(private r: Relieve, private lagos: Lago[], private escalon: (x: number, z: number) => number = () => 0,
+    private pared: (x: number, z: number) => boolean = () => false) {}
 
   suelo(x = this.x, z = this.z) { return this.r.altura(x, z) + this.escalon(x, z); }
   /** Altura sobre el suelo o el agua, lo que esté más arriba. */
@@ -27,7 +28,7 @@ export class Jugador {
   cambiar(m: Modo) {
     this.modo = m; this.vx = this.vy = this.vz = this.vel = this.inclinacion = 0;
     if (m === 'volar') this.y = Math.max(this.y, this.suelo() + 40);
-    else { this.salirDelAgua(); this.subida = this.escalon(this.x, this.z); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
+    else { this.salir(); this.subida = this.escalon(this.x, this.z); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
   }
 
   /** Mueve a un punto; devuelve false si queda fuera del mapa. */
@@ -41,13 +42,15 @@ export class Jugador {
 
   private hondo(x: number, z: number) { return cotaAgua(this.lagos, x, z) - this.suelo(x, z) > VADEO; }
 
-  /** Si se aterriza en medio del lago, busca la orilla más cercana. */
-  private salirDelAgua() {
-    if (!this.hondo(this.x, this.z)) return;
-    for (let d = 20; d < 12000; d += 20)
+  private trabado(x: number, z: number) { return this.hondo(x, z) || this.pared(x, z); }
+
+  /** Si se aterriza en medio del lago o adentro de un edificio, busca el lugar libre más cercano. */
+  private salir() {
+    if (!this.trabado(this.x, this.z)) return;
+    for (let d = 1; d < 12000; d += d < 60 ? 1 : 20)
       for (let k = 0; k < 32; k++) {
         const x = this.x + d * Math.cos((k * Math.PI) / 16), z = this.z + d * Math.sin((k * Math.PI) / 16);
-        if (this.r.adentro(x, z, 30) && !this.hondo(x, z)) { this.x = x; this.z = z; return; }
+        if (this.r.adentro(x, z, 30) && !this.trabado(x, z)) { this.x = x; this.z = z; return; }
       }
   }
 
@@ -105,9 +108,9 @@ export class Jugador {
     if (this.y <= piso) { this.y = piso; this.vy = 0; this.enSuelo = true; }
   }
 
-  /** Avanza lo que se pueda (borde del mapa, agua honda) y devuelve la distancia. */
+  /** Avanza lo que se pueda (borde del mapa, agua honda, paredes) y devuelve la distancia. */
   private mover(dx: number, dz: number): number {
-    const libre = (x: number, z: number) => this.r.adentro(x, z, 5) && (this.modo === 'volar' || !this.hondo(x, z));
+    const libre = (x: number, z: number) => this.r.adentro(x, z, 5) && (this.modo === 'volar' || !this.trabado(x, z));
     let nx = this.x + dx, nz = this.z + dz;
     if (!libre(nx, nz)) {
       if (libre(nx, this.z)) nz = this.z;

@@ -1,0 +1,10 @@
+{
+  "texturas": {
+    "madera": "madera.jpg", "madera-ventana": "madera-ventana.jpg",
+    "piedra": "piedra.jpg", "piedra-ventana": "piedra-ventana.jpg",
+    "revoque": "revoque.jpg", "revoque-ventana": "revoque-ventana.jpg",
+    "vidriera": "vidriera.jpg",
+    "chapa": "chapa.jpg", "tejuela": "tejuela.jpg"
+  },
+  "edificios": {}
+}

@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.3.0",
+    "fecha": "2026-12-22",
+    "titulo": "Los primeros edificios",
+    "cambios": [
+      "298 edificios alrededor de la plaza, con su contorno real; altura, techo y materiales son aproximados",
+      "Sombras",
+      "Las paredes ya no se atraviesan caminando ni en bici",
+      "Al mirar un edificio se ve su nombre, y la tecla C lo copia",
+      "Verdes más parecidos a los reales"
+    ]
+  },
+  {
     "version": "0.2.0",
     "fecha": "2026-12-22",
     "titulo": "Cordones y veredas",

@@ -4,34 +4,15 @@ from PIL import Image, ImageFilter
 from rasterio.features import rasterize
 from rasterio.transform import from_origin
 from scipy import ndimage as nd
-from shapely.geometry import LineString, Polygon, MultiPolygon, box
+from shapely.geometry import LineString, box
 from shapely import STRtree
-from shapely.ops import polygonize, unary_union
-from zona import *
+from lector_osm import *
 
 PASO, N = 20, 1201
 h = np.load(CRUDO / "elevacion.npy").astype("float64")
-osm = json.loads((CRUDO / "osm.json").read_text(encoding="utf-8"))["elements"]
+osm = leer()
 AREA = box(X0, Y0, X1, Y1)
 malla = from_origin(X0 - PASO / 2, Y1 + PASO / 2, PASO, PASO)
-
-def linea(g):
-    g = [p for p in g if p]
-    return list(zip(*A_LOCAL.transform([p["lon"] for p in g], [p["lat"] for p in g])))
-
-def poligono(e):
-    if e["type"] == "way":
-        c = linea(e["geometry"])
-        return Polygon(c).buffer(0) if len(c) > 3 else Polygon()
-    r = {"outer": [], "inner": []}
-    for m in e["members"]:
-        if m["type"] == "way" and m["role"] in r and len(m.get("geometry", [])) > 1:
-            r[m["role"]].append(LineString(linea(m["geometry"])))
-    fuera = unary_union(list(polygonize(unary_union(r["outer"]))))
-    return fuera.difference(unary_union(list(polygonize(r["inner"])))) if r["inner"] else fuera
-
-def partes(g):
-    return [p for p in getattr(g, "geoms", [g]) if isinstance(p, Polygon) and not p.is_empty]
 
 def anillos(p):
     return [[round(v, 1) for xy in a.coords[:-1] for v in xy] for a in [p.exterior, *p.interiors]]

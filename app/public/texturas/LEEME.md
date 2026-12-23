@@ -22,3 +22,19 @@ Para cambiarle el piso a una:
 ```
 
 `npm run check` avisa si un nombre o un archivo está mal escrito.
+
+# Edificios
+
+Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia. Para corregir uno, sumarlo a `edificios` en
+`edificios.json` con lo que se quiera cambiar; lo demás sigue por reglas:
+
+```json
+"edificios": {
+  "815953968": { "pisos": 2, "forma": "dos-aguas", "muro": "piedra", "planta_baja": "piedra", "color": "#ffffff", "techo": "tejuela", "color_techo": "#ffffff" }
+}
+```
+
+- `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra` o `revoque`. `techo`: `chapa` o `tejuela`.
+- Después hay que correr `.venv\Scripts\python herramientas\6_edificios.py`.
+
+Para cambiar una textura en todos lados, reemplazar su archivo en `edificios/`: abarca 3 m de ancho por 2,9 m de alto (un piso).
