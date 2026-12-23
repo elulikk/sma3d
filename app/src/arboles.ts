@@ -8,6 +8,7 @@ export interface IndiceArboles { lado: number; celda: number; tipos: string[]; t
 /** texturas/arboles.json: con qué se dibuja cada tipo. Se edita a mano (ver texturas/LEEME.md). */
 export interface TipoArbol {
   nombre: string; cerca: string; media: string;
+  real?: string; // versión realista (herramientas/arboles_realistas.py): un .glb con variantes, cada una en un nodo cerca-1, media-1, cerca-2...
   alto: number; tronco: number; // metros reales del modelo, y radio del tronco a esa altura
   color: string; lejos: { color: string; base: number; abajo: number; arriba: number };
 }
@@ -34,20 +35,24 @@ export function leerTesela(b: Uint8Array, lado: number, celda: number): Arbolado
 const CUADRO = 250; // metros: lo que se descarta junto cuando queda fuera de la vista
 /** Metros hasta donde llega cada versión: modelo completo, modelo simple, y volumen sin textura. Después queda el color del suelo. */
 export const ALCANCE = { cerca: 80, media: 260, lejos: 2200 };
-const uAlcance = { value: new T.Vector2(ALCANCE.media, ALCANCE.lejos) }; // los mismos números, para el sombreador
+const uAlcance = { value: new T.Vector3(ALCANCE.media, ALCANCE.lejos, ALCANCE.cerca) }; // los mismos números, para el sombreador
+const uOjo = { value: new T.Vector3(1e9, 0, 0) }, uTiempo = { value: 0 };
+const BANDA = [5, 14]; // metros a cada lado del límite cerca-media y media-lejos donde una versión se va deshaciendo en la otra
 const LLENO = 0.27; // hasta esta parte del alcance lejano se dibujan todos; después cada vez menos y más anchos
 
 /** Árboles de un cuadro de 250 m, en orden sorteado: dibujar los primeros es dibujar una muestra pareja. */
 interface Cuadro { x: number; z: number; y: number; n: number; pos: Float32Array; dat: Float32Array; malla: T.Mesh<T.InstancedBufferGeometry> }
 interface Pieza { malla: T.InstancedMesh; local: T.Matrix4 }
 interface Modelo { piezas: Pieza[]; alto: number; radio: number; n: number }
+type Juego = Record<'cerca' | 'media', Modelo[]>[]; // por tipo de árbol; en cada nivel, sus variantes
 type Tesela = { cuadros: Cuadro[] } | 'bajando' | 'falló';
 
 export class Arboles {
   readonly grupo = new T.Group();
   private teselas = new Map<string, Tesela>();
   private bajando = 0;
-  private modelos: Record<'cerca' | 'media', Modelo>[] = [];
+  private modelos: Juego = [];
+  private juegos = new Map<boolean, Promise<Juego>>(); private quiere = false; private margen = 20; private hay = false;
   private tipos: TipoArbol[];
   private uCentro = { value: new T.Vector3(1e9, 0, 0) };
   private cambio = false; private lejanos = true;
@@ -57,29 +62,48 @@ export class Arboles {
   private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
     alcanceManto(ALCANCE.lejos);
-    this.material = materialLejano(this.tipos, this.uCentro, satelite, r);
+    this.material = materialLejano(this.tipos, satelite, r);
   }
 
   /** Se carga aparte: la app arranca sin esperarlos, y si algo falla queda sin árboles. */
-  static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string, agua: (x: number, z: number) => boolean = () => false) {
+  static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string, agua: (x: number, z: number) => boolean = () => false, realistas = false) {
     const json = async (u: string) => { const a = await fetch(`${u}?v=${version}`); if (!a.ok) throw new Error(`${u}: ${a.status}`); return a.json(); };
     const [indice, catalogo] = await Promise.all([json('./datos/arboles/indice.json'), json('./texturas/arboles.json')]) as [IndiceArboles, CatalogoArboles];
-    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, agua), cargador = new GLTFLoader();
-    a.modelos = await Promise.all(a.tipos.map(async (t) => {
-      const [cerca, media] = await Promise.all([t.cerca, t.media].map(async (f) => a.preparar((await cargador.loadAsync(`./texturas/arboles/${f}?v=${version}`)).scene, t)));
-      return { cerca, media };
-    }));
+    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, agua);
+    await a.realistas(realistas);
     return a;
   }
 
-  /** Cualquier glTF sirve: se mide solo y se lleva a la altura del catálogo, con el pie en el suelo. */
-  private preparar(escena: T.Object3D, t: TipoArbol): Modelo {
-    escena.updateMatrixWorld(true);
-    const caja = new T.Box3().setFromObject(escena), piezas: Pieza[] = [], k = t.alto / caja.max.y; // y = 0 es el nivel del suelo
+  /** Pasa a los modelos realistas o a los simples, en vivo. Cada juego se baja la primera vez que se pide; mientras tanto sigue el otro. */
+  async realistas(si: boolean) {
+    this.quiere = si;
+    if (!this.juegos.has(si)) this.juegos.set(si, this.bajarModelos(si));
+    try {
+      const j = await this.juegos.get(si)!; if (this.quiere !== si || j === this.modelos) return;
+      for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) { m.n = 0; for (const { malla } of m.piezas) malla.visible = false; }
+      this.modelos = j; this.cambio = true;
+    } catch (e) { this.juegos.delete(si); throw e; }
+  }
+
+  private bajarModelos(real: boolean): Promise<Juego> {
+    const cargador = new GLTFLoader(), bajar = async (f: string) => (await cargador.loadAsync(`./texturas/arboles/${f}?v=${this.version}`)).scene;
+    return Promise.all(this.tipos.map(async (t) => {
+      if (real && t.real) {
+        const nodos = (await bajar(t.real)).children, de = (n: string) => nodos.filter((o) => o.name.startsWith(n));
+        return { cerca: de('cerca').map((o) => this.preparar(o, t, 0)), media: de('media').map((o, i) => this.preparar(o, t, 1, de('cerca')[i])) };
+      }
+      const [cerca, media] = await Promise.all([bajar(t.cerca), bajar(t.media)]);
+      return { cerca: [this.preparar(cerca, t, 0)], media: [this.preparar(media, t, 1)] };
+    }));
+  }
+
+  /** Cualquier glTF sirve: se mide solo y se lleva a la altura del catálogo, con el pie en el suelo. `igualA`: tomar las medidas de ese otro. */
+  private preparar(escena: T.Object3D, t: TipoArbol, nivel: 0 | 1, igualA = escena): Modelo {
+    escena.updateMatrixWorld(true); igualA.updateMatrixWorld(true);
+    const caja = new T.Box3().setFromObject(igualA), piezas: Pieza[] = [], k = t.alto / caja.max.y; // y = 0 es el nivel del suelo
     escena.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
-      const m = mate(o.material as T.MeshStandardMaterial);
-      if (m.map) m.map.anisotropy = 4;
+      const m = mate(o.material as T.MeshStandardMaterial, nivel);
       const malla = new T.InstancedMesh(o.geometry, m, 0); malla.frustumCulled = false; malla.castShadow = malla.receiveShadow = true;
       if (!/corteza|tronco|bark|trunk|wood/i.test(m.name)) m.color.multiply(new T.Color(t.color)); // el tinte es para el follaje
       piezas.push({ malla, local: new T.Matrix4().makeScale(k, k, k).multiply(o.matrixWorld) }); this.grupo.add(malla);
@@ -89,7 +113,7 @@ export class Arboles {
 
   /** Estira o acorta todos los alcances (ajuste "Árboles", 1 = lo normal). */
   alcanzar(k: number) {
-    Object.assign(ALCANCE, { cerca: 80 * k, media: 260 * k, lejos: 2200 * k }); uAlcance.value.set(ALCANCE.media, ALCANCE.lejos); alcanceManto(ALCANCE.lejos); this.cambio = true;
+    Object.assign(ALCANCE, { cerca: 80 * k, media: 260 * k, lejos: 2200 * k }); uAlcance.value.set(ALCANCE.media, ALCANCE.lejos, ALCANCE.cerca); alcanceManto(ALCANCE.lejos); this.cambio = true;
   }
 
   /** Las copas lejanas (ajuste "Bosque lejano"). Sin ellas, tampoco se bajan los árboles de más lejos. */
@@ -97,6 +121,7 @@ export class Arboles {
 
   /** Pide y suelta teselas, y rearma lo cercano cada 20 m (60 volando). Devuelve true si cambió algo que da sombra. */
   actualizar(cam: T.Vector3): boolean {
+    uOjo.value.copy(cam); uTiempo.value = (performance.now() / 1000) % 3600;
     const { lado } = this.indice, { r } = this, M = ALCANCE.media, L = this.lejanos ? ALCANCE.lejos : M, suelta = M ? L + (this.lejanos ? 700 : 150) : -1, alto = cam.y - r.altura(cam.x, cam.z);
     const faltan: [number, string, number, number][] = [];
     if (alto < L) for (let j = Math.floor((cam.z - L - r.z0) / lado); j <= (cam.z + L - r.z0) / lado; j++) for (let i = Math.floor((cam.x - L - r.x0) / lado); i <= (cam.x + L - r.x0) / lado; i++) {
@@ -117,7 +142,7 @@ export class Arboles {
     }
     const p = this.uCentro.value, salto = alto > 40 ? 60 : 20, q = (v: number) => Math.round(v / salto) * salto; // volando no hace falta tan seguido
     if (!this.cambio && p.x === q(cam.x) && p.y === q(cam.y) && p.z === q(cam.z)) return false;
-    this.cambio = false; p.set(q(cam.x), q(cam.y), q(cam.z));
+    this.cambio = false; p.set(q(cam.x), q(cam.y), q(cam.z)); this.margen = salto * 0.87; // lo más lejos que puede estar el ojo de este punto
     return this.acomodar();
   }
 
@@ -156,7 +181,7 @@ export class Arboles {
       const pos = new Float32Array(l.length * 4), dat = new Float32Array(l.length * 4), caja = new T.Box3(), v = new T.Vector3();
       l.forEach((k, o) => {
         const x = x0 + a.este[k], z = z0 + a.sur[k], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
-        pos.set([x, y, z, a.alto[k]], o * 4); const m = this.modelos[a.tipo[k]].media, R = (m.radio * a.alto[k]) / m.alto; // el mismo ancho que va a tener de cerca
+        pos.set([x, y, z, a.alto[k]], o * 4); const m = this.modelos[a.tipo[k]].media[0], R = (m.radio * a.alto[k]) / m.alto; // el mismo ancho que va a tener de cerca
         dat.set([anchoDe(a.copa[k], R) * R, a.tipo[k], azar(), o / l.length], o * 4);
         caja.expandByPoint(v.set(x, y, z)); caja.expandByPoint(v.set(x, y + a.alto[k], z));
       });
@@ -173,18 +198,26 @@ export class Arboles {
       if (Math.abs(c.x - x) < d + CUADRO && Math.abs(c.z - z) < d + CUADRO) yield c;
   }
 
-  /** Reparte los árboles cercanos entre el modelo completo y el simple. El lejano se esconde solo, con la misma cuenta (uCentro). */
+  /**
+   * Reparte los árboles cercanos entre el modelo completo y el simple, del más cercano al más lejano (lo de adelante tapa, y lo de atrás no se pinta).
+   * En los límites van en las dos listas: cuál se ve, y cuánto, lo decide el sombreador con la distancia de verdad (ver `GLSL_NIVEL`).
+   */
   private acomodar(): boolean {
-    const p = this.uCentro.value, listas = this.tipos.map(() => ({ cerca: [] as number[], media: [] as number[] }));
-    const M = ALCANCE.media ** 2, C = ALCANCE.cerca ** 2; let hay = 0;
-    for (const { pos, dat, n } of this.cuadrosCerca(p.x, p.z, ALCANCE.media)) for (let i = 0; i < n * 4; i += 4) {
-      const d = (pos[i] - p.x) ** 2 + (pos[i + 1] - p.y) ** 2 + (pos[i + 2] - p.z) ** 2;
-      if (d >= M) continue;
-      hay++; listas[dat[i + 1]][d < C ? 'cerca' : 'media'].push(pos[i], pos[i + 1], pos[i + 2], pos[i + 3], dat[i], dat[i + 2]);
+    const p = this.uCentro.value, { cerca: C, media: M } = ALCANCE, g = this.margen, hasta = M ? M + BANDA[1] + g : 0, cerca = C + BANDA[0] + g, desde = C - BANDA[0] - g;
+    const listas = this.modelos.map((t) => ({ cerca: t.cerca.map(() => [] as number[]), media: t.media.map(() => [] as number[]) })), arboles: [number, Cuadro, number][] = [];
+    for (const c of this.cuadrosCerca(p.x, p.z, hasta)) for (let i = 0; i < c.n * 4; i += 4) {
+      const d = Math.hypot(c.pos[i] - p.x, c.pos[i + 1] - p.y, c.pos[i + 2] - p.z);
+      if (d < hasta) arboles.push([d, c, i]);
     }
-    const antes = this.modelos.some((m) => m.cerca.n + m.media.n > 0), m4 = new T.Matrix4(), q = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), e = new T.Vector3(), o = new T.Vector3(), color = new T.Color();
-    this.modelos.forEach((par, t) => (['cerca', 'media'] as const).forEach((nivel) => {
-      const m = par[nivel], l = listas[t][nivel]; m.n = l.length / 6;
+    arboles.sort((a, b) => a[0] - b[0]);
+    for (const [d, { pos, dat }, i] of arboles) {
+      const t = listas[dat[i + 1]], datos = [pos[i], pos[i + 1], pos[i + 2], pos[i + 3], dat[i], dat[i + 2]], v = (n: number) => Math.floor(((dat[i + 2] * 977) % 1) * n);
+      if (d < cerca) t.cerca[v(t.cerca.length)].push(...datos);
+      if (d > desde) t.media[v(t.media.length)].push(...datos);
+    }
+    const antes = this.hay, m4 = new T.Matrix4(), q = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), e = new T.Vector3(), o = new T.Vector3(), color = new T.Color(); this.hay = arboles.length > 0;
+    this.modelos.forEach((par, t) => (['cerca', 'media'] as const).forEach((nivel) => par[nivel].forEach((m, v) => {
+      const l = listas[t][nivel][v]; m.n = l.length / 6;
       for (const { malla, local } of m.piezas) {
         if (malla.instanceMatrix.count < m.n) { // crece de a saltos, para no pedir memoria a cada paso
           malla.dispose(); const cap = Math.ceil(m.n * 1.4) + 32;
@@ -199,8 +232,8 @@ export class Arboles {
         }
         malla.instanceMatrix.needsUpdate = true; if (malla.instanceColor) malla.instanceColor.needsUpdate = true;
       }
-    }));
-    return hay > 0 || antes;
+    })));
+    return this.hay || antes;
   }
 
   choca(x: number, z: number, deX: number, deZ: number): boolean {
@@ -210,8 +243,9 @@ export class Arboles {
 
   /** Para mostrar o depurar: cuántos árboles hay en cada versión. */
   cuenta() {
+    const suma = (v: Modelo[]) => v.reduce((s, m) => s + m.n, 0);
     let lejos = 0; for (const t of this.teselas.values()) if (typeof t !== 'string') for (const c of t.cuadros) if (c.malla.visible) lejos += c.malla.geometry.instanceCount;
-    return { cerca: this.modelos.reduce((s, m) => s + m.cerca.n, 0), media: this.modelos.reduce((s, m) => s + m.media.n, 0), lejos, teselas: this.teselas.size };
+    return { cerca: this.modelos.reduce((s, m) => s + suma(m.cerca), 0), media: this.modelos.reduce((s, m) => s + suma(m.media), 0), lejos, teselas: this.teselas.size };
   }
 }
 
@@ -234,10 +268,69 @@ export const anchoDe = (copa: number, radioModelo: number) => Math.min(1.5, Math
 const tono = (azar: number): [number, number, number] => { const a = 0.82 + azar * 0.36, b = ((azar * 7.13) % 1) * 0.16 - 0.08; return [a + b, a, a - b * 0.5]; };
 const sorteo = (s: number) => () => ((s = (s * 48271 + 11) % 2147483647) / 2147483647);
 
-/** Los modelos sin mapas de relieve o brillo van con el material mate del resto de la app: más barato y sin velo blanco a contraluz. */
-function mate(m: T.MeshStandardMaterial): T.MeshStandardMaterial | T.MeshLambertMaterial {
-  if (m.normalMap || m.roughnessMap || m.metalnessMap) return m;
-  return new T.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, flatShading: m.flatShading, alphaTest: m.alphaTest, side: m.side, name: m.name });
+/** GLSL: qué parte de cada versión se ve a una distancia. Las dos usan el mismo ruido de pantalla: lo que una deja de pintar lo pinta la otra. */
+const GLSL_NIVEL = `
+  uniform vec3 ojo, alcance; // alcance = media, lejos, cerca
+  float partido(float limite, float banda, float d) { return 1. - smoothstep(limite - banda, limite + banda, d); }`;
+const GLSL_RUIDO = 'float ruidoPantalla() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }';
+
+/**
+ * Los modelos sin mapas de relieve o brillo van con el material mate del resto de la app: más barato y sin velo blanco a contraluz.
+ * nivel: 0 = cerca, 1 = media distancia. Con recorte (hojas) suma lo que hace falta para que el follaje se vea lleno, suave y sin titilar.
+ */
+function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial | T.MeshLambertMaterial {
+  const hojas = o.alphaTest > 0 && !!o.map, m = o.normalMap || o.roughnessMap || o.metalnessMap ? o
+    : new T.MeshLambertMaterial({ map: o.map, color: o.color, vertexColors: o.vertexColors, flatShading: o.flatShading, alphaTest: o.alphaTest, side: o.side, name: o.name });
+  if (m.map) m.map.anisotropy = 4;
+  if (hojas) { // bordes suavizados también en el recorte; el alfa del lienzo queda como estaba, o se vería la página por atrás
+    m.alphaToCoverage = true; Object.assign(m, { blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.ZeroFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneFactor, blendEquationAlpha: T.MaxEquation });
+  }
+  m.defines = { ...m.defines, NIVEL: nivel, ...(hojas ? { HOJAS: '' } : {}) };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { ojo: uOjo, alcance: uAlcance, tiempo: uTiempo });
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+        varying vec2 vParte; uniform float tiempo;
+        ${GLSL_NIVEL}`)
+      .replace('#include <project_vertex>', `
+        vec4 mvPosition = vec4(transformed, 1.);
+        #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition; vec3 pieArbol = instanceMatrix[3].xyz;
+        #else
+        vec3 pieArbol = vec3(0.);
+        #endif
+        #if defined(HOJAS) && NIVEL == 0
+        mvPosition.xyz += vec3(sin(tiempo * 1.7 + mvPosition.x * .9 + mvPosition.y), sin(tiempo * 2.3 + mvPosition.z * 1.3) * .5, cos(tiempo * 1.4 + mvPosition.z * .8 + mvPosition.y * 1.1)) * .022; // brisa
+        #endif
+        mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;
+        float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, ${BANDA[0]}., dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
+        #if NIVEL == 0
+        vParte = vec2(0., pCerca);
+        #else
+        vParte = vec2(pCerca, pMedia);
+        #endif
+        if (vParte.y <= vParte.x) gl_Position = vec4(2., 2., 2., 1.);`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vParte;\n${GLSL_RUIDO}`)
+      .replace('#include <map_fragment>', `
+        if (vParte.x > 0. || vParte.y < 1.) { float q = ruidoPantalla(); if (q < vParte.x || q >= vParte.y) discard; }
+        #include <map_fragment>
+        #ifdef HOJAS
+        // De lejos la textura promedia hojas y huecos: sin compensar, la copa se vaciaría con la distancia
+        vec2 enPx = vMapUv * vec2(textureSize(map, 0)), pdx = dFdx(enPx), pdy = dFdy(enPx);
+        diffuseColor.a *= 1. + max(0., .5 * log2(max(dot(pdx, pdx), dot(pdy, pdy)))) * .28;
+        // Las tarjetas vistas de canto son una raya: se borran
+        vec3 tarjeta = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); diffuseColor.a *= smoothstep(.1, .38, abs(dot(tarjeta, normalize(vViewPosition))));
+        diffuseColor.a = min(1., diffuseColor.a);
+        #endif`);
+    if (!hojas) return;
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;') // la del bulto de copa, se mire la tarjeta de donde se mire
+      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_DIR_LIGHTS > 0
+        reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, .5) * RECIPROCAL_PI * .5 * saturate(.35 - dot(normal, directLight.direction)); // a contraluz, la hoja deja pasar luz
+        #endif`)
+      .replace('#include <opaque_fragment>', 'float cubre = diffuseColor.a;\n#include <opaque_fragment>\ngl_FragColor.a = cubre;'); // lo que usa alphaToCoverage
+  };
+  return m;
 }
 
 /** Copa de lejos: dos anillos de cinco lados y la punta, 15 triángulos. `position` = (dirección x, anillo 0/1/2, dirección z). */
@@ -250,15 +343,16 @@ function volumen() {
   return g;
 }
 
-function materialLejano(tipos: TipoArbol[], centro: { value: T.Vector3 }, satelite: T.Texture, r: Relieve) {
+function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
   const m = new T.MeshLambertMaterial({ flatShading: true }); // facetado, como los modelos
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-      centro, alcance: uAlcance, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
+      ojo: uOjo, alcance: uAlcance, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
       colorTipo: { value: tipos.map((t) => new T.Color(t.lejos.color)) }, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
     });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aPos, aDat; uniform vec3 centro, zona; uniform vec2 alcance; uniform sampler2D tSat;
+        attribute vec4 aPos, aDat; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia;
+        ${GLSL_NIVEL}
         uniform vec3 colorTipo[${tipos.length}]; uniform vec3 formaTipo[${tipos.length}];
         varying vec3 vCopa;
         ${COLOR_MONTE}`)
@@ -267,7 +361,7 @@ function materialLejano(tipos: TipoArbol[], centro: { value: T.Vector3 }, sateli
         float lejos = distance(aPos.xyz, cameraPosition) / alcance.y; // alcance = media, lejos
         float parte = clamp((1. - lejos) / ${(1 - LLENO).toFixed(3)}, 0., 1.);
         float tam = smoothstep(0., .12, parte - aDat.w * .88) * min(1.6, inversesqrt(max(parte, .1))); // los que sobran se achican hasta desaparecer
-        if (distance(aPos.xyz, centro) < alcance.x) tam = 0.; // ahí ya está el modelo
+        vMedia = alcance.x > 0. ? partido(alcance.x, ${BANDA[1]}., distance(aPos.xyz, ojo)) : 0.; if (vMedia >= 1.) tam = 0.; // ahí ya está el modelo
         float giro = aDat.z * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro));
         float anillo = position.y, radio = anillo < .5 ? forma.y : anillo < 1.5 ? forma.z : 0.;
         vec2 lado = g * position.xz;
@@ -283,8 +377,8 @@ function materialLejano(tipos: TipoArbol[], centro: { value: T.Vector3 }, sateli
         suelo = colorMonte(suelo, aPos.y); // el mismo del manto
         #endif
         vCopa = mix(colorTipo[tipo] * (.8 + .4 * aDat.z), suelo * 1.05, .25 + .6 * smoothstep(.15, .9, lejos)) * (anillo < .5 ? .62 : anillo < 1.5 ? 1. : 1.12);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCopa;')
-      .replace('#include <map_fragment>', 'diffuseColor.rgb = vCopa;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCopa; varying float vMedia;\n${GLSL_RUIDO}`)
+      .replace('#include <map_fragment>', 'if (vMedia > 0. && ruidoPantalla() < vMedia) discard; diffuseColor.rgb = vCopa;');
   };
   return conManto(m);
 }
