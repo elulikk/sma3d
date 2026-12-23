@@ -8,6 +8,14 @@ Hecho: 13 manzanas alrededor de la plaza con cordón, vereda y canteros (`5_cent
 cada vereda por separado (`app/public/texturas/LEEME.md`).
 Falta: rampas en las esquinas.
 
+## 1b-bis. Todo el centro y alrededores, simple (lo que sigue después de los árboles)
+Pedido del usuario: primero ampliar todo en versión simple; después sumar detalle de a poco, con lo que vaya pasando.
+- Alcance propuesto: 1 km alrededor de la plaza, unas 80 manzanas y 4.500 edificios (hoy son 13 y 298). A 500 m son 46 y 1.309.
+- Simple: cordón y vereda común en todas las manzanas; edificios con contorno real, altura, techo y materiales por regla, con las mismas texturas.
+- Peso: hoy cada edificio ocupa 1 kB, así que 4.500 serían unos 4,5 MB. Hay que guardar solo contorno y parámetros, armar el techo en la app,
+  repartir en bloques que se cargan por cercanía y dibujar cajas simples a lo lejos (ver sección 6).
+- El detalle va siempre por los catálogos (`edificios.json`, `veredas.json`, `hitos.ts`), así ampliar o regenerar no pisa lo corregido a mano.
+
 ## 1c. Imagen satelital nítida (falta decidir la fuente)
 La actual es de 10 m por píxel. Esri World Imagery tiene 34 cm en el centro (enero de 2026). No se puede bajar ni guardar en el repo:
 se carga en vivo, con cuenta y clave de Esri y su crédito a la vista. Google no permite este uso.
