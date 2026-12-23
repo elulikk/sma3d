@@ -103,6 +103,8 @@ modelos están en `arboles/`. Para cambiar un árbol simple por uno detallado:
 - `alto`: metros reales del árbol que representa el modelo. Cada árbol se escala desde ahí a su altura medida.
 - `tronco`: radio del tronco en metros a esa altura. Es contra lo que se choca.
 - `color`: tiñe el follaje (blanco = como viene), o sea todo material que no se llame corteza, tronco, bark, trunk o wood.
+- `real`: el modelo realista, un `.glb` con varias variantes (nodos `cerca-1`, `media-1`, `cerca-2`...). Si falta, se usa el simple.
+  Se ven con "Árboles realistas" en Ajustes; Baja y Papa usan los simples.
 - `lejos`: más allá de 260 m se dibuja un volumen sin textura: su color, a qué altura empieza la copa (0 a 1) y qué parte
   del ancho tiene abajo y arriba (un pino, 1 y 0,5; una copa redonda, 0,85 y 1).
 
@@ -116,7 +118,8 @@ De dónde salen los actuales (las dos fuentes son CC0; no son las especies reale
 | ñire, conífera | common_tree_2, pine_tree_1 | [flo-bit](https://flo-bit.itch.io/low-poly-nature-pack) |
 | araucaria, y todos los `media` | formas mínimas provisorias | propios |
 
-Se rehacen con `modelos_arboles.py` y después `convertir_arboles.py`, en `herramientas/` (pisan los archivos con esos nombres).
+Los realistas (`*-real.glb`) son propios, ramas, hojas y corteza hechas por código: `herramientas/arboles_realistas.py`, con las medidas de cada especie en `ESPECIES`.
+Los simples se rehacen con `modelos_arboles.py` y después `convertir_arboles.py`, en `herramientas/` (pisan los archivos con esos nombres).
 La especie de cada árbol es una suposición por altura y zona (`especies()` en `herramientas/10_arboles.py`).
 
 # Arbustos, yuyos y piedras

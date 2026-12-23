@@ -108,12 +108,13 @@ async function iniciar() {
   let pidiendo = false;
   const traerArboles = () => {
     pidiendo = true;
-    Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => {
-      arboles = a; a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
+    Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas).then((a) => {
+      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
   ajustes.registrar('arboles', (k) => { if (arboles) arboles.alcanzar(k); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
   ajustes.registrar('bosqueLejano', (si) => arboles?.verLejanos(si));
+  ajustes.registrar('arbolesRealistas', (si) => arboles?.realistas(si).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
   const bruma = escena.fog; ajustes.registrar('bruma', (si) => { escena.fog = si ? bruma : null; });
   ajustes.registrar('nubes', (si) => definir(cielo.material as T.Material, 'NUBES', si));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });

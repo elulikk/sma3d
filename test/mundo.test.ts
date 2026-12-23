@@ -381,6 +381,19 @@ describe('árboles', () => {
       for (const f of [c.cerca, c.media]) { const u = ruta(`../texturas/arboles/${f}`); expect(existsSync(u), f).toBe(true); if (f.endsWith('.glb')) expect(readFileSync(u).toString('latin1', 0, 4)).toBe('glTF'); }
     }
   });
+  it('los realistas traen sus variantes de cerca y de media distancia, livianas y del mismo tamaño', () => {
+    let peso = 0;
+    for (const [t, { real }] of Object.entries(catalogo.tipos)) if (real) {
+      const b = readFileSync(ruta(`../texturas/arboles/${real}`)), g = JSON.parse(b.toString('utf-8', 20, 20 + b.readUInt32LE(12))); peso += b.length;
+      const nodo = (n: string) => { const o = g.nodes.find((q: any) => q.name === n), m = g.meshes[o.mesh].primitives, caja = m.map((p: any) => g.accessors[p.attributes.POSITION]); return { caras: m.reduce((s: number, p: any) => s + g.accessors[p.indices].count / 3, 0), alto: Math.max(...caja.map((c: any) => c.max[1])) / 32767 * o.scale[0] }; };
+      const n = g.nodes.length / 2; expect(n, t).toBeGreaterThanOrEqual(1);
+      for (let k = 1; k <= n; k++) {
+        const cerca = nodo(`cerca-${k}`), media = nodo(`media-${k}`); expect(cerca.caras, t).toBeLessThanOrEqual(3200); expect(media.caras, t).toBeLessThanOrEqual(340);
+        expect(Math.abs(media.alto / cerca.alto - 1), `${t} ${k}`).toBeLessThan(0.06); // si no, al acercarse pega un salto
+      }
+    }
+    expect(peso).toBeLessThan(3.6e6);
+  });
   it('no pisan los muebles de la plaza', () => {
     const [ox, oy] = [PLAZA.x, -PLAZA.z], ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
     const i = Math.floor((ox - mundo.x0) / indice.lado), j = Math.floor((mundo.y1 - oy) / indice.lado); let vistos = 0;
