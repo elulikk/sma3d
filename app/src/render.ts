@@ -84,7 +84,7 @@ const SOMBRAS = `
 #endif`;
 const AL_SOL = 'if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {';
 /** Las luces de un material de hojas: la sombra corta de arriba, y también en las caras que no miran al sol, que dejan pasar la luz. */
-export const lucesDeHojas = () => T.ShaderChunk.lights_fragment_begin.replace(AL_SOL, 'if (receiveShadow) soleado = sombraHoja();\n    if (false) {');
+export const lucesDeHojas = () => T.ShaderChunk.lights_fragment_begin.replace(AL_SOL, 'if (receiveShadow) luzSoleado = sombraHoja();\n    if (false) {');
 const SOL_ALTO = 4.1; // fuerza del sol en `media` y `alta`: más contraste entre sol y sombra, como en una tarde clara
 const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del rayo de sol
 
