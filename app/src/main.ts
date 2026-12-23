@@ -18,6 +18,7 @@ import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
 import { Casas } from './casas';
+import { Pasto, Sembrador } from './pasto';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -86,6 +87,7 @@ async function iniciar() {
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
+  const pasto = new Pasto(new Sembrador(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), (x, z) => !arroyos.enHueco(x, z)), (...c) => chunks.datosEn(...c), relieve, satelite, ruido); escena.add(pasto.grupo);
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
   Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => { arboles = a; ajustes.registrar('arboles', (k) => a.alcanzar(k)); escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });
@@ -123,6 +125,7 @@ async function iniciar() {
   };
   ajustes.registrar('campo', abrirCampo);
   ajustes.registrar('relieve', usarRelieve);
+  ajustes.registrar('pasto', (v) => { pasto.densidad = v; });
   ajustes.registrar('nombres', (v) => { $('carteles').hidden = !v; });
   ajustes.registrar('cuadros', (v) => { $('dCuadros').hidden = !v; });
   const brujula = crearBrujula($('brujula'));
@@ -247,6 +250,7 @@ async function iniciar() {
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
     graficos.sombrear(j.x, j.z, j.suelo());
     if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
+    pasto.actualizar(camara, alto, t);
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     graficos.paso(jugando ? ms : 0);
     render.render(escena, camara);
@@ -268,7 +272,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, usarRelieve, ajustes, graficos } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, usarRelieve, pasto, ajustes, graficos } });
 
   $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
