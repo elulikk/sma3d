@@ -1,6 +1,9 @@
 import * as T from 'three';
 import type { Relieve } from './relieve';
-import type { Vias } from './vias';
+import { TIERRA, type Vias } from './vias';
+import { RIPIO } from './ripio';
+import { MANTO, MANTO_GLSL, MANTO_SUELO, conManto } from './manto';
+import { RELIEVE_RIPIO, RIPIO_N, shaderConRelieve } from './normales';
 
 const CELDAS = 50; // 1 km por bloque
 const PASOS = [1, 2, 5, 10];
@@ -13,8 +16,8 @@ export class Terreno {
   private bloques: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; x: number; z: number; y: number; nivel: number }[] = [];
   private indices = PASOS.map((p) => indice(CELDAS / p));
 
-  constructor(private r: Relieve, satelite: T.Texture, vias: Vias) {
-    this.material = crearMaterial(r, satelite, vias);
+  constructor(private r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
+    this.material = crearMaterial(r, satelite, vias, ripio);
     const q = (r.n - 1) / CELDAS, km = CELDAS * r.paso;
     for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) {
       const malla = new T.Mesh(undefined, this.material); malla.receiveShadow = true;
@@ -132,11 +135,12 @@ export function texturaRuido(px = 256) {
   return t;
 }
 
-function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias) {
-  const m = new T.MeshLambertMaterial();
+function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
+  const m = shaderConRelieve(new T.MeshLambertMaterial());
+  const tNor = { value: texturaNormales(r) }, tRui = { value: texturaRuido() }; // afuera: el sombreador se vuelve a armar al cambiar ajustes
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, {
-      tSat: { value: satelite }, tNor: { value: texturaNormales(r) }, tRui: { value: texturaRuido() },
+    Object.assign(s.uniforms, MANTO, {
+      tSat: { value: satelite }, tNor, tRui, tRip: { value: ripio }, tRipN: RIPIO_N.textura, cuantoN: RIPIO_N.cuanto,
       tV0: { value: vias.lejos.textura }, tV1: { value: vias.medio.textura }, tV2: { value: vias.cerca.textura },
       v1: { value: vias.medio.caja }, v2: { value: vias.cerca.caja },
       zona: { value: new T.Vector4(r.x0, r.z0, r.lado, r.n) },
@@ -150,6 +154,8 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias) {
         varying vec3 vMundo;
         uniform sampler2D tSat, tNor, tRui, tV0, tV1, tV2;
         uniform vec3 v1, v2; uniform vec4 zona;
+        ${RIPIO}${RELIEVE_RIPIO}
+        ${MANTO_GLSL}
         // Cuánto pesa una ventana: 1 adentro, se apaga llegando al borde
         float peso(vec2 u){ vec2 d = min(u, 1. - u); return smoothstep(0., .06, min(d.x, d.y)); }`)
       .replace('#include <map_fragment>', `
@@ -161,25 +167,41 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias) {
         vec3 suelo = texture2D(tSat, uvZ).rgb;
         suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; // levanta el bosque sin quemar lo claro
         suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68) * vec3(1., .96, .97); // bosque oliva apagado, no verde brillante
+        vec3 lejano = suelo; // para el manto de copas
         float cerca = 1. - smoothstep(60., 900., dist);
         vec3 g1 = texture2D(tRui, vMundo.xz / 7.3).rgb, g2 = texture2D(tRui, vMundo.zx / 61.).rgb, g3 = texture2D(tRui, vMundo.xz / 1.7).rgb;
         float grano = (g1.r - .5) * 1.1 * (1. - smoothstep(30., 160., dist)) + (g2.g - .5) * .8 + (g3.b - .5) * 1.0 * (1. - smoothstep(8., 60., dist));
         suelo *= 1. + grano * cerca;
+        // Techos y suelo pelado salen casi blancos en el satélite: de cerca, y abajo de donde hay nieve, van a tono de tierra
+        float claro = smoothstep(.2, .42, dot(suelo, vec3(.3, .5, .2))) * cerca * (1. - smoothstep(1000., 1200., vMundo.y));
+        suelo = mix(suelo, vec3(.23, .2, .135) * (.75 + g1.g * .5), claro * .85);
+        // Y las sombras de los árboles, que en el satélite salen negras, a tono de pasto
+        float negro = (1. - smoothstep(.02, .1, dot(suelo, vec3(.3, .5, .2)))) * (1. - smoothstep(30., 260., dist));
+        suelo = mix(suelo, vec3(.095, .105, .05) * (.7 + g1.b * .6), negro * .85);
         // Laderas empinadas: asoma la roca
         float roca = smoothstep(.72, .55, nMundo.y) * smoothstep(.35, .65, g2.b * .6 + g1.g * .4) * cerca;
         suelo = mix(suelo, vec3(.19, .18, .165) * (.7 + g1.b * .6), roca * .7);
 
+        ${MANTO_SUELO}
         vec3 via = texture2D(tV0, uvZ).rgb;
         vec2 u1 = (vMundo.xz - v1.xy) / v1.z, u2 = (vMundo.xz - v2.xy) / v2.z;
         via = mix(via, texture2D(tV1, u1).rgb, peso(u1));
         via = mix(via, texture2D(tV2, u2).rgb, peso(u2));
+        float hueco = min(via.g, via.b); if (hueco > .5) discard; // cauce hundido
+        via.gb -= hueco;
         float rugoso = 1. + grano * .35 * cerca;
         float visible = mix(1., .55, smoothstep(1500., 9000., dist));
         suelo = mix(suelo, vec3(.055, .11, .12) * rugoso, via.b * .85 * visible);
-        suelo = mix(suelo, vec3(.33, .255, .175) * rugoso, via.g * .85 * visible);
+        // Tierra: de cerca el borde se recorta irregular, con pasto que se mete (ver vias.ts)
+        float tierra = min(1., via.g / ${TIERRA.toFixed(2)}), fina = peso(u2) * (1. - smoothstep(60., 200., dist));
+        float corte = tierra + ((g1.r - .5) * 1.1 + (g3.g - .5) * .9) * 4. * tierra * (1. - tierra);
+        tierra = mix(tierra, smoothstep(.4, .6, corte), fina);
+        float huella = smoothstep(${(TIERRA + 0.03).toFixed(2)}, .97, via.g) * smoothstep(.2, .5, g1.b * .6 + g2.r * .4) * fina;
+        suelo = mix(suelo, ripio(vMundo.xz, dist, g1.g * .5 + g2.b * .5, huella), tierra * mix(.85, 1., fina) * visible);
         suelo = mix(suelo, vec3(.135, .135, .14) * rugoso, via.r * .95 * visible);
+        nMundo = torcer(nMundo, vMundo.xz, dist, via.r > .5 ? 1.1 : 3., via.r > .5 ? .5 : tierra * (1. - huella * .5)); // el asfalto, la misma piedra más chica
         diffuseColor.rgb = suelo;`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(nMundo, 0.)).xyz);');
   };
-  return m;
+  return conManto(m);
 }

@@ -1,60 +1,84 @@
 import * as T from 'three';
 import { dentroDe } from './relieve';
+import { RIPIO } from './ripio';
+import { RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './normales';
 
-/** Lo que arma herramientas/5_centro.py. Las ternas son (este, norte, altura) relativas a `origen`. */
-export interface DatosCentro {
-  origen: [number, number]; alto: number;
-  manzanas: number[][]; asfalto: number[][][];
-  veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[] }[];
-  cordon: number[]; pasto: number[]; lote: number[];
+/**
+ * Piso de un cuadrado (ver chunks.ts). Las ternas son (este, norte, altura) relativas a `origen`.
+ * `borde`: la parte de la vereda que da a una calle de tierra, sin cordón ni baldosas; cada cuarto número es qué parte de la subida lleva (0 en la calle, 1 en el lote).
+ */
+export interface DatosSuelo {
+  origen: [number, number];
+  veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[]; borde?: number[] }[];
+  cordon: number[]; pasto: number[]; lote: number[]; cebra: number[];
 }
 /** texturas/veredas.json: qué piso lleva cada vereda. Se edita a mano (ver texturas/LEEME.md). */
 export interface CatalogoVeredas {
-  texturas: Record<string, { archivo: string; metros: number }>;
+  texturas: Record<string, { archivo: string; metros: number; relieve?: string }>;
   veredas: Record<string, string>;
+  /** Corrige a mano si una vereda da a la tierra o no; lo aplica herramientas/5_centro.py. */
+  bordes?: Record<string, 'tierra' | 'vereda'>;
 }
 
 /** Textura que le toca a una vereda; si el catálogo no la nombra o apunta a algo que no existe, la común. */
 export const texturaDe = (c: CatalogoVeredas, id: string) => (c.texturas[c.veredas[id]] ? c.veredas[id] : 'comun');
 
-/** Manzanas en relieve: cordón, veredas, pasto y lotes. */
-export class Centro {
-  readonly grupo = new T.Group();
-  private caja: [number, number, number, number];
-  private mitad: T.Vector3;
+export const ENCIMA = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
 
-  constructor(private d: DatosCentro, catalogo: CatalogoVeredas, ruido: T.Texture, version: string) {
-    const sueltas = d.manzanas.flat(), xs = sueltas.filter((_, i) => !(i % 2)), ys = sueltas.filter((_, i) => i % 2);
-    this.caja = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    this.mitad = new T.Vector3((this.caja[0] + this.caja[2]) / 2, d.veredas[0].v[2], -(this.caja[1] + this.caja[3]) / 2);
-
-    const cargador = new T.TextureLoader(), pisos = new Map<string, { material: T.Material; metros: number }>();
-    const piso = (nombre: string) => {
-      let p = pisos.get(nombre);
-      if (!p) {
-        const { archivo, metros } = catalogo.texturas[nombre];
-        const map = cargador.load(`./texturas/veredas/${archivo}?v=${version}`);
-        map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
-        pisos.set(nombre, (p = { metros, material: new T.MeshLambertMaterial({ map, ...ENCIMA }) }));
-      }
-      return p;
+/** Materiales del piso, compartidos por todos los cuadrados: cada textura se baja una sola vez. */
+export class MaterialesSuelo {
+  readonly capas: Record<'cordon' | 'pasto' | 'lote' | 'cebra', T.Material>;
+  readonly borde: T.Material;
+  private pisos = new Map<string, T.Material>();
+  private cargador = new T.TextureLoader();
+  constructor(readonly catalogo: CatalogoVeredas, ruido: T.Texture, ripio: T.Texture, private version: string) {
+    this.borde = bordeDeTierra(ruido, ripio);
+    this.capas = {
+      cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3),
+      pasto: granulado(ruido, ...PASTO),
+      lote: granulado(ruido, ...LOTE),
+      cebra: new T.MeshLambertMaterial({ color: 0xcfcfc8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     };
-    for (const v of d.veredas) {
-      const { material, metros } = piso(texturaDe(catalogo, v.id));
-      const g = this.geometria(v.v), uv = new Float32Array((v.v.length / 3) * 2);
-      for (let i = 0; i < v.v.length / 3; i++) {
-        // La baldosa corre a lo largo de la vereda, medida en metros reales
-        const dx = v.v[i * 3] + d.origen[0] - v.desde[0], dy = v.v[i * 3 + 1] + d.origen[1] - v.desde[1];
-        uv[i * 2] = (dx * v.eje[0] + dy * v.eje[1]) / metros; uv[i * 2 + 1] = (dy * v.eje[0] - dx * v.eje[1]) / metros;
-      }
-      g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-      const m = new T.Mesh(g, material); m.name = v.id; this.grupo.add(m);
+  }
+  vereda(nombre: string) {
+    let m = this.pisos.get(nombre);
+    if (!m) {
+      const map = this.cargador.load(`./texturas/veredas/${this.catalogo.texturas[nombre].archivo}?v=${this.version}`);
+      map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
+      this.pisos.set(nombre, (m = new T.MeshLambertMaterial({ map, ...ENCIMA })));
+      const { relieve } = this.catalogo.texturas[nombre]; if (relieve) darRelieve(m as T.MeshLambertMaterial, `./texturas/veredas/${relieve}?v=${this.version}`);
     }
-    this.grupo.add(
-      new T.Mesh(this.geometria(d.cordon), granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3)),
-      new T.Mesh(this.geometria(d.pasto), granulado(ruido, [0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1)),
-      new T.Mesh(this.geometria(d.lote), granulado(ruido, [0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3)),
-    );
+    return m;
+  }
+}
+
+/** Cordón, veredas, pasto y lotes de un cuadrado. */
+export class Suelo {
+  readonly grupo = new T.Group();
+  constructor(private d: DatosSuelo, m: MaterialesSuelo) {
+    const porTextura = new Map<string, { pos: number[]; uv: number[] }>();
+    const tierra: number[] = [], subida: number[] = [];
+    for (const v of d.veredas) {
+      for (let i = 0; i < (v.borde?.length ?? 0); i += 4) { tierra.push(v.borde![i], v.borde![i + 1], v.borde![i + 2]); subida.push(v.borde![i + 3]); }
+      if (!v.v.length) continue;
+      const nombre = texturaDe(m.catalogo, v.id), { metros } = m.catalogo.texturas[nombre];
+      let l = porTextura.get(nombre); if (!l) porTextura.set(nombre, (l = { pos: [], uv: [] }));
+      for (let i = 0; i < v.v.length; i += 3) {
+        // La baldosa corre a lo largo de la vereda, medida en metros reales
+        const dx = v.v[i] + d.origen[0] - v.desde[0], dy = v.v[i + 1] + d.origen[1] - v.desde[1];
+        l.pos.push(v.v[i], v.v[i + 1], v.v[i + 2]);
+        l.uv.push((dx * v.eje[0] + dy * v.eje[1]) / metros, (dy * v.eje[0] - dx * v.eje[1]) / metros);
+      }
+    }
+    for (const [nombre, l] of porTextura) {
+      const g = this.geometria(l.pos); g.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2));
+      this.grupo.add(new T.Mesh(g, m.vereda(nombre)));
+    }
+    if (tierra.length) {
+      const g = this.geometria(tierra); g.setAttribute('subida', new T.Float32BufferAttribute(subida, 1));
+      this.grupo.add(new T.Mesh(g, m.borde));
+    }
+    for (const capa of ['cordon', 'pasto', 'lote', 'cebra'] as const) if (d[capa].length) this.grupo.add(new T.Mesh(this.geometria(d[capa]), m.capas[capa]));
     this.grupo.traverse((o) => (o.receiveShadow = true));
   }
 
@@ -65,37 +89,82 @@ export class Centro {
     return g;
   }
 
-  /** De lejos el relieve se dibuja con menos triángulos y esto quedaría flotando: ahí alcanza con lo pintado. */
-  actualizar(camara: T.Vector3) { this.grupo.visible = camara.distanceTo(this.mitad) < 1400; }
-
-  /** Cuánto se levanta el piso en un punto (el alto del cordón arriba de una manzana). */
-  escalon(x: number, z: number): number {
-    const [x0, y0, x1, y1] = this.caja;
-    if (x < x0 || -z < y0 || x > x1 || -z > y1) return 0;
-    return this.d.manzanas.some((m) => dentroDe([m], x, -z)) ? this.d.alto : 0;
-  }
-
   /** Nombre de la vereda que se está pisando, o null. */
   veredaEn(x: number, z: number): string | null {
-    if (!this.escalon(x, z)) return null;
     const px = x - this.d.origen[0], py = -z - this.d.origen[1];
-    for (const { id, v } of this.d.veredas)
-      for (let i = 0; i < v.length; i += 9)
-        if (dentroDe([[v[i], v[i + 1], v[i + 3], v[i + 4], v[i + 6], v[i + 7]]], px, py)) return id;
+    for (const { id, v, borde = [] } of this.d.veredas) for (const [l, n] of [[v, 3], [borde, 4]] as const)
+      for (let i = 0; i < l.length; i += n * 3)
+        if (dentroDe([[l[i], l[i + 1], l[i + n], l[i + n + 1], l[i + 2 * n], l[i + 2 * n + 1]]], px, py)) return id;
     return null;
+  }
+  soltar() { this.grupo.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
+}
+
+/** Contorno de todas las manzanas. Va siempre cargado: de acá sale la altura del piso de árboles, carteles y jugador. */
+export class Manzanas {
+  private cajas: { m: number[]; tierra?: number[][]; x0: number; y0: number; x1: number; y1: number }[];
+  /** `tierra`: por número de manzana, las líneas de su contorno que dan a una calle de tierra; ahí no hay cordón y el piso sube de a poco en `borde` metros. */
+  constructor(manzanas: number[][], private alto: number, tierra: Record<string, number[][]> = {}, private borde = 1) {
+    this.cajas = manzanas.map((m, i) => ({ m, tierra: tierra[i], ...cajaDe(m) }));
+  }
+  /** Cuánto se levanta el piso en un punto: el alto del cordón arriba de una manzana, menos cerca de una calle de tierra. */
+  escalon(x: number, z: number): number {
+    const y = -z;
+    for (const c of this.cajas) if (x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1 && dentroDe([c.m], x, y)) return c.tierra ? this.alto * Math.min(1, lejania(c.tierra, x, y) / this.borde) : this.alto;
+    return 0;
   }
 }
 
-const ENCIMA = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
+/** Metros de un punto a la más cercana de varias líneas de pares (este, norte). */
+export function lejania(lineas: number[][], x: number, y: number) {
+  let d = Infinity;
+  for (const l of lineas) for (let i = 0; i + 3 < l.length; i += 2) {
+    const dx = l[i + 2] - l[i], dy = l[i + 3] - l[i + 1], t = Math.max(0, Math.min(1, ((x - l[i]) * dx + (y - l[i + 1]) * dy) / (dx * dx + dy * dy || 1)));
+    d = Math.min(d, Math.hypot(l[i] + dx * t - x, l[i + 1] + dy * t - y));
+  }
+  return d;
+}
 
-/** Color entre dos tonos, mezclados con el ruido en metros del mundo. */
+/** Límites de un anillo de pares (este, norte). */
+export function cajaDe(a: number[]) {
+  const c = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (let i = 0; i < a.length; i += 2) { c.x0 = Math.min(c.x0, a[i]); c.x1 = Math.max(c.x1, a[i]); c.y0 = Math.min(c.y0, a[i + 1]); c.y1 = Math.max(c.y1, a[i + 1]); }
+  return c;
+}
+
+/** Los dos tonos y los metros del ruido. Los usa también pasto.ts, para que las matas salgan del color del piso. */
+export type Terna = [number[], number[], number];
+export const PASTO: Terna = [[0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1];
+export const LOTE: Terna = [[0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3];
+const vec = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(',')})`;
+
+/** Del ripio de la calle al pasto del lote, sin una línea que los separe. */
+function bordeDeTierra(ruido: T.Texture, ripio: T.Texture) {
+  const m = shaderConRelieve(new T.MeshLambertMaterial(ENCIMA)), [a, b, metros] = LOTE;
+  m.onBeforeCompile = (s) => {
+    s.uniforms.tRui = { value: ruido }; s.uniforms.tRip = { value: ripio }; s.uniforms.tRipN = RIPIO_N.textura; s.uniforms.cuantoN = RIPIO_N.cuanto;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float subida; varying float vSubida; varying vec3 vMundo;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vSubida = subida;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundo; varying float vSubida; uniform sampler2D tRui;\n${RIPIO}${RELIEVE_RIPIO}`)
+      .replace('#include <map_fragment>', `
+        float dist = distance(vMundo, cameraPosition), fino = 1. - smoothstep(30., 160., dist);
+        vec3 g1 = texture2D(tRui, vMundo.xz / 7.3).rgb, g2 = texture2D(tRui, vMundo.zx / 61.).rgb, g3 = texture2D(tRui, vMundo.xz / 1.7).rgb;
+        float g = mix(.5, texture2D(tRui, vMundo.xz / ${metros.toFixed(2)}).r, fino) * .5 + texture2D(tRui, vMundo.zx / ${(metros * 11).toFixed(2)}).g * .5;
+        vec3 pasto = mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, g));
+        float corte = vSubida + ((g1.r - .5) * 1.3 + (g3.g - .5) * .9 + (g2.r - .5) * .8) * min(1., vSubida * 5.) * mix(.4, 1., fino); // arranca igual que la calle
+        diffuseColor.rgb = mix(ripio(vMundo.xz, dist, g1.g * .5 + g2.b * .5, 0.), pasto, smoothstep(.22, .5, corte));`)
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(torcer(vec3(0., 1., 0.), vMundo.xz, dist, 3., 1. - smoothstep(.22, .5, corte)) - vec3(0., 1., 0.), 0.)).xyz);');
+  };
+  return m;
+}
+
+/** Color entre dos tonos, mezclados con el ruido en metros del mundo. El promedio de los dos se usa de lejos (11_chunks.py). */
 function granulado(ruido: T.Texture, a: number[], b: number[], metros: number) {
   const m = new T.MeshLambertMaterial(ENCIMA);
   m.onBeforeCompile = (s) => {
     s.uniforms.tRui = { value: ruido };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position;');
-    const vec = (c: number[]) => `vec3(${c.map((v) => v.toFixed(3)).join(',')})`;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMundo; uniform sampler2D tRui;')
       .replace('#include <map_fragment>', `
         float fino = 1. - smoothstep(30., 160., distance(vMundo, cameraPosition)); // de lejos se notaría la repetición

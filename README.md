@@ -31,9 +31,15 @@ python -m venv .venv
 .venv\Scripts\python herramientas\4_hornear.py
 .venv\Scripts\python herramientas\5_centro.py
 .venv\Scripts\python herramientas\6_edificios.py
+.venv\Scripts\python herramientas\7_carteles.py
+.venv\Scripts\python herramientas\9_muebles.py
 .venv\Scripts\python herramientas\8_bajar_copas.py
-.venv\Scripts\python herramientas\9_arboles.py
+.venv\Scripts\python herramientas\10_arboles.py
+.venv\Scripts\python herramientas\11_chunks.py
+.venv\Scripts\python herramientas\13_edificios_lejos.py
 ```
+
+Las zonas con edificios y veredas están en `DETALLE` (`zona.py`). Qué calles son de tierra lo decide `superficies.py`.
 
 | Qué | Fuente | Detalle |
 |---|---|---|

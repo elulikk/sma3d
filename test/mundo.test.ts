@@ -3,11 +3,20 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
-import { Centro, texturaDe, type CatalogoVeredas, type DatosCentro } from '../app/src/centro';
-import { Texture, TextureLoader } from 'three';
-import { Edificios, armarCaras, type CatalogoEdificios, type DatosEdificios } from '../app/src/edificios';
+import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
+import { huellas } from '../app/src/vias';
+import { BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, TextureLoader, Vector3 } from 'three';
+import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
+import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
+import { HITOS } from '../app/src/hitos';
+import { renglones, type DatosCarteles } from '../app/src/carteles';
+import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
+import { MUEBLES } from '../app/src/muebles';
+import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
+import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
 import { Jugador, type Entrada } from '../app/src/jugador';
+import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
 import { esMayor } from '../app/src/actualizar';
 
 const ruta = (f: string) => new URL(`../app/public/datos/${f}`, import.meta.url);
@@ -15,6 +24,16 @@ const mundo: Mundo = JSON.parse(readFileSync(ruta('mundo.json'), 'utf-8'));
 const crudo = readFileSync(ruta('terreno.bin'));
 const alturas = Float32Array.from(new Uint16Array(crudo.buffer.slice(crudo.byteOffset, crudo.byteOffset + crudo.length)), (v) => v / 20);
 const r = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
+const json = (f: string) => JSON.parse(readFileSync(ruta(f), 'utf-8'));
+const indiceChunks: IndiceChunks = json('chunks/indice.json');
+const datosChunk = new Map<string, DatosChunk>(Object.keys(indiceChunks.chunks).map((k) => [k, json(`chunks/${k}.json`)]));
+const lejos = new Uint8Array(inflateSync(readFileSync(ruta('chunks/lejos.bin'))));
+const catVeredas: CatalogoVeredas = json('../texturas/veredas.json'), catEdificios: CatalogoEdificios = json('../texturas/edificios.json');
+TextureLoader.prototype.load = () => new Texture();
+const PLAZA = { x: 81, y: 650, z: -72 }, OJO = new Vector3(81, 650, -72);
+const nuevoMundo = (pedir = async (k: string) => datosChunk.get(k)!) => new Chunks(indiceChunks, lejos, new MaterialesSuelo(catVeredas, new Texture(), new Texture(), 'x'), new MaterialesEdificios(catEdificios, 'x'), new Texture(), (x, z) => r.altura(x, z), pedir);
+/** Avanza cuadros hasta que esté armado todo lo cercano a un punto. */
+const cargarEn = async (c: Chunks, p = PLAZA) => { for (let i = 0; i < 2000; i++) { c.actualizar(p, OJO.set(p.x, p.y, p.z)); if (c.listo) return; await Promise.resolve(); } throw new Error('no terminó de cargar'); };
 const nada: Entrada = { adelante: 0, costado: 0, vertical: 0, rapido: false, saltar: false };
 const correr = (j: Jugador, e: Partial<Entrada>, s: number) => { for (let i = 0; i < s * 60; i++) j.paso({ ...nada, ...e }, 1 / 60); };
 
@@ -87,55 +106,266 @@ describe('moverse', () => {
   });
 });
 
-describe('centro', () => {
-  const datos: DatosCentro = JSON.parse(readFileSync(ruta('centro.json'), 'utf-8'));
-  const catalogo: CatalogoVeredas = JSON.parse(readFileSync(ruta('../texturas/veredas.json'), 'utf-8'));
-  TextureLoader.prototype.load = () => new Texture();
-  const centro = new Centro(datos, catalogo, new Texture(), 'x');
+describe('cuadrados', () => {
+  it('cada archivo está en el índice, en su lugar, y nada se repite', () => {
+    expect(readdirSync(ruta('chunks/')).sort()).toEqual([...datosChunk.keys()].map((k) => `${k}.json`).concat('indice.json', 'lejos.bin').sort());
+    const casas = new Set<string>(), veredas = new Set<string>(); let n = 0, m = 0;
+    for (const [k, d] of datosChunk) {
+      expect(d.origen).toEqual(esquina(indiceChunks, k));
+      for (const e of d.edificios) { casas.add(e.id); n++; const x = e.anillos[0].filter((_, q) => !(q % 2)), c = (Math.min(...x) + Math.max(...x)) / 2; expect(c > -0.02 && c < indiceChunks.lado + 0.02, e.id).toBe(true); }
+      for (const v of d.veredas) { veredas.add(v.id); m++; }
+    }
+    expect(casas.size).toBe(n); expect(veredas.size).toBe(m); expect(n).toBeGreaterThan(290);
+  });
+  it('lo lejano trae todos los cuadrados, sin números rotos, y a la misma altura que lo completo', () => {
+    const l = leerLejos(lejos, indiceChunks); expect(l.size).toBe(datosChunk.size);
+    for (const [k, v] of l) for (const p of [v.casas, v.suelo]) {
+      expect(p.indice.every((q) => q < p.pos.length / 3), k).toBe(true); expect(p.color.every((q) => q >= 0 && q <= 1), k).toBe(true);
+      for (let i = 0; i < p.pos.length; i += 300) expect(Math.abs(p.pos[i + 1] - r.altura(p.pos[i], p.pos[i + 2])), k).toBeLessThan(p === v.suelo ? 0.3 : 35);
+    }
+    const [k, d] = [...datosChunk][0], alto = Math.max(...d.edificios.map((e) => e.piso + e.pisos * e.alto + Math.max(0, ...e.tejado.filter((_, i) => i % 3 === 2)))), c = l.get(k)!.casas.pos;
+    let tope = -Infinity; for (let i = 1; i < c.length; i += 3) tope = Math.max(tope, c[i]); expect(Math.abs(tope - alto)).toBeLessThan(0.15);
+  });
+  it('se completan los cercanos y, al irse, se libera todo lo que se había armado', async () => {
+    let vivas = 0; const alta = new Set<BufferGeometry>(), c = nuevoMundo(); await cargarEn(c);
+    c.grupo.traverse((o) => { if (o instanceof Mesh && !(o instanceof InstancedMesh) && o.name in catEdificios.texturas) { alta.add(o.geometry); vivas++; o.geometry.addEventListener('dispose', () => vivas--); } });
+    expect(c.cuenta().completo).toBeGreaterThan(3); expect(vivas).toBeGreaterThan(10); expect(c.edificioEn(-81, -101) ?? c.mirado(new Vector3(81, 651, -72), new Vector3(0, 0, -1))).toBeTruthy();
+    const hijos = c.grupo.children.length; await cargarEn(c, { x: -5000, y: 700, z: 0 });
+    expect(c.cuenta()).toMatchObject({ completo: 0, armando: 0 }); expect(vivas).toBe(0); expect(c.grupo.children.length).toBe(datosChunk.size * 2); expect(hijos).toBeGreaterThan(c.grupo.children.length);
+  });
+  it('en el borde no va y viene, y si una bajada falla se queda con el volumen', async () => {
+    let pedidos = 0; const c = nuevoMundo(async (k) => { pedidos++; return datosChunk.get(k)!; }); await cargarEn(c); const antes = pedidos;
+    for (let i = 0; i < 40; i++) await cargarEn(c, { ...PLAZA, x: PLAZA.x + (i % 2 ? 40 : -40) });
+    expect(pedidos - antes).toBeLessThanOrEqual(6); expect(RADIO.suelta - RADIO.pide).toBeGreaterThan(80);
+    const roto = nuevoMundo(async () => { throw new Error('sin red'); }), w = console.warn; console.warn = () => {};
+    for (let i = 0; i < 50; i++) { roto.actualizar(PLAZA, OJO); await Promise.resolve(); } console.warn = w;
+    expect(roto.cuenta().lejos).toBe(datosChunk.size);
+  });
+  it('los hitos hechos a mano están en los datos', () => {
+    expect(indiceChunks.hitos.edificios.map((e) => e.id).sort()).toEqual(Object.keys(HITOS).sort());
+    for (const e of indiceChunks.hitos.edificios) expect(e.anillos[0].length / 2).toBeGreaterThan(Math.max(HITOS[e.id].desde, HITOS[e.id].hasta));
+  });
+});
 
-  it('las veredas apoyan justo 15 cm sobre el relieve', () => {
-    for (const { v } of datos.veredas) for (let i = 0; i < v.length; i += 3)
-      expect(Math.abs(v[i + 2] - 0.15 - r.altura(v[i] + datos.origen[0], -v[i + 1] - datos.origen[1]))).toBeLessThan(0.03);
+describe('centro', async () => {
+  const catalogo = catVeredas, veredas = [...datosChunk.values()].flatMap((d) => d.veredas.map((v) => ({ ...v, o: d.origen })));
+  const centro = nuevoMundo(); await cargarEn(centro);
+
+  it('las veredas apoyan justo 15 cm sobre el relieve, salvo donde bajan hacia una calle de tierra', () => {
+    let peor = 0, bajan = 0, n = 0; const lineas = Object.values(indiceChunks.tierra).flat();
+    for (const { v, o } of veredas) for (let i = 0; i < v.length; i += 3) {
+      const x = v[i] + o[0], y = v[i + 1] + o[1], alto = v[i + 2] - r.altura(x, -y); n++;
+      if (Math.abs(alto - 0.15) < 0.03) continue;
+      bajan++; peor = Math.max(peor, Math.abs(alto - 0.15 * Math.min(1, lejania(lineas, x, y) / indiceChunks.borde)));
+    }
+    expect(peor).toBeLessThan(0.03); expect(bajan / n).toBeLessThan(0.05);
   });
   it('en la calle no hay escalón y en la vereda sí, con su nombre', () => {
     const s = calleCercana(mundo, 80, -72); expect(centro.escalon(s.x, s.z)).toBe(0); expect(centro.veredaEn(s.x, s.z)).toBeNull();
-    const u = datos.veredas[0], m = [0, 1].map((k) => (u.v[k] + u.v[k + 3] + u.v[k + 6]) / 3 + datos.origen[k]);
+    const u = veredas.find((v) => v.id === 'roca-entre-moreno-y-rivadavia-norte')!, m = [0, 1].map((k) => (u.v[k] + u.v[k + 3] + u.v[k + 6]) / 3 + u.o[k]);
     expect(centro.escalon(m[0], -m[1])).toBe(0.15); expect(centro.veredaEn(m[0], -m[1])).toBe(u.id);
   });
   it('el catálogo solo nombra veredas, texturas y archivos que existen', () => {
-    const ids = new Set(datos.veredas.map((v) => v.id)); expect(ids.size).toBe(datos.veredas.length);
+    const ids = new Set(veredas.map((v) => v.id));
     for (const [id, t] of Object.entries(catalogo.veredas)) { expect(ids, id).toContain(id); expect(catalogo.texturas, id).toHaveProperty([t]); }
     for (const t of Object.values(catalogo.texturas)) { expect(t.metros).toBeGreaterThan(0); expect(existsSync(ruta(`../texturas/veredas/${t.archivo}`)), t.archivo).toBe(true); }
   });
   it('una vereda puede llevar otra textura sin tocar a las demás', () => {
-    const c = { texturas: { ...catalogo.texturas, laja: { archivo: 'laja.jpg', metros: 2 } }, veredas: { [datos.veredas[0].id]: 'laja', [datos.veredas[2].id]: 'no-existe' } };
-    expect(datos.veredas.slice(0, 3).map((v) => texturaDe(c, v.id))).toEqual(['laja', 'comun', 'comun']);
+    const c = { texturas: { ...catalogo.texturas, laja: { archivo: 'laja.jpg', metros: 2 } }, veredas: { [veredas[0].id]: 'laja', [veredas[2].id]: 'no-existe' } };
+    expect(veredas.slice(0, 3).map((v) => texturaDe(c, v.id))).toEqual(['laja', 'comun', 'comun']);
   });
 });
 
-describe('edificios', () => {
-  const datos: DatosEdificios = JSON.parse(readFileSync(ruta('edificios.json'), 'utf-8'));
-  const catalogo: CatalogoEdificios = JSON.parse(readFileSync(ruta('../texturas/edificios.json'), 'utf-8'));
-  TextureLoader.prototype.load = () => new Texture();
-  const edificios = new Edificios(datos, catalogo, 'x');
+describe('calles de tierra', async () => {
+  const bordes = [...datosChunk.values()].flatMap((d) => d.veredas.filter((v) => v.borde).map((v) => ({ id: v.id, b: v.borde!, o: d.origen })));
+  const lineas = Object.values(indiceChunks.tierra).flat(), c = nuevoMundo();
+  const calle = (nombre: string, x: number, y: number) => mundo.vias.filter((v) => v[2] === nombre).sort((a, b) => lejania([a[3]], x, y) - lejania([b[3]], x, y))[0];
+
+  it('el piso de cada calle es el de OpenStreetMap, y sin dato sale de la regla', () => {
+    expect(calle('José Calderón', -130, 415)[0]).toBe(1); expect(calle('José Calderón', 0, 480)[0]).toBe(0); // la misma calle, a un lado y otro de Pérez
+    expect(calle('Los Pañiles', 1176, 960)[0]).toBe(1); expect(calle('Perito Moreno', 1230, 790)[0]).toBe(0);
+    expect(calle('Teniente Coronel Pérez', -225, 885)[0]).toBe(0); // sin dato: toca más calles de hormigón que de tierra
+  });
+  it('el borde arranca a la altura de la calle y sube parejo hasta el lote, igual en el dibujo que al pisarlo', () => {
+    expect(bordes.length).toBeGreaterThan(40); let peor = 0, pisada = 0;
+    for (const { b, o } of bordes) for (let i = 0; i < b.length; i += 4) {
+      const x = b[i] + o[0], y = b[i + 1] + o[1]; expect(b[i + 3] >= 0 && b[i + 3] <= 1).toBe(true);
+      peor = Math.max(peor, Math.abs(b[i + 2] - 0.15 * b[i + 3] - r.altura(x, -y))); pisada = Math.max(pisada, Math.abs(b[i + 3] - Math.min(1, lejania(lineas, x, y) / indiceChunks.borde)));
+    }
+    expect(peor).toBeLessThan(0.03); expect(pisada).toBeLessThan(0.15); // 0,15 de la subida son 2 cm
+  });
+  it('no hay cordón, laja ni asfalto contra la tierra', () => {
+    const puntas = lineas.flatMap((l) => [l.slice(0, 2), l.slice(-2)]), mal: string[] = [], medio = (t: number[], o: number[]) => [(t[0] + t[3] + t[6]) / 3 + o[0], (t[1] + t[4] + t[7]) / 3 + o[1]];
+    for (const d of datosChunk.values()) for (const [que, l] of [['cordón', d.cordon], ...d.veredas.map((v) => [v.id, v.v] as const)] as [string, number[]][])
+      // en las puntas el cordón nace a ras del piso
+      for (let i = 0; i < l.length; i += 9) { const [x, y] = medio(l.slice(i, i + 9), d.origen); if (lejania(lineas, x, y) < 0.05 && !puntas.some((p) => Math.hypot(p[0] - x, p[1] - y) < 0.5)) mal.push(`${que} ${x.toFixed(0)},${y.toFixed(0)}`); }
+    expect(mal).toEqual([]);
+    for (const { id, b, o } of bordes) for (let i = 0; i < b.length; i += 12) {
+      const x = (b[i] + b[i + 4] + b[i + 8]) / 3 + o[0], y = (b[i + 1] + b[i + 5] + b[i + 9]) / 3 + o[1];
+      if (lejania(lineas, x, y) > 0.4 && indiceChunks.asfalto.some((a) => dentroDe(a, x, y))) mal.push(`${id} asfalto`);
+    }
+    expect(mal).toEqual([]);
+  });
+  it('se camina de la calle al lote sin escalón, y el borde conserva el nombre de su vereda', async () => {
+    await cargarEn(c, { x: -130, y: 650, z: -415 }); let saltos = 0, cruces = 0;
+    for (const l of lineas) for (let i = 0; i + 3 < l.length; i += 2) {
+      const dx = l[i + 2] - l[i], dy = l[i + 3] - l[i + 1], largo = Math.hypot(dx, dy); if (largo < 12) continue;
+      const mx = (l[i] + l[i + 2]) / 2, my = (l[i + 1] + l[i + 3]) / 2; let antes = c.escalon(mx + (dy / largo) * 3, -my + (dx / largo) * 3); cruces++;
+      for (let s = 3; s > -3; s -= 0.1) { const a = c.escalon(mx + (dy / largo) * s, -my + (dx / largo) * s); if (Math.abs(a - antes) > 0.02) saltos++; antes = a; }
+    }
+    expect(cruces).toBeGreaterThan(20); expect(saltos).toBe(0);
+    const { id, b, o } = bordes.find((v) => v.id === 'jose-calderon-entre-moreno-y-perez-sur')!, x = (b[0] + b[4] + b[8]) / 3 + o[0], y = (b[1] + b[5] + b[9]) / 3 + o[1];
+    expect(c.veredaEn(x, -y)).toBe(id);
+  });
+  it('las manzanas de siempre conservan sus veredas, y las sendas peatonales van solo sobre pavimento', () => {
+    const ids = new Set([...datosChunk.values()].flatMap((d) => d.veredas.map((v) => v.id)));
+    for (const id of Object.keys(catVeredas.bordes ?? {})) expect(ids, id).toContain(id);
+    for (const d of datosChunk.values()) for (let i = 0; i < d.cebra.length; i += 9) {
+      const t = d.cebra.slice(i, i + 9), x = (t[0] + t[3] + t[6]) / 3 + d.origen[0], y = (t[1] + t[4] + t[7]) / 3 + d.origen[1];
+      expect(indiceChunks.asfalto.some((a) => dentroDe(a, x, y))).toBe(true);
+    }
+  });
+  it('las huellas entran en la calle y van de a pares', () => {
+    for (const a of [3, 4, 6.4, 6.5, 12]) for (const [afuera, adentro] of huellas(a)) { expect(afuera).toBeLessThan(a); expect(adentro).toBeLessThan(afuera); }
+    expect(huellas(1.2)).toEqual([]);
+  });
+  it('Altos del Sol tiene sus casas, y ninguna es comercio por regla', () => {
+    const casas = [...datosChunk.values()].flatMap((d) => d.edificios.filter((e) => Math.hypot(e.anillos[0][0] + d.origen[0] - 1077, e.anillos[0][1] + d.origen[1] - 904) < 300));
+    expect(casas.length).toBeGreaterThan(120); expect(casas.filter((e) => e.caras.includes(2)).map((e) => e.id)).toEqual([]);
+  });
+});
+
+describe('edificios', async () => {
+  const catalogo = catEdificios, todos = [...datosChunk.values()].flatMap((d) => d.edificios), edificios = nuevoMundo(); await cargarEn(edificios);
   it('cada cara tiene textura en el catálogo y ningún número roto', () => {
-    for (const [t, l] of armarCaras(datos)) {
+    for (const d of datosChunk.values()) for (const [t, l] of armarCaras(d)) {
       expect(existsSync(ruta(`../texturas/edificios/${catalogo.texturas[t]}`)), t).toBe(true);
-      expect(l.pos.length / 3).toBe(l.uv.length / 2); expect([...l.pos, ...l.uv, ...l.col].every(Number.isFinite), t).toBe(true);
+      expect(l.pos.length / 3).toBe(l.uv.length / 2); expect(l.pos.every(Number.isFinite) && l.uv.every(Number.isFinite) && l.col.every(Number.isFinite), t).toBe(true);
     }
   });
   it('el catálogo a mano solo nombra edificios que existen', () => {
-    const ids = new Set(datos.edificios.map((e) => e.id)); expect(ids.size).toBe(datos.edificios.length);
+    const ids = new Set(todos.map((e) => e.id));
     for (const id of Object.keys(catalogo.edificios)) expect(ids, id).toContain(id);
   });
-  it('no se atraviesan las paredes, y si se aterriza adentro se sale afuera', () => {
-    const m = datos.edificios.find((e) => e.nombre.startsWith('Municipalidad'))!, a = m.anillos[0];
-    const pared = (x: number, z: number) => !!edificios.en(x, z, 0.35), j = new Jugador(r, mundo.lagos, () => 0, pared);
-    const cx = a.filter((_, i) => !(i % 2)).reduce((s, v) => s + v, 0) / (a.length / 2), cy = a.filter((_, i) => i % 2).reduce((s, v) => s + v, 0) / (a.length / 2);
-    j.x = cx + datos.origen[0]; j.z = -(cy + datos.origen[1]); expect(edificios.en(j.x, j.z)?.id).toBe(m.id);
-    j.cambiar('caminar'); expect(pared(j.x, j.z)).toBe(false);
-    for (let g = 0; g < 8; g++) { j.giro = (g * Math.PI) / 4; correr(j, { adelante: 1, rapido: true }, 6); expect(edificios.en(j.x, j.z)).toBeNull(); }
+  it('las galerías de la avenida no pisan la calle, ni un tronco, ni un cartel', () => {
+    const indice: IndiceArboles = JSON.parse(readFileSync(ruta('arboles/indice.json'), 'utf-8')), postes = (JSON.parse(readFileSync(ruta('carteles.json'), 'utf-8')) as DatosCarteles).postes.map((p) => [p[0], p[1]]), troncos: number[][] = [];
+    for (const k of ['11_8', '11_9', '10_8', '10_9', '12_8']) {
+      const [i, j] = k.split('_').map(Number), t = leerTesela(new Uint8Array(inflateSync(readFileSync(ruta(`arboles/${k}.bin`)))), indice.lado, indice.celda);
+      for (let q = 0; q < t.n; q++) troncos.push([mundo.x0 + i * indice.lado + t.este[q], mundo.y1 - j * indice.lado - t.sur[q]]);
+    }
+    let galerias = 0; const mal: string[] = [];
+    for (const d of datosChunk.values()) for (const e of d.edificios) for (const [k, sale] of e.detalle?.galeria ?? []) {
+      const l = ladoDe(e, k), q = [l.p(0, 0.05, 0), l.p(l.largo, 0.05, 0), l.p(l.largo, sale, 0), l.p(0, sale, 0)].map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]), zona = [q.flat()]; galerias++;
+      for (const [x, y] of [q[2], q[3], [(q[2][0] + q[3][0]) / 2, (q[2][1] + q[3][1]) / 2]]) if (indiceChunks.asfalto.some((a) => dentroDe(a, x, y))) mal.push(`${e.id} calle`);
+      for (const [que, ps] of [['tronco', troncos], ['cartel', postes]] as const) for (const p of ps) if (dentroDe(zona, p[0], p[1])) mal.push(`${e.id} ${que} ${p.map((v) => v.toFixed(1))}`);
+    }
+    expect(galerias).toBeGreaterThan(40); expect(mal).toEqual([]);
   });
+  it('cada rasgo del frente cae sobre un lado que existe', () => {
+    for (const e of todos) if (e.detalle) {
+      const f = e.detalle, lados = [...(f.galeria ?? []), ...(f.hastiales ?? []), ...(f.porches ?? []), ...(f.balcon ?? []), ...(f.torres ?? [])].map((q) => q[0] as number).concat(f.entramado ?? [], f.cartel ? [f.cartel[0]] : []);
+      for (const k of lados) expect(ladoDe(e, k).largo, e.id).toBeGreaterThan(0.9);
+      for (const [k, c, ancho] of [...(f.hastiales ?? []), ...(f.porches ?? [])]) { const l = ladoDe(e, k).largo; expect(c - ancho / 2, e.id).toBeGreaterThan(-0.02); expect(c + ancho / 2, e.id).toBeLessThan(l + 0.02); }
+    }
+  });
+  it('no se atraviesan las paredes, y si se aterriza adentro se sale afuera', () => {
+    const o = [...datosChunk.values()].find((d) => d.edificios.some((e) => e.nombre.startsWith('Municipalidad')))!.origen;
+    const m = todos.find((e) => e.nombre.startsWith('Municipalidad'))!, a = m.anillos[0];
+    const pared = (x: number, z: number) => edificios.choca(x, z), j = new Jugador(r, mundo.lagos, () => 0, pared);
+    const cx = a.filter((_, i) => !(i % 2)).reduce((s, v) => s + v, 0) / (a.length / 2), cy = a.filter((_, i) => i % 2).reduce((s, v) => s + v, 0) / (a.length / 2);
+    j.x = cx + o[0]; j.z = -(cy + o[1]); expect(edificios.edificioEn(j.x, j.z)?.id).toBe(m.id);
+    j.cambiar('caminar'); expect(pared(j.x, j.z)).toBe(false);
+    for (let g = 0; g < 8; g++) { j.giro = (g * Math.PI) / 4; correr(j, { adelante: 1, rapido: true }, 6); expect(edificios.edificioEn(j.x, j.z)).toBeNull(); }
+  });
+});
+
+describe('mapas de normales', () => {
+  it('cada uno que se nombra existe y es de una textura que existe', () => {
+    for (const [t, f] of Object.entries(catEdificios.relieves!)) { expect(catEdificios.texturas, t).toHaveProperty([t]); expect(existsSync(ruta(`../texturas/edificios/${f}`)), f).toBe(true); }
+    for (const { relieve } of Object.values(catVeredas.texturas)) if (relieve) expect(existsSync(ruta(`../texturas/veredas/${relieve}`)), relieve).toBe(true);
+    for (const f of ['edificios/granito-n.jpg', 'suelos/ripio-n.jpg', 'suelos/lecho-n.jpg', 'suelos/roca-n.jpg']) expect(existsSync(ruta(`../texturas/${f}`)), f).toBe(true); // nombrados en el código
+  });
+  it('se bajan recién de cerca, y de lejos o apagados queda el material común', () => {
+    const original = TextureLoader.prototype.load, pedidos: string[] = []; let llego = () => {};
+    TextureLoader.prototype.load = function (u: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; pedidos.push(u); llego = () => listo?.(t); return t; };
+    try {
+      const comun = new MeshLambertMaterial(), m = new Mesh(new BufferGeometry(), comun), g = new Group().add(m); darRelieve(comun, 'x-n.jpg');
+      acercar(g, false); expect(pedidos).toEqual([]);
+      usarRelieve(false); acercar(g, true); expect(pedidos).toEqual([]); usarRelieve(true);
+      acercar(g, true); expect(pedidos).toEqual(['x-n.jpg']); expect(m.material).toBe(comun);
+      llego(); acercar(g, true); expect(m.material).not.toBe(comun); expect(m.material.normalMap).toBeTruthy();
+      acercar(g, false); expect(m.material).toBe(comun);
+      acercar(g, true); usarRelieve(false); acercar(g, true); expect(m.material).toBe(comun); expect(pedidos.length).toBe(1);
+    } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
+  });
+  it('en los shaders propios, apagado saca el código y no baja el mapa', () => {
+    const original = TextureLoader.prototype.load; let bajadas = 0, sueltas = 0;
+    TextureLoader.prototype.load = function (_: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; bajadas++; t.addEventListener('dispose', () => sueltas++); listo?.(t); return t; };
+    try {
+      const m = shaderConRelieve(new MeshLambertMaterial()), mapa = new Mapa('x-n.jpg'), antes = m.version; expect(m.defines).toHaveProperty('CON_RELIEVE');
+      usarRelieve(false); expect(m.defines).toEqual({}); expect(m.version).toBeGreaterThan(antes); mapa.pedir('0'); expect(bajadas).toBe(0);
+      usarRelieve(true); mapa.pedir('0'); mapa.pedir('0'); expect(bajadas).toBe(1); expect(mapa.cuanto.value).toBe(1); expect(m.defines).toHaveProperty('CON_RELIEVE');
+      usarRelieve(false); expect(sueltas).toBe(1);
+    } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
+  });
+});
+
+describe('arroyos', () => {
+  const d: DatosArroyos = JSON.parse(readFileSync(ruta('arroyos.json'), 'utf-8')), a = new Arroyos(d), suelo = (x: number, z: number) => r.altura(x, z) - a.hondura(x, z, r.altura(x, z));
+  it('el agua baja siempre, y corre por debajo de las orillas', () => {
+    for (const { nombre, e } of d.cauces) for (let i = 7; i < e.length; i += 7) {
+      expect(e[i + 6] - e[i - 1], nombre).toBeLessThan(0.05); expect(Math.min(e[i + 4], e[i + 5]) - e[i + 6], nombre).toBeGreaterThan(0.3);
+      for (const [x, y, z] of [[e[i], e[i + 1], e[i + 4]], [e[i + 2], e[i + 3], e[i + 5]]]) expect(Math.abs(r.altura(x, -y) - z), nombre).toBeLessThan(0.05);
+    }
+  });
+  it('en el cauce se baja hasta el lecho; en las calles y pasarelas se cruza por arriba', () => {
+    const e = d.cauces[0].e; let bajo = 0, cruces = 0;
+    for (let i = 0; i < e.length; i += 7) { const x = (e[i] + e[i + 2]) / 2, z = -(e[i + 1] + e[i + 3]) / 2; if (a.enHueco(x, z) && a.hondura(x, z, r.altura(x, z))) { bajo++; expect(suelo(x, z)).toBeLessThan(e[i + 6]); } else cruces++; }
+    expect(bajo).toBeGreaterThan(800); expect(cruces).toBeGreaterThan(40);
+    for (const [x0, y0, x1, y1] of d.pasarelas) expect(a.hondura((x0 + x1) / 2, -(y0 + y1) / 2, 650)).toBe(0);
+    for (const l of mundo.vias.filter((v) => v[0] === 0 && v[1] >= 5)) for (let i = 0; i < l[3].length; i += 2) expect(a.enHueco(l[3][i], -l[3][i + 1]), l[2]).toBe(false);
+    expect(d.puentes.length).toBeGreaterThan(20); for (const p of d.puentes) expect(p.piso.length % 6).toBe(0);
+  });
+  it('las piedras están adentro del cauce y son siempre las mismas', () => {
+    const b = new Arroyos(d).piedras; let n = 0;
+    a.piedras.forEach((l, k) => l.forEach((p, i) => { n++; expect(Math.abs(p.t)).toBeLessThan(0.9); expect(p.r).toBeLessThan(1.6); expect(b[k][i].x).toBe(p.x); }));
+    expect(n).toBeGreaterThan(3000);
+  });
+});
+
+describe('carteles', () => {
+  const d: DatosCarteles = JSON.parse(readFileSync(ruta('carteles.json'), 'utf-8'));
+  it('están completos, con dos calles distintas, y en el centro pisan la vereda', () => {
+    const [ox, oy] = [PLAZA.x, -PLAZA.z]; let enCentro = 0;
+    for (const p of d.postes) {
+      expect(p).toHaveLength(12); expect(p[4]).not.toBe(p[8]); expect(d.nombres[p[4]] && d.nombres[p[8]]).toBeTruthy();
+      expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0], p[1])), `${p}`).toBe(false);
+      if (Math.hypot(p[0] - ox, p[1] - oy) < 120) enCentro++;
+    }
+    expect(enCentro).toBeGreaterThan(6);
+  });
+  it('abrevia como en los carteles', () => {
+    expect(renglones('Teniente General Roca')).toEqual(['Tte. Gral.', 'Roca']); expect(renglones('Belgrano')).toEqual(['Belgrano']);
+  });
+});
+
+it('los muebles tienen modelo y no pisan la calle', () => {
+  let n = 0;
+  for (const d of datosChunk.values()) for (const [tipo, puestos] of Object.entries(d.puestos)) {
+    expect(MUEBLES[tipo], tipo).toBeTruthy(); expect(MUEBLES[tipo].modelo().juntas().length).toBeGreaterThan(0);
+    for (const p of puestos) { n++; expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false); }
+  }
+  expect(n).toBeGreaterThan(100);
+});
+
+it('lee puntos de vista: el que copia la app, Street View y coordenadas sueltas', () => {
+  const v = { lat: -40.15702, lon: -71.353, rumbo: 247.5, inclinacion: -3.2, ojo: 1.7, campo: 68 };
+  expect(leerVista(textoVista(v) + ' · edificio 451972974 (Parques)')).toEqual(v);
+  expect(leerVista('https://www.google.com/maps/@-40.1561026,-71.3520924,3a,75y,182.23h,105.87t/data=!3m7!1e1')).toMatchObject({ lat: -40.1561026, lon: -71.3520924, rumbo: 182.23, campo: 75 });
+  expect(leerVista('https://www.google.com/maps/@-40.1561026,-71.3520924,3a,75y,182.23h,105.87t/data=!3m7!1e1')!.inclinacion).toBeCloseTo(15.87);
+  expect(leerVista('https://www.google.com/maps/@-40.156,-71.352,17z')).toEqual({ lat: -40.156, lon: -71.352 });
+  expect(leerVista('-40.1575, -71.3535')).toMatchObject({ lat: -40.1575, lon: -71.3535 }); expect(leerVista('hola')).toBeNull();
+  expect(aRumbo(aGiro(247.5))).toBeCloseTo(247.5); expect(aRumbo(-Math.PI / 2)).toBeCloseTo(90);
 });
 
 describe('árboles', () => {
@@ -151,6 +381,15 @@ describe('árboles', () => {
       for (const f of [c.cerca, c.media]) { const u = ruta(`../texturas/arboles/${f}`); expect(existsSync(u), f).toBe(true); if (f.endsWith('.glb')) expect(readFileSync(u).toString('latin1', 0, 4)).toBe('glTF'); }
     }
   });
+  it('no pisan los muebles de la plaza', () => {
+    const [ox, oy] = [PLAZA.x, -PLAZA.z], ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
+    const i = Math.floor((ox - mundo.x0) / indice.lado), j = Math.floor((mundo.y1 - oy) / indice.lado); let vistos = 0;
+    for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) {
+      const a = leer(`${i + q}_${j + w}`);
+      a.x.forEach((x, k) => { if (Math.hypot(x - ox, -a.z[k] - oy) > 150) return; vistos++; for (const m of ps) expect(Math.hypot(x - m[0], -a.z[k] - m[1])).toBeGreaterThan(0.6); });
+    }
+    expect(vistos).toBeGreaterThan(50);
+  });
   it('están todas las teselas del índice, con la cantidad que dice', () => {
     expect(readdirSync(ruta('arboles/')).filter((f) => f.endsWith('.bin')).length).toBe(Object.keys(indice.teselas).length);
     for (const k of Object.keys(indice.teselas).filter((_, i) => i % 40 === 0).concat('11_8')) {
@@ -160,10 +399,10 @@ describe('árboles', () => {
     }
   });
   it('en el pueblo no hay troncos en la calzada, adentro de una casa ni en el agua', () => {
-    const c: DatosCentro = JSON.parse(readFileSync(ruta('centro.json'), 'utf-8')), casas = new Edificios(JSON.parse(readFileSync(ruta('edificios.json'), 'utf-8')), JSON.parse(readFileSync(ruta('../texturas/edificios.json'), 'utf-8')), 'x');
-    for (const k of ['10_8', '11_8', '10_9', '11_9']) {
+    const casas = [...datosChunk.values()].map((d) => new Edificios(d, new MaterialesEdificios(catEdificios, 'x'))), enCasa = (x: number, z: number) => casas.some((c) => c.en(x, z));
+    for (const k of ['10_8', '11_8', '10_9', '11_9', '11_7', '12_7', '12_8']) {
       const a = leer(k); let mal = 0;
-      for (let i = 0; i < a.n; i++) if (c.asfalto.some((p) => dentroDe(p, a.x[i], -a.z[i])) || casas.en(a.x[i], a.z[i]) || cotaAgua(mundo.lagos, a.x[i], a.z[i]) > r.altura(a.x[i], a.z[i])) mal++;
+      for (let i = 0; i < a.n; i++) if (indiceChunks.asfalto.some((p) => dentroDe(p, a.x[i], -a.z[i])) || enCasa(a.x[i], a.z[i]) || cotaAgua(mundo.lagos, a.x[i], a.z[i]) > r.altura(a.x[i], a.z[i])) mal++;
       expect(mal, k).toBe(0);
     }
   });
@@ -179,4 +418,30 @@ describe('árboles', () => {
 
 it('compara versiones por número, no por texto', () => {
   expect(esMayor('0.10.0', '0.9.9')).toBe(true); expect(esMayor('0.1.0', '0.1.0')).toBe(false); expect(esMayor('0.1.0', '0.2.0')).toBe(false);
+});
+
+describe('manto de copas', () => {
+  it('la textura no aclara, no oscurece ni inclina el terreno en promedio', () => {
+    const d = datosCopas(256), n = d.length / 4, m = [0, 0, 0, 0];
+    d.forEach((v, k) => (m[k % 4] += v / n));
+    expect(Math.abs(m[3] - 127.5)).toBeLessThan(4); // luz: la mitad
+    expect(Math.abs(m[0] - 127.5)).toBeLessThan(2); expect(Math.abs(m[2] - 127.5)).toBeLessThan(2);
+    let huecos = 0; for (let k = 1; k < d.length; k += 4) if (!d[k]) huecos++;
+    expect(huecos / n).toBeLessThan(0.3); // casi todo es copa
+  });
+  it('entra antes de que los árboles se raleen', () => {
+    alcanceManto(2200); const { x, y } = MANTO.uManto.value;
+    expect(x).toBeLessThan(y); expect(muestra(y / 2200)).toBe(1);
+  });
+  it('se apaga del todo: queda fuera del sombreador, sin tocar lo demás', () => {
+    const m = conManto(Object.assign(new MeshLambertMaterial(), { defines: { OTRO: 1 } })), v = m.version;
+    expect(m.defines).toEqual({ OTRO: 1, MANTO: '' });
+    usarManto(false); expect(m.defines).toEqual({ OTRO: 1 }); expect(m.version).toBeGreaterThan(v);
+    usarManto(true); expect(m.defines).toEqual({ OTRO: 1, MANTO: '' });
+    const los2 = conManto(shaderConRelieve(new MeshLambertMaterial())); // los dos interruptores no se pisan
+    usarRelieve(false); expect(los2.defines).toEqual({ MANTO: '' });
+    usarManto(false); usarRelieve(true); expect(los2.defines).toEqual({ CON_RELIEVE: 1 }); usarManto(true);
+    expect(MANTO_SUELO.trim()).toMatch(/^#ifdef MANTO[^]*#endif$/);
+  });
+  it('la máscara está y pesa poco', () => expect(readFileSync(ruta('bosque.webp')).length).toBeLessThan(700e3));
 });

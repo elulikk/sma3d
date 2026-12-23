@@ -1,6 +1,6 @@
 """Árboles -> app/public/datos/arboles/: indice.json y una tesela por kilómetro.
 
-Se corre después de 8_bajar_copas.py. Qué es medido y qué es supuesto:
+Se corre al final: después de 8_bajar_copas.py y 9_muebles.py. Qué es medido y qué es supuesto:
 - MEDIDO: dónde hay copas y su altura (mapa de Meta / WRI, 1 m, fotos satelitales de 2015 a 2019).
 - DETECTADO: cada máximo local de la altura cuenta como un árbol. Con árboles sueltos anda bien; en bosque cerrado el mapa es
   borroso y cada máximo es más bien un grupo de copas.
@@ -33,7 +33,7 @@ HILOS = min(8, os.cpu_count() or 4)
 
 copas = np.load(CRUDO / "copas.npy", mmap_mode="r")
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
-centro = json.loads((SALIDA / "centro.json").read_text(encoding="utf-8"))
+centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))
 N, PASO = mundo["n"], mundo["paso"]
 relieve = np.fromfile(SALIDA / "terreno.bin", "<u2").reshape(N, N) / 20
 osm = leer()
@@ -57,7 +57,20 @@ edificios = [g for g in (poligono(e) for e in osm if e["type"] != "node" and "bu
 calles = [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2) for t, a, _, p in mundo["vias"]] + [pol(a) for a in centro["asfalto"]]
 calles += [pol(a) for a in mundo["rios"]]
 lagos = [(pol(a), l["cota"]) for l in mundo["lagos"] for a in l["area"]]
-prohibido = edificios + calles
+# Lo que se armó a mano en el centro: senderos, explanada, muebles, carteles y las entradas de la municipalidad y de Parques
+ox, oy = centro["origen"]
+pisos = [Polygon([(v[i + k] + ox, v[i + k + 1] + oy) for k in (0, 3, 6)]) for s in centro["veredas"] if s["id"].startswith(("caminos-", "explanada-")) for v in [s["v"]] for i in range(0, len(v), 9)]
+ANCHO = {"fuente": 3, "monumento": 5, "monolito": 3, "cartel-parque": 2.5, "banco": 1.5}
+muebles = [Point(q[0] + ox, q[1] + oy).buffer(ANCHO.get(t, .8)) for t, l in json.loads((CRUDO / "muebles.json").read_text(encoding="utf-8"))["puestos"].items() for q in l]
+postes = [Point(q[0], q[1]).buffer(1.2) for q in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
+entradas = [Point(31.4 + ox, 64.8 + oy).buffer(3.6), Point(-65 + ox, -30.5 + oy).buffer(4.5)]
+centro_a_mano = [g for g in partes(shapely.union_all([g.buffer(.02) for g in pisos if g.area > 1e-3])) if g.area > .5] + muebles + postes + entradas
+galerias = []       # techos sobre la vereda, de 6_edificios.py
+for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]:
+    if "galeria" in e.get("detalle", {}):
+        lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
+        galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in e["detalle"]["galeria"]]
+prohibido = edificios + calles + centro_a_mano + galerias
 indice = STRtree(prohibido)
 manzanas = shapely.union_all([pol([m]) for m in centro["manzanas"]]).buffer(12)
 

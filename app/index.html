@@ -10,65 +10,97 @@
 <link rel="apple-touch-icon" href="./icono-192.png">
 </head>
 <body class="inicio">
+<!-- Íconos propios, en una grilla de 24. El de volar es un cóndor -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-caminar" viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.9"/><path d="M12.6 8.6 11 14l3.4 2.6 1.1 4.4M11 14l-1.4 3.6L6.5 21M12.6 8.6 9 10.4 8 14M12.6 8.6l2.4 3 3 .9"/></symbol>
+  <symbol id="i-bici" viewBox="0 0 24 24"><circle cx="5.6" cy="16" r="3.8"/><circle cx="18.4" cy="16" r="3.8"/><path d="M5.6 16 9 9.6h6.3L12 16H5.6M12 16 8.3 7.2M6.8 7.2h3M18.4 16 14.6 6h2.8"/></symbol>
+  <symbol id="i-volar" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 9.8c-.6-1.3-1.5-1.8-2.8-1.8C6.6 8 3.7 6.7 1 4.5c.3 1.9 1.1 3.3 2.3 4.3l-1.6-.1c.8 1.4 2 2.3 3.4 2.8l-1.2.5c1.7 1.3 3.9 1.8 6.2 1.6l.8 3.3-1.6 2.9h5.4l-1.6-2.9.8-3.3c2.3.2 4.5-.3 6.2-1.6l-1.2-.5c1.4-.5 2.6-1.4 3.4-2.8l-1.6.1c1.2-1 2-2.4 2.3-4.3C20.3 6.7 17.4 8 14.8 8c-1.3 0-2.2.5-2.8 1.8z"/></symbol>
+  <symbol id="i-mapa" viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></symbol>
+  <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></symbol>
+  <symbol id="i-controles" viewBox="0 0 24 24"><rect x="9" y="4.5" width="6" height="6" rx="1.2"/><rect x="1.5" y="13" width="6" height="6" rx="1.2"/><rect x="9" y="13" width="6" height="6" rx="1.2"/><rect x="16.5" y="13" width="6" height="6" rx="1.2"/></symbol>
+  <symbol id="i-acerca" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.1"/></symbol>
+  <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 15V6a2 2 0 0 1 2-2h9"/></symbol>
+  <symbol id="i-subir" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+  <symbol id="i-bajar" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
+</svg>
+
 <canvas id="lienzo" aria-label="Vista 3D"></canvas>
 <div id="carteles" aria-hidden="true"></div>
 
 <section id="portada">
-  <h1>San Martín <span>de los Andes</span></h1>
-  <p id="estado">Cargando el terreno…</p>
   <div class="barra" id="barraCarga"><i></i></div>
-  <div class="modos" id="elegir" hidden>
-    <button data-modo="volar"><b>Volar</b><span>Desde el aire, sobre el lago</span></button>
-    <button data-modo="caminar"><b>Caminar</b><span>Desde la plaza San Martín</span></button>
-    <button data-modo="bici"><b>Bici</b><span>Desde la plaza San Martín</span></button>
+  <div class="ladera">
+    <h1>San Martín <span>de los Andes</span></h1>
+    <p id="estado">Cargando el terreno…</p>
+    <div class="modos" id="elegir" hidden>
+      <button data-modo="caminar"><svg class="ic" aria-hidden="true"><use href="#i-caminar"/></svg><b>Caminar</b><span>Desde la plaza San Martín</span></button>
+      <button data-modo="bici"><svg class="ic" aria-hidden="true"><use href="#i-bici"/></svg><b>Bici</b><span>Desde la plaza San Martín</span></button>
+      <button data-modo="volar"><svg class="ic" aria-hidden="true"><use href="#i-volar"/></svg><b>Volar</b><span>Desde el aire, sobre el lago</span></button>
+      <button id="bAjustes0"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes gráficos</button>
+    </div>
   </div>
 </section>
 
 <div id="hud">
-  <nav id="barraModos" aria-label="Modo">
-    <button data-modo="caminar">Caminar <kbd>1</kbd></button><button data-modo="bici">Bici <kbd>2</kbd></button><button data-modo="volar">Volar <kbd>3</kbd></button>
+  <nav id="barraModos" class="tabla" aria-label="Modo">
+    <button data-modo="caminar"><svg class="ic" aria-hidden="true"><use href="#i-caminar"/></svg><span>Caminar</span><kbd>1</kbd></button><button data-modo="bici"><svg class="ic" aria-hidden="true"><use href="#i-bici"/></svg><span>Bici</span><kbd>2</kbd></button><button data-modo="volar"><svg class="ic" aria-hidden="true"><use href="#i-volar"/></svg><span>Volar</span><kbd>3</kbd></button>
   </nav>
-  <div id="menu">
-    <button id="bMapa">Mapa <kbd>M</kbd></button><button id="bAyuda">Controles <kbd>H</kbd></button><button id="bAcerca">Acerca de</button>
+  <span id="dCuadros" hidden></span>
+  <div id="menu" class="tabla">
+    <button id="bMapa" title="Mapa (M)"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Mapa</span><kbd>M</kbd></button><button id="bAjustes" title="Ajustes gráficos (G)"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span><kbd>G</kbd></button><button id="bAyuda" title="Controles (H)"><svg class="ic" aria-hidden="true"><use href="#i-controles"/></svg><span>Controles</span><kbd>H</kbd></button><button id="bAcerca" title="Acerca de"><svg class="ic" aria-hidden="true"><use href="#i-acerca"/></svg><span>Acerca de</span></button>
   </div>
-  <div id="datos"><strong id="dVel"></strong><span id="dAlt"></span><span id="dVereda" title="Edificio que mirás o vereda que pisás" hidden></span><button id="dCoord" title="Copiar coordenadas (C)"></button></div>
-  <div id="tactil"><div id="palanca"><i></i></div><div id="subebaja"><button id="tSube" aria-label="Subir o saltar">▲</button><button id="tBaja" aria-label="Bajar">▼</button></div></div>
+  <div id="datos" class="tabla">
+    <div id="brujula" aria-hidden="true"></div>
+    <div class="renglon"><strong id="dVel"></strong><span id="dAlt"></span><span id="dVereda" title="Edificio que mirás o vereda que pisás" hidden></span></div>
+    <div class="renglon fino"><button id="bCopiar" title="Copiar el punto de vista (C)" aria-label="Copiar el punto de vista"><span id="dCoord"></span><svg class="ic" aria-hidden="true"><use href="#i-copiar"/></svg></button><span id="dCamara" title="Rumbo, inclinación, altura del ojo, campo visual y metros al este y norte del origen"></span></div>
+  </div>
+  <div id="tactil"><div id="palanca"><i></i></div><div id="subebaja"><button id="tSube" aria-label="Subir o saltar"><svg class="ic" aria-hidden="true"><use href="#i-subir"/></svg></button><button id="tBaja" aria-label="Bajar"><svg class="ic" aria-hidden="true"><use href="#i-bajar"/></svg></button></div></div>
 </div>
-<p id="aviso" role="status"></p>
+<p id="aviso" role="status" popover="manual"></p>
 <button id="actualizar" hidden></button>
 
-<dialog id="dMapa"><header><h2>¿A dónde vamos?</h2><button data-cerrar aria-label="Cerrar">✕</button></header>
-  <div id="mapa"><img alt="Mapa satelital de la zona" draggable="false"><div id="marcas"></div><i id="yo"></i></div>
-  <form id="ir"><label for="irA">Coordenadas</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form>
+<dialog id="dAjustes" aria-labelledby="tAjustes"><header><h2 id="tAjustes">Ajustes gráficos</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
+  <div id="controlesAjustes"></div>
 </dialog>
 
-<dialog id="dAyuda"><header><h2>Controles</h2><button data-cerrar aria-label="Cerrar">✕</button></header>
+<dialog id="dMapa"><header><h2>¿A dónde vamos?</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
+  <div id="mapa"><img alt="Mapa satelital de la zona" draggable="false"><div id="marcas"></div><i id="yo"></i></div>
+  <form id="ir"><label for="irA">Coordenadas o enlace de Street View</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form>
+</dialog>
+
+<dialog id="dAyuda"><header><h2>Controles</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
   <dl>
-    <dt>W A S D</dt><dd>Moverse. En la bici: pedalear, doblar y frenar</dd>
+    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Moverse. En la bici: pedalear, doblar y frenar</dd>
     <dt>Mouse</dt><dd>Mirar: clic en la vista para tomarlo, Esc para soltarlo</dd>
-    <dt>Shift</dt><dd>Correr, pedalear fuerte o volar rápido</dd>
-    <dt>Espacio</dt><dd>Saltar. Volando: subir</dd>
-    <dt>Q</dt><dd>Volando: bajar</dd>
+    <dt><kbd>Shift</kbd></dt><dd>Correr, pedalear fuerte o volar rápido</dd>
+    <dt><kbd>Espacio</kbd></dt><dd>Saltar. Volando: subir</dd>
+    <dt><kbd>Q</kbd></dt><dd>Volando: bajar</dd>
     <dt>Rueda</dt><dd>Volando: cambiar la velocidad</dd>
-    <dt>1 2 3</dt><dd>Caminar, bici, volar</dd>
-    <dt>C</dt><dd>Copiar dónde estás: coordenadas, vereda y edificio que mirás</dd>
-    <dt>N</dt><dd>Mostrar u ocultar los nombres</dd>
+    <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></dt><dd>Caminar, bici, volar</dd>
+    <dt><kbd>M</kbd></dt><dd>Mapa, para ir a cualquier lado</dd>
+    <dt><kbd>G</kbd></dt><dd>Ajustes gráficos</dd>
+    <dt><kbd>C</kbd></dt><dd>Copiar el punto de vista: coordenadas, rumbo, inclinación, vereda y edificio. Se puede pegar en el mapa para volver</dd>
+    <dt><kbd>N</kbd></dt><dd>Mostrar u ocultar los nombres</dd>
   </dl>
   <p>En el celular: palanca a la izquierda, arrastrar a la derecha para mirar.</p>
 </dialog>
 
-<dialog id="dAcerca"><header><h2>SMA 3D <small id="version"></small></h2><button data-cerrar aria-label="Cerrar">✕</button></header>
+<dialog id="dAcerca"><header><h2>SMA 3D <small id="version"></small></h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
   <p>San Martín de los Andes recorrible en el navegador, hecho con datos geográficos reales.</p>
   <img class="logo" src="./tiniebla.svg" alt="Tiniebla Studio">
   <p>Hecho por <strong>Tiniebla Studio</strong> · San Martín de los Andes, Argentina</p>
+  <p class="nota">La silueta de la portada y de la brújula es el horizonte real desde la plaza San Martín, calculado con el relieve.</p>
   <h3>Novedades</h3><div id="novedades"></div>
   <h3>Datos</h3>
   <ul>
     <li>Relieve: Copernicus DEM GLO-30, © DLR e.V. 2010-2014 y © Airbus Defence and Space GmbH 2014-2018, provisto por la Unión Europea y la ESA bajo COPERNICUS; todos los derechos reservados. Modificado.</li>
     <li>Imagen: contiene datos modificados de Copernicus Sentinel, 30 de enero de 2024.</li>
     <li>Calles, agua y nombres: © colaboradores de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (ODbL).</li>
+    <li>Frentes de la avenida San Martín: modelados de cero mirando fotos de Kaart_Local en <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA 4.0, febrero de 2025) y de Wikimedia Commons. No se usan las fotos en sí.</li>
+    <li>Altos del Sol y calles de tierra: hechos de cero mirando fotos de Kaart_Local en <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA 4.0, febrero de 2025). El piso de cada calle es el de OpenStreetMap; donde falta, una suposición.</li>
     <li>Árboles: posición y altura estimadas a partir de High Resolution Canopy Height Maps (CHM), Meta y World Resources Institute (WRI), 2024, <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a>. Imágenes de origen © 2016 Maxar. Consultado el 22 de diciembre de 2026. Modificado. Las especies son una suposición.</li>
-    <li>Modelos de árboles: <a href="https://quaternius.itch.io/150-lowpoly-nature-models" target="_blank" rel="noopener">Quaternius</a> y <a href="https://flo-bit.itch.io/low-poly-nature-pack" target="_blank" rel="noopener">flo-bit</a> (CC0), modificados.</li>
+    <li>Modelos de árboles y arbustos: <a href="https://quaternius.itch.io/150-lowpoly-nature-models" target="_blank" rel="noopener">Quaternius</a> y <a href="https://flo-bit.itch.io/low-poly-nature-pack" target="_blank" rel="noopener">flo-bit</a> (CC0), modificados.</li>
   </ul>
 </dialog>
 <script type="module" src="./src/main.ts"></script>

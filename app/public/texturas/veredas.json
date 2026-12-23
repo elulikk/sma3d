@@ -1,6 +1,20 @@
 {
   "texturas": {
-    "comun": { "archivo": "comun.jpg", "metros": 1.6 }
+    "comun": {
+      "archivo": "comun.jpg",
+      "relieve": "comun-n.jpg",
+      "metros": 1.6
+    },
+    "laja": {
+      "archivo": "laja.jpg",
+      "relieve": "laja-n.jpg",
+      "metros": 2.4
+    }
   },
-  "veredas": {}
+  "veredas": {
+    "belgrano-entre-perito-moreno-y-roca-oeste": "laja",
+    "belgrano-entre-roca-y-san-martin-oeste": "laja",
+    "roca-entre-adolfo-drury-y-belgrano-norte": "laja",
+    "roca-entre-adolfo-drury-y-belgrano-sur": "laja"
+  }
 }

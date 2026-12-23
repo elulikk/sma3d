@@ -1,0 +1,142 @@
+"""Reparte el centro en cuadrados de 250 m -> datos/chunks/<columna>_<fila>.json, indice.json y lejos.bin.
+
+Se corre al final, después de 5_centro.py, 6_edificios.py y 9_muebles.py; no cambia nada de lo que ellos arman.
+- Cada cuadrado trae completo lo suyo: piso, edificios y muebles. Lo que cruza un borde va entero al cuadrado de su centro.
+- indice.json: qué cuadrados hay, con la huella de su contenido (así solo se vuelve a bajar lo que cambió), y lo que hace falta en todos lados.
+- lejos.bin: volúmenes y pisos de todo, con el color promedio de cada textura. Está siempre cargado y se ve donde no hay cuadrado completo.
+Los árboles (10_arboles.py) y los carteles de calles (7_carteles.py) ya se cargan solos por cercanía, aparte.
+"""
+import hashlib, json, shutil, zlib
+from collections import defaultdict
+import numpy as np
+from PIL import Image
+from zona import *
+
+LADO, FINO = 250, .02      # metros del cuadrado, y precisión de los volúmenes lejanos (enteros de 16 bits: hasta 655 m)
+TEXTURAS = RAIZ / "app/public/texturas"
+leer = lambda n: json.loads((CRUDO / f"{n}.json").read_text(encoding="utf-8"))
+centro, casas, muebles = leer("centro"), leer("edificios"), leer("muebles")
+ox, oy = centro["origen"]; assert casas["origen"] == muebles["origen"] == [ox, oy]
+cat_casas, cat_veredas = (json.loads((TEXTURAS / f"{n}.json").read_text(encoding="utf-8")) for n in ("edificios", "veredas"))
+
+
+def cual(x, y):
+    """Cuadrado de un punto del mundo: columna desde el oeste, fila desde el norte."""
+    return int((x - X0) // LADO), int((Y1 - y) // LADO)
+
+
+esquina = lambda k: (X0 + k[0] * LADO, Y1 - k[1] * LADO)      # la del noroeste
+nuevo = lambda: dict(veredas=[], cordon=[], pasto=[], lote=[], cebra=[], edificios=[], puestos=defaultdict(list))
+chunks = defaultdict(nuevo)
+
+
+def mover(v, k, paso):
+    """De relativo a la plaza a relativo a la esquina del cuadrado."""
+    ex, ey = esquina(k); v = np.array(v, float).reshape(-1, paso); v[:, 0] += ox - ex; v[:, 1] += oy - ey
+    return v.round(2).ravel().tolist()
+
+
+for s in centro["veredas"]:
+    v = np.concatenate([np.array(s["v"]).reshape(-1, 3)[:, :2], np.array(s.get("borde", [])).reshape(-1, 4)[:, :2]]); k = cual(*(v.min(0) + v.max(0)) / 2 + (ox, oy))
+    chunks[k]["veredas"].append({**s, "v": mover(s["v"], k, 3), **({"borde": mover(s["borde"], k, 4)} if "borde" in s else {})})
+for capa in ("cordon", "pasto", "lote", "cebra"):       # triángulo por triángulo: no se corta nada, no quedan rendijas
+    t = np.array(centro[capa]).reshape(-1, 9); c = np.column_stack([t[:, [0, 3, 6]].mean(1) + ox, t[:, [1, 4, 7]].mean(1) + oy])
+    donde = defaultdict(list)
+    for i, p in enumerate(c):
+        donde[cual(*p)].append(i)
+    for k, i in donde.items():
+        chunks[k][capa] = mover(t[i], k, 3)
+for e in casas["edificios"]:
+    a = np.array(e["anillos"][0]).reshape(-1, 2); k = cual(*(a.min(0) + a.max(0)) / 2 + (ox, oy))
+    chunks[k]["edificios"].append({**e, "anillos": [mover(r, k, 2) for r in e["anillos"]], **{q: mover(e[q], k, 3) for q in ("tejado", "cierre", "filo")}})
+for tipo, l in muebles["puestos"].items():
+    for q in l:
+        k = cual(q[0] + ox, q[1] + oy); ex, ey = esquina(k)
+        chunks[k]["puestos"][tipo].append([round(q[0] + ox - ex, 2), round(q[1] + oy - ey, 2), *q[2:]])
+
+# ---------- lo lejano: mismas formas, sin texturas
+a_lineal = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+a_srgb = lambda c: np.where(c <= .0031308, c * 12.92, 1.055 * np.maximum(c, 0) ** (1 / 2.4) - .055)
+hexa = lambda h: a_lineal(np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 255)
+promedio = lambda f: a_lineal(np.asarray(Image.open(f).convert("RGB"), float) / 255).mean((0, 1))
+casa = {n: promedio(TEXTURAS / "edificios" / f) for n, f in cat_casas["texturas"].items()}
+vereda = {n: promedio(TEXTURAS / "veredas" / t["archivo"]) for n, t in cat_veredas["texturas"].items()}
+ripio = promedio(TEXTURAS / "suelos/ripio.jpg")
+SUELOS = {"cordon": (.43, .4225, .4), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
+
+
+class Malla:
+    """Vértices sin repetir, con color, e índices de triángulos."""
+    def __init__(self):
+        self.v, self.i = {}, []
+
+    def suma(self, tris, color):
+        c = tuple(np.clip(np.round(a_srgb(np.array(color)) * 255), 0, 255).astype(int).tolist())
+        for p in np.round(np.asarray(tris, float).reshape(-1, 3) / FINO).astype(int).tolist():
+            self.i.append(self.v.setdefault((*p, *c), len(self.v)))
+
+    def bytes(self):
+        a = np.array(list(self.v), int).reshape(-1, 6); assert len(a) < 65536 and (not len(a) or np.abs(a[:, :3]).max() < 32768)
+        return a[:, :3].astype("<i2").tobytes() + np.array(self.i, "<u2").tobytes() + a[:, 3:].astype("u1").tobytes(), [len(a), len(self.i)]
+
+
+def volumen(m, e, base):
+    alero = e["piso"] + e["pisos"] * e["alto"]; bajo = "piedra" if e["bajo"] == "vidriera" else e["bajo"]
+    color_bajo = e.get("color_bajo") or (e["color"] if bajo == e["muro"] else "#ffffff"); n = 0
+    for r in e["anillos"]:
+        q = np.array(r).reshape(-1, 2)
+        for a, b in zip(q, np.roll(q, -1, 0)):
+            cara = e["caras"][n]; n += 1
+            ventana = "-ventana" if cara and np.hypot(*(b - a)) >= 1.8 and e["alto"] >= 2.9 else ""
+            pisos = []
+            for p in range(e["pisos"]):
+                if p and p == e["pisos"] - 1 and e.get("ultimo"):
+                    c = casa[e["ultimo"] + ventana] * hexa(e["color_ultimo"])
+                elif p:
+                    c = casa[e["muro"] + ventana] * hexa(e["color"])
+                else:
+                    c = casa["vidriera"] if ventana and cara == 2 else casa[bajo + ventana] * hexa(color_bajo)
+                z0, z1 = (e["fondo"] if not p else e["piso"] + p * e["alto"]), e["piso"] + (p + 1) * e["alto"]
+                if pisos and np.allclose(pisos[-1][2], c, atol=.004):
+                    pisos[-1][1] = z1
+                else:
+                    pisos.append([z0, z1, c])
+            for z0, z1, c in pisos:
+                A, B, C, D = [*a, z0 - base], [*b, z0 - base], [*b, z1 - base], [*a, z1 - base]
+                m.suma([A, B, C, A, C, D], c)
+    alzar = lambda v, z: np.array(v, float).reshape(-1, 3) + (0, 0, z - base)
+    m.suma(alzar(e["tejado"], alero + .06), casa[e["techo"]] * hexa(e["tinte"]))
+    if e["cierre"]:
+        m.suma(alzar(e["cierre"], alero), casa["madera"] * hexa(e["color"] if e["muro"] == "madera" else "#e6cfb4"))
+
+
+destino = SALIDA / "chunks"
+if destino.exists():
+    shutil.rmtree(destino)
+destino.mkdir()
+indice, lejos = {}, b""
+for k in sorted(chunks):
+    c = chunks[k]; ex, ey = esquina(k)
+    alturas = [v for s in c["veredas"] for v in s["v"][2::3] + s.get("borde", [])[2::4]] + c["cordon"][2::3] + c["lote"][2::3] + [e["piso"] for e in c["edificios"]]
+    base = round(float(np.median(alturas)))
+    lejanas, suelo = Malla(), Malla()
+    for e in c["edificios"]:
+        volumen(lejanas, e, base)
+    bajar = lambda v: np.array(v).reshape(-1, 3) - (0, 0, base)
+    for s in c["veredas"]:
+        suelo.suma(bajar(s["v"]), vereda.get(cat_veredas["veredas"].get(s["id"]), vereda["comun"]))
+        for t in np.array(s.get("borde", [])).reshape(-1, 3, 4):      # del ripio de la calle al pasto del lote
+            f = min(1, t[:, 3].mean() * 1.2); suelo.suma(t[:, :3] - (0, 0, base), ripio * (1 - f) + np.array(SUELOS["lote"]) * f)
+    for capa, color in SUELOS.items():
+        if c[capa]:
+            suelo.suma(bajar(c[capa]), color)
+    texto = json.dumps({"origen": [ex, ey], **c}, ensure_ascii=False, separators=(",", ":")).encode()
+    nombre = f"{k[0]}_{k[1]}"; (destino / f"{nombre}.json").write_bytes(texto)
+    partes = [m.bytes() for m in (lejanas, suelo)]; lejos += b"".join(b for b, _ in partes)
+    indice[nombre] = {"huella": hashlib.sha256(texto).hexdigest()[:10], "base": base, "casas": partes[0][1], "suelo": partes[1][1]}
+    print(nombre, len(c["edificios"]), "edificios,", len(c["veredas"]), "veredas,", sum(map(len, c["puestos"].values())), "muebles,", round(len(texto) / 1e3), "kB | lejos", partes[0][1], partes[1][1])
+(destino / "lejos.bin").write_bytes(zlib.compress(lejos, 9))
+hitos = [{q: e[q] for q in ("id", "piso", "anillos")} for e in casas["edificios"] if cat_casas["edificios"].get(e["id"], {}).get("hito")]
+(destino / "indice.json").write_text(json.dumps({"lado": LADO, "esquina": [X0, Y1], "fino": FINO, "alto": centro["alto"], "borde": centro["borde"], "tierra": centro["tierra"], "manzanas": centro["manzanas"], "asfalto": centro["asfalto"],
+    "hitos": {"origen": [ox, oy], "edificios": hitos}, "chunks": indice}, separators=(",", ":")), encoding="utf-8")
+print(len(indice), "cuadrados |", sum(len(c["edificios"]) for c in chunks.values()), "edificios | lejos.bin", round((destino / "lejos.bin").stat().st_size / 1e3), "kB | indice", round((destino / "indice.json").stat().st_size / 1e3), "kB | hitos", len(hitos))

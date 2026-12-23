@@ -1,0 +1,80 @@
+"""Mobiliario de la Plaza San Martín -> datos/crudo/muebles.json (lo reparte 11_chunks.py).
+
+Lugar real (OpenStreetMap): monumento y fuentes. A ojo, por capturas de referencia: monolito y parada.
+Por regla, hasta tener fotos: bancos, faroles, farolas, cestos y arbustos. Se corre después de 5_centro.py y 7_carteles.py.
+"""
+import json, math, random
+import numpy as np
+from shapely.geometry import LineString, Point, Polygon
+from lector_osm import *
+
+azar = random.Random(1898)
+centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8")); O = np.array(centro["origen"])
+plaza = next(p for p in (Polygon([(x - O[0], y - O[1]) for x, y in zip(m[::2], m[1::2])]) for m in centro["manzanas"]) if p.contains(Point(0, 0)))
+carteles = [Point(p[0] - O[0], p[1] - O[1]) for p in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
+osm = {e["id"]: e for e in leer()}
+local = lambda i: [np.array(p) - O for p in linea(osm[i]["geometry"] if "geometry" in osm[i] else [osm[i]])]
+jardin = np.array(Polygon(local(815964787)).centroid.coords[0])
+sendas = [local(i) for i in (1336863873, 1336863875, 1336863876)]          # de las esquinas a la explanada
+cruces = [LineString(linea(e["geometry"])) for e in osm.values() if e["type"] == "way" and e.get("tags", {}).get("footway") == "crossing"]
+puestos = {}
+
+def poner(tipo, p, frente, escala=1.0):
+    """`frente` es hacia dónde mira (este, norte)."""
+    puestos.setdefault(tipo, []).append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.atan2(-frente[0], frente[1]), 3), round(escala, 2)])
+
+poner("monumento", jardin, (.4, .9))
+for i in (9455674259, 9455674260):
+    poner("fuente", local(i)[0], (0, 1))
+esquina = np.array([16.2, 46.4])
+poner("monolito", esquina, (.45, .89))
+borde = LineString(plaza.exterior.coords)
+def en_vereda(s, adentro):
+    a, b = (np.array(borde.interpolate((s + k) % borde.length).coords[0]) for k in (-.5, .5))
+    t = (b - a) / np.linalg.norm(b - a); n = np.array([t[1], -t[0]])
+    if plaza.contains(Point((a + b) / 2 + n)):
+        n = -n
+    return (a + b) / 2 - n * adentro, n
+poner("parada", *en_vereda(borde.project(Point(29, 38)), .9))
+
+# Explanada: bancos mirando al monumento, faroles y cestos entre medio
+entradas = [math.atan2(*(min(l, key=lambda q: np.linalg.norm(q - jardin)) - jardin)[::-1]) for l in sendas]
+libre = lambda a, m: all(abs((a - e + math.pi) % (2 * math.pi) - math.pi) > m for e in entradas)
+for k in range(24):
+    a = k * math.pi / 12; d = np.array([math.cos(a), math.sin(a)])
+    if k % 2 == 0 and libre(a, .13):
+        poner("banco", jardin + d * 23.4, -d)
+        if k % 4 == 0:
+            c = a + .075; poner("cesto", jardin + np.array([math.cos(c), math.sin(c)]) * 23.6, -d)
+    elif k % 2 and libre(a, .1):
+        poner("farol", jardin + d * 23.9, -d)
+for l in sendas:
+    a, b = l[0], l[-1]; L = np.linalg.norm(b - a); t = (b - a) / L; n = np.array([t[1], -t[0]])
+    poner("farol", a + t * L / 2 + n * 1.7, -n)
+    for lado in (1, -1):
+        s = 3.0
+        while s < L - 3:
+            p = a + t * s + n * lado * azar.uniform(2.6, 3.3)
+            if azar.random() < .72 and abs(s - L / 2) > 1.4 and np.linalg.norm(p - esquina) > 5:
+                poner("arbusto", p, (azar.uniform(-1, 1), azar.uniform(-1, 1)), azar.uniform(.6, 1.15))
+            s += azar.uniform(1.4, 2.6)
+for k in range(16):
+    a = k * math.pi / 8 + azar.uniform(-.08, .08); poner("arbusto", jardin + np.array([math.cos(a), math.sin(a)]) * 3.8, (math.cos(a), math.sin(a)), azar.uniform(.4, .6))
+for k in range(9):
+    poner("piedra", esquina + np.array([azar.uniform(-5, 1), azar.uniform(-4, -1.6)]), (azar.uniform(-1, 1), azar.uniform(-1, 1)), azar.uniform(.5, 1.2))
+
+# Parques Nacionales, a ojo por captura: cartel de troncos, panel y arbustos al pie del frente
+poner("cartel-parque", (-46.2, -31.8), (.92, .39)); poner("panel", (-50.8, -17), (.92, .39))
+a, b = np.array([-72.18, -20.48]), np.array([-63.38, -43.23]); t = (b - a) / np.linalg.norm(b - a); n = np.array([-t[1], t[0]])
+for s in [*np.arange(.8, 8, 1.15), *np.arange(17.8, 24, 1.15)]:
+    poner("arbusto", a + t * s + n * 1.3, n, azar.uniform(.6, .85))
+
+# Farolas altas en la vereda que rodea la plaza, con el brazo hacia la calle
+n = round(borde.length / 27)
+for k in range(n):
+    p, afuera = en_vereda((k + .35) * borde.length / n, .7); P = Point(p)
+    if all(P.distance(c) > 3 for c in carteles) and all(c.distance(Point(p + O)) > 2.5 for c in cruces):
+        poner("farola", p, afuera)
+
+(CRUDO / "muebles.json").write_text(json.dumps({"origen": O.tolist(), "puestos": puestos}, separators=(",", ":")), encoding="utf-8")
+print({k: len(v) for k, v in puestos.items()}, (CRUDO / "muebles.json").stat().st_size, "bytes")

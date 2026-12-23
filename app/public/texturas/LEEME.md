@@ -22,6 +22,22 @@ Para cambiarle el piso a una:
 ```
 
 `npm run check` avisa si un nombre o un archivo está mal escrito.
+De cerca el cambio se ve solo; para que el color acompañe también de lejos, correr `11_chunks.py`.
+
+## Calles de tierra
+
+Donde la manzana da a una calle de tierra no hay cordón ni baldosas: el borde va de ripio a pasto y sube de a poco. El nombre de la vereda es el mismo.
+Sale de `surface` en OpenStreetMap (`herramientas/superficies.py`). Si en la realidad es distinto, sumarlo a `bordes` en `veredas.json`:
+
+```json
+"bordes": { "jose-calderon-entre-moreno-y-perez-sur": "vereda", "belgrano-entre-roca-y-san-martin-oeste": "tierra" }
+```
+
+- `vereda`: cordón y baldosas aunque la calle sea de tierra. `tierra`: borde sin cordón aunque la calle sea de pavimento.
+- Cambia toda la vereda. Después hay que correr, en `herramientas/`, del `5_centro.py` al `11_chunks.py` (el 8 no hace falta).
+
+El ripio es `suelos/ripio.jpg`: abarca 3 m de lado y se puede reemplazar por otra imagen que se repita sin costura.
+Lo dibuja `texturas_suelo.py`, hecho de cero. Si cambia mucho de color, ajustar `medio` en `app/src/ripio.ts`, que es como se ve de lejos.
 
 # Edificios
 
@@ -34,10 +50,36 @@ Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia.
 }
 ```
 
-- `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra` o `revoque`. `techo`: `chapa` o `tejuela`.
-- Después hay que correr `.venv\Scripts\python herramientas\6_edificios.py`.
+- `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra`, `revoque` o `ladrillo`. `techo`: `chapa` o `tejuela`.
+- `ultimo` y `color_ultimo`: material y color del último piso, si es distinto. `alero` (metros) y `pendiente` (0.3 = suave) ajustan el techo.
+- `liso`: `true` le saca las ventanas comunes, para edificios con frente propio en `app/src/hitos.ts`.
+- Después hay que correr, en `herramientas/`, `6_edificios.py` y `11_chunks.py`.
+- `hito`: `true` si tiene un modelo propio en `app/src/hitos.ts`; así se ve también de lejos.
+
+Sobre la avenida San Martín, además, se pueden sumar rasgos al frente. `en` es el lugar, de 0 (izquierda) a 1 (derecha) mirando desde la calle:
+
+- `vidriera`: `true` pone locales en la planta baja. `galeria`: color del techo sobre la vereda (sale hasta 2,4 m, según el ancho que haya).
+- `hastiales`: frentes en punta. Un número los reparte parejos; o una lista, `[{ "en": 0.5, "ancho": 6, "desde": 1, "cristal": true }]` (`desde`: piso donde arranca).
+- `porches`: techitos a dos aguas con postes, `[{ "en": 0.2, "ancho": 4 }]`. `balcon`: pisos con balcón corrido, `[1, 2]`. `entramado`: `true`.
+- `torres`: `[{ "en": 0, "ancho": 4, "pisos": 4, "punta": 3 }]` (`punta`: alto del techo).
+- `cartel`: nombre del comercio; sin esto usa el de OpenStreetMap, y `""` lo saca.
+
+Si cambia una galería conviene correr también `10_arboles.py`, que saca los troncos de abajo.
 
 Para cambiar una textura en todos lados, reemplazar su archivo en `edificios/`: abarca 3 m de ancho por 2,9 m de alto (un piso).
+
+# Relieve (mapas de normales)
+
+Es opcional, textura por textura: una segunda imagen que dice para dónde mira cada punto, y con eso el sol marca juntas, tablas y piedras.
+Solo se usa a menos de 60 m y se baja al acercarse.
+
+- Muros y techos: en `edificios.json`, `"relieves": { "madera": "madera-n.jpg" }`. Veredas: en `veredas.json`, `"relieve": "laja-n.jpg"` al lado de `archivo`.
+- El ripio (`suelos/ripio-n.jpg`, que también da el grano del asfalto) y el granito (`edificios/granito-n.jpg`) van por nombre fijo.
+- **Al cambiar una textura a mano, cambiar también su relieve o sacar su renglón** (en el ripio y el granito, borrar el `-n.jpg` y su nombre de la prueba en `test/mundo.test.ts`);
+  si no, se ven las juntas de la imagen vieja sobre la nueva.
+- Formato: convención OpenGL (verde hacia arriba), mismo encuadre que la imagen. En DirectX el verde va al revés y las juntas parecen salir para afuera.
+- Vidrios: donde el azul baja de la mitad, la app dibuja reflejo de cielo. Un mapa común nunca llega ahí; para marcar un vidrio, pintar `(128, 128, 0)`.
+- Los propios salen de las mismas alturas con que se dibuja cada textura: `textura_comun.py`, `texturas_edificios.py` y `texturas_suelo.py`, en `herramientas/`.
 
 # Árboles
 
@@ -75,4 +117,16 @@ De dónde salen los actuales (las dos fuentes son CC0; no son las especies reale
 | araucaria, y todos los `media` | formas mínimas provisorias | propios |
 
 Se rehacen con `modelos_arboles.py` y después `convertir_arboles.py`, en `herramientas/` (pisan los archivos con esos nombres).
-La especie de cada árbol es una suposición por altura y zona (`especies()` en `herramientas/9_arboles.py`).
+La especie de cada árbol es una suposición por altura y zona (`especies()` en `herramientas/10_arboles.py`).
+
+# Arbustos, yuyos y piedras
+
+`maleza.json` trae las formas, ya convertidas por `herramientas/convertir_maleza.py`. No están relevados: se reparten por regla
+(`app/src/maleza.ts`), siempre iguales en cada lugar. Tamaños, colores y qué tan seguido sale cada uno están en `MODELOS` y `DE`, ahí mismo.
+
+| Modelo | Original | Autor (CC0) |
+|---|---|---|
+| mata, mosqueta, hojas | Bush_2, BushBerries_2, Plant_1 | [Quaternius](https://quaternius.itch.io/150-lowpoly-nature-models) |
+| piedra1, piedra2, piedra3 | Rock_3, Rock_5, Rock_7 | Quaternius |
+| redondo, canto | bush_3, stone_1 | [flo-bit](https://flo-bit.itch.io/low-poly-nature-pack) |
+| coirón, y las hojas sueltas de los arbustos | — | propios |

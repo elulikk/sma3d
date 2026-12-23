@@ -15,8 +15,11 @@ export default defineConfig({
     name: 'version',
     apply: 'build',
     generateBundle(_, paquete) {
-      const datos = ['datos', 'texturas', 'texturas/veredas', 'texturas/edificios', 'texturas/arboles'].flatMap((d) => readdirSync(new URL(`./app/public/${d}`, import.meta.url), { withFileTypes: true })
-        .filter((f) => f.isFile() && !f.name.endsWith('.md')).map((f) => `./${d}/${f.name}?v=${version}`));
+      const datos = ['datos', 'texturas', 'texturas/veredas', 'texturas/suelos', 'texturas/edificios', 'texturas/arboles'].flatMap((d) => readdirSync(new URL(`./app/public/${d}`, import.meta.url), { withFileTypes: true })
+        .filter((f) => f.isFile() && !/\.md$|-n\.jpg$/.test(f.name)).map((f) => `./${d}/${f.name}?v=${version}`));
+      // Los mapas de normales (-n.jpg) se bajan solos al acercarse (ver normales.ts).
+      // Los cuadrados se bajan solos al acercarse, por su huella (ver chunks.ts): acá va solo lo que está siempre cargado
+      datos.push(...['indice.json', 'lejos.bin'].map((f) => `./datos/chunks/${f}?v=${version}`));
       this.emitFile({
         type: 'asset', fileName: 'version.json',
         source: JSON.stringify({ version, cambios: leer('./app/cambios.json'), archivos: [...Object.keys(paquete).filter((f) => f !== 'index.html').map((f) => './' + f), ...datos, './'] }),

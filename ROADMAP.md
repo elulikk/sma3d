@@ -6,7 +6,60 @@ Relieve, color de satélite, calles pintadas, lagos, caminar / bici / volar, map
 ## 1b. Centro con detalle (v0.2, en marcha)
 Hecho: 13 manzanas alrededor de la plaza con cordón, vereda y canteros (`5_centro.py`), y un catálogo para cambiarle la textura a
 cada vereda por separado (`app/public/texturas/LEEME.md`).
-Falta: sendas peatonales, rampas, el círculo embaldosado de la plaza central (OSM no lo tiene y hoy figura como pasto).
+Falta: rampas en las esquinas.
+
+## 1b-bis. Casco céntrico y alrededores, simple (v0.9, hecho)
+Pedido del usuario: primero llenar todo en versión simple; después sumar detalle de a poco, con lo que vaya pasando.
+- Hasta 1 km de la plaza: 104 manzanas, 428 veredas y 4.497 edificios. Unos 1.700 edificios están fuera de manzanas cerradas (laderas,
+  calles sin salida): van igual, sin vereda.
+- Contorno real; altura, techo y materiales por regla. Los comercios se concentran a menos de 330 m de la plaza (supuesto).
+- Alturas que faltan: estimarlas con los edificios vecinos de altura conocida, y si hay pocos, con la regla general. En toda la zona solo
+  182 tienen altura y 158 pisos, así que sirve sobre todo donde el usuario vaya corrigiendo: cada dato bueno mejora a sus vecinos.
+- El detalle va siempre por los catálogos (`edificios.json`, `veredas.json`, `hitos.ts`), así ampliar o regenerar no pisa lo corregido a mano.
+- Para ampliar más: sumar un círculo a `DETALLE` en `zona.py`, y volver a correr del 5 al 11.
+
+### Altos del Sol y calles de tierra (v0.11, hecho)
+- Zona nueva: 500 m alrededor del nodo de OpenStreetMap (`DETALLE` en `zona.py`). El límite del barrio no está mapeado: el círculo es un supuesto, y entran también
+  VAMEP 36 y parte de Pirén. Son 270 edificios más; `lejos.bin` pasó de 1.289 a 1.377 kB.
+- En lo sumado, las manzanas de más de 3 hectáreas o con menos de 15 % construido quedan "abiertas": terreno natural, sin vereda, también sobre Perito Moreno
+  (en las fotos de febrero de 2025 ahí hay banquina de tierra). En el casco no se tocó ninguna.
+- Tierra o pavimento: manda `surface` de OpenStreetMap; sin dato, la regla de `superficies.py` (mismo nombre, rutas, fuera del pueblo, mayoría de las que toca).
+  De las calles sin dato, 35 km quedaron de tierra y 1,7 de pavimento.
+- Donde la manzana da a la tierra no hay cordón ni laja: 3,15 m que suben de a poco, de ripio a pasto. 52 veredas, 18 de ellas enteras; todas conservan su nombre.
+- Calzada: ripio propio (`texturas_suelo.py`), orilla irregular y huellas (`vias.ts`, `ripio.ts`). Sin senda peatonal, y por regla sin comercios.
+- Referencia: Mapillary, Kaart_Local, 17/2/2025: Pérez y Calderón, y Perito Moreno y Los Pañiles. Adentro del barrio no hay fotos libres: alturas, materiales y anchos son supuestos.
+- Costo por cuadro medido contra la v0.10, en cinco lugares: unos 0,4 ms más en promedio (de 4,5-7,9 a 5-8,2; la plaza es la más cara).
+- Falta: pasto con más definición de cerca donde el terreno sale del satélite, cunetas, cercos, y corregir casas con fotos.
+
+### Arroyos y puentes (v0.12, hecho: `12_arroyo.py`, `texturas_arroyo.py` y `app/src/arroyo.ts`)
+- Pocahullo, Trabunco y Calbuco (`CAUCES` en `zona.py`). Trazado de OpenStreetMap; ancho real solo en el Pocahullo, 5,4 m supuestos en los otros.
+- `4_hornear.py` corrige el relieve hasta 90 m del cauce para que el agua siempre baje: el de origen tenía lomas falsas de hasta 15 m. Después hay que correr 5, 6, 9, 11 y 12.
+- El terreno se recorta donde va el cauce solo a menos de unos 200 m; de más lejos se ve el agua pintada.
+- Supuesto: profundidad, piedras y modelo de los puentes. Se corrigen con fotos. Falta: que la baranda frene, sonido de agua, vegetación de orilla.
+
+### Pasto, relieve, casas simples y ajustes (v0.13, hecho)
+- Pasto (`pasto.ts`, `suelos.ts`): baldosas de 10 m alrededor del que mira, sin cruzar calles, veredas, casas con detalle ni cauces.
+- Relieve (`normales.ts`, `herramientas/normales.py`): mapas de normales a menos de 60 m; se bajan al acercarse.
+- Casas simples (`casas.ts`, `13_edificios_lejos.py`): 10.204 fuera de las zonas con detalle, sin ventanas. Contorno de OpenStreetMap; altura, color y techo supuestos.
+- Ajustes (`ajustes.ts`, `graficos.ts`, `panel.ts`): cada módulo registra su control. Todo tiene que poder apagarse sin costo.
+- Texturas y modelos gratis para elegir: `docs/recursos-gratis.md`.
+
+### Bosque lejano, maleza y modo Papa (v0.14, hecho)
+- Bosque lejano (`manto.ts`, `13_bosque.py`, `datos/bosque.webp`): textura de copas y sombra horneada sobre el relieve, solo donde hay monte. No suma triángulos.
+- Maleza (`maleza.ts`, `convertir_maleza.py`): arbustos, coirones, yuyos y piedras. Es decorado sembrado por tipo de suelo, no un relevamiento.
+- «Papa» apaga todo; lo apagado desde el arranque no se baja. Medido: unos 3 ms por cuadro contra 8-9 en Alta (RTX 3060 Ti, con otras cosas usando la placa).
+- Falta: iluminación nueva (en marcha), con sus interruptores de reflejos, sombra en los rincones y resplandor.
+
+### Avenida San Martín (v0.10, hecho)
+85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
+
+### Chunks (v0.9, hecho: `11_chunks.py` y `app/src/chunks.ts`)
+- Cuadrados de 250 m con piso, edificios y muebles, uno por archivo. Lo que cruza un borde va entero al cuadrado de su centro.
+- Completos a menos de 360 m (240 en celular) y se sueltan a los 480, liberando la memoria. Primero los de adelante, y se arma una parte por cuadro.
+- Lo demás se ve como volúmenes con el color promedio de cada textura (`lejos.bin`, siempre cargado).
+- Cada archivo lleva la huella de su contenido: con una versión nueva solo se bajan los que cambiaron.
+- Árboles y carteles de calles ya se cargaban solos por cercanía, por separado.
+- Falta: bajar el peso guardando solo contorno y parámetros, y armando el techo en la app (hoy 1 kB por edificio).
 
 ## 1c. Imagen satelital nítida (falta decidir la fuente)
 La actual es de 10 m por píxel. Esri World Imagery tiene 34 cm en el centro (enero de 2026). No se puede bajar ni guardar en el repo:
@@ -14,20 +67,20 @@ se carga en vivo, con cuenta y clave de Esri y su crédito a la vista. Google no
 Lo mejor sería una foto propia de dron, desde arriba y con mucha superposición: sin límites de uso y más nítida.
 
 ## 2. Árboles (primera versión hecha)
-Salen del mapa de altura de copas a 1 m de Meta / WRI (`8_bajar_copas.py`, `9_arboles.py`) y se dibujan en toda la zona (`app/src/arboles.ts`).
+Salen del mapa de altura de copas a 1 m de Meta / WRI (`8_bajar_copas.py`, `10_arboles.py`) y se dibujan en toda la zona (`app/src/arboles.ts`).
 
 | | Total | Detectados u OSM | Relleno |
 |---|---|---|---|
 | Centro (13 manzanas) | 233 | 171 | 62 |
-| Pueblo (2,9 km2) | 5.176 | 3.390 | 1.786 |
-| Zona completa | 3.503.266 | 1.416.992 | 2.086.274 |
+| Pueblo (2,9 km2) | 5.175 | 3.388 | 1.787 |
+| Zona completa | 3.503.261 | 1.416.990 | 2.086.271 |
 
 - Medido: dónde hay copas y su altura (fotos de 2015 a 2019; el pueblo, de febrero de 2019). Detectado: un máximo de altura = un árbol.
 - Estimado: en bosque cerrado el mapa muestra grupos de copas y no árboles, así que se completa con una separación supuesta
   (relleno, marcado aparte en los datos). La cantidad en el monte es un orden de magnitud, no un conteo.
 - En las cortinas de OSM, los huecos se llenan con un árbol cada 5 m (también supuesto; cuentan en la columna del medio).
 - Supuesto: la especie, por altura y zona (`especies()`), salvo los pocos que nombra OSM. Se corrige con las fotos del usuario.
-- El mapa de copas estaba corrido 4 m al oeste y 3 al sur de las calles; se corrige en `9_arboles.py`.
+- El mapa de copas estaba corrido 4 m al oeste y 3 al sur de las calles; se corrige en `10_arboles.py`.
 - Se dibuja: hasta 80 m el modelo completo, hasta 260 m el simple (los dos con sombra), hasta 2,2 km un volumen de 15 triángulos,
   cada vez menos y del color del satélite; más lejos, solo el suelo. En pantallas táctiles, 45 / 150 / 1.300 m.
 - Teselas de 1 km que se bajan alrededor del que mira (9 MB en total, unos 0,4 MB desde la plaza).
@@ -75,8 +128,23 @@ Modelos a mano de lo reconocible (plaza, costanera, muelle, centro cívico, base
 ## 5. Vida
 Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 
+## 5b. Detalles vistos en las capturas de referencia
+- Hecho en v0.4: carteles de madera, laja, torre de la Parroquia San José (`app/src/hitos.ts`, para sumar otros hitos).
+- Hecho en v0.5: explanada, monumento, fuentes, monolito, bancos, faroles, farolas, arbustos, parada y sendas peatonales (`9_muebles.py`,
+  modelos en `app/src/muebles.ts`). Reales: explanada, monumento, fuentes y cruces. El resto está puesto por regla y se corrige con fotos.
+  Falta la forma verdadera del monumento, el sendero de la cuarta esquina (OpenStreetMap no lo tiene) y las rampas. Los árboles van aparte.
+- Hecho en v0.6: Administración de Parques. Para comparar: pegar en el mapa el enlace de Street View y sacar la captura desde el mismo punto (`vista.ts`).
+- Llevar al resto del centro los frentes de la avenida (galerías, hastiales, porches): hoy el generador solo los pone en la avenida.
+- Cordón amarillo en las esquinas, atrio con escalones en la parroquia.
+- Hecho en v0.4.1: Municipalidad. Le faltan los ventanales anchos, el ciervo de bronce, los rosales y los escalones de la entrada.
+- Alturas de los carteles: solo 139 de 2222 tablas tienen dato; el resto se completa con direcciones nuevas en OpenStreetMap o a mano.
+
+- Modelos de árboles para más adelante: ya hechos, livianos y CC0; alcanza con que sean de la misma especie o parecida, no hace falta que
+  sean iguales. Antes de bajar cada uno, revisar licencia y peso. Un generador pago solo si no aparecen lenga, coihue o araucaria.
+
 ## 6. Rendimiento
 - Nivel de detalle para edificios, árboles y piedras: de cerca completo, a media distancia simple, lejos solo volumen o color. El terreno ya lo hace.
+- Bajar la resolución sola si el equipo no da abasto, y subirla cuando afloja (hoy es fija, hasta 2x). Importa sobre todo en celulares.
 - Experimental (idea del usuario): caminando a mitad de cuadra, dibujar solo las manzanas pegadas, porque las casas tapan el resto.
   Cuidado: las casas son bajas y hay pendiente, así que por arriba de los techos se ve lo de atrás. Lo seguro es calcular de antemano
   qué se ve desde cada cuadra. En las bocacalles y volando, apagado.
@@ -85,3 +153,9 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - Relieve más fino: buscar si el IGN tiene el modelo de 5 m para la zona.
 - Orilla del lago más suave (hoy se notan escalones en las barrancas).
 - Landing en el sitio de Tiniebla Studio.
+- Sol: medir en la foto satelital la dirección de las sombras y poner el sol de la app igual, para que no se contradigan.
+
+## Referencias
+- Roma en 3D para recorrer en el navegador, de Jordan Gizmos ([video](https://www.youtube.com/watch?v=ErXOEkNMImU),
+  [guía](https://gizmo-labs.com/guides/claude-code-blender-city/)). De ahí salen las alturas por vecinos, el mapa plano de control, la
+  resolución que se adapta y el sol medido en la foto. Su detalle fino llega a 1,5 km del centro; el resto son bloques en cuadrados de 500 m.
