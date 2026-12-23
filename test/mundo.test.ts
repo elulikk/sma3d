@@ -5,7 +5,7 @@ import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
 import { huellas } from '../app/src/vias';
-import { BufferGeometry, InstancedMesh, Mesh, Texture, TextureLoader, Vector3 } from 'three';
+import { BufferGeometry, MeshLambertMaterial, InstancedMesh, Mesh, Texture, TextureLoader, Vector3 } from 'three';
 import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
 import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
 import { HITOS } from '../app/src/hitos';
@@ -13,7 +13,7 @@ import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { MUEBLES } from '../app/src/muebles';
 import { anchoDe, chocaTronco, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
-import { MANTO, alcanceManto, datosCopas } from '../app/src/manto';
+import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
 import { esMayor } from '../app/src/actualizar';
@@ -400,6 +400,13 @@ describe('manto de copas', () => {
   it('entra antes de que los árboles se raleen', () => {
     alcanceManto(2200); const { x, y } = MANTO.uManto.value;
     expect(x).toBeLessThan(y); expect(muestra(y / 2200)).toBe(1);
+  });
+  it('se apaga del todo: queda fuera del sombreador, sin tocar lo demás', () => {
+    const m = conManto(Object.assign(new MeshLambertMaterial(), { defines: { OTRO: 1 } })), v = m.version;
+    expect(m.defines).toEqual({ OTRO: 1, MANTO: '' });
+    usarManto(false); expect(m.defines).toEqual({ OTRO: 1 }); expect(m.version).toBeGreaterThan(v);
+    usarManto(true); expect(m.defines).toEqual({ OTRO: 1, MANTO: '' });
+    expect(MANTO_SUELO.trim()).toMatch(/^#ifdef MANTO[^]*#endif$/);
   });
   it('la máscara está y pesa poco', () => expect(readFileSync(ruta('bosque.webp')).length).toBeLessThan(700e3));
 });

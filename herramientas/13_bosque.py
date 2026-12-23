@@ -1,6 +1,6 @@
 """Máscara del monte -> app/public/datos/bosque.webp: dónde el terreno se ve de lejos como un manto de copas (app/src/manto.ts).
 
-Se corre después de 8_bajar_copas.py; no depende de las teselas de árboles. Acepta otra carpeta de crudos: 12_bosque.py D:/ruta/datos/crudo
+Se corre después de 8_bajar_copas.py; no depende de las teselas de árboles. Acepta otra carpeta de crudos: 13_bosque.py D:/ruta/datos/crudo
 - Arriba, LADO x LADO píxeles grises, fila 0 al norte: parte cubierta por copas de 3 m o más (0 a 255 = nada a todo).
 - Abajo a la izquierda, un cuarto de ese lado: altura media de esas copas (255 = ALTO_MAX metros).
 - MEDIDO: el mapa de alturas de copas (Meta / WRI, 1 m), corrido igual que en 10_arboles.py.

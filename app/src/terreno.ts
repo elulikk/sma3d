@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { Relieve } from './relieve';
 import { TIERRA, type Vias } from './vias';
 import { RIPIO } from './ripio';
-import { MANTO, MANTO_GLSL, MANTO_SUELO, cargarManto } from './manto';
+import { MANTO, MANTO_GLSL, MANTO_SUELO, conManto } from './manto';
 
 const CELDAS = 50; // 1 km por bloque
 const PASOS = [1, 2, 5, 10];
@@ -135,10 +135,11 @@ export function texturaRuido(px = 256) {
 }
 
 function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
-  const m = new T.MeshLambertMaterial(); void cargarManto();
+  const m = new T.MeshLambertMaterial();
+  const tNor = { value: texturaNormales(r) }, tRui = { value: texturaRuido() }; // afuera: el sombreador se vuelve a armar al cambiar ajustes
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, MANTO, {
-      tSat: { value: satelite }, tNor: { value: texturaNormales(r) }, tRui: { value: texturaRuido() }, tRip: { value: ripio },
+      tSat: { value: satelite }, tNor, tRui, tRip: { value: ripio },
       tV0: { value: vias.lejos.textura }, tV1: { value: vias.medio.textura }, tV2: { value: vias.cerca.textura },
       v1: { value: vias.medio.caja }, v2: { value: vias.cerca.caja },
       zona: { value: new T.Vector4(r.x0, r.z0, r.lado, r.n) },
@@ -200,5 +201,5 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         diffuseColor.rgb = suelo;`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(nMundo, 0.)).xyz);');
   };
-  return m;
+  return conManto(m);
 }

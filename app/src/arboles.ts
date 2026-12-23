@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
-import { COLOR_MONTE, alcanceManto } from './manto';
+import { COLOR_MONTE, alcanceManto, conManto } from './manto';
 
 /** datos/arboles/indice.json (herramientas/10_arboles.py): qué teselas hay y cuántos árboles trae cada una. */
 export interface IndiceArboles { lado: number; celda: number; tipos: string[]; teselas: Record<string, number> }
@@ -270,10 +270,13 @@ function materialLejano(tipos: TipoArbol[], centro: { value: T.Vector3 }, sateli
         if (tam < .01) transformed = vec3(0., -1e5, 0.);
         // Con la distancia toma el color del satélite, y al final no se nota dónde terminan
         vec3 suelo = texture2D(tSat, (aPos.xz - zona.xy) / zona.z).rgb;
-        suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; suelo = colorMonte(mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68), aPos.y); // el mismo del manto
+        suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68);
+        #ifdef MANTO
+        suelo = colorMonte(suelo, aPos.y); // el mismo del manto
+        #endif
         vCopa = mix(colorTipo[tipo] * (.8 + .4 * aDat.z), suelo * 1.05, .25 + .6 * smoothstep(.15, .9, lejos)) * (anillo < .5 ? .62 : anillo < 1.5 ? 1. : 1.12);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCopa;')
       .replace('#include <map_fragment>', 'diffuseColor.rgb = vCopa;');
   };
-  return m;
+  return conManto(m);
 }

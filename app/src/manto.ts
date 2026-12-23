@@ -8,15 +8,34 @@ declare const __VERSION__: string;
 const LADO = 150; // metros que cubre la textura de copas antes de repetirse
 
 const punto = (r: number, g: number, b: number, a: number) => { const t = new T.DataTexture(new Uint8Array([r, g, b, a]), 1, 1); t.needsUpdate = true; return t; };
-/** Uniforms compartidos. tMonte: r = parte cubierta por copas, g = altura (ver herramientas/12_bosque.py). uManto: metros donde empieza y donde ya está entero. */
+/** Uniforms compartidos. tMonte: r = parte cubierta por copas, g = altura (ver herramientas/13_bosque.py). uManto: metros donde empieza y donde ya está entero. */
 export const MANTO = { tMonte: { value: punto(0, 0, 0, 255) as T.Texture }, tCopas: { value: punto(128, 128, 128, 128) as T.Texture }, uManto: { value: new T.Vector2() } };
 
 /** El manto entra antes de que los árboles empiecen a ralearse. `lejos`: hasta dónde se dibujan (ALCANCE.lejos de arboles.ts). */
 export const alcanceManto = (lejos: number) => { MANTO.uManto.value.set(lejos * 0.07, lejos * 0.2); };
 alcanceManto(2200);
 
+const materiales: T.Material[] = [];
+let prendido = true, carga: Promise<void> | undefined;
+
+/** Engancha un material: su sombreador lleva el manto entre #ifdef MANTO y #endif. */
+export function conManto<M extends T.Material>(m: M): M { materiales.push(m); poner(m); return m; }
+
+/** Prende o apaga el manto en vivo. Apagado queda fuera del sombreador, libera sus texturas de la placa y, si nunca se prendió, ni se baja. */
+export function usarManto(si: boolean) {
+  if (si === prendido) return;
+  prendido = si; materiales.forEach(poner);
+  if (!si) for (const t of [MANTO.tMonte.value, MANTO.tCopas.value]) t.dispose(); // vuelven solas a la placa al prenderlo
+}
+export const mantoPrendido = () => prendido;
+
+function poner(m: T.Material) {
+  const { MANTO: _, ...resto } = m.defines ?? {}; m.defines = prendido ? { ...resto, MANTO: '' } : resto; m.needsUpdate = true;
+  if (prendido) carga ??= cargar();
+}
+
 /** Se carga aparte: mientras no llega, o si falla, el terreno queda con el color del satélite. */
-export async function cargarManto() {
+async function cargar() {
   try {
     const r = await fetch(`./datos/bosque.webp?v=${__VERSION__}`); if (!r.ok) throw new Error(`bosque.webp: ${r.status}`);
     const i = await createImageBitmap(await r.blob()), n = i.width, c = document.createElement('canvas'); c.width = c.height = n;
@@ -81,11 +100,14 @@ export const COLOR_MONTE = `
   }`;
 
 export const MANTO_GLSL = `
+  #ifdef MANTO
   uniform sampler2D tMonte, tCopas; uniform vec2 uManto;
-  ${COLOR_MONTE}`;
+  ${COLOR_MONTE}
+  #endif`;
 
 /** Va en el terreno, antes de pintar calles y arroyos. Usa uvZ, vMundo, dist, g2 y lejano (satélite); cambia suelo y nMundo. */
 export const MANTO_SUELO = `
+        #ifdef MANTO
         vec2 monte = texture2D(tMonte, uvZ).rg;
         // Tres tamaños: copas, grupos y lomas de monte. Cada uno se borra solo con la distancia, y queda el siguiente
         vec4 c1 = texture2D(tCopas, vMundo.xz / ${LADO.toFixed(1)}), c2 = texture2D(tCopas, vMundo.xz / 673. + .37), c3 = texture2D(tCopas, vMundo.xz / 3109. + .71);
@@ -99,4 +121,5 @@ export const MANTO_SUELO = `
         float luzCopas = 2. * c1.a * (1. + (2. * c2.a - 1.) * p2) * (1. + (2. * c3.a - 1.) * p3);
         suelo = mix(suelo, colorMonte(lejano, vMundo.y) * luzCopas * (.88 + .24 * g2.r), copas);
         vec2 inclina = (c1.rb * 2. - 1.) * (.6 + .5 * min(1., monte.g * 2.)) + (c2.rb * 2. - 1.) * p2 + (c3.rb * 2. - 1.) * p3;
-        nMundo = normalize(nMundo + vec3(inclina.x, 0., inclina.y) * copas);`;
+        nMundo = normalize(nMundo + vec3(inclina.x, 0., inclina.y) * copas);
+        #endif`;
