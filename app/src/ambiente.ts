@@ -21,9 +21,9 @@ export function crearCielo(ruido: T.Texture) {
       #ifdef CIELO
       uniform sampler2D tRui; uniform int pasos; ${CIELO_GLSL}${NUBES_GLSL}
       void main(){
-        vec3 v = normalize(d), c = cieloBase(v); vec4 n = vec4(0.);
+        vec3 v = normalize(d), c = luzFondo(v); vec4 n = vec4(0.);
         #ifdef NUBES
-        n = nubes(v, pasos * 2, t, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
+        n = luzNubes(v, pasos * 2, t, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
         #endif
         gl_FragColor = vec4((c + vec3(60., 54., 44.) * smoothstep(.99985, .99995, dot(v, sol))) * (1. - n.a) + n.rgb, 1.);
         #include <tonemapping_fragment>
@@ -85,11 +85,11 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
           for (int i = 0; i < 4; i++) { float m = (s + antes) * .5; vec3 q = w + e * m; float h = cota(q.xz); h += 9. * smoothstep(1.5, 8., h - w.y); if (h > q.y + 1.2) s = m; else antes = m; }
           vec2 p = (w + e * s).xz; vec3 n = normalize(vec3(cota(p - vec2(25., 0.)) - cota(p + vec2(25., 0.)), 50., cota(p - vec2(0., 25.)) - cota(p + vec2(0., 25.))));
           c = textureLod(tSat, (p - zona.xy) / zona.z, 1.).rgb; c = c * 1.5 / (1. + c * 1.5) + .01; c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, .68);
-          c = aire(c * (vec3(1.3, 1.13, .9) * max(dot(n, sol), 0.) + vec3(.27, .34, .43)), w.y, e * s);
+          c = luzAire(c * (vec3(1.3, 1.13, .9) * max(dot(n, sol), 0.) + vec3(.27, .34, .43)), w.y, e * s);
         } else {
-          c = cieloBase(e);
+          c = luzFondo(e);
           #ifdef NUBES
-          vec4 n = nubes(e, 2, t, .5); c = c * (1. - n.a) + n.rgb;
+          vec4 n = luzNubes(e, 2, t, .5); c = c * (1. - n.a) + n.rgb;
           #endif
         }
         return c;

@@ -221,11 +221,11 @@ async function iniciar() {
       const m = document.createElement('span'); m.textContent = nombre; m.className = nombre.includes('San Martín') ? '' : 'menor';
       m.style.left = `${((x - relieve.x0) / relieve.lado) * 100}%`; m.style.top = `${((-y - relieve.z0) / relieve.lado) * 100}%`; $('marcas').append(m);
     }
-    return { e, alcance: clase === 'cerro' ? 14000 : mayor ? 7000 : 2200, p: new T.Vector3(x, relieve.altura(x, -y) + (clase === 'cerro' ? 25 : 30), -y), w: 0 };
+    return { e, alcance: clase === 'cerro' ? 14000 : mayor ? 7000 : 2200, p: new T.Vector3(x, relieve.altura(x, -y) + (clase === 'cerro' ? 25 : 30), -y), w: 0, tapa: true, visto: -99 };
   });
   {
     const e = document.createElement('span'); e.textContent = 'Lago Lácar'; e.className = 'lago'; $('carteles').append(e);
-    carteles.push({ e, alcance: 12000, p: new T.Vector3(-5200, 646, 600), w: 0 });
+    carteles.push({ e, alcance: 12000, p: new T.Vector3(-5200, 646, 600), w: 0, tapa: true, visto: -99 });
   }
   const v = new T.Vector3();
   const tapado = (p: T.Vector3) => { // ¿hay un edificio o un cerro en el medio?
@@ -233,13 +233,15 @@ async function iniciar() {
     for (let k = 1; k < 24; k++) { v.lerpVectors(camara.position, p, k / 24); if (relieve.altura(v.x, v.z) > v.y + 4) return true; }
     return false;
   };
+  // Averiguarlo es caro: cada nombre se vuelve a fijar cada 12 cuadros, repartidos, y mientras tanto vale lo último
+  const sigueTapado = (c: (typeof carteles)[number]) => { if (cuadro - c.visto >= 12) { c.tapa = tapado(c.p); c.visto = cuadro - (c.visto < 0 ? Math.floor(Math.random() * 12) : 0); } return c.tapa; };
   const ubicarCarteles = () => {
     const puestos: number[][] = [];
     for (const c of carteles.map((c) => ({ c, d: c.p.distanceTo(camara.position) })).sort((a, b) => a.d / a.c.alcance - b.d / b.c.alcance)) {
       const { e, alcance, p } = c.c; v.copy(p).project(camara);
       const x = (v.x * 0.5 + 0.5) * innerWidth, y = (0.5 - v.y * 0.5) * innerHeight, w = (c.c.w ||= e.offsetWidth);
       const ver = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && c.d < alcance && c.d > 60
-        && !puestos.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 + 8 && Math.abs(q[1] - y) < 20) && !tapado(p);
+        && !puestos.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 + 8 && Math.abs(q[1] - y) < 20) && !sigueTapado(c.c);
       e.style.visibility = ver ? 'visible' : 'hidden';
       if (!ver) continue;
       puestos.push([x, y, w]);

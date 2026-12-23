@@ -99,9 +99,9 @@ export class Maleza {
   private u = { tiempo: { value: 0 } }; private dens = 1;
 
   constructor(formas: DatosMaleza, private suelos: Suelos, private datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, version: string) {
-    const planta = materialPlanta(this.u), piedra = materialPiedra(version), negro = new T.MeshBasicMaterial();
+    const planta = materialPlanta(this.u), mata = materialPlanta(this.u), piedra = materialPiedra(version), negro = new T.MeshBasicMaterial(); mata.defines = { ...mata.defines, FINO: '' }; // ver render.ts
     const geos = NOMBRES.map((n) => { const { clase } = MODELOS[n]; return n === 'coiron' ? { cerca: coiron(18, true), lejos: coiron(9, false) } : { cerca: figura(formas[n].cerca, clase, clase === 'arbusto' ? 420 : 0), lejos: figura(formas[n].lejos, clase, clase === 'arbusto' ? 90 : 0) }; });
-    const tanda = (g: T.BufferGeometry, k: number) => { const t = new Tanda(g, MODELOS[NOMBRES[k]].clase === 'piedra' ? piedra : planta); t.malla.receiveShadow = true; this.grupo.add(t.malla); return t; };
+    const tanda = (g: T.BufferGeometry, k: number) => { const t = new Tanda(g, MODELOS[NOMBRES[k]].clase === 'piedra' ? piedra : NOMBRES[k] === 'coiron' ? mata : planta); t.malla.receiveShadow = true; this.grupo.add(t.malla); return t; };
     this.cerca = geos.map((g, k) => tanda(g.cerca, k)); this.lejos = geos.map((g, k) => tanda(g.lejos, k));
     // La sombra se recalcula solo al desplazarse, y tiene que traer también lo que está fuera del cuadro: va en dibujos propios, que en la imagen no salen
     this.sombra = NIVEL.sombra ? geos.map((g) => {

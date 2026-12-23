@@ -46,7 +46,7 @@ const SOMBRAS = `
   uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
   // \`n\`: la normal de la cara, en unidades del mapa por metro. El punto se despega de la superficie justo lo que abarca la muestra, así una cara no se tapa a sí misma.
   // Borde: fino si lo que tapa está cerca del piso y más ancho si está lejos, como la sombra de una copa contra la de un cordón
-  float tapaSol(sampler2DShadow m, vec3 p, vec3 n, float px, float metro, float giro){
+  float luzTapa(sampler2DShadow m, vec3 p, vec3 n, float px, float metro, float giro){
     vec3 q = p + n * (.02 + .2 + px / metro); q.z -= 3. / LARGO_SOL; float lejos = 0.;
     for (int k = 0; k < 4; k++) lejos += texture(m, vec3(q.xy + vogelDiskSample(k, 4, giro) * metro * .2, q.z)); // ¿algo tapa a más de 3 m?
     float r = max(px * 1.1, metro * mix(.2, .03, lejos * .25)), s = 0.;
@@ -54,14 +54,14 @@ const SOMBRAS = `
     for (int k = 0; k < 7; k++) s += texture(m, vec3(q.xy + vogelDiskSample(k, 7, giro) * r, q.z));
     return s / 7.;
   }
-  float sombraSol(vec3 cara){
+  float luzSombra(vec3 cara){
     float s = 0., falta = 1., giro = interleavedGradientNoise(gl_FragCoord.xy) * PI2;
     #pragma unroll_loop_start
     for ( int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i ++ ) {
       if (falta > .001) {
         vec3 p = vDirectionalShadowCoord[ i ].xyz; vec2 b = abs(p.xy - .5); float f = 1. - smoothstep(.43, .495, max(b.x, b.y));
         if (f > 0. && p.z < 1.) {
-          s += falta * f * tapaSol(directionalShadowMap[ i ], p, mat3(directionalShadowMatrix[ i ]) * cara, 1. / directionalLightShadows[ i ].shadowMapSize.x, directionalLightShadows[ i ].shadowRadius, giro); falta *= 1. - f;
+          s += falta * f * luzTapa(directionalShadowMap[ i ], p, mat3(directionalShadowMatrix[ i ]) * cara, 1. / directionalLightShadows[ i ].shadowMapSize.x, directionalLightShadows[ i ].shadowRadius, giro); falta *= 1. - f;
         }
       }
     }
@@ -86,9 +86,9 @@ const VIDRIO = `
       vec2 q = fract(sin(floor(vMapUv * vec2(2., 1.)) * mat2(12.99, 78.23, 39.35, 11.14)) * 4375.85) - .5; vec3 e = reflect(v, normalize(n + q.xyx * .05)); // cada paño, apenas torcido: no reflejan todos lo mismo
       float roce = 1. - max(dot(-v, n), 0.), a = atan(e.z, e.x), techos = .13 + .05 * sin(a * 7.) * sin(a * 3.1 + 1.) + .03 * sin(a * 31.);
       vec3 enfrente = mix(vec3(.1, .095, .085), vec3(.2, .17, .13), smoothstep(-.4, .05, e.y)) * (.8 + .2 * sin(a * 19.));
-      vec3 r = mix(enfrente, cieloBase(e), smoothstep(techos - .02, techos + .02, e.y));
-      vec3 c = mix(outgoingLight * .45, r, .1 + .85 * pow(roce, 4.)) + vec3(1., .88, .68) * pow(max(dot(e, SOL_DIR), 0.), 900.) * 12. * step(0., dot(n, SOL_DIR)) * soleado;
-      outgoingLight = mix(outgoingLight, c, vidrio); directa = mix(directa, .8, vidrio);
+      vec3 r = mix(enfrente, luzFondo(e), smoothstep(techos - .02, techos + .02, e.y));
+      vec3 c = mix(outgoingLight * .45, r, .1 + .85 * pow(roce, 4.)) + vec3(1., .88, .68) * pow(max(dot(e, SOL_DIR), 0.), 900.) * 12. * step(0., dot(n, SOL_DIR)) * luzSoleado;
+      outgoingLight = mix(outgoingLight, c, vidrio); luzDirecta = mix(luzDirecta, .8, vidrio);
     }
   }
 #endif`;
@@ -96,20 +96,20 @@ const VIDRIO = `
 /** Se cambia una sola vez el sombreador de three, y así vale para todos los materiales sin tocarlos de a uno. */
 function parchar(sol: T.DirectionalLight) {
   const C = T.ShaderChunk as Record<string, string>;
-  if (C.shadowmap_pars_fragment.includes('sombraSol')) return;
+  if (C.shadowmap_pars_fragment.includes('luzSombra')) return;
   C.shadowmap_pars_fragment += SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1));
   const antes = C.lights_fragment_begin, desde = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
   if (!antes.includes(desde)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
   // Bruma con profundidad: es la que se usa cuando la de la escena es T.Fog; con T.FogExp2 queda la simple de three
   const honda = 'defined( USE_FOG ) && ! defined( FOG_EXP2 )';
-  C.fog_pars_vertex += `\n#if ${honda}\n varying vec3 vRayo;\n#endif\n`;
-  C.fog_vertex += `\n#if ${honda}\n vRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n`;
-  C.fog_pars_fragment += `\n#if ${honda}\n varying vec3 vRayo;\n#endif\n${AIRE_GLSL}\n`;
+  C.fog_pars_vertex += `\n#if ${honda}\n varying vec3 vLuzRayo;\n#endif\n`;
+  C.fog_vertex += `\n#if ${honda}\n vLuzRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n`;
+  C.fog_pars_fragment += `\n#if ${honda}\n varying vec3 vLuzRayo;\n#endif\n${AIRE_GLSL}\n`;
   // Va antes de la curva de color, y así da lo mismo dibujar derecho a la pantalla o pasar por el posproceso
   C.tonemapping_fragment = `#if ${honda}
-    gl_FragColor.rgb = aire(gl_FragColor.rgb, cameraPosition.y, vRayo);
+    gl_FragColor.rgb = luzAire(gl_FragColor.rgb, cameraPosition.y, vLuzRayo);
     #if defined( OPAQUE ) && ! defined( TONE_MAPPING )
-      gl_FragColor.a = mix(1., gl_FragColor.a, pasaAire(cameraPosition.y, vRayo).g);
+      gl_FragColor.a = mix(1., gl_FragColor.a, luzPasaAire(cameraPosition.y, vLuzRayo).g);
     #endif
   #endif
   ${C.tonemapping_fragment}`;
@@ -122,12 +122,16 @@ function parchar(sol: T.DirectionalLight) {
     #ifdef LAMBERT
     { vec3 r = irradiance * RECIPROCAL_PI * .035; reflectedLight.indirectDiffuse += r; outgoingLight += r; }
     #endif
-    float directa = 1. - clamp(dot(reflectedLight.indirectDiffuse, vec3(.33)) / max(dot(outgoingLight, vec3(.33)), 1e-4), 0., 1.);
+    float luzDirecta = 1. - clamp(dot(reflectedLight.indirectDiffuse, vec3(.33)) / max(dot(outgoingLight, vec3(.33)), 1e-4), 0., 1.);
     ${VIDRIO.replaceAll('SOL_DIR', SOL_GLSL)}
   #endif
   ${C.opaque_fragment}
   #if ${conLuz} && defined( OPAQUE ) && ! defined( TONE_MAPPING )
-    gl_FragColor.a = directa;
+    #ifdef FINO
+    gl_FragColor.a = 2.; // briznas (pasto, coirón): ni se oscurecen ni oscurecen a lo de al lado, o el pasto a la sombra queda negro
+    #else
+    gl_FragColor.a = luzDirecta;
+    #endif
   #endif`;
   const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
   if (!antes.includes(plana)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
@@ -137,16 +141,16 @@ function parchar(sol: T.DirectionalLight) {
   #endif
   ${plana}`).replace(desde, `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( RE_Direct )
     getDirectionalLightInfo( directionalLights[ 0 ], directLight );
-    float soleado = 1.;
-    vec3 cara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
+    float luzSoleado = 1.;
+    vec3 luzCara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
     if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {
-      if (dot(cara, directLight.direction) < 0.) cara = -cara;
-      soleado = sombraSol((vec4(cara, 0.) * viewMatrix).xyz * sqrt(1. - pow2(dot(cara, directLight.direction))));
+      if (dot(luzCara, directLight.direction) < 0.) luzCara = -luzCara;
+      luzSoleado = luzSombra((vec4(luzCara, 0.) * viewMatrix).xyz * sqrt(1. - pow2(dot(luzCara, directLight.direction))));
     }
-    directLight.color *= soleado;
+    directLight.color *= luzSoleado;
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
-    float soleado = 1.;`);
+    float luzSoleado = 1.;`);
 }
 
 export class Motor {
