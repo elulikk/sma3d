@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.12.0",
+    "fecha": "2026-12-23",
+    "titulo": "El arroyo, con agua, rocas y puentes",
+    "cambios": [
+      "El Pocahullo, el Trabunco y el Calbuco ya no son una mancha pintada: corren hundidos, con agua en movimiento, espuma y el fondo a la vista",
+      "Miles de rocas y lecho de canto rodado, más donde el agua cae",
+      "26 puentes con baranda donde lo cruzan las calles, y 5 pasarelas de madera",
+      "Se puede bajar al cauce y caminar por el agua",
+      "El trazado y el ancho del Pocahullo son los de OpenStreetMap; la profundidad, las piedras y la forma de los puentes son una suposición"
+    ]
+  },
+  {
     "version": "0.11.0",
     "fecha": "2026-12-23",
     "titulo": "Altos del Sol y las calles de tierra",

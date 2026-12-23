@@ -12,6 +12,7 @@ import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { Chunks, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
+import { Arroyos, type DatosArroyos } from './arroyo';
 import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
@@ -54,13 +55,13 @@ const SOMBRA = 260; // metros a la redonda con sombras
 
 async function iniciar() {
   const barra = $('barraCarga').firstElementChild as HTMLElement;
-  const extra = Promise.all([dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json')].map(async (u) => {
+  const extra = Promise.all([dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('arroyos.json')].map(async (u) => {
     const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json();
-  })) as Promise<[IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles]>;
+  })) as Promise<[IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos]>;
   const lejos = cargarLejos(__VERSION__); lejos.catch(() => {}); extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
   const { mundo, alturas, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
 
-  const [indice, catalogo, catalogoEdificios, datosCarteles] = await extra;
+  const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = await extra;
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: true, powerPreference: 'high-performance' });
   render.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -83,17 +84,18 @@ async function iniciar() {
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
-  const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
+  const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, datosArroyos.huecos, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
+  const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, crearHitos(indice.hitos, granito), carteles3D.grupo, cielo, agua.grupo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, crearHitos(indice.hitos, granito), arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
-  Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
+  Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || !!arboles?.choca(x, z, j.x, j.z));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
   let jugando = false, nombres = true;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
@@ -239,7 +241,7 @@ async function iniciar() {
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
     sombrear(j.x, j.z, j.suelo());
     if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
-    agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
+    arroyos.actualizar(camara.position, t); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     render.render(escena, camara);
     if (jugando && nombres) ubicarCarteles();
     if (jugando && cuadro % 6 === 0) {
@@ -253,7 +255,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve } });
 
   $('barraCarga').hidden = true; $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

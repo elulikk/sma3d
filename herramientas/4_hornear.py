@@ -48,6 +48,31 @@ for e in osm:
                       "area": [anillos(p) for p in partes(g.buffer(25).simplify(4))]})
         print("lago", t.get("name"), cota, round(g.area / 1e6, 2), "km2")
 
+# Los arroyos del pueblo tienen que bajar siempre. El relieve de origen es de 30 m e incluye copas y puentes: deja lomas falsas
+# en el cauce. Se corrige la altura cerca de cada uno, cada vez menos hasta 90 m, con el perfil más parecido que nunca sube.
+def bajando(v):
+    g = []
+    for x in v:
+        g.append([x, 1])
+        while len(g) > 1 and g[-2][0] < g[-1][0]:
+            (a, n), (b, m) = g[-2], g.pop(); g[-1] = [(a * n + b * m) / (n + m), n + m]
+    return np.concatenate([np.full(n, a) for a, n in g])
+
+vias_agua = {e["id"]: e for e in osm if e["type"] == "way" and "waterway" in e.get("tags", {})}
+antes = h.copy()
+for vuelta in range(12):
+    for cauce in CAUCES.values():
+        c = LineString(np.concatenate([linea(vias_agua[i]["geometry"])[(k > 0):] for k, i in enumerate(cauce)]))
+        s = np.arange(0, c.length, 5); q = np.array([c.interpolate(d).coords[0] for d in s])
+        gi, gj = (q[:, 0] - X0) / PASO, (Y1 - q[:, 1]) / PASO
+        z = nd.map_coordinates(h, [gj, gi], order=1); falta = nd.gaussian_filter1d(bajando(nd.gaussian_filter1d(z, 6)), 6) - z
+        j0, j1, i0, i1 = int(gj.min()) - 6, int(gj.max()) + 7, int(gi.min()) - 6, int(gi.max()) + 7
+        jj, ii = np.mgrid[j0:j1, i0:i1]; d2 = ((jj[..., None] - gj) ** 2 + (ii[..., None] - gi) ** 2) * PASO ** 2
+        w = np.exp(-d2 / (2 * 25 ** 2)); peso = np.exp(-d2.min(-1) / (2 * 36 ** 2)) * (d2.min(-1) < 90 ** 2)
+        h[j0:j1, i0:i1] += (w * falta).sum(-1) / np.maximum(w.sum(-1), 1e-9) * peso
+    if vuelta in (0, 11):
+        print("cauces, vuelta", vuelta, "| corrección máxima", np.abs(h - antes).max().round(2), "| puntos movidos más de 1 m", int((np.abs(h - antes) > 1).sum()))
+
 ANCHO = dict(primary=9, primary_link=6, secondary=8, secondary_link=6, tertiary=7.5, tertiary_link=6, residential=7,
              unclassified=6, living_street=5.5, service=4, track=3, pedestrian=5, cycleway=2, footway=1.8, path=1.2, steps=1.8)
 # En el pueblo las calles tienen 12 m de cordón a cordón (dato local), salvo que OSM diga otra cosa o no entren entre las casas.

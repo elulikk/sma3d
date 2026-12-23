@@ -181,6 +181,8 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         vec2 u1 = (vMundo.xz - v1.xy) / v1.z, u2 = (vMundo.xz - v2.xy) / v2.z;
         via = mix(via, texture2D(tV1, u1).rgb, peso(u1));
         via = mix(via, texture2D(tV2, u2).rgb, peso(u2));
+        float hueco = min(via.g, via.b); if (hueco > .5) discard; // cauce hundido
+        via.gb -= hueco;
         float rugoso = 1. + grano * .35 * cerca;
         float visible = mix(1., .55, smoothstep(1500., 9000., dist));
         suelo = mix(suelo, vec3(.055, .11, .12) * rugoso, via.b * .85 * visible);

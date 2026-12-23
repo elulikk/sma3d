@@ -53,16 +53,16 @@ export class Arboles {
   private material: T.Material;
   private base = volumen();
 
-  private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string) {
+  private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
     this.material = materialLejano(this.tipos, this.uCentro, satelite, r);
   }
 
   /** Se carga aparte: la app arranca sin esperarlos, y si algo falla queda sin árboles. */
-  static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string) {
+  static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string, agua: (x: number, z: number) => boolean = () => false) {
     const json = async (u: string) => { const a = await fetch(`${u}?v=${version}`); if (!a.ok) throw new Error(`${u}: ${a.status}`); return a.json(); };
     const [indice, catalogo] = await Promise.all([json('./datos/arboles/indice.json'), json('./texturas/arboles.json')]) as [IndiceArboles, CatalogoArboles];
-    const a = new Arboles(indice, catalogo, r, escalon, satelite, version), cargador = new GLTFLoader();
+    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, agua), cargador = new GLTFLoader();
     a.modelos = await Promise.all(a.tipos.map(async (t) => {
       const [cerca, media] = await Promise.all([t.cerca, t.media].map(async (f) => a.preparar((await cargador.loadAsync(`./texturas/arboles/${f}?v=${version}`)).scene, t)));
       return { cerca, media };
@@ -138,7 +138,7 @@ export class Arboles {
   private plantar(a: Arbolado, i: number, j: number): Cuadro[] {
     const { r } = this, { lado } = this.indice, c = lado / CUADRO, x0 = r.x0 + i * lado, z0 = r.z0 + j * lado;
     const listas: number[][] = Array.from({ length: c * c }, () => []);
-    for (let k = 0; k < a.n; k++) listas[Math.floor(a.sur[k] / CUADRO) * c + Math.floor(a.este[k] / CUADRO)].push(k);
+    for (let k = 0; k < a.n; k++) if (!this.agua(x0 + a.este[k], z0 + a.sur[k])) listas[Math.floor(a.sur[k] / CUADRO) * c + Math.floor(a.este[k] / CUADRO)].push(k);
     return listas.flatMap((l, q) => {
       if (!l.length) return [];
       const azar = sorteo(i * 7919 + j * 104729 + q);

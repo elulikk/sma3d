@@ -19,16 +19,18 @@ export class Jugador {
 
   /** `pared`: si hay un edificio en ese punto. `escalon`: cuánto se levanta el piso sobre el terreno (veredas). */
   constructor(private r: Relieve, private lagos: Lago[], private escalon: (x: number, z: number) => number = () => 0,
-    private pared: (x: number, z: number) => boolean = () => false) {}
+    private pared: (x: number, z: number) => boolean = () => false, private hondura: (x: number, z: number, terreno: number) => number = () => 0) {}
 
-  suelo(x = this.x, z = this.z) { return this.r.altura(x, z) + this.escalon(x, z); }
+  suelo(x = this.x, z = this.z) { const t = this.r.altura(x, z); return t + this.escalonDe(x, z, t); }
+  /** Cuánto se aparta el piso del terreno: sube en la vereda y baja en el cauce de un arroyo. */
+  private escalonDe(x: number, z: number, t = this.r.altura(x, z)) { return this.escalon(x, z) - this.hondura(x, z, t); }
   /** Altura sobre el suelo o el agua, lo que esté más arriba. */
   sobreSuelo() { return this.y - Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)); }
 
   cambiar(m: Modo) {
     this.modo = m; this.vx = this.vy = this.vz = this.vel = this.inclinacion = 0;
     if (m === 'volar') this.y = Math.max(this.y, this.suelo() + 40);
-    else { this.salir(); this.subida = this.escalon(this.x, this.z); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
+    else { this.salir(); this.subida = this.escalonDe(this.x, this.z); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
   }
 
   /** Mueve a un punto; devuelve false si queda fuera del mapa. */
@@ -99,7 +101,7 @@ export class Jugador {
   }
 
   private apoyar(e: Entrada, dt: number) {
-    const e1 = this.escalon(this.x, this.z);
+    const e1 = this.escalonDe(this.x, this.z);
     this.subida += (e1 - this.subida) * (1 - Math.exp(-dt * 14));
     const piso = this.suelo() - e1 + this.subida + OJOS[this.modo];
     if (this.enSuelo && e.saltar && this.modo === 'caminar') { this.vy = 4.2; this.enSuelo = false; }
