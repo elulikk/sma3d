@@ -53,8 +53,8 @@ modelos están en `arboles/`. Para cambiar un árbol simple por uno detallado:
 ```json
 "lenga": {
   "nombre": "Lenga", "cerca": "lenga-cerca.glb", "media": "lenga-media.glb",
-  "alto": 15, "tronco": 0.31, "color": "#ffffff",
-  "lejos": { "color": "#5c7038", "base": 0.28, "abajo": 0.85, "arriba": 1 }
+  "alto": 15, "tronco": 0.25, "color": "#ffffff",
+  "lejos": { "color": "#5c7038", "base": 0.3, "abajo": 0.85, "arriba": 1 }
 }
 ```
 
@@ -65,5 +65,14 @@ modelos están en `arboles/`. Para cambiar un árbol simple por uno detallado:
   del ancho tiene abajo y arriba (un pino, 1 y 0,5; una copa redonda, 0,85 y 1).
 
 Conviene que `cerca` no pase de unos 5.000 triángulos y `media` de 300: en el bosque hay cientos y miles a la vez.
-Los modelos actuales son formas mínimas provisorias (de 26 a 52 triángulos), para ser reemplazadas; se rehacen con `.venv\Scripts\python herramientas\modelos_arboles.py` (pisa los archivos con esos nombres).
+De dónde salen los actuales (las dos fuentes son CC0; no son las especies reales sino las formas más parecidas):
+
+| Tipo | `cerca` | Autor |
+|---|---|---|
+| lenga, álamo | BirchTree 1 y 2 | [Quaternius](https://quaternius.itch.io/150-lowpoly-nature-models) |
+| coihue, ornamental, pino | CommonTree 4 y 5, PineTree 5 | Quaternius |
+| ñire, conífera | common_tree_2, pine_tree_1 | [flo-bit](https://flo-bit.itch.io/low-poly-nature-pack) |
+| araucaria, y todos los `media` | formas mínimas provisorias | propios |
+
+Se rehacen con `modelos_arboles.py` y después `convertir_arboles.py`, en `herramientas/` (pisan los archivos con esos nombres).
 La especie de cada árbol es una suposición por altura y zona (`especies()` en `herramientas/9_arboles.py`).

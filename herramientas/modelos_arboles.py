@@ -15,13 +15,13 @@ gota = lambda a, b, r=1: [(a, 0), (a + (b - a) * .28, r * .85), (a + (b - a) * .
 piso = lambda a, b, r: [(a, 0), (a + (b - a) * .3, r), (b, 0)]
 TIPOS = {
     "lenga":      dict(alto=15, copa=3.6, color=(92, 112, 56), cuerpos=[gota(.28, 1)]),
-    "coihue":     dict(alto=20, copa=4.6, color=(66, 88, 48), cuerpos=[piso(.26, .58, 1), piso(.48, .8, .85), piso(.7, 1, .6)]),
-    "nire":       dict(alto=5, copa=2.0, color=(104, 116, 62), cuerpos=[gota(.1, 1)]),
-    "pino":       dict(alto=16, copa=3.3, color=(62, 84, 58), cuerpos=[piso(.14, .55, 1), piso(.4, .78, .75), piso(.64, 1, .48)]),
-    "ornamental": dict(alto=8, copa=3.0, color=(102, 122, 62), cuerpos=[gota(.24, 1)]),
+    "coihue":     dict(alto=20, copa=4.6, color=(66, 88, 48), cuerpos=[gota(.48, 1)]),
+    "nire":       dict(alto=5, copa=2.0, color=(104, 116, 62), cuerpos=[gota(.4, 1)]),
+    "pino":       dict(alto=16, copa=3.3, color=(62, 84, 58), cuerpos=[piso(.38, .66, 1), piso(.55, .84, .75), piso(.72, 1, .48)]),
+    "ornamental": dict(alto=8, copa=3.0, color=(102, 122, 62), cuerpos=[gota(.42, 1)]),
     "alamo":      dict(alto=16, copa=1.7, color=(102, 122, 64), cuerpos=[gota(.06, 1)]),
-    # Ciprés o pícea de jardín: ancha, densa, azulada y con la copa casi hasta el piso
-    "conifera":   dict(alto=18, copa=4.0, color=(66, 92, 82), tronco=1.6, cuerpos=[[(.03, 0), (.09, 1), (.5, .62), (1, 0)]]),
+    # Ciprés o pícea de jardín: ancha, densa, azulada y con la copa bien baja
+    "conifera":   dict(alto=18, copa=4.0, color=(66, 92, 82), tronco=1.6, cuerpos=[[(.14, 0), (.19, 1), (.55, .6), (1, 0)]]),
     # Araucaria adulta: tronco pelado y copa oscura en sombrilla
     "araucaria":  dict(alto=18, copa=4.2, color=(44, 66, 44), cuerpos=[piso(.5, .74, 1), piso(.68, .88, .85), piso(.83, 1, .55)]),
 }
@@ -68,11 +68,12 @@ def glb(ruta, partes):
     return sum(len(p) for p, _, _ in partes) // 3
 
 
-for nombre, t in TIPOS.items():
-    for cerca in (True, False):
-        r = random.Random(nombre); H, R = t["alto"], t["copa"]; pie = (H * .014 + .05) * t.get("tronco", 1.2)
-        tronco = girar([(-.03, pie / R), (t["cuerpos"][-1][0][0] + .05, pie * .5 / R)], 5 if cerca else 3, H, R, CORTEZA, r, 0)
-        copa = [girar(c, 7 if cerca else 5, H, R, t["color"], r) for c in t["cuerpos"]]
-        ruta = DESTINO / f"{nombre}-{'cerca' if cerca else 'media'}.glb"
-        n = glb(ruta, [tronco, tuple(sum((list(c[k]) for c in copa), []) for k in range(3))])
-        print(ruta.name, n, "triángulos", round(ruta.stat().st_size / 1e3, 1), "KB")
+if __name__ == "__main__":      # ojo: pisa los -cerca.glb; después hay que correr convertir_arboles.py
+    for nombre, t in TIPOS.items():
+        for cerca in (True, False):
+            r = random.Random(nombre); H, R = t["alto"], t["copa"]; pie = (H * .014 + .05) * t.get("tronco", 1.2)
+            tronco = girar([(-.03, pie / R), (t["cuerpos"][-1][0][0] + .05, pie * .5 / R)], 5 if cerca else 3, H, R, CORTEZA, r, 0)
+            copa = [girar(c, 7 if cerca else 5, H, R, t["color"], r) for c in t["cuerpos"]]
+            ruta = DESTINO / f"{nombre}-{'cerca' if cerca else 'media'}.glb"
+            n = glb(ruta, [tronco, tuple(sum((list(c[k]) for c in copa), []) for k in range(3))])
+            print(ruta.name, n, "triángulos", round(ruta.stat().st_size / 1e3, 1), "KB")
