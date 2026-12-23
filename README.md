@@ -38,6 +38,8 @@ python -m venv .venv
 .venv\Scripts\python herramientas\11_chunks.py
 ```
 
+Las zonas con edificios y veredas están en `DETALLE` (`zona.py`). Qué calles son de tierra lo decide `superficies.py`.
+
 | Qué | Fuente | Detalle |
 |---|---|---|
 | Relieve | Copernicus DEM GLO-30 | 30 m |

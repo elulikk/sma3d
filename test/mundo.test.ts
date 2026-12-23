@@ -3,7 +3,8 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
-import { MaterialesSuelo, texturaDe, type CatalogoVeredas } from '../app/src/centro';
+import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
+import { huellas } from '../app/src/vias';
 import { BufferGeometry, InstancedMesh, Mesh, Texture, TextureLoader, Vector3 } from 'three';
 import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
 import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
@@ -27,7 +28,7 @@ const lejos = new Uint8Array(inflateSync(readFileSync(ruta('chunks/lejos.bin')))
 const catVeredas: CatalogoVeredas = json('../texturas/veredas.json'), catEdificios: CatalogoEdificios = json('../texturas/edificios.json');
 TextureLoader.prototype.load = () => new Texture();
 const PLAZA = { x: 81, y: 650, z: -72 }, OJO = new Vector3(81, 650, -72);
-const nuevoMundo = (pedir = async (k: string) => datosChunk.get(k)!) => new Chunks(indiceChunks, lejos, new MaterialesSuelo(catVeredas, new Texture(), 'x'), new MaterialesEdificios(catEdificios, 'x'), new Texture(), (x, z) => r.altura(x, z), pedir);
+const nuevoMundo = (pedir = async (k: string) => datosChunk.get(k)!) => new Chunks(indiceChunks, lejos, new MaterialesSuelo(catVeredas, new Texture(), new Texture(), 'x'), new MaterialesEdificios(catEdificios, 'x'), new Texture(), (x, z) => r.altura(x, z), pedir);
 /** Avanza cuadros hasta que esté armado todo lo cercano a un punto. */
 const cargarEn = async (c: Chunks, p = PLAZA) => { for (let i = 0; i < 2000; i++) { c.actualizar(p, OJO.set(p.x, p.y, p.z)); if (c.listo) return; await Promise.resolve(); } throw new Error('no terminó de cargar'); };
 const nada: Entrada = { adelante: 0, costado: 0, vertical: 0, rapido: false, saltar: false };
@@ -147,10 +148,14 @@ describe('centro', async () => {
   const catalogo = catVeredas, veredas = [...datosChunk.values()].flatMap((d) => d.veredas.map((v) => ({ ...v, o: d.origen })));
   const centro = nuevoMundo(); await cargarEn(centro);
 
-  it('las veredas apoyan justo 15 cm sobre el relieve', () => {
-    let peor = 0;
-    for (const { v, o } of veredas) for (let i = 0; i < v.length; i += 3) peor = Math.max(peor, Math.abs(v[i + 2] - 0.15 - r.altura(v[i] + o[0], -v[i + 1] - o[1])));
-    expect(peor).toBeLessThan(0.03);
+  it('las veredas apoyan justo 15 cm sobre el relieve, salvo donde bajan hacia una calle de tierra', () => {
+    let peor = 0, bajan = 0, n = 0; const lineas = Object.values(indiceChunks.tierra).flat();
+    for (const { v, o } of veredas) for (let i = 0; i < v.length; i += 3) {
+      const x = v[i] + o[0], y = v[i + 1] + o[1], alto = v[i + 2] - r.altura(x, -y); n++;
+      if (Math.abs(alto - 0.15) < 0.03) continue;
+      bajan++; peor = Math.max(peor, Math.abs(alto - 0.15 * Math.min(1, lejania(lineas, x, y) / indiceChunks.borde)));
+    }
+    expect(peor).toBeLessThan(0.03); expect(bajan / n).toBeLessThan(0.05);
   });
   it('en la calle no hay escalón y en la vereda sí, con su nombre', () => {
     const s = calleCercana(mundo, 80, -72); expect(centro.escalon(s.x, s.z)).toBe(0); expect(centro.veredaEn(s.x, s.z)).toBeNull();
@@ -165,6 +170,65 @@ describe('centro', async () => {
   it('una vereda puede llevar otra textura sin tocar a las demás', () => {
     const c = { texturas: { ...catalogo.texturas, laja: { archivo: 'laja.jpg', metros: 2 } }, veredas: { [veredas[0].id]: 'laja', [veredas[2].id]: 'no-existe' } };
     expect(veredas.slice(0, 3).map((v) => texturaDe(c, v.id))).toEqual(['laja', 'comun', 'comun']);
+  });
+});
+
+describe('calles de tierra', async () => {
+  const bordes = [...datosChunk.values()].flatMap((d) => d.veredas.filter((v) => v.borde).map((v) => ({ id: v.id, b: v.borde!, o: d.origen })));
+  const lineas = Object.values(indiceChunks.tierra).flat(), c = nuevoMundo();
+  const calle = (nombre: string, x: number, y: number) => mundo.vias.filter((v) => v[2] === nombre).sort((a, b) => lejania([a[3]], x, y) - lejania([b[3]], x, y))[0];
+
+  it('el piso de cada calle es el de OpenStreetMap, y sin dato sale de la regla', () => {
+    expect(calle('José Calderón', -130, 415)[0]).toBe(1); expect(calle('José Calderón', 0, 480)[0]).toBe(0); // la misma calle, a un lado y otro de Pérez
+    expect(calle('Los Pañiles', 1176, 960)[0]).toBe(1); expect(calle('Perito Moreno', 1230, 790)[0]).toBe(0);
+    expect(calle('Teniente Coronel Pérez', -225, 885)[0]).toBe(0); // sin dato: toca más calles de hormigón que de tierra
+  });
+  it('el borde arranca a la altura de la calle y sube parejo hasta el lote, igual en el dibujo que al pisarlo', () => {
+    expect(bordes.length).toBeGreaterThan(40); let peor = 0, pisada = 0;
+    for (const { b, o } of bordes) for (let i = 0; i < b.length; i += 4) {
+      const x = b[i] + o[0], y = b[i + 1] + o[1]; expect(b[i + 3] >= 0 && b[i + 3] <= 1).toBe(true);
+      peor = Math.max(peor, Math.abs(b[i + 2] - 0.15 * b[i + 3] - r.altura(x, -y))); pisada = Math.max(pisada, Math.abs(b[i + 3] - Math.min(1, lejania(lineas, x, y) / indiceChunks.borde)));
+    }
+    expect(peor).toBeLessThan(0.03); expect(pisada).toBeLessThan(0.15); // 0,15 de la subida son 2 cm
+  });
+  it('no hay cordón, laja ni asfalto contra la tierra', () => {
+    const puntas = lineas.flatMap((l) => [l.slice(0, 2), l.slice(-2)]), mal: string[] = [], medio = (t: number[], o: number[]) => [(t[0] + t[3] + t[6]) / 3 + o[0], (t[1] + t[4] + t[7]) / 3 + o[1]];
+    for (const d of datosChunk.values()) for (const [que, l] of [['cordón', d.cordon], ...d.veredas.map((v) => [v.id, v.v] as const)] as [string, number[]][])
+      // en las puntas el cordón nace a ras del piso
+      for (let i = 0; i < l.length; i += 9) { const [x, y] = medio(l.slice(i, i + 9), d.origen); if (lejania(lineas, x, y) < 0.05 && !puntas.some((p) => Math.hypot(p[0] - x, p[1] - y) < 0.5)) mal.push(`${que} ${x.toFixed(0)},${y.toFixed(0)}`); }
+    expect(mal).toEqual([]);
+    for (const { id, b, o } of bordes) for (let i = 0; i < b.length; i += 12) {
+      const x = (b[i] + b[i + 4] + b[i + 8]) / 3 + o[0], y = (b[i + 1] + b[i + 5] + b[i + 9]) / 3 + o[1];
+      if (lejania(lineas, x, y) > 0.4 && indiceChunks.asfalto.some((a) => dentroDe(a, x, y))) mal.push(`${id} asfalto`);
+    }
+    expect(mal).toEqual([]);
+  });
+  it('se camina de la calle al lote sin escalón, y el borde conserva el nombre de su vereda', async () => {
+    await cargarEn(c, { x: -130, y: 650, z: -415 }); let saltos = 0, cruces = 0;
+    for (const l of lineas) for (let i = 0; i + 3 < l.length; i += 2) {
+      const dx = l[i + 2] - l[i], dy = l[i + 3] - l[i + 1], largo = Math.hypot(dx, dy); if (largo < 12) continue;
+      const mx = (l[i] + l[i + 2]) / 2, my = (l[i + 1] + l[i + 3]) / 2; let antes = c.escalon(mx + (dy / largo) * 3, -my + (dx / largo) * 3); cruces++;
+      for (let s = 3; s > -3; s -= 0.1) { const a = c.escalon(mx + (dy / largo) * s, -my + (dx / largo) * s); if (Math.abs(a - antes) > 0.02) saltos++; antes = a; }
+    }
+    expect(cruces).toBeGreaterThan(20); expect(saltos).toBe(0);
+    const { id, b, o } = bordes.find((v) => v.id === 'jose-calderon-entre-moreno-y-perez-sur')!, x = (b[0] + b[4] + b[8]) / 3 + o[0], y = (b[1] + b[5] + b[9]) / 3 + o[1];
+    expect(c.veredaEn(x, -y)).toBe(id);
+  });
+  it('las manzanas de siempre conservan sus veredas, y las sendas peatonales van solo sobre pavimento', () => {
+    const ids = new Set([...datosChunk.values()].flatMap((d) => d.veredas.map((v) => v.id)));
+    for (const id of Object.keys(catVeredas.bordes ?? {})) expect(ids, id).toContain(id);
+    for (const d of datosChunk.values()) for (let i = 0; i < d.cebra.length; i += 9) {
+      const t = d.cebra.slice(i, i + 9), x = (t[0] + t[3] + t[6]) / 3 + d.origen[0], y = (t[1] + t[4] + t[7]) / 3 + d.origen[1];
+      expect(indiceChunks.asfalto.some((a) => dentroDe(a, x, y))).toBe(true);
+    }
+  });
+  it('las huellas entran en la calle y van de a pares', () => {
+    for (const a of [3, 4, 6.4, 6.5, 12]) for (const [afuera, adentro] of huellas(a)) { expect(afuera).toBeLessThan(a); expect(adentro).toBeLessThan(afuera); }
+    expect(huellas(1.2)).toEqual([]);
+  });
+  it('Altos del Sol tiene sus casas, y ninguna es comercio por regla', () => {
+    const casas = [...datosChunk.values()].flatMap((d) => d.edificios.filter((e) => Math.hypot(e.anillos[0][0] + d.origen[0] - 1077, e.anillos[0][1] + d.origen[1] - 904) < 300));
+    expect(casas.length).toBeGreaterThan(120); expect(casas.filter((e) => e.caras.includes(2)).map((e) => e.id)).toEqual([]);
   });
 });
 
@@ -279,7 +343,7 @@ describe('árboles', () => {
   });
   it('en el pueblo no hay troncos en la calzada, adentro de una casa ni en el agua', () => {
     const casas = [...datosChunk.values()].map((d) => new Edificios(d, new MaterialesEdificios(catEdificios, 'x'))), enCasa = (x: number, z: number) => casas.some((c) => c.en(x, z));
-    for (const k of ['10_8', '11_8', '10_9', '11_9']) {
+    for (const k of ['10_8', '11_8', '10_9', '11_9', '11_7', '12_7', '12_8']) {
       const a = leer(k); let mal = 0;
       for (let i = 0; i < a.n; i++) if (indiceChunks.asfalto.some((p) => dentroDe(p, a.x[i], -a.z[i])) || enCasa(a.x[i], a.z[i]) || cotaAgua(mundo.lagos, a.x[i], a.z[i]) > r.altura(a.x[i], a.z[i])) mal++;
       expect(mal, k).toBe(0);

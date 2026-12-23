@@ -7,6 +7,7 @@ from scipy import ndimage as nd
 from shapely.geometry import LineString, box
 from shapely import STRtree
 from lector_osm import *
+from superficies import clasificar
 
 PASO, N = 20, 1201
 h = np.load(CRUDO / "elevacion.npy").astype("float64")
@@ -49,22 +50,31 @@ for e in osm:
 
 ANCHO = dict(primary=9, primary_link=6, secondary=8, secondary_link=6, tertiary=7.5, tertiary_link=6, residential=7,
              unclassified=6, living_street=5.5, service=4, track=3, pedestrian=5, cycleway=2, footway=1.8, path=1.2, steps=1.8)
-TIERRA = set("unpaved ground dirt compacted grass wood fine_gravel pebblestone gravel earth sand boulders".split())
 # En el pueblo las calles tienen 12 m de cordón a cordón (dato local), salvo que OSM diga otra cosa o no entren entre las casas.
 URBANAS = ("primary", "secondary", "tertiary", "residential", "unclassified")
 edificios = [poligono(e) for e in osm if e["type"] == "way" and "building" in e.get("tags", {})]
 arbol = STRtree(edificios)
+
+en_pueblo = lambda l: len(arbol.query(l.interpolate(0.5, normalized=True), "dwithin", 70)) >= 8
 
 def ancho_calle(k, t, l):
     try:
         return min(20.0, max(3.0, float(t["width"])))
     except (KeyError, ValueError):
         pass
-    if k not in URBANAS or len(arbol.query(l.interpolate(0.5, normalized=True), "dwithin", 70)) < 8:  # fuera del pueblo
+    if k not in URBANAS or not en_pueblo(l):
         return ANCHO[k]
     d = [l.interpolate(x) for x in np.arange(2, max(3, l.length), 6)]
     libre = np.percentile([arbol.query_nearest(p, return_distance=True)[1][0] for p in d], 10) - 1.2
     return round(min(12.0, max(ANCHO[k], 2 * libre)), 1)
+
+caminos = {e["id"]: (e["tags"]["highway"], e["tags"].get("name", ""), e["tags"].get("surface"), [(p["lat"], p["lon"]) for p in e["geometry"] if p])
+           for e in osm if e["type"] == "way" and e.get("tags", {}).get("highway") in ANCHO}
+trazas = {e["id"]: LineString(linea(e["geometry"])) for e in osm if e["id"] in caminos and e["type"] == "way"}
+de_tierra = clasificar(caminos, lambda i: en_pueblo(trazas[i]))
+for paso, que in enumerate(("con dato en OSM", "sendas y veredas", "mismo nombre", "rutas", "fuera del pueblo", "lo que toca")):
+    km = [sum(trazas[i].length for i, v in de_tierra.items() if v == (q, paso)) / 1000 for q in (True, False)]
+    print(f"superficie, {que}: {km[0]:.1f} km de tierra, {km[1]:.1f} km de pavimento")
 
 vias = []
 for e in osm:
@@ -75,7 +85,7 @@ for e in osm:
     if "highway" in t:
         if k not in ANCHO:
             continue
-        tipo = 1 if t.get("surface") in TIERRA or ("surface" not in t and k in ("track", "path")) else 0
+        tipo = int(de_tierra[e["id"]][0])
         ancho = ancho_calle(k, t, LineString(linea(e["geometry"])))
     elif k in ("river", "stream", "canal"):
         tipo, ancho = 2, 10 if k == "river" else 2.5

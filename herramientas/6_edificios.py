@@ -1,4 +1,4 @@
-"""Edificios hasta 1 km de la plaza, estén o no en una manzana con vereda -> datos/crudo/edificios.json (lo reparte 11_chunks.py).
+"""Edificios de las zonas con detalle (zona.py), estén o no en una manzana con vereda -> datos/crudo/edificios.json (lo reparte 11_chunks.py).
 
 El contorno es real (OpenStreetMap). Altura, techo y materiales: primero lo que diga el catálogo
 (app/public/texturas/edificios.json), después OSM, y si no hay nada, reglas fijas por tamaño y ubicación.
@@ -21,7 +21,8 @@ h = np.fromfile(SALIDA / "terreno.bin", "<u2").reshape(N, N) / 20
 manzanas = shapely.union_all([Polygon(list(zip(m[::2], m[1::2]))) for m in centro["manzanas"]]); shapely.prepare(manzanas)
 borde_manzanas = manzanas.boundary
 ox, oy = centro["origen"]
-RADIO, COMERCIAL = 1000, 330       # metros a la plaza: hasta dónde hay edificios, y hasta dónde casi todo lo que da a la calle es comercio
+COMERCIAL = 330       # metros a la plaza: hasta dónde casi todo lo que da a la calle es comercio
+bordes_tierra = shapely.union_all([LineString(list(zip(l[::2], l[1::2]))) for m in centro["tierra"].values() for l in m])      # sobre las calles de tierra no hay comercios por regla
 
 def altura(x, y):
     u, v = (x - X0) / PASO, (Y1 - y) / PASO; i, j = int(u), int(v); a, b = u - i, v - j
@@ -33,7 +34,7 @@ for e in leer():
     if e["type"] != "node" and "building" in t and t["building"] not in ("roof", "construction"):
         for k, p in enumerate(partes(poligono(e))):
             p = p.simplify(0.15)
-            if p.area > 6 and (p.centroid.distance(Point(ox, oy)) < RADIO or manzanas.contains(p.representative_point())):
+            if p.area > 6 and (en_detalle(p.centroid.x, p.centroid.y) or manzanas.contains(p.representative_point())):
                 lista.append((f"{e['id']}" + (f"-{k}" if k else ""), t, orient(p, 1)))
 arbol = STRtree([p for _, _, p in lista])
 
@@ -146,7 +147,7 @@ for id_, t, p in lista:
     lado = p.minimum_rotated_rectangle; W = min(LineString(c).length for c in zip(lado.exterior.coords, lado.exterior.coords[1:]))
     recto = p.area / lado.area
     publico = t.get("amenity") in ("townhall", "place_of_worship", "library", "theatre") or t.get("tourism") in ("museum", "hotel") or "office" in t
-    comercio = a_calle < 5 and p.area > 70 and not publico and t["building"] not in ("house", "detached") and manzanas.contains(p.representative_point()) and r.random() < (.8 if centrico else .15)
+    comercio = a_calle < 5 and p.area > 70 and not publico and t["building"] not in ("house", "detached") and manzanas.contains(p.representative_point()) and r.random() < (.8 if centrico else .15) and p.distance(bordes_tierra) > a_calle + .5
 
     pisos = numero(mano.get("pisos")) or numero(t.get("building:levels")) or (numero(t.get("height")) and max(1, round(numero(t["height"]) / PISO - .6)))
     if not pisos:

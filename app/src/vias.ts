@@ -1,13 +1,24 @@
 import * as T from 'three';
 import type { Mundo } from './relieve';
 
-/** Calles y arroyos pintados en un lienzo que sigue al jugador. Rojo = asfalto, verde = tierra, azul = agua. */
+/**
+ * Calles y arroyos pintados en un lienzo que sigue al jugador. Rojo = asfalto, verde = tierra, azul = agua.
+ * El verde lleva además el detalle de la tierra: hasta TIERRA, cuánta hay (de cerca, en degradé hacia el borde, para que
+ * terreno.ts lo recorte irregular); de TIERRA a 1, las huellas de las ruedas.
+ */
+export const TIERRA = 0.7;
+const verde = (v: number) => `rgb(0,${Math.round(v * 255)},0)`;
+/** Cuánta tierra hay según lo que sobra del ancho de la calle, en metros. Se mete un poco debajo de los bordes de manzana, para que no quede luz. */
+const ORILLA = [[2.4, 0.2], [1.8, 0.4], [1.2, 0.6], [0.7, 0.8], [0.2, 1]];
+/** Anchos entre los que queda cada par de huellas: un auto por el medio, o uno por mano si entran dos. */
+export const huellas = (ancho: number) => (ancho >= 6.5 ? [[5.2, 4.3], [2.4, 1.5]] : ancho >= 3 ? [[2.3, 1.3]] : []);
+
 class Ventana {
   readonly textura: T.CanvasTexture;
   readonly caja = new T.Vector3(0, 0, 1); // esquina noroeste (x, z) y lado
   private c: CanvasRenderingContext2D;
   private cx = NaN; private cz = NaN;
-  constructor(private vias: Trazo[], private rios: Path2D, private calzada: Path2D, private lado: number, private px: number, private minPx: number, aniso: number) {
+  constructor(private vias: Trazo[], private rios: Path2D, private calzada: Path2D, private lado: number, private px: number, private minPx: number, aniso: number, private fina = false) {
     const lienzo = document.createElement('canvas');
     lienzo.width = lienzo.height = px;
     this.c = lienzo.getContext('2d', { alpha: false })!;
@@ -25,22 +36,37 @@ class Ventana {
     c.setTransform(e, 0, 0, e, -ox * e, -oz * e);
     c.lineCap = c.lineJoin = 'round';
     c.fillStyle = '#00f'; c.fill(this.rios, 'evenodd');
-    for (const v of this.vias) {
-      if (v.x1 < ox || v.z1 < oz || v.x0 > ox + lado || v.z0 > oz + lado) continue;
+    const aca = this.vias.filter((v) => !(v.x1 < ox || v.z1 < oz || v.x0 > ox + lado || v.z0 > oz + lado));
+    const trazar = (v: Trazo) => {
       // Lo más fino que un píxel se dibuja de un píxel pero más tenue, así de lejos no titila.
       const w = Math.max(v.ancho, this.minPx / e);
       c.globalAlpha = Math.min(1, Math.max(0.25, v.ancho / w));
       c.lineWidth = w; c.strokeStyle = COLOR[v.tipo]; c.stroke(v.path);
-    }
+    };
+    aca.filter((v) => v.tipo === 2 || (v.tipo === 1 && !this.fina)).forEach(trazar);
+    c.globalAlpha = 1;
+    if (this.fina) this.tierra(aca.filter((v) => v.tipo === 1));
+    aca.filter((v) => v.tipo === 0).forEach(trazar); // el asfalto, arriba de la tierra
     c.globalAlpha = 1; c.fillStyle = COLOR[0]; c.fill(this.calzada, 'evenodd');
     // Borde negro: fuera de la ventana no hay nada.
     c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#000'; c.lineWidth = 4; c.strokeRect(0, 0, px, px);
     this.caja.set(ox, oz, lado);
     this.textura.needsUpdate = true;
   }
+  /** Calles de tierra vistas de cerca: primero todas las orillas y después las huellas, así en los cruces no se tapan. */
+  private tierra(calles: Trazo[]) {
+    const { c } = this;
+    c.globalCompositeOperation = 'lighten';
+    for (const [sobra, cuanta] of ORILLA) {
+      c.strokeStyle = verde(cuanta * TIERRA);
+      for (const v of calles) { const w = v.ancho + sobra * Math.min(1, v.ancho / 4); c.lineWidth = w; c.stroke(v.path); }
+    }
+    c.globalCompositeOperation = 'source-over';
+    for (const v of calles) for (const par of huellas(v.ancho)) par.forEach((w, i) => { c.lineWidth = w; c.strokeStyle = verde(i ? TIERRA : 1); c.stroke(v.path); });
+  }
 }
 interface Trazo { tipo: number; ancho: number; path: Path2D; x0: number; z0: number; x1: number; z1: number }
-const COLOR = ['#f00', '#0f0', '#00f'];
+const COLOR = ['#f00', verde(TIERRA), '#00f'];
 
 export class Vias {
   readonly lejos: Ventana; readonly medio: Ventana; readonly cerca: Ventana;
@@ -68,7 +94,7 @@ export class Vias {
     this.lejos = new Ventana(trazos, rios, calzada, lado, 4096, 1, aniso);
     this.lejos.centrar(m.x0 + lado / 2, -m.y1 + lado / 2);
     this.medio = new Ventana(trazos, rios, calzada, 4000, 2048, 1, aniso);
-    this.cerca = new Ventana(trazos, rios, calzada, 520, 2048, 1, aniso);
+    this.cerca = new Ventana(trazos, rios, calzada, 520, 2048, 1, aniso, true);
   }
   seguir(x: number, z: number, sobreSuelo: number) {
     if (sobreSuelo < 2500) this.medio.centrar(x, z);

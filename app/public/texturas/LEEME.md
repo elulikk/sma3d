@@ -24,6 +24,21 @@ Para cambiarle el piso a una:
 `npm run check` avisa si un nombre o un archivo está mal escrito.
 De cerca el cambio se ve solo; para que el color acompañe también de lejos, correr `11_chunks.py`.
 
+## Calles de tierra
+
+Donde la manzana da a una calle de tierra no hay cordón ni baldosas: el borde va de ripio a pasto y sube de a poco. El nombre de la vereda es el mismo.
+Sale de `surface` en OpenStreetMap (`herramientas/superficies.py`). Si en la realidad es distinto, sumarlo a `bordes` en `veredas.json`:
+
+```json
+"bordes": { "jose-calderon-entre-moreno-y-perez-sur": "vereda", "belgrano-entre-roca-y-san-martin-oeste": "tierra" }
+```
+
+- `vereda`: cordón y baldosas aunque la calle sea de tierra. `tierra`: borde sin cordón aunque la calle sea de pavimento.
+- Cambia toda la vereda. Después hay que correr, en `herramientas/`, del `5_centro.py` al `11_chunks.py` (el 8 no hace falta).
+
+El ripio es `suelos/ripio.jpg`: abarca 3 m de lado y se puede reemplazar por otra imagen que se repita sin costura.
+Lo dibuja `texturas_suelo.py`, hecho de cero. Si cambia mucho de color, ajustar `medio` en `app/src/ripio.ts`, que es como se ve de lejos.
+
 # Edificios
 
 Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia. Para corregir uno, sumarlo a `edificios` en

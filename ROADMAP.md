@@ -13,11 +13,23 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Hasta 1 km de la plaza: 104 manzanas, 428 veredas y 4.497 edificios. Unos 1.700 edificios están fuera de manzanas cerradas (laderas,
   calles sin salida): van igual, sin vereda.
 - Contorno real; altura, techo y materiales por regla. Los comercios se concentran a menos de 330 m de la plaza (supuesto).
-- En las calles de tierra también hay cordón y vereda, y seguramente no sea así: corregir con fotos.
 - Alturas que faltan: estimarlas con los edificios vecinos de altura conocida, y si hay pocos, con la regla general. En toda la zona solo
   182 tienen altura y 158 pisos, así que sirve sobre todo donde el usuario vaya corrigiendo: cada dato bueno mejora a sus vecinos.
 - El detalle va siempre por los catálogos (`edificios.json`, `veredas.json`, `hitos.ts`), así ampliar o regenerar no pisa lo corregido a mano.
-- Para ampliar más: `RADIO` en `5_centro.py` y `6_edificios.py`, y volver a correr del 5 al 11.
+- Para ampliar más: sumar un círculo a `DETALLE` en `zona.py`, y volver a correr del 5 al 11.
+
+### Altos del Sol y calles de tierra (v0.11, hecho)
+- Zona nueva: 500 m alrededor del nodo de OpenStreetMap (`DETALLE` en `zona.py`). El límite del barrio no está mapeado: el círculo es un supuesto, y entran también
+  VAMEP 36 y parte de Pirén. Son 270 edificios más; `lejos.bin` pasó de 1.289 a 1.377 kB.
+- En lo sumado, las manzanas de más de 3 hectáreas o con menos de 15 % construido quedan "abiertas": terreno natural, sin vereda, también sobre Perito Moreno
+  (en las fotos de febrero de 2025 ahí hay banquina de tierra). En el casco no se tocó ninguna.
+- Tierra o pavimento: manda `surface` de OpenStreetMap; sin dato, la regla de `superficies.py` (mismo nombre, rutas, fuera del pueblo, mayoría de las que toca).
+  De las calles sin dato, 35 km quedaron de tierra y 1,7 de pavimento.
+- Donde la manzana da a la tierra no hay cordón ni laja: 3,15 m que suben de a poco, de ripio a pasto. 52 veredas, 18 de ellas enteras; todas conservan su nombre.
+- Calzada: ripio propio (`texturas_suelo.py`), orilla irregular y huellas (`vias.ts`, `ripio.ts`). Sin senda peatonal, y por regla sin comercios.
+- Referencia: Mapillary, Kaart_Local, 17/2/2025: Pérez y Calderón, y Perito Moreno y Los Pañiles. Adentro del barrio no hay fotos libres: alturas, materiales y anchos son supuestos.
+- Costo por cuadro medido contra la v0.10, en cinco lugares: unos 0,4 ms más en promedio (de 4,5-7,9 a 5-8,2; la plaza es la más cara).
+- Falta: pasto con más definición de cerca donde el terreno sale del satélite, cunetas, cercos, y corregir casas con fotos.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

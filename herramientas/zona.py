@@ -21,3 +21,12 @@ A_GEO = Transformer.from_crs(LOCAL, "EPSG:4326", always_xy=True)
 
 def caja_geo(margen=300):
     return A_GEO.transform_bounds(X0 - margen, Y0 - margen, X1 + margen, Y1 + margen)
+
+# Dónde hay detalle (edificios, manzanas, veredas): círculos de (este, norte) y metros a la redonda.
+PLAZA = (81, 72)
+ALTOS_DEL_SOL = (1077, 904)     # nodo 7262662574 de OpenStreetMap; el límite del barrio no está mapeado, los 500 m son un supuesto
+DETALLE = [(PLAZA, 1000), (ALTOS_DEL_SOL, 500)]
+
+
+def en_detalle(x, y, margen=0):
+    return any((x - a) ** 2 + (y - b) ** 2 < (r + margen) ** 2 for (a, b), r in DETALLE)

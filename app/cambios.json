@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.11.0",
+    "fecha": "2026-12-23",
+    "titulo": "Altos del Sol y las calles de tierra",
+    "cambios": [
+      "Se suma Altos del Sol con sus alrededores: unos 270 edificios más, entre Perito Moreno y la ruta 48",
+      "Las calles de tierra ya no tienen cordón ni vereda: el pasto se mete en la calle, con ripio y huellas de autos",
+      "Qué calles son de tierra sale de OpenStreetMap; donde falta el dato es una suposición por las calles vecinas",
+      "De cerca, los techos y el suelo pelado de la foto satelital ya no parecen nieve"
+    ]
+  },
+  {
     "version": "0.10.0",
     "fecha": "2026-12-23",
     "titulo": "La avenida San Martín",

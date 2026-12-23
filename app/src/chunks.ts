@@ -6,6 +6,8 @@ import { Muebles, type DatosMuebles } from './muebles';
 /** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
 export interface IndiceChunks {
   lado: number; esquina: [number, number]; fino: number; alto: number;
+  /** Metros en que el piso sube donde la manzana da a una calle de tierra, y esas líneas del contorno, por número de manzana. */
+  borde: number; tierra: Record<string, number[][]>;
   manzanas: number[][]; asfalto: number[][][];
   hitos: { origen: [number, number]; edificios: Pick<Edificio, 'id' | 'piso' | 'anillos'>[] };
   chunks: Record<string, { huella: string; base: number; casas: [number, number]; suelo: [number, number] }>;
@@ -60,7 +62,7 @@ export class Chunks {
 
   constructor(private d: IndiceChunks, lejos: Uint8Array, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
-    this.manzanas = new Manzanas(d.manzanas, d.alto);
+    this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde);
     const deCasas = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }), dePiso = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA });
     this.cuadrados = [...leerLejos(lejos, d)].map(([k, v]) => {
       const [x, y] = esquina(d, k), casas = malla(v.casas, deCasas), suelo = malla(v.suelo, dePiso); suelo.receiveShadow = casas.receiveShadow = true; this.grupo.add(suelo, casas);

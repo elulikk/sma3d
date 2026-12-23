@@ -37,8 +37,8 @@ def mover(v, k, paso):
 
 
 for s in centro["veredas"]:
-    v = np.array(s["v"]).reshape(-1, 3); k = cual(*(v[:, :2].min(0) + v[:, :2].max(0)) / 2 + (ox, oy))
-    chunks[k]["veredas"].append({**s, "v": mover(s["v"], k, 3)})
+    v = np.concatenate([np.array(s["v"]).reshape(-1, 3)[:, :2], np.array(s.get("borde", [])).reshape(-1, 4)[:, :2]]); k = cual(*(v.min(0) + v.max(0)) / 2 + (ox, oy))
+    chunks[k]["veredas"].append({**s, "v": mover(s["v"], k, 3), **({"borde": mover(s["borde"], k, 4)} if "borde" in s else {})})
 for capa in ("cordon", "pasto", "lote", "cebra"):       # triángulo por triángulo: no se corta nada, no quedan rendijas
     t = np.array(centro[capa]).reshape(-1, 9); c = np.column_stack([t[:, [0, 3, 6]].mean(1) + ox, t[:, [1, 4, 7]].mean(1) + oy])
     donde = defaultdict(list)
@@ -61,6 +61,7 @@ hexa = lambda h: a_lineal(np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 2
 promedio = lambda f: a_lineal(np.asarray(Image.open(f).convert("RGB"), float) / 255).mean((0, 1))
 casa = {n: promedio(TEXTURAS / "edificios" / f) for n, f in cat_casas["texturas"].items()}
 vereda = {n: promedio(TEXTURAS / "veredas" / t["archivo"]) for n, t in cat_veredas["texturas"].items()}
+ripio = promedio(TEXTURAS / "suelos/ripio.jpg")
 SUELOS = {"cordon": (.43, .4225, .4), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
 
 
@@ -116,7 +117,7 @@ destino.mkdir()
 indice, lejos = {}, b""
 for k in sorted(chunks):
     c = chunks[k]; ex, ey = esquina(k)
-    alturas = [v for s in c["veredas"] for v in s["v"][2::3]] + c["cordon"][2::3] + c["lote"][2::3] + [e["piso"] for e in c["edificios"]]
+    alturas = [v for s in c["veredas"] for v in s["v"][2::3] + s.get("borde", [])[2::4]] + c["cordon"][2::3] + c["lote"][2::3] + [e["piso"] for e in c["edificios"]]
     base = round(float(np.median(alturas)))
     lejanas, suelo = Malla(), Malla()
     for e in c["edificios"]:
@@ -124,6 +125,8 @@ for k in sorted(chunks):
     bajar = lambda v: np.array(v).reshape(-1, 3) - (0, 0, base)
     for s in c["veredas"]:
         suelo.suma(bajar(s["v"]), vereda.get(cat_veredas["veredas"].get(s["id"]), vereda["comun"]))
+        for t in np.array(s.get("borde", [])).reshape(-1, 3, 4):      # del ripio de la calle al pasto del lote
+            f = min(1, t[:, 3].mean() * 1.2); suelo.suma(t[:, :3] - (0, 0, base), ripio * (1 - f) + np.array(SUELOS["lote"]) * f)
     for capa, color in SUELOS.items():
         if c[capa]:
             suelo.suma(bajar(c[capa]), color)
@@ -134,6 +137,6 @@ for k in sorted(chunks):
     print(nombre, len(c["edificios"]), "edificios,", len(c["veredas"]), "veredas,", sum(map(len, c["puestos"].values())), "muebles,", round(len(texto) / 1e3), "kB | lejos", partes[0][1], partes[1][1])
 (destino / "lejos.bin").write_bytes(zlib.compress(lejos, 9))
 hitos = [{q: e[q] for q in ("id", "piso", "anillos")} for e in casas["edificios"] if cat_casas["edificios"].get(e["id"], {}).get("hito")]
-(destino / "indice.json").write_text(json.dumps({"lado": LADO, "esquina": [X0, Y1], "fino": FINO, "alto": centro["alto"], "manzanas": centro["manzanas"], "asfalto": centro["asfalto"],
+(destino / "indice.json").write_text(json.dumps({"lado": LADO, "esquina": [X0, Y1], "fino": FINO, "alto": centro["alto"], "borde": centro["borde"], "tierra": centro["tierra"], "manzanas": centro["manzanas"], "asfalto": centro["asfalto"],
     "hitos": {"origen": [ox, oy], "edificios": hitos}, "chunks": indice}, separators=(",", ":")), encoding="utf-8")
 print(len(indice), "cuadrados |", sum(len(c["edificios"]) for c in chunks.values()), "edificios | lejos.bin", round((destino / "lejos.bin").stat().st_size / 1e3), "kB | indice", round((destino / "indice.json").stat().st_size / 1e3), "kB | hitos", len(hitos))

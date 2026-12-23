@@ -1,4 +1,7 @@
-"""Manzanas con cordón y vereda hasta 1 km de la Plaza San Martín -> datos/crudo/centro.json (lo reparte 11_chunks.py).
+"""Manzanas con cordón y vereda en las zonas con detalle (zona.py) -> datos/crudo/centro.json (lo reparte 11_chunks.py).
+
+Sobre las calles de tierra (superficies.py) no hay cordón ni laja: el borde sube de a poco, de la altura de la calle a la del lote.
+En las zonas sumadas al casco, las manzanas grandes o casi vacías quedan "abiertas": terreno natural, sin vereda ni borde.
 
 Cada superficie se corta con los mismos triángulos del relieve, así queda apoyada exacta sobre el terreno.
 Se corre después de 4_hornear.py (usa sus alturas y sus anchos de calle).
@@ -8,28 +11,44 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import polygonize, unary_union
+from lector_osm import poligono
 from zona import *
 
-CENTRO, RADIO = (81, 72), 1000      # casco céntrico y alrededores
+CENTRO = PLAZA
 CORDON, ALTO, VEREDA = 0.15, 0.15, 3.0
 ESQUINA = 5.0                       # radio de giro del cordón en las esquinas
+BORDE = CORDON + VEREDA             # ancho en que el borde de tierra llega a la altura del lote
+ABIERTA = 30000, .15                # manzana abierta: más de estos m2, o menos de esta parte construida
 
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
 N, PASO = mundo["n"], mundo["paso"]
 h = np.fromfile(SALIDA / "terreno.bin", "<u2").reshape(N, N) / 20
 osm = json.loads((CRUDO / "osm.json").read_text(encoding="utf-8"))["elements"]
 linea = lambda e: list(zip(*A_LOCAL.transform([p["lon"] for p in e["geometry"]], [p["lat"] for p in e["geometry"]])))
+a_mano = json.loads((RAIZ / "app/public/texturas/veredas.json").read_text(encoding="utf-8")).get("bordes", {})      # vereda -> "tierra" o "vereda"
 
-grande = Point(CENTRO).buffer(RADIO + 160)
-calles, nombres, asfaltadas = [], [], []
+grande = unary_union([Point(c).buffer(r + 160) for c, r in DETALLE])
+casco = Point(DETALLE[0][0]).buffer(DETALLE[0][1], quad_segs=64)
+casas = [g for g in (poligono(e) for e in osm if e["type"] != "node" and "building" in e.get("tags", {})) if not g.is_empty]; arbol_casas = shapely.STRtree(casas)
+
+def abierta(m):
+    if casco.contains(m.centroid):
+        return False
+    return m.area > ABIERTA[0] or sum(casas[k].intersection(m).area for k in arbol_casas.query(m, "intersects")) < ABIERTA[1] * m.area
+
+calles, nombres, asfaltadas, de_tierra = [], [], [], []
 for tipo, ancho, nombre, p in mundo["vias"]:
     l = LineString(list(zip(p[::2], p[1::2])))
     if tipo in (0, 1) and ancho >= 5 and l.intersects(grande):      # las de tierra también separan manzanas
         calles.append((l, ancho)); nombres.append(nombre)
         if tipo == 0:
             asfaltadas.append(l.buffer(ancho / 2))
+        else:
+            de_tierra.append((l, ancho))
 calzada = unary_union([l.buffer(a / 2) for l, a in calles])
 asfaltada = unary_union(asfaltadas)
+# Parte de cada manzana que da a una calle de tierra; en la esquina con una de pavimento manda el cordón
+da_a_tierra = unary_union([l.buffer(a / 2 + BORDE + 2.5) for l, a in de_tierra]).difference(asfaltada.buffer(BORDE + 1))
 aros = lambda a: [list(zip(r[::2], r[1::2])) for r in a]
 agua = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in map(aros, mundo["rios"])] + [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2) for t, a, _, p in mundo["vias"] if t == 2]).intersection(grande).buffer(1)
 # Las manzanas son lo que encierran las calles; lo angosto que queda entre dos calzadas es un cantero.
@@ -37,12 +56,12 @@ manzanas, canteros, esquinas = [], [], []
 for m in polygonize(unary_union([l for l, _ in calles])):
     m = m.difference(calzada)
     for q in getattr(m, "geoms", [m]):
-        if 12 < q.area <= 400 and q.centroid.distance(Point(CENTRO)) < RADIO:
+        if 12 < q.area <= 400 and en_detalle(q.centroid.x, q.centroid.y) and q.boundary.intersection(asfaltada.buffer(.1)).length > q.length / 2:    # entre calles de tierra no hay cantero
             c = q.buffer(-.6).buffer(.6, quad_segs=4)
             canteros += [s.simplify(.03) for s in getattr(c, "geoms", [c]) if s.area > 12]
         r = q.buffer(-ESQUINA).buffer(ESQUINA, quad_segs=6)
         for s in getattr(r, "geoms", [r]):
-            if s.area > 400 and s.centroid.distance(Point(CENTRO)) < RADIO:
+            if s.area > 400 and en_detalle(s.centroid.x, s.centroid.y) and not abierta(s):
                 manzanas.append(s.simplify(0.03)); esquinas.append(q)
 
 verdes, sendas, cruces = [], [], []
@@ -77,8 +96,31 @@ def triangulos_relieve(g):
             a, b, c, d = [(X0 + (i + k) * PASO, Y1 - (j + m) * PASO) for k, m in ((0, 0), (1, 0), (0, 1), (1, 1))]
             yield Polygon([a, b, c]); yield Polygon([b, d, c])
 
-def tapa(g, alto=ALTO):
-    """Triángulos planos (x, y, altura) de un polígono, apoyados sobre el relieve y levantados `alto`."""
+class Subida:
+    """Cuánto se levanta una manzana sobre el relieve: el alto del cordón, y desde 0 donde da a la tierra. Igual que Manzanas.escalon en la app."""
+    def __init__(self, tierra=None):
+        self.tierra = tierra        # líneas del contorno que dan a una calle de tierra
+        self.franjas = [tierra.buffer(BORDE * k / 2, quad_segs=6) for k in (1, 2)] if tierra else []
+        self.puntas = [Point(p) for l in lineas_de(tierra) for p in (l.coords[0], l.coords[-1])] if tierra else []      # donde empieza el cordón
+
+    def parte(self, p):
+        return np.ones(len(p)) if self.tierra is None else np.minimum(1, shapely.distance(shapely.points(p), self.tierra) / BORDE)
+
+    def cortar(self, g):
+        """Parte un polígono por donde cambia la subida, así los triángulos la siguen."""
+        for f in self.franjas:
+            yield g.intersection(f); g = g.difference(f)
+        yield g
+
+PAREJA = Subida()
+
+def tapa(g, alto=ALTO, subida=PAREJA, con_parte=False):
+    """Triángulos (x, y, altura) de un polígono, apoyados sobre el relieve y levantados `alto`. Con `con_parte`, además qué parte de la subida lleva."""
+    if subida.tierra is not None:
+        return [t for q in subida.cortar(g) if q.area > 1e-4 for t in _tapa(q, alto, subida, con_parte)]
+    return _tapa(g, alto, subida, con_parte)
+
+def _tapa(g, alto, subida, con_parte):
     out = []
     shapely.prepare(g)
     for t in triangulos_relieve(g):
@@ -90,23 +132,26 @@ def tapa(g, alto=ALTO):
                 continue
             for k in shapely.constrained_delaunay_triangles(s).geoms:
                 p = np.array(shapely.geometry.polygon.orient(k, 1).exterior.coords)[:3, :2]
-                out.append(np.column_stack([p, alturas(p) + alto]))
+                f = subida.parte(p)
+                out.append(np.column_stack([p, alturas(p) + alto * f, f] if con_parte else [p, alturas(p) + alto * f]))
     return out
 
-def frente(g):
-    """Cara vertical del cordón."""
-    lineas = unary_union([t.exterior for t in triangulos_relieve(g)])
+def frente(g, subida=PAREJA):
+    """Cara vertical del cordón. Donde la manzana da a la tierra no hay."""
+    lineas = unary_union([t.exterior for t in triangulos_relieve(g)] + [f.boundary for f in subida.franjas])
     out = []
     for anillo in [shapely.geometry.polygon.orient(g, 1).exterior]:
         c = [Point(p) for p in anillo.coords]
         for a, b in zip(c, c[1:]):
             cortes = LineString([a, b]).intersection(lineas)
-            ds = sorted({0.0, a.distance(b), *[a.distance(p) for p in getattr(cortes, "geoms", [cortes]) if p.geom_type == "Point"]})
+            ds = sorted({0.0, a.distance(b), *[a.distance(p) for p in subida.puntas if p.distance(LineString([a, b])) < .02 and min(a.distance(p), b.distance(p)) > .02], *[a.distance(p) for p in getattr(cortes, "geoms", [cortes]) if p.geom_type == "Point"]})
             pts = np.array([a.coords[0]] + [(a.x + (b.x - a.x) * d / a.distance(b), a.y + (b.y - a.y) * d / a.distance(b)) for d in ds[1:]])
-            z = alturas(pts)
+            z, alto = alturas(pts), ALTO * subida.parte(pts)
             for k in range(len(pts) - 1):
+                if alto[k] < .001 and alto[k + 1] < .001:
+                    continue
                 p, q = [*pts[k], z[k] - .05], [*pts[k + 1], z[k + 1] - .05]
-                P, Q = [*pts[k], z[k] + ALTO], [*pts[k + 1], z[k + 1] + ALTO]
+                P, Q = [*pts[k], z[k] + alto[k]], [*pts[k + 1], z[k + 1] + alto[k + 1]]
                 out += [np.array([p, q, Q]), np.array([p, Q, P])]
     return out
 
@@ -144,37 +189,59 @@ def plano(t):
     return np.column_stack([v[:, 0] - ox, v[:, 1] - oy, v[:, 2]]).round(2).ravel().tolist()
 
 capas, veredas = {"cordon": [], "pasto": [], "lote": [], "cebra": []}, []
-def vereda(nombre, eje, desde, g):
-    if not g.is_empty and g.area > .5:
-        veredas.append({"id": nombre, "eje": [round(float(v), 4) for v in eje], "desde": [round(float(v), 2) for v in desde], "v": plano(tapa(g))})
+def vereda(nombre, eje, desde, g, borde=Polygon(), subida=PAREJA):
+    """Una vereda con nombre: `v`, lo embaldosado; `borde`, lo que da a la tierra, en cuartetos (x, y, altura, parte de la subida)."""
+    if g.area + borde.area > .5:
+        s = {"id": nombre, "eje": [round(float(v), 4) for v in eje], "desde": [round(float(v), 2) for v in desde], "v": plano(tapa(g, subida=subida)) if g.area > .01 else []}
+        if borde.area > .01:
+            v = np.concatenate(tapa(borde, subida=subida, con_parte=True)) - (ox, oy, 0, 0)
+            s["borde"] = v.round(2).ravel().tolist()
+        veredas.append(s)
 
 def limpio(g):
     """Solo polígonos, llevados al milímetro: evita errores de redondeo en bordes casi iguales."""
     g = shapely.set_precision(g, .001)
     return unary_union([p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and p.area > .01])
 
-usados = {}
-manzanas.sort(key=lambda m: m.centroid.distance(Point(CENTRO)))       # las del centro se quedan con el nombre sin número
+def lineas_de(g):
+    return [l for l in getattr(g, "geoms", [g]) if l.geom_type == "LineString" and l.length > .01]
+
+usados, contornos = {}, []       # contornos: por manzana, las líneas que dan a la tierra
+manzanas.sort(key=lambda m: (not casco.contains(m.centroid), m.centroid.distance(Point(CENTRO))))       # las del centro se quedan con el nombre sin número
 for m in manzanas:
     dentro = m.buffer(-CORDON)
     fondo = dentro.buffer(-VEREDA).difference(agua)      # por donde pasa el arroyo no hay lote
     plaza = fondo.intersection(verdes)
     if plaza.area > .6 * fondo.area:        # la manzana entera es plaza
         plaza = fondo
+    partes = []
+    for nombre, *resto in lados(m):         # si dos veredas se llaman igual, la segunda lleva número
+        usados[nombre] = usados.get(nombre, 0) + 1
+        partes.append((nombre if usados[nombre] == 1 else f"{nombre}-{usados[nombre]}", *resto))
+    # Qué parte de la vuelta es de tierra: la que da a una calle de tierra, salvo lo que diga `bordes` en veredas.json
+    vuelta = m.difference(dentro.buffer(-VEREDA)); tierra = vuelta.intersection(da_a_tierra)
+    for nombre, _, _, region in partes:
+        if a_mano.get(nombre) == "vereda":
+            tierra = tierra.difference(region)
+        elif a_mano.get(nombre) == "tierra":
+            tierra = tierra.union(vuelta.intersection(region))
+    borde = lineas_de(shapely.line_merge(m.exterior.intersection(limpio(tierra).buffer(.005))))
+    borde = [l for l in borde if l.length > 3]                 # retazos de esquina
+    subida = Subida(unary_union(borde)) if borde else PAREJA
+    tierra = limpio(tierra.intersection(unary_union(borde).buffer(BORDE * 1.5))) if borde else Polygon()
+    contornos.append([[round(v, 2) for p in l.coords for v in p] for l in borde])
     plaza = limpio(plaza)
     redondel = plaza.intersection(explanada)
     camino = limpio(plaza.intersection(sendas).difference(explanada))
     if not plaza.is_empty:      # lonjas angostas entre la vereda y un sendero: se embaldosan
         resto = fondo.difference(camino).difference(redondel)
         flaco = resto.difference(resto.buffer(-.8).buffer(.85, join_style="mitre"))
+        if borde:               # sobre la tierra no hay baldosas que emparejar: queda pasto
+            flaco = flaco.difference(subida.tierra.buffer(BORDE * 3))
         camino = limpio(camino.union(limpio(flaco)))
-    capas["cordon"] += tapa(m.difference(dentro)) + frente(m)
-    partes = []
-    for nombre, *resto in lados(m):         # si dos veredas se llaman igual, la segunda lleva número
-        usados[nombre] = usados.get(nombre, 0) + 1
-        partes.append((nombre if usados[nombre] == 1 else f"{nombre}-{usados[nombre]}", *resto))
+    capas["cordon"] += tapa(limpio(m.difference(dentro).difference(tierra.buffer(.02))) if borde else m.difference(dentro), subida=subida) + frente(m, subida)
     for nombre, eje, desde, region in partes:
-        vereda(nombre, eje, desde, dentro.difference(dentro.buffer(-VEREDA)).intersection(region))
+        vereda(nombre, eje, desde, limpio(dentro.difference(dentro.buffer(-VEREDA)).difference(tierra).intersection(region)), limpio(tierra.intersection(region)), subida)
     vereda("caminos-" + partes[0][0], partes[0][1], partes[0][2], camino)
     vereda("explanada-plaza-san-martin", partes[0][1], partes[0][2], redondel)
     for nombre, g in (("pasto", limpio(plaza.difference(camino.union(limpio(redondel))))), ("lote", limpio(limpio(fondo).difference(plaza)))):
@@ -204,11 +271,11 @@ for l in cruces:
         if franja.area > .5:
             capas["cebra"] += tapa(franja, .015)
 anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
-sal = {"origen": [ox, oy], "alto": ALTO, "manzanas": [anillo(m.exterior) for m in solidos],
+sal = {"origen": [ox, oy], "alto": ALTO, "borde": BORDE, "tierra": {k: l for k, l in enumerate(contornos) if l}, "manzanas": [anillo(m.exterior) for m in solidos],
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
        "veredas": veredas, **{k: plano(t) for k, t in capas.items()}}
 (CRUDO / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
 
 print("manzanas", len(manzanas), [round(m.area) for m in manzanas])
-print("canteros", len(canteros), "veredas", len(veredas))
+print("canteros", len(canteros), "veredas", len(veredas), "| con borde de tierra", sum("borde" in v for v in veredas), "| solo tierra", sum(not v["v"] for v in veredas), "| manzanas con tierra", len(sal["tierra"]))
 print(round((CRUDO / "centro.json").stat().st_size / 1e6, 2), "MB")
