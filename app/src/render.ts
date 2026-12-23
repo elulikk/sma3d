@@ -68,7 +68,23 @@ const SOMBRAS = `
     #pragma unroll_loop_end
     return s + falta;
   }
+  // Para el follaje: una sola muestra por mapa. Son muchas hojas encimadas, y el borde fino no se distingue
+  float sombraHoja(){
+    float s = 0., falta = 1.;
+    #pragma unroll_loop_start
+    for ( int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i ++ ) {
+      if (falta > .001) {
+        vec3 p = vDirectionalShadowCoord[ i ].xyz; vec2 b = abs(p.xy - .5); float f = 1. - smoothstep(.43, .495, max(b.x, b.y));
+        if (f > 0. && p.z < 1.) { s += falta * f * texture(directionalShadowMap[ i ], vec3(p.xy, p.z - .4 / LARGO_SOL)); falta *= 1. - f; }
+      }
+    }
+    #pragma unroll_loop_end
+    return s + falta;
+  }
 #endif`;
+const AL_SOL = 'if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {';
+/** Las luces de un material de hojas: la sombra corta de arriba, y también en las caras que no miran al sol, que dejan pasar la luz. */
+export const lucesDeHojas = () => T.ShaderChunk.lights_fragment_begin.replace(AL_SOL, 'if (receiveShadow) soleado = sombraHoja();\n    if (false) {');
 const SOL_ALTO = 4.1; // fuerza del sol en `media` y `alta`: más contraste entre sol y sombra, como en una tarde clara
 const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del rayo de sol
 
@@ -143,7 +159,7 @@ function parchar(sol: T.DirectionalLight) {
     getDirectionalLightInfo( directionalLights[ 0 ], directLight );
     float luzSoleado = 1.;
     vec3 luzCara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
-    if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {
+    ${AL_SOL}
       if (dot(luzCara, directLight.direction) < 0.) luzCara = -luzCara;
       luzSoleado = luzSombra((vec4(luzCara, 0.) * viewMatrix).xyz * sqrt(1. - pow2(dot(luzCara, directLight.direction))));
     }
@@ -259,6 +275,7 @@ function sombraBosque(grupo: T.Object3D, ojo: T.Vector3) {
       };
       m.customProgramCacheKey = () => `sombra-${original.uuid}`;
     }
+    if (JSON.stringify(h.m.defines) !== JSON.stringify(original.defines)) { h.m.defines = { ...original.defines }; h.m.needsUpdate = true; } // redondas o facetadas, la sombra igual que la copa
     h.ojo.value.copy(ojo); o.customDepthMaterial = h.m; o.castShadow = true;
   }
 }

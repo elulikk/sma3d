@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
+import { definir } from './ambiente';
+import { lucesDeHojas } from './render';
 import { COLOR_MONTE, alcanceManto, conManto } from './manto';
 
 /** datos/arboles/indice.json (herramientas/10_arboles.py): qué teselas hay y cuántos árboles trae cada una. */
@@ -8,6 +10,7 @@ export interface IndiceArboles { lado: number; celda: number; tipos: string[]; t
 /** texturas/arboles.json: con qué se dibuja cada tipo. Se edita a mano (ver texturas/LEEME.md). */
 export interface TipoArbol {
   nombre: string; cerca: string; media: string;
+  realLejos?: string; // color de la copa lejana cuando se usa el realista; si falta, el de `lejos`
   real?: string; // versión realista (herramientas/arboles_realistas.py): un .glb con variantes, cada una en un nodo cerca-1, media-1, cerca-2...
   alto: number; tronco: number; // metros reales del modelo, y radio del tronco a esa altura
   color: string; lejos: { color: string; base: number; abajo: number; arriba: number };
@@ -57,12 +60,12 @@ export class Arboles {
   private uCentro = { value: new T.Vector3(1e9, 0, 0) };
   private cambio = false; private lejanos = true;
   private material: T.Material;
-  private base = volumen();
+  private base = volumen(); private uColores = { value: [] as T.Color[] };
 
   private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
     alcanceManto(ALCANCE.lejos);
-    this.material = materialLejano(this.tipos, satelite, r);
+    this.material = materialLejano(this.tipos, satelite, r, this.uColores); this.colorear(false);
   }
 
   /** Se carga aparte: la app arranca sin esperarlos, y si algo falla queda sin árboles. */
@@ -81,9 +84,12 @@ export class Arboles {
     try {
       const j = await this.juegos.get(si)!; if (this.quiere !== si || j === this.modelos) return;
       for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) { m.n = 0; for (const { malla } of m.piezas) malla.visible = false; }
-      this.modelos = j; this.cambio = true;
+      this.modelos = j; this.cambio = true; this.colorear(si);
+      const m = this.material as T.MeshLambertMaterial; m.flatShading = !si; definir(m, 'REDONDO', si); m.needsUpdate = true; // las copas lejanas acompañan: redondas o facetadas
     } catch (e) { this.juegos.delete(si); throw e; }
   }
+
+  private colorear(real: boolean) { this.uColores.value = this.tipos.map((t) => new T.Color((real && t.realLejos) || t.lejos.color)); }
 
   private bajarModelos(real: boolean): Promise<Juego> {
     const cargador = new GLTFLoader(), bajar = async (f: string) => (await cargador.loadAsync(`./texturas/arboles/${f}?v=${this.version}`)).scene;
@@ -272,7 +278,7 @@ const sorteo = (s: number) => () => ((s = (s * 48271 + 11) % 2147483647) / 21474
 const GLSL_NIVEL = `
   uniform vec3 ojo, alcance; // alcance = media, lejos, cerca
   float partido(float limite, float banda, float d) { return 1. - smoothstep(limite - banda, limite + banda, d); }`;
-const GLSL_RUIDO = 'float ruidoPantalla() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }';
+const GLSL_RUIDO = 'float ruidoPantalla() { vec3 p = fract(floor(gl_FragCoord.xyx) * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }';
 
 /**
  * Los modelos sin mapas de relieve o brillo van con el material mate del resto de la app: más barato y sin velo blanco a contraluz.
@@ -302,7 +308,7 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
         mvPosition.xyz += vec3(sin(tiempo * 1.7 + mvPosition.x * .9 + mvPosition.y), sin(tiempo * 2.3 + mvPosition.z * 1.3) * .5, cos(tiempo * 1.4 + mvPosition.z * .8 + mvPosition.y * 1.1)) * .022; // brisa
         #endif
         mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;
-        float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, ${BANDA[0]}., dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
+        float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, min(${BANDA[0]}., alcance.z * .06), dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
         #if NIVEL == 0
         vParte = vec2(0., pCerca);
         #else
@@ -324,7 +330,11 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
     if (!hojas) return;
     s.fragmentShader = s.fragmentShader
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;') // la del bulto de copa, se mire la tarjeta de donde se mire
+      .replace('#include <lights_fragment_begin>', lucesDeHojas)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+        #if NUM_HEMI_LIGHTS > 0
+        reflectedLight.indirectDiffuse *= 1.35; // con luz plana, lo que rebota entre las hojas
+        #endif
         #if NUM_DIR_LIGHTS > 0
         reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, .5) * RECIPROCAL_PI * .5 * saturate(.35 - dot(normal, directLight.direction)); // a contraluz, la hoja deja pasar luz
         #endif`)
@@ -343,15 +353,15 @@ function volumen() {
   return g;
 }
 
-function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
+function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, colores: { value: T.Color[] }) {
   const m = new T.MeshLambertMaterial({ flatShading: true }); // facetado, como los modelos
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       ojo: uOjo, alcance: uAlcance, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
-      colorTipo: { value: tipos.map((t) => new T.Color(t.lejos.color)) }, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
+      colorTipo: colores, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
     });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aPos, aDat; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia;
+        attribute vec4 aPos, aDat; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia; varying vec4 vMata;
         ${GLSL_NIVEL}
         uniform vec3 colorTipo[${tipos.length}]; uniform vec3 formaTipo[${tipos.length}];
         varying vec3 vCopa;
@@ -364,12 +374,17 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
         vMedia = alcance.x > 0. ? partido(alcance.x, ${BANDA[1]}., distance(aPos.xyz, ojo)) : 0.; if (vMedia >= 1.) tam = 0.; // ahí ya está el modelo
         float giro = aDat.z * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro));
         float anillo = position.y, radio = anillo < .5 ? forma.y : anillo < 1.5 ? forma.z : 0.;
+        float hombro = .62;
+        #ifdef REDONDO
+        hombro = .74; if (anillo > .5) radio *= .82; else radio *= .86;
+        #endif
         vec2 lado = g * position.xz;
         vec3 objectNormal = normalize(vec3(lado.x, anillo < .5 ? .25 : anillo < 1.5 ? .8 : 2., lado.y));`)
       .replace('#include <begin_vertex>', `
-        float subida = anillo < .5 ? forma.x : anillo < 1.5 ? mix(forma.x, 1., .62) : 1.;
+        float subida = anillo < .5 ? forma.x : anillo < 1.5 ? mix(forma.x, 1., hombro) : 1.;
         vec3 transformed = aPos.xyz + vec3(lado.x * radio * aDat.x * tam, subida * aPos.w * min(tam, 1.), lado.y * radio * aDat.x * tam);
         if (tam < .01) transformed = vec3(0., -1e5, 0.);
+        vMata = vec4(transformed, 1. - smoothstep(.15, .5, lejos));
         // Con la distancia toma el color del satélite, y al final no se nota dónde terminan
         vec3 suelo = texture2D(tSat, (aPos.xz - zona.xy) / zona.z).rgb;
         suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68);
@@ -377,8 +392,11 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
         suelo = colorMonte(suelo, aPos.y); // el mismo del manto
         #endif
         vCopa = mix(colorTipo[tipo] * (.8 + .4 * aDat.z), suelo * 1.05, .25 + .6 * smoothstep(.15, .9, lejos)) * (anillo < .5 ? .62 : anillo < 1.5 ? 1. : 1.12);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCopa; varying float vMedia;\n${GLSL_RUIDO}`)
-      .replace('#include <map_fragment>', 'if (vMedia > 0. && ruidoPantalla() < vMedia) discard; diffuseColor.rgb = vCopa;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCopa; varying float vMedia; varying vec4 vMata;\n${GLSL_RUIDO}`)
+      .replace('#include <map_fragment>', `if (vMedia > 0. && ruidoPantalla() < vMedia) discard; diffuseColor.rgb = vCopa;
+        #ifdef REDONDO
+        vec3 q = vMata.xyz * 1.9 + sin(vMata.zxy * 1.3); diffuseColor.rgb *= 1. + .34 * vMata.w * sin(q.x) * sin(q.y * 1.4) * sin(q.z) + .12 * vMata.w * sin(q.y * 2.9 + q.x * 2.3); // matas de hojas
+        #endif`);
   };
   return conManto(m);
 }
