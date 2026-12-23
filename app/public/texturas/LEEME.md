@@ -68,6 +68,19 @@ Si cambia una galería conviene correr también `10_arboles.py`, que saca los tr
 
 Para cambiar una textura en todos lados, reemplazar su archivo en `edificios/`: abarca 3 m de ancho por 2,9 m de alto (un piso).
 
+# Relieve (mapas de normales)
+
+Es opcional, textura por textura: una segunda imagen que dice para dónde mira cada punto, y con eso el sol marca juntas, tablas y piedras.
+Solo se usa a menos de 60 m y se baja al acercarse.
+
+- Muros y techos: en `edificios.json`, `"relieves": { "madera": "madera-n.jpg" }`. Veredas: en `veredas.json`, `"relieve": "laja-n.jpg"` al lado de `archivo`.
+- El ripio (`suelos/ripio-n.jpg`, que también da el grano del asfalto) y el granito (`edificios/granito-n.jpg`) van por nombre fijo.
+- **Al cambiar una textura a mano, cambiar también su relieve o sacar su renglón** (en el ripio y el granito, borrar el `-n.jpg` y su nombre de la prueba en `test/mundo.test.ts`);
+  si no, se ven las juntas de la imagen vieja sobre la nueva.
+- Formato: convención OpenGL (verde hacia arriba), mismo encuadre que la imagen. En DirectX el verde va al revés y las juntas parecen salir para afuera.
+- Vidrios: donde el azul baja de la mitad, la app dibuja reflejo de cielo. Un mapa común nunca llega ahí; para marcar un vidrio, pintar `(128, 128, 0)`.
+- Los propios salen de las mismas alturas con que se dibuja cada textura: `textura_comun.py`, `texturas_edificios.py` y `texturas_suelo.py`, en `herramientas/`.
+
 # Árboles
 
 Los datos solo dicen "coihue, acá, 18 m de alto, 4 m de copa". Con qué se dibuja cada tipo lo dice `arboles.json`, y los
@@ -105,3 +118,15 @@ De dónde salen los actuales (las dos fuentes son CC0; no son las especies reale
 
 Se rehacen con `modelos_arboles.py` y después `convertir_arboles.py`, en `herramientas/` (pisan los archivos con esos nombres).
 La especie de cada árbol es una suposición por altura y zona (`especies()` en `herramientas/10_arboles.py`).
+
+# Arbustos, yuyos y piedras
+
+`maleza.json` trae las formas, ya convertidas por `herramientas/convertir_maleza.py`. No están relevados: se reparten por regla
+(`app/src/maleza.ts`), siempre iguales en cada lugar. Tamaños, colores y qué tan seguido sale cada uno están en `MODELOS` y `DE`, ahí mismo.
+
+| Modelo | Original | Autor (CC0) |
+|---|---|---|
+| mata, mosqueta, hojas | Bush_2, BushBerries_2, Plant_1 | [Quaternius](https://quaternius.itch.io/150-lowpoly-nature-models) |
+| piedra1, piedra2, piedra3 | Rock_3, Rock_5, Rock_7 | Quaternius |
+| redondo, canto | bush_3, stone_1 | [flo-bit](https://flo-bit.itch.io/low-poly-nature-pack) |
+| coirón, y las hojas sueltas de los arbustos | — | propios |

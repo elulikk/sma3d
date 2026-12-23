@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { definir } from './ambiente';
 import { AIRE_GLSL, BRUMA, SOL, SOL_GLSL, luzDelCielo, luzGLSL } from './atmosfera';
 import { Posproceso } from './posproceso';
 import { usarVidrios } from './vidrios';
@@ -21,11 +22,10 @@ const MAPAS: Record<Nivel, Mapa[]> = {
   alta: [{ lado: 4096, alcance: 48, paso: 6 }, { lado: 4096, alcance: 240, paso: 24 }, { lado: 4096, alcance: 1600, paso: 120 }],
 };
 
-/** `reflejos`: lago y vidrios. `bruma`: la que tiene profundidad y altura; sin ella queda la simple. `cielo`: nubes con volumen. */
-export interface Efectos { sombras: boolean; reflejos: boolean; oclusion: boolean; brillo: boolean; bruma: boolean; cielo: boolean }
-const todos = (si: boolean): Efectos => ({ sombras: si, reflejos: si, oclusion: si, brillo: si, bruma: si, cielo: si });
+/** `reflejos`: lago y vidrios. `bruma` y `nubes`: simples en `baja`, con profundidad y volumen en los otros dos. */
+export interface Efectos { sombras: boolean; reflejos: boolean; oclusion: boolean; brillo: boolean; bruma: boolean; nubes: boolean }
 /** Los que trae prendidos cada nivel. */
-export const efectosDe = (n: Nivel): Efectos => (n === 'baja' ? { ...todos(false), sombras: true } : todos(true));
+export const efectosDe = (n: Nivel): Efectos => ({ sombras: true, bruma: true, nubes: true, reflejos: n !== 'baja', oclusion: n !== 'baja', brillo: n !== 'baja' });
 
 let nivel: Nivel = tactil ? 'baja' : 'media', efectos = efectosDe(nivel), motor: Motor | undefined;
 /** Cambia la calidad en vivo y deja prendidos los efectos de ese nivel; sin argumento dice cuál está puesta. Se puede llamar antes de que arranque el motor. */
@@ -78,7 +78,8 @@ const VIDRIO = `
   { // Los vidrios se reconocen por el celeste de la textura: adentro oscuro, y encima el cielo o la vereda de enfrente
     float vidrio = clamp((sampledDiffuseColor.b - sampledDiffuseColor.r * 1.08) / (sampledDiffuseColor.b + sampledDiffuseColor.r + .02) * 9., 0., 1.);
     if (vidrio > 0.) {
-      vec3 v = transformDirectionByInverseViewMatrix(-normalize(vViewPosition), viewMatrix), n = transformNormalByInverseViewMatrix(normal, viewMatrix), e = reflect(v, n);
+      vec3 v = transformDirectionByInverseViewMatrix(-normalize(vViewPosition), viewMatrix), n = transformNormalByInverseViewMatrix(normal, viewMatrix);
+      vec2 q = fract(sin(floor(vMapUv * vec2(2., 1.)) * mat2(12.99, 78.23, 39.35, 11.14)) * 4375.85) - .5; vec3 e = reflect(v, normalize(n + q.xyx * .05)); // cada paño, apenas torcido: no reflejan todos lo mismo
       float roce = 1. - max(dot(-v, n), 0.), a = atan(e.z, e.x), techos = .13 + .05 * sin(a * 7.) * sin(a * 3.1 + 1.) + .03 * sin(a * 31.);
       vec3 enfrente = mix(vec3(.1, .095, .085), vec3(.2, .17, .13), smoothstep(-.4, .05, e.y)) * (.8 + .2 * sin(a * 19.));
       vec3 r = mix(enfrente, cieloBase(e), smoothstep(techos - .02, techos + .02, e.y));
@@ -168,7 +169,7 @@ export class Motor {
 
   aplicar() {
     const { lado, alcance } = this.quiere, tope = this.render.capabilities.maxTextureSize, alto = nivel !== 'baja';
-    this.mapas = lado === 0 || !efectos.sombras ? [] : MAPAS[nivel].map((m) => ({ ...m, lado: Math.min(lado ?? m.lado, tope), alcance: m.alcance * (alcance ?? 260) / 260 }));
+    this.mapas = lado === 0 || !efectos.sombras ? [] : MAPAS[nivel].map((m, i) => ({ ...m, lado: Math.min(lado ?? m.lado, tope, nivel === 'media' && i ? 2048 : tope), alcance: m.alcance * (alcance ?? 260) / 260 }));
     this.luces.forEach((l, i) => {
       const m = this.mapas[i], s = l.shadow; l.castShadow = !!m; l.visible = !!m || !i;
       if (!m || s.mapSize.x !== m.lado) { s.map?.depthTexture?.dispose(); s.map?.dispose(); s.map = null; }
@@ -182,7 +183,7 @@ export class Motor {
     this.pendientes.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
     this.luz.intensity = alto ? SOL_ALTO : 3.1;
     this.sombrasViejas(); this.pos.usar(efectos, nivel); usarVidrios(efectos.reflejos); this.retocar = true;
-    this.escena.fog = efectos.bruma ? this.honda : this.simple;
+    this.escena.fog = !efectos.bruma ? null : alto ? this.honda : this.simple;
     this.render.toneMappingExposure = alto ? 1.17 : 1.05; // sin posproceso, la misma exposición con la curva de three
   }
   private retocar = false;
@@ -196,7 +197,7 @@ export class Motor {
         const m = (o as T.Mesh).material as T.ShaderMaterial | undefined; if (!m?.isShaderMaterial) return;
         m.needsUpdate = true; if (m.uniforms.pasos) m.uniforms.pasos.value = nivel === 'alta' ? 9 : 6;
         if (!m.uniforms.pasos) return;
-        const lago = !!m.uniforms.tAlt; m.defines = (lago ? efectos.reflejos : efectos.cielo) ? { [lago ? 'REFLEJO' : 'NUBES']: '' } : {};
+        const lago = !!m.uniforms.tAlt; definir(m, 'NUBES', efectos.nubes); definir(m, lago ? 'REFLEJO' : 'CIELO', lago ? efectos.reflejos : nivel !== 'baja');
         if (lago && !efectos.reflejos) m.uniforms.tAlt.value.dispose(); // devuelve la memoria; si se prende se vuelve a subir sola
       });
     }

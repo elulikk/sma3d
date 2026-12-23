@@ -5,14 +5,16 @@ import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
 import { huellas } from '../app/src/vias';
-import { BufferGeometry, InstancedMesh, Mesh, Texture, TextureLoader, Vector3 } from 'three';
+import { BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, TextureLoader, Vector3 } from 'three';
 import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
 import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
 import { HITOS } from '../app/src/hitos';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { MUEBLES } from '../app/src/muebles';
+import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
+import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
 import { esMayor } from '../app/src/actualizar';
@@ -277,6 +279,37 @@ describe('edificios', async () => {
   });
 });
 
+describe('mapas de normales', () => {
+  it('cada uno que se nombra existe y es de una textura que existe', () => {
+    for (const [t, f] of Object.entries(catEdificios.relieves!)) { expect(catEdificios.texturas, t).toHaveProperty([t]); expect(existsSync(ruta(`../texturas/edificios/${f}`)), f).toBe(true); }
+    for (const { relieve } of Object.values(catVeredas.texturas)) if (relieve) expect(existsSync(ruta(`../texturas/veredas/${relieve}`)), relieve).toBe(true);
+    for (const f of ['edificios/granito-n.jpg', 'suelos/ripio-n.jpg', 'suelos/lecho-n.jpg', 'suelos/roca-n.jpg']) expect(existsSync(ruta(`../texturas/${f}`)), f).toBe(true); // nombrados en el código
+  });
+  it('se bajan recién de cerca, y de lejos o apagados queda el material común', () => {
+    const original = TextureLoader.prototype.load, pedidos: string[] = []; let llego = () => {};
+    TextureLoader.prototype.load = function (u: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; pedidos.push(u); llego = () => listo?.(t); return t; };
+    try {
+      const comun = new MeshLambertMaterial(), m = new Mesh(new BufferGeometry(), comun), g = new Group().add(m); darRelieve(comun, 'x-n.jpg');
+      acercar(g, false); expect(pedidos).toEqual([]);
+      usarRelieve(false); acercar(g, true); expect(pedidos).toEqual([]); usarRelieve(true);
+      acercar(g, true); expect(pedidos).toEqual(['x-n.jpg']); expect(m.material).toBe(comun);
+      llego(); acercar(g, true); expect(m.material).not.toBe(comun); expect(m.material.normalMap).toBeTruthy();
+      acercar(g, false); expect(m.material).toBe(comun);
+      acercar(g, true); usarRelieve(false); acercar(g, true); expect(m.material).toBe(comun); expect(pedidos.length).toBe(1);
+    } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
+  });
+  it('en los shaders propios, apagado saca el código y no baja el mapa', () => {
+    const original = TextureLoader.prototype.load; let bajadas = 0, sueltas = 0;
+    TextureLoader.prototype.load = function (_: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; bajadas++; t.addEventListener('dispose', () => sueltas++); listo?.(t); return t; };
+    try {
+      const m = shaderConRelieve(new MeshLambertMaterial()), mapa = new Mapa('x-n.jpg'), antes = m.version; expect(m.defines).toHaveProperty('CON_RELIEVE');
+      usarRelieve(false); expect(m.defines).toEqual({}); expect(m.version).toBeGreaterThan(antes); mapa.pedir('0'); expect(bajadas).toBe(0);
+      usarRelieve(true); mapa.pedir('0'); mapa.pedir('0'); expect(bajadas).toBe(1); expect(mapa.cuanto.value).toBe(1); expect(m.defines).toHaveProperty('CON_RELIEVE');
+      usarRelieve(false); expect(sueltas).toBe(1);
+    } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
+  });
+});
+
 describe('arroyos', () => {
   const d: DatosArroyos = JSON.parse(readFileSync(ruta('arroyos.json'), 'utf-8')), a = new Arroyos(d), suelo = (x: number, z: number) => r.altura(x, z) - a.hondura(x, z, r.altura(x, z));
   it('el agua baja siempre, y corre por debajo de las orillas', () => {
@@ -385,4 +418,30 @@ describe('árboles', () => {
 
 it('compara versiones por número, no por texto', () => {
   expect(esMayor('0.10.0', '0.9.9')).toBe(true); expect(esMayor('0.1.0', '0.1.0')).toBe(false); expect(esMayor('0.1.0', '0.2.0')).toBe(false);
+});
+
+describe('manto de copas', () => {
+  it('la textura no aclara, no oscurece ni inclina el terreno en promedio', () => {
+    const d = datosCopas(256), n = d.length / 4, m = [0, 0, 0, 0];
+    d.forEach((v, k) => (m[k % 4] += v / n));
+    expect(Math.abs(m[3] - 127.5)).toBeLessThan(4); // luz: la mitad
+    expect(Math.abs(m[0] - 127.5)).toBeLessThan(2); expect(Math.abs(m[2] - 127.5)).toBeLessThan(2);
+    let huecos = 0; for (let k = 1; k < d.length; k += 4) if (!d[k]) huecos++;
+    expect(huecos / n).toBeLessThan(0.3); // casi todo es copa
+  });
+  it('entra antes de que los árboles se raleen', () => {
+    alcanceManto(2200); const { x, y } = MANTO.uManto.value;
+    expect(x).toBeLessThan(y); expect(muestra(y / 2200)).toBe(1);
+  });
+  it('se apaga del todo: queda fuera del sombreador, sin tocar lo demás', () => {
+    const m = conManto(Object.assign(new MeshLambertMaterial(), { defines: { OTRO: 1 } })), v = m.version;
+    expect(m.defines).toEqual({ OTRO: 1, MANTO: '' });
+    usarManto(false); expect(m.defines).toEqual({ OTRO: 1 }); expect(m.version).toBeGreaterThan(v);
+    usarManto(true); expect(m.defines).toEqual({ OTRO: 1, MANTO: '' });
+    const los2 = conManto(shaderConRelieve(new MeshLambertMaterial())); // los dos interruptores no se pisan
+    usarRelieve(false); expect(los2.defines).toEqual({ MANTO: '' });
+    usarManto(false); usarRelieve(true); expect(los2.defines).toEqual({ CON_RELIEVE: 1 }); usarManto(true);
+    expect(MANTO_SUELO.trim()).toMatch(/^#ifdef MANTO[^]*#endif$/);
+  });
+  it('la máscara está y pesa poco', () => expect(readFileSync(ruta('bosque.webp')).length).toBeLessThan(700e3));
 });

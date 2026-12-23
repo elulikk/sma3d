@@ -32,8 +32,8 @@ describe('niveles', () => {
     expect(NIVELES).toContain(calidadRender()); expect(calidadRender('alta')).toBe('alta'); expect(calidadRender()).toBe('alta'); calidadRender('media');
   });
   it('cada efecto se apaga solo, y elegir un nivel los vuelve a su lugar', () => {
-    calidadRender('media'); expect(efectosRender({ oclusion: false })).toEqual({ sombras: true, reflejos: true, oclusion: false, brillo: true, bruma: true, cielo: true });
-    calidadRender('baja'); expect(efectosRender()).toEqual({ sombras: true, reflejos: false, oclusion: false, brillo: false, bruma: false, cielo: false });
-    expect(Object.values(efectosRender({ sombras: false })).some(Boolean)).toBe(false); calidadRender('media');
+    calidadRender('media'); expect(efectosRender({ oclusion: false })).toEqual({ sombras: true, reflejos: true, oclusion: false, brillo: true, bruma: true, nubes: true });
+    calidadRender('baja'); expect(efectosRender()).toEqual({ sombras: true, reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true });
+    expect(Object.values(efectosRender({ sombras: false, bruma: false, nubes: false })).some(Boolean)).toBe(false); calidadRender('media');
   });
 });

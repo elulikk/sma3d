@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { ENCIMA, cajaDe } from './centro';
 import { dentroDe } from './relieve';
+import { definir } from './ambiente';
+import { Mapa, shaderConRelieve } from './normales';
 
 /**
  * datos/arroyos.json (herramientas/12_arroyo.py), en (este, norte). `e`: una estación cada 2 m, aguas abajo, de a siete números:
@@ -76,13 +78,14 @@ function suave(g: T.BufferGeometry) {
   const s = new T.BufferGeometry(); s.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); s.setIndex(idx); s.computeVertexNormals(); return s;
 }
 
+const LECHO_N = new Mapa('lecho-n.jpg'), ROCA_N = new Mapa('roca-n.jpg');
 const PX = 8, FILAS = 48; // el mapa de espuma: 8 puntos por metro a lo largo, 48 a lo ancho
 
 export class Arroyos {
   readonly grupo = new T.Group();
   readonly piedras: Piedra[][];
   private cauces: Cauce[]; private cajas: { x0: number; y0: number; x1: number; y1: number }[]; private sobre: { a: number[][]; x0: number; y0: number; x1: number; y1: number }[];
-  private uT = { value: 0 }; private tramos: { x: number; z: number; piedras: T.Object3D[]; todo: T.Object3D }[] = [];
+  private mAgua?: T.Material; private uT = { value: 0 }; private tramos: { x: number; z: number; piedras: T.Object3D[]; todo: T.Object3D }[] = [];
 
   constructor(readonly d: DatosArroyos) {
     this.cauces = d.cauces.map((c) => new Cauce(c.nombre, c.e));
@@ -108,11 +111,11 @@ export class Arroyos {
 
   armar(altura: (x: number, z: number) => number, escalon: (x: number, z: number) => number, ruido: T.Texture, bruma: T.Color, sol: T.Vector3, version: string) {
     const cargar = (f: string, color: boolean) => { const t = new T.TextureLoader().load(`./texturas/suelos/${f}?v=${version}`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = T.SRGBColorSpace; return t; };
-    const tex = { lecho: cargar('lecho.jpg', true), lechoN: cargar('lecho-n.jpg', false), roca: cargar('roca.jpg', true), rocaN: cargar('roca-n.jpg', false), agua: cargar('agua.png', false) };
+    const tex = { lecho: cargar('lecho.jpg', true), roca: cargar('roca.jpg', true), agua: cargar('agua.png', false) };
     const total = this.cauces.reduce((s, c) => s + Math.ceil((c.n - 1) / TRAMO), 0), W = (TRAMO * CADA) * PX, espuma = new Uint8Array(W * FILAS * total * 4), tE = new T.DataTexture(espuma, W, FILAS * total);
     tE.minFilter = tE.magFilter = T.LinearFilter; tE.needsUpdate = true;
     const mLecho = materialLecho(tex, ruido), mAgua = materialAgua(tex, tE, this.uT, bruma, sol), mRoca = materialRoca(tex), formas = [0, 1, 2, 3].map(roca);
-    let fila = 0;
+    this.mAgua = mAgua; let fila = 0;
     this.cauces.forEach((c, k) => {
       for (let i0 = 0; i0 < c.n - 1; i0 += TRAMO, fila++) {
         const i1 = Math.min(c.n - 1, i0 + TRAMO), grupo = new T.Group();
@@ -141,9 +144,13 @@ export class Arroyos {
     return this;
   }
 
-  actualizar(cam: T.Vector3, t: number) {
-    this.uT.value = t;
-    for (const r of this.tramos) { const d = Math.hypot(r.x - cam.x, r.z - cam.z, 0); r.todo.visible = d < 420; for (const p of r.piedras) p.visible = d < 260; } // de más lejos el terreno tapa el cauce: ahí va pintado
+  /** Agua de un solo color según la profundidad: sin ondas, reflejos ni espuma (ajuste "Agua"). */
+  simple(si: boolean) { if (this.mAgua) definir(this.mAgua, 'SIMPLE', si); }
+
+  actualizar(cam: T.Vector3, t: number, version: string) {
+    this.uT.value = t; let cerca = false;
+    for (const r of this.tramos) { const d = Math.hypot(r.x - cam.x, r.z - cam.z, 0); r.todo.visible = d < 420; cerca ||= d < 200; for (const p of r.piedras) p.visible = d < 260; } // de más lejos el terreno tapa el cauce: ahí va pintado
+    if (cerca) { LECHO_N.pedir(version); ROCA_N.pedir(version); }
   }
 
   private geoLecho(c: Cauce, i0: number, i1: number, altura: (x: number, z: number) => number) {
@@ -240,16 +247,16 @@ function pintarEspuma(b: Uint8Array, W: number, fila: number, c: Cauce, i0: numb
   }
 }
 
-type Texturas = Record<'lecho' | 'lechoN' | 'roca' | 'rocaN' | 'agua', T.Texture>;
+type Texturas = Record<'lecho' | 'roca' | 'agua', T.Texture>;
 const VARYING = 'varying vec3 vMundo;';
 
 /** Barranca y lecho: pasto arriba, tierra en el talud y canto rodado abajo, mojado cerca del agua. */
 function materialLecho(x: Texturas, ruido: T.Texture) {
-  const m = new T.MeshLambertMaterial({ ...ENCIMA, side: T.DoubleSide });
+  const m = shaderConRelieve(new T.MeshLambertMaterial({ ...ENCIMA, side: T.DoubleSide }));
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tLecho: { value: x.lecho }, tLechoN: { value: x.lechoN }, tRui: { value: ruido } });
+    Object.assign(s.uniforms, { tLecho: { value: x.lecho }, tLechoN: LECHO_N.textura, cuantoN: LECHO_N.cuanto, tRui: { value: ruido } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float alto; varying float vAlto; ${VARYING}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vAlto = alto;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARYING} varying float vAlto; uniform sampler2D tLecho, tLechoN, tRui; float piedra;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARYING} varying float vAlto; uniform sampler2D tLecho, tLechoN, tRui; uniform float cuantoN; float piedra;`)
       .replace('#include <map_fragment>', `
         vec3 g1 = texture2D(tRui, vMundo.xz / 3.1).rgb, g2 = texture2D(tRui, vMundo.zx / 23.).rgb;
         float corte = vAlto + (g1.r - .5) * .55 + (g2.g - .5) * .3;
@@ -259,20 +266,22 @@ function materialLecho(x: Texturas, ruido: T.Texture) {
         vec3 suelo = mix(mix(tierra, pasto, smoothstep(.62, .85, corte)), canto, piedra);
         diffuseColor.rgb = suelo * mix(.5, 1., smoothstep(-.02, .16, vAlto + (g1.b - .5) * .12)); // mojado`)
       .replace('#include <normal_fragment_maps>', `
+        #ifdef CON_RELIEVE
         vec3 nl = texture2D(tLechoN, vMundo.xz / 2.5).xyz * 2. - 1.;
-        normal = normalize(normal + (viewMatrix * vec4(nl.x, 0., -nl.y, 0.)).xyz * piedra * .9);`);
+        normal = normalize(normal + (viewMatrix * vec4(nl.x, 0., -nl.y, 0.)).xyz * piedra * .9 * cuantoN);
+        #endif`);
   };
   return m;
 }
 
 /** Piedra: textura proyectada desde tres lados, mojada y oscura contra el agua, con musgo arriba en algunas. */
 function materialRoca(x: Texturas) {
-  const m = new T.MeshLambertMaterial();
+  const m = shaderConRelieve(new T.MeshLambertMaterial());
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { tRoca: { value: x.roca }, tRocaN: { value: x.rocaN } });
+    Object.assign(s.uniforms, { tRoca: { value: x.roca }, tRocaN: ROCA_N.textura, cuantoN: ROCA_N.cuanto });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float agua; varying float vAgua; varying vec3 vNor; ${VARYING}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = (instanceMatrix * vec4(position, 1.)).xyz; vAgua = vMundo.y - agua; vNor = normalize(mat3(instanceMatrix) * objectNormal);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARYING} varying float vAgua; varying vec3 vNor; uniform sampler2D tRoca, tRocaN;`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${VARYING} varying float vAgua; varying vec3 vNor; uniform sampler2D tRoca, tRocaN; uniform float cuantoN;`)
       .replace('#include <map_fragment>', `
         vec3 w = pow(abs(normalize(vNor)), vec3(4.)); w /= w.x + w.y + w.z; vec3 q = vMundo / 1.6;
         vec3 roca = texture2D(tRoca, q.zy).rgb * w.x + texture2D(tRoca, q.xz).rgb * w.y + texture2D(tRoca, q.xy).rgb * w.z;
@@ -281,9 +290,11 @@ function materialRoca(x: Texturas) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.075, .1, .035), musgo * .55);
         diffuseColor.rgb *= mix(.38, 1., smoothstep(.02, .13, vAgua));`)
       .replace('#include <normal_fragment_maps>', `
+        #ifdef CON_RELIEVE
         vec3 nx = texture2D(tRocaN, q.zy).xyz * 2. - 1., ny = texture2D(tRocaN, q.xz).xyz * 2. - 1., nz = texture2D(tRocaN, q.xy).xyz * 2. - 1.;
         vec3 desvio = vec3(0., nx.y, nx.x) * w.x + vec3(ny.x, 0., ny.y) * w.y + vec3(nz.x, nz.y, 0.) * w.z;
-        normal = normalize(normal + (viewMatrix * vec4(desvio, 0.)).xyz * .8);`);
+        normal = normalize(normal + (viewMatrix * vec4(desvio, 0.)).xyz * .8 * cuantoN);
+        #endif`);
   };
   return m;
 }
@@ -302,6 +313,9 @@ function materialAgua(x: Texturas, espuma: T.Texture, t: { value: number }, brum
         varying vec4 vFlujo; varying vec2 vUvE, vRumbo; uniform sampler2D tLecho, tAgua, tEsp; uniform float t; uniform vec3 bruma, sol;
         vec3 nAgua; float esp, hondo;`)
       .replace('#include <map_fragment>', `
+        #ifdef SIMPLE
+        diffuseColor = vec4(mix(vec3(.13, .15, .11), vec3(.035, .085, .075), smoothstep(0., .5, vFlujo.w)), .8 * smoothstep(-.01, .1, vFlujo.w));
+        #else
         vec2 r = normalize(vRumbo), p = vFlujo.xy; float rapido = vFlujo.z, dist = distance(vMundo, cameraPosition), v = .75 + rapido * .9; // metros por segundo
         vec4 marca = texture2D(tEsp, vUvE);
         vec3 a = texture2D(tAgua, vec2(p.x - t * v, p.y * 1.5) / 2.6).rgb, b = texture2D(tAgua, vec2(p.x - t * v * .62, p.y * 1.25 + 3.) / 1.15).rgb, c = texture2D(tAgua, vec2(p.x * .5 - t * v * .4, p.y) / 7.5).rgb;
@@ -318,12 +332,15 @@ function materialAgua(x: Texturas, espuma: T.Texture, t: { value: number }, brum
         float trama = a.b * .55 + b.b * .45;
         esp = clamp(smoothstep(.62 - marca.r * .5 - rapido * .2, .9 - marca.r * .3, trama) * (marca.r * 1.5 + rapido * .55), 0., 1.);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .83, .84), esp * .9);
-        diffuseColor.a = max(smoothstep(-.01, .1, vFlujo.w * (1. - marca.g * .55) + (trama - .5) * .05), esp * smoothstep(-.02, .04, vFlujo.w));`)
+        diffuseColor.a = max(smoothstep(-.01, .1, vFlujo.w * (1. - marca.g * .55) + (trama - .5) * .05), esp * smoothstep(-.02, .04, vFlujo.w));
+        #endif`)
       .replace('#include <opaque_fragment>', `
+        #ifndef SIMPLE
         vec3 e = reflect(-mira, nAgua); float f = .02 + .98 * pow(1. - max(dot(nAgua, mira), 0.), 5.);
         vec3 cielo = mix(mix(vec3(.045, .06, .035), bruma, smoothstep(.02, .32, e.y)), vec3(.10, .27, .56), 1. - exp(-max(e.y - .1, 0.) * 3.)); // cerca del horizonte refleja la orilla
         float luz = clamp(dot(outgoingLight, vec3(.33)) / max(dot(diffuseColor.rgb, vec3(.33)) * .9, .001), .35, 1.);
         outgoingLight = mix(outgoingLight, cielo * luz, clamp(f, 0., 1.) * .8 * (1. - esp)) + vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 160.) * 1.6 * (1. - esp) * smoothstep(.5, .9, luz);
+        #endif
         #include <opaque_fragment>`);
   };
   return m;

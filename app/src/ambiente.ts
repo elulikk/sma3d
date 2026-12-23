@@ -4,17 +4,27 @@ import { BRUMA, CIELO_GLSL, NUBES_GLSL, SOL } from './atmosfera';
 
 export { BRUMA, SOL };
 
-/** Con el efecto `cielo` (NUBES, ver render.ts) se usa el de atmosfera.ts; si no, el liviano. Va último, así se calcula solo donde se ve. */
+/** Prende o apaga un #define: lo apagado queda afuera del sombreador y no cuesta nada. */
+export function definir(m: T.Material, nombre: string, si: boolean) {
+  const d = (m.defines ??= {}) as Record<string, string>; if (nombre in d === si) return;
+  if (si) d[nombre] = ''; else delete d[nombre];
+  m.needsUpdate = true;
+}
+
+/** CIELO: el de atmosfera.ts, para `media` y `alta`; si no, el liviano. NUBES: con nubes (los dos los pone render.ts). Va último, así se calcula solo donde se ve. */
 export function crearCielo(ruido: T.Texture) {
   const m = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
     uniforms: { sol: { value: SOL }, bruma: { value: BRUMA }, t: { value: 0 }, tRui: { value: ruido }, pasos: { value: 6 } },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 d; uniform vec3 sol, bruma; uniform float t;
-      #ifdef NUBES
+      #ifdef CIELO
       uniform sampler2D tRui; uniform int pasos; ${CIELO_GLSL}${NUBES_GLSL}
       void main(){
-        vec3 v = normalize(d), c = cieloBase(v); vec4 n = nubes(v, pasos * 2, t, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
+        vec3 v = normalize(d), c = cieloBase(v); vec4 n = vec4(0.);
+        #ifdef NUBES
+        n = nubes(v, pasos * 2, t, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
+        #endif
         gl_FragColor = vec4((c + vec3(60., 54., 44.) * smoothstep(.99985, .99995, dot(v, sol))) * (1. - n.a) + n.rgb, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -27,9 +37,11 @@ export function crearCielo(ruido: T.Texture) {
         vec3 c = mix(bruma, vec3(.10, .27, .56), 1. - exp(-y * 4.2));
         float s = max(dot(v, sol), 0.);
         c += vec3(1., .85, .6) * (pow(s, 9.) * .13 + pow(s, 220.) * .4) + vec3(8.) * smoothstep(.99985, .99995, s);
+        #ifdef NUBES
         vec2 q = v.xz / (y + .12) * 1.7 + t * .004; float f = 0., a = .5;
         for (int i = 0; i < 5; i++) { f += a * n(q); q = q * 2.07 + 3.1; a *= .5; }
         c = mix(c, vec3(.93, .95, .97), smoothstep(.53, .82, f) * smoothstep(.02, .25, y) * .75);
+        #endif
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -74,14 +86,23 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
           vec2 p = (w + e * s).xz; vec3 n = normalize(vec3(cota(p - vec2(25., 0.)) - cota(p + vec2(25., 0.)), 50., cota(p - vec2(0., 25.)) - cota(p + vec2(0., 25.))));
           c = textureLod(tSat, (p - zona.xy) / zona.z, 1.).rgb; c = c * 1.5 / (1. + c * 1.5) + .01; c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, .68);
           c = aire(c * (vec3(1.3, 1.13, .9) * max(dot(n, sol), 0.) + vec3(.27, .34, .43)), w.y, e * s);
-        } else { vec4 n = nubes(e, 2, t, .5); c = cieloBase(e) * (1. - n.a) + n.rgb; }
+        } else {
+          c = cieloBase(e);
+          #ifdef NUBES
+          vec4 n = nubes(e, 2, t, .5); c = c * (1. - n.a) + n.rgb;
+          #endif
+        }
         return c;
       }
       #endif
       void main(){
         vec3 v = normalize(cameraPosition - w); float d = distance(cameraPosition, w);
+        #ifdef SIMPLE
+        vec2 o = vec2(0.);
+        #else
         vec2 o = (texture2D(r, w.xz / 9. + vec2(t * .05, t * .03)).rg - .5) + (texture2D(r, w.zx / 31. - vec2(t * .02, t * .025)).gb - .5)
                + (texture2D(r, w.xz / 210. + t * .004).br - .5) * .8;
+        #endif
         vec3 n = normalize(vec3(o.x, 5. + d * .004, o.y));
         float f = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.);
         vec3 e = reflect(-v, n);
