@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { cajaDe } from './centro';
 import { dentroDe } from './relieve';
+import { darRelieve } from './normales';
 
 /** Lo que arma herramientas/6_edificios.py y reparte 11_chunks.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
 export interface Edificio {
@@ -21,7 +22,8 @@ export interface Detalle {
   cartel?: [number, string];
 }
 export interface DatosEdificios { origen: [number, number]; edificios: Edificio[] }
-export interface CatalogoEdificios { texturas: Record<string, string>; edificios: Record<string, Record<string, unknown>> }
+/** `relieves`: el mapa de normales de cada textura; la que no figura va lisa. */
+export interface CatalogoEdificios { texturas: Record<string, string>; relieves?: Record<string, string>; edificios: Record<string, Record<string, unknown>> }
 
 const MODULO = 3, PISO = 2.9; // metros que abarca cada textura
 interface Lote { pos: number[]; uv: number[]; col: number[] }
@@ -207,6 +209,7 @@ export class MaterialesEdificios {
       const map = this.cargador.load(`./texturas/edificios/${this.catalogo.texturas[nombre]}?v=${this.version}`);
       map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
       this.hechos.set(nombre, (m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })));
+      const n = this.catalogo.relieves?.[nombre]; if (n) darRelieve(m as T.MeshLambertMaterial, `./texturas/edificios/${n}?v=${this.version}`);
     }
     return m;
   }

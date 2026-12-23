@@ -10,7 +10,7 @@ export interface Valores {
   /** Lado del mapa de sombras en píxeles, 0 = apagadas. */ sombras: number;
   /** Metros a la redonda con sombras. */ alcanceSombras: number;
   /** Metros con edificios completos. */ edificios: number;
-  /** Volúmenes de los edificios que están más allá. */ edificiosLejanos: boolean;
+  /** Volúmenes de los edificios que están más allá, y las casas simples de fuera del centro. */ edificiosLejanos: boolean;
   /** Alcance de los árboles: 0 = sin árboles, 1 = modelos hasta 260 m y copas hasta 2.200. */ arboles: number;
   /** Copas de los cerros, más allá de los modelos. */ bosqueLejano: boolean;
   /** Cantidad de arbustos, 0 a 1. */ arbustos: number;
@@ -73,7 +73,7 @@ export const CONTROLES: Control[] = [
   { clave: 'bruma', grupo: 'Efectos', nombre: 'Bruma a lo lejos', tipo: 'si' },
   { clave: 'nubes', grupo: 'Efectos', nombre: 'Nubes', tipo: 'si' },
   { clave: 'edificios', grupo: 'Paisaje', nombre: 'Edificios con detalle', ayuda: 'Hasta qué distancia', tipo: 'rango', min: 120, max: 600, paso: 20, decir: metros },
-  { clave: 'edificiosLejanos', grupo: 'Paisaje', nombre: 'Edificios lejanos', ayuda: 'Los demás, como volúmenes', tipo: 'si' },
+  { clave: 'edificiosLejanos', grupo: 'Paisaje', nombre: 'Edificios lejanos', ayuda: 'Volúmenes a la distancia y casas simples de los barrios', tipo: 'si' },
   { clave: 'arboles', grupo: 'Paisaje', nombre: 'Árboles', ayuda: 'En cero no se baja ninguno', tipo: 'rango', min: 0, max: 1.6, paso: 0.1, decir: (v) => metros(v * 260) },
   { clave: 'bosqueLejano', grupo: 'Paisaje', nombre: 'Bosque lejano', ayuda: 'Las copas de los cerros', tipo: 'si' },
   { clave: 'arbustos', grupo: 'Paisaje', nombre: 'Arbustos', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },

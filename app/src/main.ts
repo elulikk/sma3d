@@ -6,6 +6,7 @@ import { Relieve, calleCercana, type Mundo } from './relieve';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
 import { cargarRipio } from './ripio';
+import { CERCA, RIPIO_N, acercar, usarRelieve } from './normales';
 import { BRUMA, SOL, crearAgua, crearCielo, definir } from './ambiente';
 import { MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
@@ -16,6 +17,9 @@ import { Arroyos, type DatosArroyos } from './arroyo';
 import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
+import { Casas } from './casas';
+import { Pasto } from './pasto';
+import { Suelos } from './suelos';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -82,9 +86,11 @@ async function iniciar() {
   const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
-  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, crearHitos(indice.hitos, granito), arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
+  const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
+  const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn = chunks.datosEn.bind(chunks);
+  const pasto = new Pasto(suelos, datosEn, satelite, ruido); escena.add(pasto.grupo);
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
   let pidiendo = false;
   const traerArboles = () => {
@@ -95,7 +101,6 @@ async function iniciar() {
   };
   ajustes.registrar('arboles', (k) => { if (arboles) arboles.alcanzar(k); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
   ajustes.registrar('bosqueLejano', (si) => arboles?.verLejanos(si));
-  ajustes.registrar('edificiosLejanos', (si) => { chunks.verLejanos = si; });
   const bruma = escena.fog; ajustes.registrar('bruma', (si) => { escena.fog = si ? bruma : null; });
   ajustes.registrar('nubes', (si) => definir(cielo.material as T.Material, 'NUBES', si));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
@@ -104,6 +109,17 @@ async function iniciar() {
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
+
+  let casas: Casas | undefined, pidiendoCasas = false;
+  const verCasas = (si: boolean) => { // escondidas tampoco frenan el paso
+    chunks.verLejanos = si; chunks.lejanas = si ? casas : undefined; render.shadowMap.needsUpdate = true;
+    if (casas) { casas.grupo.visible = si; if (si) chunks.alCompletar(); return; }
+    if (!si || pidiendoCasas) return;
+    pidiendoCasas = true;
+    Casas.cargar(dato('casas.bin')).then((c) => { casas = c; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+      (e) => { pidiendoCasas = false; console.warn(e); avisar('No se pudieron cargar las casas'); });
+  };
+  ajustes.registrar('edificiosLejanos', verCasas);
 
   // ---------- interfaz
   const elegir = (m: Modo) => {
@@ -129,6 +145,8 @@ async function iniciar() {
     return navigator.clipboard.writeText(t).then(() => avisar(`Copiado: ${t}`), () => avisar(t));
   };
   ajustes.registrar('campo', abrirCampo);
+  ajustes.registrar('relieve', usarRelieve);
+  ajustes.registrar('pasto', (v) => { pasto.densidad = v; });
   ajustes.registrar('nombres', (v) => { $('carteles').hidden = !v; });
   ajustes.registrar('cuadros', (v) => { $('dCuadros').hidden = !v; });
   const brujula = crearBrujula($('brujula'));
@@ -248,10 +266,13 @@ async function iniciar() {
     // En la portada se va cargando la plaza, que es de donde se sale
     const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) render.shadowMap.needsUpdate = true;
+    if (jugando && alto < 60) RIPIO_N.pedir(__VERSION__);
+    for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
     graficos.sombrear(j.x, j.z, j.suelo());
     if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
-    arroyos.actualizar(camara.position, t); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
+    pasto.actualizar(camara, alto, t);
+    arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     graficos.paso(jugando ? ms : 0);
     render.render(escena, camara);
     if (jugando) brujula(aRumbo(j.giro));
@@ -272,7 +293,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, ajustes, graficos } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, usarRelieve, pasto, ajustes, graficos } });
 
   $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

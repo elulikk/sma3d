@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { darRelieve } from './normales';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export type Material = 'blanco' | 'techo' | 'vidrio' | 'madera' | 'piedra' | 'azul' | 'granito' | 'metal' | 'agua' | 'bronce' | 'verde' | 'tronco' | 'teja' | 'postigo' | 'amarillo';
@@ -35,12 +36,15 @@ export class Piezas {
 
 const hechos = new Map<Material, T.Material>();
 export function materialDe(m: Material, granito: T.Texture): T.Material {
-  if (!hechos.has(m)) hechos.set(m, new T.MeshLambertMaterial({ color: COLORES[m], map: m === 'granito' ? granito : null, flatShading: true }));
+  if (!hechos.has(m)) {
+    const nuevo = new T.MeshLambertMaterial({ color: COLORES[m], map: m === 'granito' ? granito : null, flatShading: true }); hechos.set(m, nuevo);
+    if (m === 'granito') darRelieve(nuevo, granito.userData.relieve);
+  }
   return hechos.get(m)!;
 }
 
 export function cargarGranito(version: string): T.Texture {
   const t = new T.TextureLoader().load(`./texturas/edificios/granito.jpg?v=${version}`);
-  t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+  t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.userData.relieve = `./texturas/edificios/granito-n.jpg?v=${version}`;
   return t;
 }
