@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.6.0",
+    "fecha": "2026-12-22",
+    "titulo": "Punto de vista y Parques Nacionales",
+    "cambios": [
+      "Abajo se ven el rumbo, la inclinación, la altura del ojo y el campo visual, y la tecla C copia todo junto",
+      "En el mapa se puede pegar ese punto de vista, o el enlace largo de Street View, y la app se para ahí mirando igual",
+      "La Administración del Parque Nacional Lanín, con troncos, buhardillas, porche, chimenea y su cartel"
+    ]
+  },
+  {
     "version": "0.5.0",
     "fecha": "2026-12-22",
     "titulo": "La plaza San Martín",

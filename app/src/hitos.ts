@@ -77,9 +77,53 @@ function municipalidad(): Piezas {
   return p;
 }
 
+/** Parques Nacionales: planta baja blanca con postigos verdes, troncos arriba, buhardillas, porche y chimenea. -z sale a la plaza. */
+function parques(): Piezas {
+  const p = new Piezas(), L = 24.4, F = 12.6;
+  const aguas = (x: number, y: number, ancho: number, alto: number, z: number, fondo: number) => { // techito a dos aguas con su frente
+    const a = ancho / 2, v = a + 0.3, poligono = (q: number[][]) => new T.Shape(q.map(([i, j]) => new T.Vector2(i, j)));
+    p.suma('tronco', new T.ExtrudeGeometry(poligono([[-a, 0], [a, 0], [0, alto]]), { depth: fondo, bevelEnabled: false }).translate(x, y, z));
+    p.suma('teja', new T.ExtrudeGeometry(poligono([[-v, -0.18], [0, alto], [v, -0.18], [v, 0.02], [0, alto + 0.22], [-v, 0.02]]), { depth: fondo + 0.35, bevelEnabled: false }).translate(x, y, z - 0.35));
+  };
+  const ventana = (x: number, y: number, ancho: number, alto: number, z: number) => {
+    p.caja('madera', ancho + 0.2, alto + 0.2, 0.1, x, y - 0.1, z); p.caja('vidrio', ancho, alto, 0.12, x, y, z - 0.01);
+    p.caja('blanco', 0.06, alto, 0.14, x, y, z - 0.01); p.caja('blanco', ancho, 0.06, 0.14, x, y + alto / 2, z - 0.01);
+  };
+  for (const x of [3.3, 7.1, 18.4, 21.8]) {
+    p.caja('tronco', 2.1, 1.7, 3.2, x, 3.95, -0.35 + 1.6); ventana(x, 4.45, 1.3, 1, -0.37); aguas(x, 5.65, 2.1, 1.05, -0.35, 3.6);
+    ventana(x, 0.95, 1.3, 1.2, -0.02); for (const s of [-1, 1]) p.caja('postigo', 0.6, 1.4, 0.08, x + s * 1.02, 0.85, -0.05);
+  }
+  for (let y = 2.5; y < 4.6; y += 0.31) { // paredes de troncos, cruzados en las esquinas
+    for (const z of [-0.02, F + 0.02]) p.suma('tronco', new T.CylinderGeometry(0.165, 0.165, L + 0.7, 7).rotateZ(Math.PI / 2).translate(L / 2, y, z));
+    for (const x of [-0.02, L + 0.02]) p.suma('tronco', new T.CylinderGeometry(0.165, 0.165, F + 0.7, 7).rotateX(Math.PI / 2).translate(x, y + 0.15, F / 2));
+  }
+  // cuerpo central, con tres ventanas, y su techo tendido
+  p.caja('tronco', 7.6, 3.6, 3.4, 12.7, 2.5, -0.4 + 1.7); for (const x of [10.3, 12.7, 15.1]) ventana(x, 4.35, 1.3, 1.1, -0.42);
+  p.suma('teja', new T.BoxGeometry(8.4, 0.2, 5).rotateX(-0.28).translate(12.7, 6.55, 1.5));
+  for (const x of [8.9, 16.5]) p.suma('tronco', new T.CylinderGeometry(0.17, 0.17, 3.7, 7).translate(x, 4.3, -0.45));
+  // porche de troncos
+  p.suma('teja', new T.BoxGeometry(8.6, 0.2, 3.2).rotateX(-0.27).translate(12.7, 2.95, -1.55));
+  p.suma('tronco', new T.CylinderGeometry(0.15, 0.15, 8.3, 7).rotateZ(Math.PI / 2).translate(12.7, 2.42, -2.6));
+  for (const x of [8.8, 9.5, 15.9, 16.6]) p.suma('tronco', new T.CylinderGeometry(0.16, 0.18, 3, 7).translate(x, 0.95, -2.6));
+  p.caja('piedra', 8.6, 0.5, 3.1, 12.7, -0.42, -1.5);
+  p.caja('madera', 2.1, 2.25, 0.12, 12.7, 0.08, -0.02); for (const s of [-1, 1]) p.caja('vidrio', 0.7, 1.1, 0.14, 12.7 + s * 0.48, 0.95, -0.03);
+  for (const x of [10.4, 15]) ventana(x, 0.8, 1.5, 1.2, -0.02);
+  p.caja('granito', 1.1, 4.4, 1.1, 9.9, 5.6, 5); p.caja('piedra', 1.35, 0.18, 1.35, 9.9, 10, 5);
+  // costados y contrafrente, simples
+  const otra = (x: number, z: number, giro: number, y: number) => {
+    for (const [m, a, h, f] of [['madera', 1.5, 1.35, 0.42], ['vidrio', 1.3, 1.15, 0.46]] as [Material, number, number, number][]) p.suma(m, new T.BoxGeometry(a, h, f).rotateY(giro).translate(x, y, z));
+  };
+  for (const y of [1.55, 3.45]) {
+    for (const z of [3.2, 9.4]) { otra(0, z, Math.PI / 2, y); otra(L, z, Math.PI / 2, y); }
+    for (let x = 2.6; x < L; x += 3.85) otra(x, F, 0, y);
+  }
+  return p;
+}
+
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
 const HITOS: Record<string, { modelo: () => Piezas; desde: number; hasta: number }> = {
   '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
+  '451972974': { modelo: parques, desde: 1, hasta: 0 },
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
 };
 

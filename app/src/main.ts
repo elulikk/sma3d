@@ -1,7 +1,7 @@
 import * as T from 'three';
 import './estilo.css';
 import cambios from '../cambios.json';
-import { aGeo, aLocal, leerCoordenadas } from './geo';
+import { aGeo, aLocal, } from './geo';
 import { Relieve, calleCercana, type Mundo } from './relieve';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
@@ -12,6 +12,7 @@ import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
 import { Muebles, type DatosMuebles } from './muebles';
 import { cargarGranito } from './piezas';
+import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -46,6 +47,7 @@ async function bajar(alAvanzar: (p: number) => void) {
   return { mundo, alturas, imagen: await createImageBitmap(s) };
 }
 
+const CAMPO = 68; // ángulo vertical normal de la cámara
 const SOMBRA = 260; // metros a la redonda con sombras
 
 async function iniciar() {
@@ -62,7 +64,7 @@ async function iniciar() {
   render.setPixelRatio(Math.min(devicePixelRatio, 2));
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   const escena = new T.Scene(); escena.fog = new T.FogExp2(BRUMA, 0.000072);
-  const camara = new T.PerspectiveCamera(68, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
+  const camara = new T.PerspectiveCamera(CAMPO, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
   const luz = new T.DirectionalLight(0xfff0d8, 3.1); luz.position.copy(SOL);
   render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
   render.shadowMap.autoUpdate = false; // nada se mueve: se recalcula solo al desplazarse
@@ -102,11 +104,15 @@ async function iniciar() {
     else { j.x = salida.x; j.z = salida.z; j.giro = salida.giro; j.cabeceo = 0.02; }
     elegir(m);
   };
-  const coordenadas = () => aGeo(j.x, j.z).map((v) => v.toFixed(6)).join(', ');
+  const abrirCampo = (g: number) => { if (camara.fov !== g) { camara.fov = g; camara.updateProjectionMatrix(); } };
+  const vista = () => {
+    const [lat, lon] = aGeo(j.x, j.z);
+    return { lat, lon, rumbo: aRumbo(j.giro), inclinacion: T.MathUtils.radToDeg(j.cabeceo), ojo: j.y - j.suelo(), campo: camara.fov };
+  };
   const pisando = () => (j.modo === 'volar' ? null : centro.veredaEn(j.x, j.z));
   const mirando = () => edificios.mirado(camara.position, camara.getWorldDirection(new T.Vector3()));
   const copiar = () => {
-    const v = pisando(), e = mirando(), t = coordenadas() + (v ? ` · vereda ${v}` : '') + (e ? ` · edificio ${e.id}${e.nombre && ` (${e.nombre})`}` : '');
+    const v = pisando(), e = mirando(), t = textoVista(vista()) + (v ? ` · vereda ${v}` : '') + (e ? ` · edificio ${e.id}${e.nombre && ` (${e.nombre})`}` : '');
     return navigator.clipboard.writeText(t).then(() => avisar(`Copiado: ${t}`), () => avisar(t));
   };
   const abrir = (id: string) => { document.exitPointerLock?.(); control.soltar(); $<HTMLDialogElement>(id).showModal(); };
@@ -124,8 +130,10 @@ async function iniciar() {
     }
   };
   const viajar = (x: number, z: number) => {
-    if (!j.ir(x, z)) return avisar('Ese punto queda fuera del mapa');
+    if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; }
+    abrirCampo(CAMPO);
     $<HTMLDialogElement>('dMapa').close();
+    return true;
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
     if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('bici'); else if (k === 'Digit3') elegir('volar');
@@ -147,8 +155,13 @@ async function iniciar() {
   };
   $('ir').onsubmit = (e) => {
     e.preventDefault();
-    const c = leerCoordenadas($<HTMLInputElement>('irA').value);
-    c ? viajar(...aLocal(...c)) : avisar('Escribí latitud y longitud, por ejemplo -40.1575, -71.3535');
+    const c = leerVista($<HTMLInputElement>('irA').value);
+    if (!c) return avisar('Pegá coordenadas (-40.1575, -71.3535), lo que copia la tecla C, o el enlace largo de Street View');
+    if (c.rumbo !== undefined) elegir((c.ojo ?? 0) > 5 ? 'volar' : 'caminar');
+    if (!viajar(...aLocal(c.lat, c.lon)) || c.rumbo === undefined) return;
+    j.giro = aGiro(c.rumbo); j.cabeceo = T.MathUtils.degToRad(c.inclinacion ?? 0);
+    if (j.modo === 'volar') j.y = j.suelo() + c.ojo!;
+    if (c.campo) abrirCampo(Math.min(100, Math.max(15, c.campo))); // vuelve al normal al moverse
   };
 
   // ---------- nombres
@@ -195,6 +208,7 @@ async function iniciar() {
     if (jugando) {
       const e = control.leer(), quieto = !!document.querySelector('dialog[open]');
       if (!quieto) j.paso(e, dt);
+      if (j.vel > 0.5) abrirCampo(CAMPO);
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
       camara.position.set(j.x, j.y + pie, j.z);
       camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
@@ -223,11 +237,13 @@ async function iniciar() {
       $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : '');
       const e = mirando(), v = [pisando(), e && (e.nombre || `edificio ${e.id}`)].filter(Boolean).join(' · ');
       $('dVereda').hidden = !v; if (v) $('dVereda').textContent = v;
-      $('dCoord').textContent = aGeo(j.x, j.z).map((c) => c.toFixed(5)).join(', ');
+      const c = vista();
+      $('dCoord').textContent = `${c.lat.toFixed(6)}, ${c.lon.toFixed(6)}`;
+      $('dCamara').textContent = `${cardinal(c.rumbo)} ${c.rumbo.toFixed(0)}° · incl. ${c.inclinacion.toFixed(0)}° · ojo ${c.ojo.toFixed(1)} m · campo ${c.campo.toFixed(0)}° · E ${j.x.toFixed(0)} N ${(-j.z).toFixed(0)}`;
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { muebles, carteles3D, edificios, centro, j, render, camara, terreno, vias, escena, dibujar, relieve } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, muebles, carteles3D, edificios, centro, j, render, camara, terreno, vias, escena, dibujar, relieve } });
 
   $('barraCarga').hidden = true; $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

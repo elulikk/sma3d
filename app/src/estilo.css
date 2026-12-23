@@ -28,6 +28,7 @@ body:not(.inicio) #portada{display:none}
 #datos{position:absolute;max-width:calc(100% - 1.6rem);flex-wrap:wrap;left:.8rem;bottom:max(.8rem,env(safe-area-inset-bottom));display:flex;align-items:baseline;gap:.9rem;background:var(--vidrio);border-radius:6px;padding:.45rem .8rem;font-variant-numeric:tabular-nums}
 #dVel{font-size:1.35rem;min-width:5.6rem}
 #dVereda{opacity:.75}
+#dCamara{font-size:.82em;opacity:.8}@media(max-width:760px){#dCamara{display:none}}
 #dCoord{background:none;padding:0;text-decoration:underline dotted;text-underline-offset:3px}
 #carteles{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 #carteles span{position:absolute;left:0;top:0;white-space:nowrap;font-size:.82rem;font-weight:600;text-shadow:0 0 3px #0b1a1e,0 0 7px #0b1a1e;will-change:transform}

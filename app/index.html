@@ -31,7 +31,7 @@
   <div id="menu">
     <button id="bMapa">Mapa <kbd>M</kbd></button><button id="bAyuda">Controles <kbd>H</kbd></button><button id="bAcerca">Acerca de</button>
   </div>
-  <div id="datos"><strong id="dVel"></strong><span id="dAlt"></span><span id="dVereda" title="Edificio que mirás o vereda que pisás" hidden></span><button id="dCoord" title="Copiar coordenadas (C)"></button></div>
+  <div id="datos"><strong id="dVel"></strong><span id="dAlt"></span><span id="dVereda" title="Edificio que mirás o vereda que pisás" hidden></span><button id="dCoord" title="Copiar el punto de vista (C)"></button><span id="dCamara" title="Rumbo, inclinación, altura del ojo, campo visual y metros al este y norte del origen"></span></div>
   <div id="tactil"><div id="palanca"><i></i></div><div id="subebaja"><button id="tSube" aria-label="Subir o saltar">▲</button><button id="tBaja" aria-label="Bajar">▼</button></div></div>
 </div>
 <p id="aviso" role="status"></p>
@@ -39,7 +39,7 @@
 
 <dialog id="dMapa"><header><h2>¿A dónde vamos?</h2><button data-cerrar aria-label="Cerrar">✕</button></header>
   <div id="mapa"><img alt="Mapa satelital de la zona" draggable="false"><div id="marcas"></div><i id="yo"></i></div>
-  <form id="ir"><label for="irA">Coordenadas</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form>
+  <form id="ir"><label for="irA">Coordenadas o enlace de Street View</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form>
 </dialog>
 
 <dialog id="dAyuda"><header><h2>Controles</h2><button data-cerrar aria-label="Cerrar">✕</button></header>
@@ -51,7 +51,7 @@
     <dt>Q</dt><dd>Volando: bajar</dd>
     <dt>Rueda</dt><dd>Volando: cambiar la velocidad</dd>
     <dt>1 2 3</dt><dd>Caminar, bici, volar</dd>
-    <dt>C</dt><dd>Copiar dónde estás: coordenadas, vereda y edificio que mirás</dd>
+    <dt>C</dt><dd>Copiar el punto de vista: coordenadas, rumbo, inclinación, vereda y edificio. Se puede pegar en el mapa para volver</dd>
     <dt>N</dt><dd>Mostrar u ocultar los nombres</dd>
   </dl>
   <p>En el celular: palanca a la izquierda, arrastrar a la derecha para mirar.</p>

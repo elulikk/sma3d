@@ -6,7 +6,7 @@ export interface Edificio {
   id: string; nombre: string; piso: number; fondo: number; pisos: number; alto: number;
   muro: string; bajo: string; color: string; techo: string; tinte: string;
   anillos: number[][]; caras: number[]; // por lado: 0 medianera, 1 ventanas, 2 vidriera
-  ultimo?: string; color_ultimo?: string; // material del último piso, si es distinto
+  color_bajo?: string; ultimo?: string; color_ultimo?: string; // material del último piso, si es distinto
   tejado: number[]; cierre: number[]; filo: number[];
 }
 export interface DatosEdificios { origen: [number, number]; edificios: Edificio[] }
@@ -29,7 +29,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
 
   for (const e of d.edificios) {
     const alero = e.piso + e.pisos * e.alto, bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo;
-    const colorBajo = bajo === e.muro ? e.color : '#ffffff';
+    const colorBajo = e.color_bajo ?? (bajo === e.muro ? e.color : '#ffffff');
     let k = 0;
     for (const r of e.anillos) for (let i = 0; i < r.length; i += 2, k++) {
       const a = [r[i], r[i + 1]], j = (i + 2) % r.length, b = [r[j], r[j + 1]], largo = Math.hypot(b[0] - a[0], b[1] - a[1]);

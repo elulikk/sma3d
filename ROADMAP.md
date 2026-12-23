@@ -76,6 +76,7 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - Hecho en v0.5: explanada, monumento, fuentes, monolito, bancos, faroles, farolas, arbustos, parada y sendas peatonales (`9_muebles.py`,
   modelos en `app/src/muebles.ts`). Reales: explanada, monumento, fuentes y cruces. El resto está puesto por regla y se corrige con fotos.
   Falta la forma verdadera del monumento, el sendero de la cuarta esquina (OpenStreetMap no lo tiene) y las rampas. Los árboles van aparte.
+- Hecho en v0.6: Administración de Parques. Para comparar: pegar en el mapa el enlace de Street View y sacar la captura desde el mismo punto (`vista.ts`).
 - Galerías techadas sobre la vereda con postes de madera, cordón amarillo en las esquinas, atrio con escalones en la parroquia.
 - Hecho en v0.4.1: Municipalidad. Le faltan los ventanales anchos, el ciervo de bronce, los rosales y los escalones de la entrada.
 - Alturas de los carteles: solo 139 de 2222 tablas tienen dato; el resto se completa con direcciones nuevas en OpenStreetMap o a mano.

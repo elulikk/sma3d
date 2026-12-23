@@ -51,7 +51,7 @@ for e in osm:
     elif t.get("footway") == "crossing":
         cruces.append(LineString(c))
     elif t.get("highway") in ("footway", "path", "pedestrian", "steps"):
-        sendas.append(LineString(c).buffer(1.25, cap_style="flat"))
+        sendas.append(LineString(c).buffer(2.3 if e["id"] == 815964788 else 1.25, cap_style="flat"))     # la entrada de Parques es ancha
 verdes, sendas = unary_union(verdes), unary_union(sendas)
 # Los senderos de la plaza terminan todos a 24-25 m del monumento: ahí empieza la explanada circular, con el jardín al medio.
 jardin = next(Polygon(linea(e)) for e in osm if e["id"] == 815964787)

@@ -95,7 +95,7 @@ for id_, t, p in lista:
     if not pisos:
         pisos = 1 if p.area < 60 else r.choice([1, 1, 2]) if p.area < 140 else r.choice([1, 2, 2]) if not comercio else r.choice([2, 2, 3])
     pisos = int(min(6, max(1, pisos)))
-    alto = 2.3 if p.area < 25 else PISO
+    alto = mano.get("alto") or (2.3 if p.area < 25 else PISO)
 
     muro = mano.get("muro") or {"wood": "madera", "stone": "piedra", "plaster": "revoque", "cement_block": "revoque", "brick": "revoque"}.get(t.get("building:material")) \
         or r.choices(["madera", "revoque", "piedra"], [4, 4, 1])[0]
@@ -129,7 +129,7 @@ for id_, t, p in lista:
     nombre = t.get("name", "")
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(np.mean(z)) + .15, 2), fondo=round(float(min(z)) - .3, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
-                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {})))
+                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {})))
     for k in (forma, f"{pisos} pisos", muro):
         cuenta[k] = cuenta.get(k, 0) + 1
 

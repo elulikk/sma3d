@@ -52,6 +52,19 @@ export const MUEBLES: Record<string, { modelo: () => Piezas; radio: number }> = 
     p.suma('bronce', new T.IcosahedronGeometry(0.21, 1).scale(0.85, 1.15, 1).translate(0, 3.88, 0));
     return p;
   } },
+  'cartel-parque': { radio: 1.6, modelo: () => { // cartel de troncos de Parques Nacionales
+    const p = new Piezas();
+    for (const [x, h] of [[-1.35, 2.3], [-1.1, 1.9], [1, 1.5], [1.25, 1.7], [1.5, 1.3]]) p.suma('tronco', new T.CylinderGeometry(0.14, 0.15, h + 0.2, 7).translate(x, h / 2 - 0.1, 0));
+    p.suma('tronco', new T.CylinderGeometry(0.13, 0.13, 3.4, 7).rotateZ(Math.PI / 2).translate(0, 0.6, -0.12));
+    p.caja('madera', 2.2, 1.1, 0.12, -0.05, 0.75, 0);
+    p.suma('amarillo', new T.CylinderGeometry(0.5, 0.5, 0.06, 18).scale(0.85, 1, 1.1).rotateX(Math.PI / 2).translate(0.45, 1.35, -0.09)); p.suma('azul', new T.CylinderGeometry(0.42, 0.42, 0.08, 18).scale(0.85, 1, 1.1).rotateX(Math.PI / 2).translate(0.45, 1.35, -0.1));
+    return p;
+  } },
+  panel: { radio: 0.8, modelo: () => {
+    const p = new Piezas(); for (const s of [-1, 1]) p.caja('techo', 0.09, 1, 0.09, s * 0.5, -0.1, 0);
+    p.caja('amarillo', 1.55, 0.72, 0.06, 0, 0.8, 0); p.caja('techo', 1.43, 0.6, 0.08, 0, 0.86, 0); p.caja('amarillo', 1.1, 0.07, 0.1, 0, 1.25, 0); p.caja('amarillo', 0.9, 0.05, 0.1, 0, 1.1, 0);
+    return p;
+  } },
   arbusto: { radio: 0.45, modelo: () => { const p = new Piezas(); p.suma('verde', new T.IcosahedronGeometry(0.75, 1).scale(1, 0.72, 1).translate(0, 0.42, 0)); return p; } },
   piedra: { radio: 0.3, modelo: () => { const p = new Piezas(); p.suma('piedra', new T.IcosahedronGeometry(0.4, 0).scale(1, 0.6, 0.8).translate(0, 0.12, 0)); return p; } },
 };

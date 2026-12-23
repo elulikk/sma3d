@@ -63,6 +63,12 @@ for k in range(16):
 for k in range(9):
     poner("piedra", esquina + np.array([azar.uniform(-5, 1), azar.uniform(-4, -1.6)]), (azar.uniform(-1, 1), azar.uniform(-1, 1)), azar.uniform(.5, 1.2))
 
+# Parques Nacionales, a ojo por captura: cartel de troncos, panel y arbustos al pie del frente
+poner("cartel-parque", (-46.2, -31.8), (.92, .39)); poner("panel", (-50.8, -17), (.92, .39))
+a, b = np.array([-72.18, -20.48]), np.array([-63.38, -43.23]); t = (b - a) / np.linalg.norm(b - a); n = np.array([-t[1], t[0]])
+for s in [*np.arange(.8, 8, 1.15), *np.arange(17.8, 24, 1.15)]:
+    poner("arbusto", a + t * s + n * 1.3, n, azar.uniform(.6, .85))
+
 # Farolas altas en la vereda que rodea la plaza, con el brazo hacia la calle
 n = round(borde.length / 27)
 for k in range(n):

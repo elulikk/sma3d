@@ -6,6 +6,7 @@ import { Centro, texturaDe, type CatalogoVeredas, type DatosCentro } from '../ap
 import { Texture, TextureLoader } from 'three';
 import { Edificios, armarCaras, type CatalogoEdificios, type DatosEdificios } from '../app/src/edificios';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
+import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { MUEBLES, type DatosMuebles } from '../app/src/muebles';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { esMayor } from '../app/src/actualizar';
@@ -161,6 +162,16 @@ it('los muebles tienen modelo, están dentro de la plaza y no pisan la calle', (
     expect(MUEBLES[tipo], tipo).toBeTruthy(); expect(MUEBLES[tipo].modelo().juntas().length).toBeGreaterThan(0);
     for (const p of puestos) expect(c.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false);
   }
+});
+
+it('lee puntos de vista: el que copia la app, Street View y coordenadas sueltas', () => {
+  const v = { lat: -40.15702, lon: -71.353, rumbo: 247.5, inclinacion: -3.2, ojo: 1.7, campo: 68 };
+  expect(leerVista(textoVista(v) + ' · edificio 451972974 (Parques)')).toEqual(v);
+  expect(leerVista('https://www.google.com/maps/@-40.1561026,-71.3520924,3a,75y,182.23h,105.87t/data=!3m7!1e1')).toMatchObject({ lat: -40.1561026, lon: -71.3520924, rumbo: 182.23, campo: 75 });
+  expect(leerVista('https://www.google.com/maps/@-40.1561026,-71.3520924,3a,75y,182.23h,105.87t/data=!3m7!1e1')!.inclinacion).toBeCloseTo(15.87);
+  expect(leerVista('https://www.google.com/maps/@-40.156,-71.352,17z')).toEqual({ lat: -40.156, lon: -71.352 });
+  expect(leerVista('-40.1575, -71.3535')).toMatchObject({ lat: -40.1575, lon: -71.3535 }); expect(leerVista('hola')).toBeNull();
+  expect(aRumbo(aGiro(247.5))).toBeCloseTo(247.5); expect(aRumbo(-Math.PI / 2)).toBeCloseTo(90);
 });
 
 it('compara versiones por número, no por texto', () => {

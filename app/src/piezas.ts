@@ -1,8 +1,8 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export type Material = 'blanco' | 'techo' | 'vidrio' | 'madera' | 'piedra' | 'azul' | 'granito' | 'metal' | 'agua' | 'bronce' | 'verde';
-const COLORES: Record<Material, number> = { blanco: 0xf3f2ec, techo: 0x3b4148, vidrio: 0x1d2a33, madera: 0x8a4f2c, piedra: 0x9a978c, azul: 0x4a7396, granito: 0xffffff, metal: 0x8d9498, agua: 0x5d8c9c, bronce: 0x4f4a3a, verde: 0x41592c };
+export type Material = 'blanco' | 'techo' | 'vidrio' | 'madera' | 'piedra' | 'azul' | 'granito' | 'metal' | 'agua' | 'bronce' | 'verde' | 'tronco' | 'teja' | 'postigo' | 'amarillo';
+const COLORES: Record<Material, number> = { blanco: 0xf3f2ec, techo: 0x3b4148, vidrio: 0x1d2a33, madera: 0x8a4f2c, piedra: 0x9a978c, azul: 0x4a7396, granito: 0xffffff, metal: 0x8d9498, agua: 0x5d8c9c, bronce: 0x4f4a3a, verde: 0x41592c, tronco: 0xd9ad78, teja: 0x6e655a, postigo: 0x2c6a48, amarillo: 0xc9a43c };
 
 /** Acomoda la textura según las medidas reales de cada cara: 3 m por imagen. */
 function enMetros(g: T.BufferGeometry) {
