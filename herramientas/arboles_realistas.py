@@ -196,12 +196,17 @@ def hojas(e, P, padre, radio, hijos, r, cerca):
         rama = uno(P[k] - P[padre[k]]); afuera = uno((P[k] - medio) / [1, .7, 1]); d = uno(rama * .7 + afuera * .55 + r.normal(size=(len(k), 3)) * (.26 if "perfil" in e else .42) + [0, e.get("caida", -.05), 0])
         base = P[k] - d * T * .18 + r.normal(size=(len(k), 3)) * T * .08; tam = T * r.uniform(.72, 1.18, len(k)); fila = 0
     else:
-        n, veces = e["media"]; k = finas[repartidos(nodos, n, r)]; afuera = uno((P[k] - medio) / [1, .7, 1])
+        n, veces = e["media"]; k = finas[repartidos(nodos, n, r)]
+        if "perfil" in e:                                                                   # la punta, siempre cubierta: si no, queda una mata suelta en el aire
+            eje = np.arange(35); k[:10] = [eje[np.abs(P[eje, 1] - H * q).argmin()] for q in np.repeat([.95, .9, .85, .79, .73], 2)]
+        afuera = uno((P[k] - medio) / [1, .7, 1])
         d = uno(np.cross(afuera, r.normal(size=(len(k), 3))) + afuera * .25); tam = T * veces * r.uniform(.85, 1.15, len(k)); base = P[k] - d * tam[:, None] * .5 + afuera * tam[:, None] * .04; fila = 1
     if "perfil" in e:                                                                       # arriba, donde la copa es angosta, tarjetas chicas y paradas
         c = np.interp(P[k][:, 1] / H, *np.array(e["perfil"]).T); achica = np.clip(.42 + c * 1.1, .42, 1)
         if not cerca: m = base + d * tam[:, None] * .5; d = uno(afuera * .55 + [0, .75, 0] + r.normal(size=d.shape) * .25)
-        tam = tam * achica; base = base if cerca else m - d * tam[:, None] * .5
+        tam = tam * achica
+        if not cerca: d[:10] = uno([0, 1., 0] + r.normal(size=(10, 3)) * .08); m[:10] = P[k[:10]] + [0, H * .01, 0]; tam[:10] = T * veces * np.repeat([.42, .5, .6, .72, .85], 2)
+        base = base if cerca else m - d * tam[:, None] * .5
     lado = uno(np.cross(d, r.normal(size=d.shape))); plano = e.get("plano", 0)
     lado = uno(lado * (1 - plano) + uno(np.cross(d, [0, 1., 0])) * plano)                  # 1 = tarjetas acostadas, en pisos
     if not cerca: lado = uno(lado * .55 + uno(np.cross(d, afuera)) * .8)                   # de frente al que mira de afuera

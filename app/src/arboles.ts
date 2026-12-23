@@ -9,6 +9,7 @@ export interface IndiceArboles { lado: number; celda: number; tipos: string[]; t
 /** texturas/arboles.json: con qué se dibuja cada tipo. Se edita a mano (ver texturas/LEEME.md). */
 export interface TipoArbol {
   nombre: string; cerca: string; media: string;
+  realLejos?: string; // color de la copa lejana cuando se usa el realista; si falta, el de `lejos`
   real?: string; // versión realista (herramientas/arboles_realistas.py): un .glb con variantes, cada una en un nodo cerca-1, media-1, cerca-2...
   alto: number; tronco: number; // metros reales del modelo, y radio del tronco a esa altura
   color: string; lejos: { color: string; base: number; abajo: number; arriba: number };
@@ -58,12 +59,12 @@ export class Arboles {
   private uCentro = { value: new T.Vector3(1e9, 0, 0) };
   private cambio = false; private lejanos = true;
   private material: T.Material;
-  private base = volumen();
+  private base = volumen(); private uColores = { value: [] as T.Color[] };
 
   private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
     alcanceManto(ALCANCE.lejos);
-    this.material = materialLejano(this.tipos, satelite, r);
+    this.material = materialLejano(this.tipos, satelite, r, this.uColores); this.colorear(false);
   }
 
   /** Se carga aparte: la app arranca sin esperarlos, y si algo falla queda sin árboles. */
@@ -82,10 +83,12 @@ export class Arboles {
     try {
       const j = await this.juegos.get(si)!; if (this.quiere !== si || j === this.modelos) return;
       for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) { m.n = 0; for (const { malla } of m.piezas) malla.visible = false; }
-      this.modelos = j; this.cambio = true;
+      this.modelos = j; this.cambio = true; this.colorear(si);
       const m = this.material as T.MeshLambertMaterial; m.flatShading = !si; definir(m, 'REDONDO', si); m.needsUpdate = true; // las copas lejanas acompañan: redondas o facetadas
     } catch (e) { this.juegos.delete(si); throw e; }
   }
+
+  private colorear(real: boolean) { this.uColores.value = this.tipos.map((t) => new T.Color((real && t.realLejos) || t.lejos.color)); }
 
   private bajarModelos(real: boolean): Promise<Juego> {
     const cargador = new GLTFLoader(), bajar = async (f: string) => (await cargador.loadAsync(`./texturas/arboles/${f}?v=${this.version}`)).scene;
@@ -304,7 +307,7 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
         mvPosition.xyz += vec3(sin(tiempo * 1.7 + mvPosition.x * .9 + mvPosition.y), sin(tiempo * 2.3 + mvPosition.z * 1.3) * .5, cos(tiempo * 1.4 + mvPosition.z * .8 + mvPosition.y * 1.1)) * .022; // brisa
         #endif
         mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;
-        float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, ${BANDA[0]}., dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
+        float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, min(${BANDA[0]}., alcance.z * .06), dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
         #if NIVEL == 0
         vParte = vec2(0., pCerca);
         #else
@@ -346,12 +349,12 @@ function volumen() {
   return g;
 }
 
-function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
+function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, colores: { value: T.Color[] }) {
   const m = new T.MeshLambertMaterial({ flatShading: true }); // facetado, como los modelos
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       ojo: uOjo, alcance: uAlcance, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
-      colorTipo: { value: tipos.map((t) => new T.Color(t.lejos.color)) }, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
+      colorTipo: colores, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
     });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 aPos, aDat; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia; varying vec4 vMata;
@@ -369,7 +372,7 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
         float anillo = position.y, radio = anillo < .5 ? forma.y : anillo < 1.5 ? forma.z : 0.;
         float hombro = .62;
         #ifdef REDONDO
-        hombro = .74; if (anillo > .5) radio *= .82; else radio *= .92;
+        hombro = .74; if (anillo > .5) radio *= .82; else radio *= .86;
         #endif
         vec2 lado = g * position.xz;
         vec3 objectNormal = normalize(vec3(lado.x, anillo < .5 ? .25 : anillo < 1.5 ? .8 : 2., lado.y));`)
