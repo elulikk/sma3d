@@ -40,11 +40,11 @@ ESPECIES = {
     "alamo": dict(semilla=51, variantes=1, alto=16, copa=2.3, tronco=.2, cruz=.1, guia=.93, sube=.75, torcido=.012, nubes=[(0, .34, 0, .72, .24), (0, .56, 0, .72, .27), (.05, .78, 0, .5, .21)], puntos=1700,
                   tarjeta=1.35, tarjetas=900, media=(134, 1.95), hoja=dict(forma="ovada", largo=.075, ancho=.95, n=280, color=(98, 118, 54)), corteza=dict(color=(126, 120, 106), tipo="grietas")),
     # Ciprés de la cordillera: cono ancho y tupido, casi desde el piso, con ramitas aplanadas de escamas
-    "conifera": dict(semilla=61, variantes=2, alto=18, copa=4.6, tronco=.5, cruz=.07, perfil=[(.07, .72), (.16, 1), (.4, .8), (.7, .46), (.9, .17), (1, .03)], pisos=26, ramas=6, levanta=(.35, .5), plano=.25, fina=.09, caida=.05,
-                     tarjeta=1.9, tarjetas=990, media=(130, 1.75), hoja=dict(forma="escama", largo=.05, ancho=.5, n=0, color=(62, 82, 50)), corteza=dict(color=(102, 86, 74), tipo="fibras")),
+    "conifera": dict(semilla=61, variantes=2, alto=18, copa=4.6, tronco=.5, cruz=.07, perfil=[(.07, .72), (.16, 1), (.4, .8), (.7, .46), (.9, .17), (1, .03)], pisos=26, ramas=6, levanta=(.3, .45), plano=.35, fina=.09, caida=-.12,
+                     tarjeta=1.9, fino=.62, calidad=58, tarjetas=1010, media=(130, 1.75), hoja=dict(forma="escama", largo=.05, ancho=.5, n=0, color=(62, 82, 50)), corteza=dict(color=(102, 86, 74), tipo="fibras")),
     # Pino (ponderosa, murrayana): tronco a la vista abajo, ramas separadas y agujas en penachos
     "pino": dict(semilla=71, variantes=2, alto=16, copa=4.3, tronco=.42, cruz=.24, perfil=[(.24, .75), (.34, 1), (.6, .74), (.82, .43), (.95, .17), (1, .03)], pisos=14, ramas=6, levanta=(.05, .6), fina=.075, caida=.1,
-                 tarjeta=1.45, tarjetas=990, media=(130, 1.85), hoja=dict(forma="aguja", largo=.19, ancho=.02, n=1500, color=(64, 86, 50)), corteza=dict(color=(122, 98, 80), tipo="placas")),
+                 tarjeta=1.6, fino=.68, calidad=62, tapa=90, tarjetas=1010, media=(130, 1.85), hoja=dict(forma="aguja", largo=.19, ancho=.02, n=850, color=(64, 86, 50)), corteza=dict(color=(122, 98, 80), tipo="placas")),
     # Araucaria (pehuén): tronco pelado y sombrilla de ramas arqueadas, como sogas
     "araucaria": dict(semilla=81, variantes=1, alto=18, copa=5.2, tronco=.36, cruz=.55, perfil=[(.55, .8), (.68, 1), (.82, .9), (.93, .6), (1, .16)], pisos=9, ramas=8, levanta=(-.18, .75), fina=.1, caida=.12, lejos=.12,
                       tarjeta=1.5, tarjetas=920, media=(130, 1.75), hoja=dict(forma="soga", largo=.06, ancho=.45, n=2600, color=(50, 72, 42)), corteza=dict(color=(104, 98, 92), tipo="placas")),
@@ -193,8 +193,13 @@ def hojas(e, P, padre, radio, hijos, r, cerca):
     nodos = P[finas]; medio = nodos.mean(0)
     if cerca:
         peso = np.where(hijos[finas] == 0, 5., 1.); k = r.choice(finas, e["tarjetas"], p=peso / peso.sum())
+        
+        if "perfil" in e:                                                                   # una parte tapa el tronco de la cruz para arriba, y la punta queda cubierta
+            eje = np.arange(1, 35); eje = eje[P[eje, 1] > H * (e["cruz"] + .06)]; m = e.get("tapa", 130); k[:m] = eje[(np.linspace(0, .999, m) ** .8 * len(eje)).astype(int)]
         rama = uno(P[k] - P[padre[k]]); afuera = uno((P[k] - medio) / [1, .7, 1]); d = uno(rama * .7 + afuera * .55 + r.normal(size=(len(k), 3)) * (.26 if "perfil" in e else .42) + [0, e.get("caida", -.05), 0])
         base = P[k] - d * T * .18 + r.normal(size=(len(k), 3)) * T * .08; tam = T * r.uniform(.72, 1.18, len(k)); fila = 0
+        if "perfil" in e:
+            a = np.arange(m) * 2.4; y = P[k[:m], 1] / H; fuera = np.c_[np.cos(a), np.zeros(m), np.sin(a)]; d[:m] = uno(fuera * np.clip(1.15 - y, .12, 1)[:, None] + [0, .25, 0] + r.normal(size=(m, 3)) * .12 + np.c_[y * 0, (y > .85) * 1.2, y * 0]); base[:m] = P[k[:m]] - [0, H * .01, 0]
     else:
         n, veces = e["media"]; k = finas[repartidos(nodos, n, r)]
         if "perfil" in e:                                                                   # la punta, siempre cubierta: si no, queda una mata suelta en el aire
@@ -211,7 +216,7 @@ def hojas(e, P, padre, radio, hijos, r, cerca):
     lado = uno(lado * (1 - plano) + uno(np.cross(d, [0, 1., 0])) * plano)                  # 1 = tarjetas acostadas, en pisos
     if not cerca: lado = uno(lado * .55 + uno(np.cross(d, afuera)) * .8)                   # de frente al que mira de afuera
     for i in range(len(k)):
-        c, w = base[i], lado[i] * tam[i] / 2; f = d[i] * tam[i]; u0 = .5 * r.integers(2); esp = r.random() < .5
+        c, w = base[i], lado[i] * tam[i] / 2 * (e.get("fino", 1) if cerca else e.get("fino", 1) ** .55); f = d[i] * tam[i]; u0 = .5 * r.integers(2); esp = r.random() < .5
         u = (u0 + .5 - .004, u0 + .004) if esp else (u0 + .004, u0 + .5 - .004); s0, s1 = fila * .5 + .004, fila * .5 + .496
         v += [c - w, c + w, c + w + f, c - w + f]; uv += [(u[0], s1), (u[1], s1), (u[1], s0), (u[0], s0)]
         centro += [c + f / 2] * 4; b = i * 4; ca += [(b, b + 1, b + 2), (b, b + 2, b + 3)]
@@ -276,14 +281,14 @@ def abanico(e, r, px):
     """Ramita de ciprés: todo se ramifica en un mismo plano, y las puntas son cordones de escamas verdes."""
     S = px * 3; im = Image.new("RGBA", (S, S), (0, 0, 0, 0)); D = ImageDraw.Draw(im); lineas = []
     def tallo(x, y, a, largo, nivel):
-        pasos = max(5, 12 - nivel * 2); pts = [(x, y)]; q = r.uniform(-.03, .03)
+        pasos = (17, 9, 6, 4)[nivel]; pts = [(x, y)]; q = r.uniform(-.03, .03)
         for k in range(pasos):
             a += q + r.normal(0, .035); x += math.cos(a) * largo / pasos; y += math.sin(a) * largo / pasos; pts.append((x, y))
-            if nivel < 3 and k >= (1 if nivel else 2): tallo(x, y, a + (1 if k % 2 else -1) * r.uniform(.5, .8), largo * (.5 - .3 * k / pasos) * r.uniform(.8, 1.15), nivel + 1)
+            if nivel < 3 and k >= (1 if nivel else 2): tallo(x, y, a + (1 if k % 2 else -1) * r.uniform(.45, .7), largo * (.46 - .3 * k / pasos) * r.uniform(.8, 1.15), nivel + 1)
         lineas.append((nivel, pts))
-    tallo(S / 2, S * .995, -math.pi / 2, S * .72, 0); r.shuffle(lineas)
+    tallo(S / 2, S * .995, -math.pi / 2, S * .84, 0); r.shuffle(lineas)
     for i, (nivel, pts) in enumerate(sorted(lineas, key=lambda q: q[0])):
-        c = np.array(e["corteza"]["color"]) * .6 if nivel == 0 else tono(e["hoja"]["color"], r, .3 + .7 * i / len(lineas)); w = S * (.009, .0125, .0125, .011)[nivel]
+        c = np.array(e["corteza"]["color"]) * .6 if nivel == 0 else tono(e["hoja"]["color"], r, .3 + .7 * i / len(lineas)); w = S * (.008, .0085, .0085, .0075)[nivel]
         D.line(pts, fill=tuple(int(v) for v in c) + (255,), width=int(w), joint="curve")
         if nivel: D.line([(x - w * .2, y - w * .2) for x, y in pts], fill=tuple(int(min(255, v * 1.22)) for v in c) + (255,), width=max(1, int(w * .35)))
     return im.resize((px, px), Image.LANCZOS)
@@ -371,7 +376,7 @@ def webp(im, **k):
 
 def armar(tipo):
     e = ESPECIES[tipo]; r = np.random.default_rng(e["semilla"]); print(tipo); H = e["alto"]
-    T = [webp(corteza(e, r), quality=80), webp(atlas(e, r), quality=70, alpha_quality=70, exact=True)]; mallas = {}
+    T = [webp(corteza(e, r), quality=80), webp(atlas(e, r), quality=e.get("calidad", 70), alpha_quality=e.get("calidad", 70), exact=True)]; mallas = {}
     for k in range(1, e["variantes"] + 1):
         P, padre = (crecer_conifera if "perfil" in e else crecer)(e, r); radio, hijos = grosores(P, padre, e["tronco"]); cuenta = []
         for nivel in ("cerca", "media"):
