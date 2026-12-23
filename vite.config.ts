@@ -15,7 +15,7 @@ export default defineConfig({
     name: 'version',
     apply: 'build',
     generateBundle(_, paquete) {
-      const datos = ['datos', 'texturas', 'texturas/veredas', 'texturas/edificios'].flatMap((d) => readdirSync(new URL(`./app/public/${d}`, import.meta.url), { withFileTypes: true })
+      const datos = ['datos', 'texturas', 'texturas/veredas', 'texturas/edificios', 'texturas/arboles'].flatMap((d) => readdirSync(new URL(`./app/public/${d}`, import.meta.url), { withFileTypes: true })
         .filter((f) => f.isFile() && !f.name.endsWith('.md')).map((f) => `./${d}/${f.name}?v=${version}`));
       this.emitFile({
         type: 'asset', fileName: 'version.json',

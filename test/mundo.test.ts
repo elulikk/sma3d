@@ -1,4 +1,5 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
@@ -8,6 +9,7 @@ import { Edificios, armarCaras, type CatalogoEdificios, type DatosEdificios } fr
 import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { MUEBLES, type DatosMuebles } from '../app/src/muebles';
+import { anchoDe, chocaTronco, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { esMayor } from '../app/src/actualizar';
 
@@ -172,6 +174,54 @@ it('lee puntos de vista: el que copia la app, Street View y coordenadas sueltas'
   expect(leerVista('https://www.google.com/maps/@-40.156,-71.352,17z')).toEqual({ lat: -40.156, lon: -71.352 });
   expect(leerVista('-40.1575, -71.3535')).toMatchObject({ lat: -40.1575, lon: -71.3535 }); expect(leerVista('hola')).toBeNull();
   expect(aRumbo(aGiro(247.5))).toBeCloseTo(247.5); expect(aRumbo(-Math.PI / 2)).toBeCloseTo(90);
+});
+
+describe('árboles', () => {
+  const indice: IndiceArboles = JSON.parse(readFileSync(ruta('arboles/indice.json'), 'utf-8'));
+  const catalogo: CatalogoArboles = JSON.parse(readFileSync(ruta('../texturas/arboles.json'), 'utf-8'));
+  const leer = (k: string) => {
+    const [i, j] = k.split('_').map(Number), a = leerTesela(new Uint8Array(inflateSync(readFileSync(ruta(`arboles/${k}.bin`)))), indice.lado, indice.celda);
+    return { ...a, x: [...a.este].map((v) => mundo.x0 + i * indice.lado + v), z: [...a.sur].map((v) => -mundo.y1 + j * indice.lado + v) };
+  };
+  it('cada tipo tiene en el catálogo sus modelos, y los archivos existen y son glTF', () => {
+    for (const t of indice.tipos) {
+      const c = catalogo.tipos[t]; expect(c, t).toBeDefined(); expect(c.alto).toBeGreaterThan(0); expect(c.tronco).toBeGreaterThan(0);
+      for (const f of [c.cerca, c.media]) { const u = ruta(`../texturas/arboles/${f}`); expect(existsSync(u), f).toBe(true); if (f.endsWith('.glb')) expect(readFileSync(u).toString('latin1', 0, 4)).toBe('glTF'); }
+    }
+  });
+  it('no pisan los muebles de la plaza', () => {
+    const d: DatosMuebles = JSON.parse(readFileSync(ruta('muebles.json'), 'utf-8')), [ox, oy] = d.origen, ps = Object.values(d.puestos).flat();
+    const i = Math.floor((ox - mundo.x0) / indice.lado), j = Math.floor((mundo.y1 - oy) / indice.lado); let vistos = 0;
+    for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) {
+      const a = leer(`${i + q}_${j + w}`);
+      a.x.forEach((x, k) => { if (Math.hypot(x - ox, -a.z[k] - oy) > 150) return; vistos++; for (const m of ps) expect(Math.hypot(x - m[0] - ox, -a.z[k] - m[1] - oy)).toBeGreaterThan(0.6); });
+    }
+    expect(vistos).toBeGreaterThan(50);
+  });
+  it('están todas las teselas del índice, con la cantidad que dice', () => {
+    expect(readdirSync(ruta('arboles/')).filter((f) => f.endsWith('.bin')).length).toBe(Object.keys(indice.teselas).length);
+    for (const k of Object.keys(indice.teselas).filter((_, i) => i % 40 === 0).concat('11_8')) {
+      const a = leer(k); expect(a.n, k).toBe(indice.teselas[k]);
+      expect(a.este.every((v) => v > 0 && v < indice.lado) && a.sur.every((v) => v > 0 && v < indice.lado), k).toBe(true);
+      expect(a.alto.every((v) => v >= 2.5 && v < 64) && a.copa.every((v) => v >= 0.75 && v <= 7.75) && a.tipo.every((v) => v < indice.tipos.length), k).toBe(true);
+    }
+  });
+  it('en el pueblo no hay troncos en la calzada, adentro de una casa ni en el agua', () => {
+    const c: DatosCentro = JSON.parse(readFileSync(ruta('centro.json'), 'utf-8')), casas = new Edificios(JSON.parse(readFileSync(ruta('edificios.json'), 'utf-8')), JSON.parse(readFileSync(ruta('../texturas/edificios.json'), 'utf-8')), 'x');
+    for (const k of ['10_8', '11_8', '10_9', '11_9']) {
+      const a = leer(k); let mal = 0;
+      for (let i = 0; i < a.n; i++) if (c.asfalto.some((p) => dentroDe(p, a.x[i], -a.z[i])) || casas.en(a.x[i], a.z[i]) || cotaAgua(mundo.lagos, a.x[i], a.z[i]) > r.altura(a.x[i], a.z[i])) mal++;
+      expect(mal, k).toBe(0);
+    }
+  });
+  it('un tronco frena al que va hacia él, pero deja salir al que quedó adentro', () => {
+    const c = { n: 1, pos: new Float32Array([10, 0, 10, 15]), dat: new Float32Array([3, 0, 0, 0]) }, tipos = indice.tipos.map((t) => catalogo.tipos[t]);
+    expect(chocaTronco(c, tipos, 10.3, 10, 11, 10)).toBe(true); expect(chocaTronco(c, tipos, 10.3, 10, 10.1, 10)).toBe(false); expect(chocaTronco(c, tipos, 11, 10, 12, 10)).toBe(false);
+  });
+  it('de lejos se dibujan cada vez menos, sin saltos, y el modelo no se deforma de más', () => {
+    expect(muestra(0.1)).toBe(1); expect(muestra(0.6)).toBeLessThan(1); expect(muestra(1)).toBe(0);
+    expect(anchoDe(20, 3)).toBe(1.5); expect(anchoDe(1, 3)).toBe(0.7); expect(anchoDe(3, 3)).toBe(1);
+  });
 });
 
 it('compara versiones por número, no por texto', () => {

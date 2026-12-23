@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.7.0",
+    "fecha": "2026-12-22",
+    "titulo": "Los árboles",
+    "cambios": [
+      "Árboles en todo el pueblo y los cerros, ubicados a partir de un mapa satelital de altura de copas",
+      "Las especies son una suposición y los modelos son simples: se van a ir reemplazando",
+      "Los troncos no se atraviesan caminando ni en bici"
+    ]
+  },
+  {
     "version": "0.6.0",
     "fecha": "2026-12-22",
     "titulo": "Punto de vista y Parques Nacionales",

@@ -40,3 +40,32 @@ Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia.
 - Después hay que correr `.venv\Scripts\python herramientas\6_edificios.py`.
 
 Para cambiar una textura en todos lados, reemplazar su archivo en `edificios/`: abarca 3 m de ancho por 2,9 m de alto (un piso).
+
+# Árboles
+
+Los datos solo dicen "coihue, acá, 18 m de alto, 4 m de copa". Con qué se dibuja cada tipo lo dice `arboles.json`, y los
+modelos están en `arboles/`. Para cambiar un árbol simple por uno detallado:
+
+1. Copiar el modelo a `arboles/`, en glTF binario (`.glb`, con las texturas adentro y sin compresión Draco ni Meshopt).
+   Revisar antes la licencia: el repo es público y el archivo queda descargable. Los CC0 no tienen problema.
+2. En `arboles.json`, poner el nombre del archivo en `cerca` (hasta 80 m) y en `media` (de 80 a 260 m).
+3. Nada más: el tamaño del archivo no importa, se mide solo y se lleva a `alto`. El tronco va en el origen, con el eje Y para
+   arriba y el suelo en y = 0; lo que esté por debajo (raíces) queda enterrado.
+
+```json
+"lenga": {
+  "nombre": "Lenga", "cerca": "lenga-cerca.glb", "media": "lenga-media.glb",
+  "alto": 15, "tronco": 0.31, "color": "#ffffff",
+  "lejos": { "color": "#5c7038", "base": 0.28, "abajo": 0.85, "arriba": 1 }
+}
+```
+
+- `alto`: metros reales del árbol que representa el modelo. Cada árbol se escala desde ahí a su altura medida.
+- `tronco`: radio del tronco en metros a esa altura. Es contra lo que se choca.
+- `color`: tiñe el follaje (blanco = como viene), o sea todo material que no se llame corteza, tronco, bark, trunk o wood.
+- `lejos`: más allá de 260 m se dibuja un volumen sin textura: su color, a qué altura empieza la copa (0 a 1) y qué parte
+  del ancho tiene abajo y arriba (un pino, 1 y 0,5; una copa redonda, 0,85 y 1).
+
+Conviene que `cerca` no pase de unos 5.000 triángulos y `media` de 300: en el bosque hay cientos y miles a la vez.
+Los modelos actuales son formas mínimas provisorias (de 26 a 52 triángulos), para ser reemplazadas; se rehacen con `.venv\Scripts\python herramientas\modelos_arboles.py` (pisa los archivos con esos nombres).
+La especie de cada árbol es una suposición por altura y zona (`especies()` en `herramientas/10_arboles.py`).
