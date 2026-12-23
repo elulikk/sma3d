@@ -40,7 +40,7 @@ for m in polygonize(unary_union([l for l, _ in calles])):
             if s.area > 400 and s.centroid.distance(Point(CENTRO)) < RADIO:
                 manzanas.append(s.simplify(0.03))
 
-verdes, sendas = [], []
+verdes, sendas, cruces = [], [], []
 for e in osm:
     t = e.get("tags", {})
     if e["type"] != "way" or len(e["geometry"]) < 2:
@@ -48,9 +48,14 @@ for e in osm:
     c = linea(e)
     if t.get("leisure") == "park" and len(c) > 3 or t.get("landuse") == "grass" and len(c) > 3:
         verdes.append(Polygon(c).buffer(0))
+    elif t.get("footway") == "crossing":
+        cruces.append(LineString(c))
     elif t.get("highway") in ("footway", "path", "pedestrian", "steps"):
         sendas.append(LineString(c).buffer(1.25, cap_style="flat"))
 verdes, sendas = unary_union(verdes), unary_union(sendas)
+# Los senderos de la plaza terminan todos a 24-25 m del monumento: ahí empieza la explanada circular, con el jardín al medio.
+jardin = next(Polygon(linea(e)) for e in osm if e["id"] == 815964787)
+explanada = jardin.centroid.buffer(25, quad_segs=16).difference(jardin)
 
 def alturas(p):
     """Mismo cálculo que Relieve.altura en la app."""
@@ -67,8 +72,8 @@ def triangulos_relieve(g):
             a, b, c, d = [(X0 + (i + k) * PASO, Y1 - (j + m) * PASO) for k, m in ((0, 0), (1, 0), (0, 1), (1, 1))]
             yield Polygon([a, b, c]); yield Polygon([b, d, c])
 
-def tapa(g):
-    """Triángulos planos (x, y, altura) de un polígono, apoyados sobre el relieve y levantados ALTO."""
+def tapa(g, alto=ALTO):
+    """Triángulos planos (x, y, altura) de un polígono, apoyados sobre el relieve y levantados `alto`."""
     out = []
     shapely.prepare(g)
     for t in triangulos_relieve(g):
@@ -80,7 +85,7 @@ def tapa(g):
                 continue
             for k in shapely.constrained_delaunay_triangles(s).geoms:
                 p = np.array(shapely.geometry.polygon.orient(k, 1).exterior.coords)[:3, :2]
-                out.append(np.column_stack([p, alturas(p) + ALTO]))
+                out.append(np.column_stack([p, alturas(p) + alto]))
     return out
 
 def frente(g):
@@ -133,22 +138,36 @@ def plano(t):
     v = np.concatenate(t)
     return np.column_stack([v[:, 0] - ox, v[:, 1] - oy, v[:, 2]]).round(2).ravel().tolist()
 
-capas, veredas = {"cordon": [], "pasto": [], "lote": []}, []
+capas, veredas = {"cordon": [], "pasto": [], "lote": [], "cebra": []}, []
 def vereda(nombre, eje, desde, g):
     if not g.is_empty and g.area > .5:
         veredas.append({"id": nombre, "eje": [round(float(v), 4) for v in eje], "desde": [round(float(v), 2) for v in desde], "v": plano(tapa(g))})
+
+def limpio(g):
+    """Solo polígonos, llevados al milímetro: evita errores de redondeo en bordes casi iguales."""
+    g = shapely.set_precision(g, .001)
+    return unary_union([p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and p.area > .01])
 
 for m in manzanas:
     dentro = m.buffer(-CORDON)
     fondo = dentro.buffer(-VEREDA)
     plaza = fondo.intersection(verdes)
-    camino = plaza.intersection(sendas)
+    if plaza.area > .6 * fondo.area:        # la manzana entera es plaza
+        plaza = fondo
+    plaza = limpio(plaza)
+    redondel = plaza.intersection(explanada)
+    camino = limpio(plaza.intersection(sendas).difference(explanada))
+    if not plaza.is_empty:      # lonjas angostas entre la vereda y un sendero: se embaldosan
+        resto = fondo.difference(camino).difference(redondel)
+        flaco = resto.difference(resto.buffer(-.8).buffer(.85, join_style="mitre"))
+        camino = limpio(camino.union(limpio(flaco)))
     capas["cordon"] += tapa(m.difference(dentro)) + frente(m)
     partes = list(lados(m))
     for nombre, eje, desde, region in partes:
         vereda(nombre, eje, desde, dentro.difference(fondo).intersection(region))
     vereda("caminos-" + partes[0][0], partes[0][1], partes[0][2], camino)
-    for nombre, g in (("pasto", plaza.difference(camino)), ("lote", fondo.difference(verdes))):
+    vereda("explanada-plaza-san-martin", partes[0][1], partes[0][2], redondel)
+    for nombre, g in (("pasto", limpio(plaza.difference(camino.union(limpio(redondel))))), ("lote", limpio(limpio(fondo).difference(plaza)))):
         if not g.is_empty:
             capas[nombre] += tapa(g)
 for m in canteros:
@@ -161,6 +180,18 @@ solidos = manzanas + canteros
 zona = unary_union(manzanas).convex_hull
 # Asfalto completo de la zona, metido 30 cm por debajo de las veredas para que no quede luz en las esquinas
 asfalto = zona.intersection(calzada.buffer(3)).difference(unary_union([m.buffer(-.3) for m in solidos]))
+# Sendas peatonales donde OpenStreetMap marca el cruce: franjas de 50 cm a lo largo del tránsito
+libre = asfalto.difference(unary_union([m.buffer(.35) for m in solidos]))
+pintado = Polygon()
+for l in cruces:
+    tramos = [LineString(t) for t in zip(l.coords, l.coords[1:])]
+    for t, s in [(t, s) for t in tramos for s in np.arange(.5, t.length - .25, 1.0)]:
+        franja = LineString([t.interpolate(s - .25), t.interpolate(s + .25)]).buffer(1.5, cap_style="flat").intersection(libre)
+        if franja.distance(pintado) < .3:       # en los quiebres no se enciman
+            continue
+        pintado = pintado.union(franja)
+        if franja.area > .5:
+            capas["cebra"] += tapa(franja, .015)
 anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
 sal = {"origen": [ox, oy], "alto": ALTO, "manzanas": [anillo(m.exterior) for m in solidos],
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],

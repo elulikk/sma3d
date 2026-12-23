@@ -6,7 +6,7 @@ Relieve, color de satélite, calles pintadas, lagos, caminar / bici / volar, map
 ## 1b. Centro con detalle (v0.2, en marcha)
 Hecho: 13 manzanas alrededor de la plaza con cordón, vereda y canteros (`5_centro.py`), y un catálogo para cambiarle la textura a
 cada vereda por separado (`app/public/texturas/LEEME.md`).
-Falta: sendas peatonales, rampas, el círculo embaldosado de la plaza central (OSM no lo tiene y hoy figura como pasto).
+Falta: rampas en las esquinas.
 
 ## 1c. Imagen satelital nítida (falta decidir la fuente)
 La actual es de 10 m por píxel. Esri World Imagery tiene 34 cm en el centro (enero de 2026). No se puede bajar ni guardar en el repo:
@@ -53,11 +53,15 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 
 ## 5b. Detalles vistos en las capturas de referencia
 - Hecho en v0.4: carteles de madera, laja, torre de la Parroquia San José (`app/src/hitos.ts`, para sumar otros hitos).
-- Plaza San Martín, esquina de Pérez y Rosas: monolito con placas y murito de piedra, canteros con piedras, bancos, farolas altas curvas
-  y parada de colectivo. Cipreses muy altos y una araucaria (van con los árboles).
+- Hecho en v0.5: explanada, monumento, fuentes, monolito, bancos, faroles, farolas, arbustos, parada y sendas peatonales (`9_muebles.py`,
+  modelos en `app/src/muebles.ts`). Reales: explanada, monumento, fuentes y cruces. El resto está puesto por regla y se corrige con fotos.
+  Falta la forma verdadera del monumento, el sendero de la cuarta esquina (OpenStreetMap no lo tiene) y las rampas. Los árboles van aparte.
 - Galerías techadas sobre la vereda con postes de madera, cordón amarillo en las esquinas, atrio con escalones en la parroquia.
 - Hecho en v0.4.1: Municipalidad. Le faltan los ventanales anchos, el ciervo de bronce, los rosales y los escalones de la entrada.
 - Alturas de los carteles: solo 139 de 2222 tablas tienen dato; el resto se completa con direcciones nuevas en OpenStreetMap o a mano.
+
+- Modelos de árboles para más adelante: ya hechos, livianos y CC0; alcanza con que sean de la misma especie o parecida, no hace falta que
+  sean iguales. Antes de bajar cada uno, revisar licencia y peso. Un generador pago solo si no aparecen lenga, coihue o araucaria.
 
 ## 6. Rendimiento
 - Nivel de detalle para edificios, árboles y piedras: de cerca completo, a media distancia simple, lejos solo volumen o color. El terreno ya lo hace.

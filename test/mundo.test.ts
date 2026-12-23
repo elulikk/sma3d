@@ -6,6 +6,7 @@ import { Centro, texturaDe, type CatalogoVeredas, type DatosCentro } from '../ap
 import { Texture, TextureLoader } from 'three';
 import { Edificios, armarCaras, type CatalogoEdificios, type DatosEdificios } from '../app/src/edificios';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
+import { MUEBLES, type DatosMuebles } from '../app/src/muebles';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { esMayor } from '../app/src/actualizar';
 
@@ -152,6 +153,14 @@ describe('carteles', () => {
   it('abrevia como en los carteles', () => {
     expect(renglones('Teniente General Roca')).toEqual(['Tte. Gral.', 'Roca']); expect(renglones('Belgrano')).toEqual(['Belgrano']);
   });
+});
+
+it('los muebles tienen modelo, están dentro de la plaza y no pisan la calle', () => {
+  const d: DatosMuebles = JSON.parse(readFileSync(ruta('muebles.json'), 'utf-8')), c: DatosCentro = JSON.parse(readFileSync(ruta('centro.json'), 'utf-8'));
+  for (const [tipo, puestos] of Object.entries(d.puestos)) {
+    expect(MUEBLES[tipo], tipo).toBeTruthy(); expect(MUEBLES[tipo].modelo().juntas().length).toBeGreaterThan(0);
+    for (const p of puestos) expect(c.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false);
+  }
 });
 
 it('compara versiones por número, no por texto', () => {

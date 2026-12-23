@@ -6,7 +6,7 @@ export interface DatosCentro {
   origen: [number, number]; alto: number;
   manzanas: number[][]; asfalto: number[][][];
   veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[] }[];
-  cordon: number[]; pasto: number[]; lote: number[];
+  cordon: number[]; pasto: number[]; lote: number[]; cebra: number[];
 }
 /** texturas/veredas.json: qué piso lleva cada vereda. Se edita a mano (ver texturas/LEEME.md). */
 export interface CatalogoVeredas {
@@ -54,6 +54,7 @@ export class Centro {
       new T.Mesh(this.geometria(d.cordon), granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3)),
       new T.Mesh(this.geometria(d.pasto), granulado(ruido, [0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1)),
       new T.Mesh(this.geometria(d.lote), granulado(ruido, [0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3)),
+      new T.Mesh(this.geometria(d.cebra), new T.MeshLambertMaterial({ color: 0xcfcfc8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })),
     );
     this.grupo.traverse((o) => (o.receiveShadow = true));
   }

@@ -32,6 +32,7 @@ python -m venv .venv
 .venv\Scripts\python herramientas\5_centro.py
 .venv\Scripts\python herramientas\6_edificios.py
 .venv\Scripts\python herramientas\7_carteles.py
+.venv\Scripts\python herramientas\9_muebles.py
 ```
 
 | Qué | Fuente | Detalle |

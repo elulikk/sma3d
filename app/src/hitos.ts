@@ -1,36 +1,8 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { DatosEdificios } from './edificios';
+import { Piezas, type Material } from './piezas';
 
-/** Agregados modelados a mano sobre edificios conocidos. Se suman acá por identificador de OpenStreetMap. */
-type Material = 'blanco' | 'techo' | 'vidrio' | 'madera' | 'piedra' | 'azul' | 'granito';
-const COLORES: Record<Material, number> = { blanco: 0xf3f2ec, techo: 0x3b4148, vidrio: 0x1d2a33, madera: 0x8a4f2c, piedra: 0x9a978c, azul: 0x4a7396, granito: 0xffffff };
-
-/** Acomoda la textura según las medidas reales de cada cara: 3 m por imagen. */
-function enMetros(g: T.BufferGeometry) {
-  const p = g.getAttribute('position'), n = g.getAttribute('normal'), u = g.getAttribute('uv');
-  for (let i = 0; i < p.count; i++) u.setXY(i, (Math.abs(n.getX(i)) > 0.5 ? p.getZ(i) + 1.3 : p.getX(i)) / 3, (Math.abs(n.getY(i)) > 0.5 ? p.getZ(i) : p.getY(i)) / 3);
-}
-
-class Piezas {
-  private lotes = new Map<Material, T.BufferGeometry[]>();
-  suma(m: Material, g: T.BufferGeometry) {
-    const p = g.index ? g.toNonIndexed() : g; m === 'granito' ? enMetros(p) : p.deleteAttribute('uv');
-    this.lotes.set(m, [...(this.lotes.get(m) ?? []), p]);
-  }
-  /** Caja apoyada en `y`, centrada en x, z. */
-  caja(m: Material, ancho: number, alto: number, fondo: number, x: number, y: number, z: number) {
-    this.suma(m, new T.BoxGeometry(ancho, alto, fondo).translate(x, y + alto / 2, z));
-  }
-  grupo(granito: T.Texture) {
-    const g = new T.Group();
-    for (const [m, l] of this.lotes) {
-      const malla = new T.Mesh(mergeGeometries(l), new T.MeshLambertMaterial({ color: COLORES[m], map: m === 'granito' ? granito : null, flatShading: true }));
-      malla.castShadow = malla.receiveShadow = true; g.add(malla);
-    }
-    return g;
-  }
-}
+// Agregados modelados a mano sobre edificios conocidos. Se suman en HITOS por identificador de OpenStreetMap.
 
 /** Pared con una abertura en arco, centrada en x, apoyada en y = 0 y con espesor hacia -z. */
 function paredConArco(ancho: number, alto: number, vano: number, desde: number, arranque: number, espesor: number) {
@@ -111,9 +83,8 @@ const HITOS: Record<string, { modelo: () => Piezas; desde: number; hasta: number
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
 };
 
-export function crearHitos(d: DatosEdificios, version: string): T.Group {
-  const todos = new T.Group(), [ox, oy] = d.origen, granito = new T.TextureLoader().load(`./texturas/edificios/granito.jpg?v=${version}`);
-  granito.wrapS = granito.wrapT = T.RepeatWrapping; granito.colorSpace = T.SRGBColorSpace; granito.anisotropy = 8;
+export function crearHitos(d: DatosEdificios, granito: T.Texture): T.Group {
+  const todos = new T.Group(), [ox, oy] = d.origen;
   for (const e of d.edificios) {
     const h = HITOS[e.id]; if (!h) continue;
     const a = e.anillos[0], [x, y] = [a[h.desde * 2], a[h.desde * 2 + 1]], g = h.modelo().grupo(granito);
