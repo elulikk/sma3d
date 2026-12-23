@@ -4,9 +4,10 @@ const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...de
   const e = document.createElement(tipo); if (clase) e.className = clase; e.append(...dentro); return e;
 };
 
-const NOMBRES: [Exclude<Preajuste, 'propia'>, string][] = [['automatica', 'Automática'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']];
+const NOMBRES: [Exclude<Preajuste, 'propia'>, string][] = [['automatica', 'Automática'], ['papa', 'Papa'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']];
 const EXPLICA: Record<Preajuste, string> = {
   automatica: 'Elige según tu equipo, y baja o sube la resolución sola para que se mueva fluido.',
+  papa: 'Todo apagado y a media resolución, para que ande en cualquier cosa.',
   baja: 'Sin sombras y con menos distancia: para equipos justos o para cuidar la batería.',
   media: 'Sombras cercanas y distancia moderada.',
   alta: 'Todo a la vista. Pide una buena placa de video.',

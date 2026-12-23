@@ -5,25 +5,48 @@
  */
 export interface Valores {
   /** Parte de los píxeles de la pantalla que se dibujan, 0 a 1. */ resolucion: number;
+  /** Bordes suavizados. Se aplica al cargar la página. */ suavizado: boolean;
+  /** Calidad general de la iluminación. */ calidadRender: 'baja' | 'media' | 'alta';
   /** Lado del mapa de sombras en píxeles, 0 = apagadas. */ sombras: number;
   /** Metros a la redonda con sombras. */ alcanceSombras: number;
   /** Metros con edificios completos. */ edificios: number;
-  /** Alcance de los árboles: 1 = modelos hasta 260 m y copas hasta 2.200. */ arboles: number;
+  /** Volúmenes de los edificios que están más allá. */ edificiosLejanos: boolean;
+  /** Alcance de los árboles: 0 = sin árboles, 1 = modelos hasta 260 m y copas hasta 2.200. */ arboles: number;
+  /** Copas de los cerros, más allá de los modelos. */ bosqueLejano: boolean;
+  /** Cantidad de arbustos, 0 a 1. */ arbustos: number;
   /** Cantidad de pasto, 0 a 1. */ pasto: number;
   /** Relieve en paredes y pisos (mapas de normales). */ relieve: boolean;
-  /** Agua del arroyo. */ agua: 'baja' | 'alta';
+  /** Agua del lago y los arroyos. */ agua: 'baja' | 'alta';
+  /** Reflejos en vidrios y agua. */ reflejos: boolean;
+  /** Sombra suave en rincones y encuentros. */ oclusion: boolean;
+  /** Resplandor de lo muy claro. */ brillo: boolean;
+  /** Bruma a lo lejos. */ bruma: boolean;
+  /** Nubes en el cielo. */ nubes: boolean;
   /** Campo visual vertical, en grados. */ campo: number;
   /** Nombres de cerros y barrios. */ nombres: boolean;
   /** Contador de cuadros por segundo. */ cuadros: boolean;
 }
 export type Clave = keyof Valores;
-export type Preajuste = 'baja' | 'media' | 'alta' | 'automatica' | 'propia';
+export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'automatica' | 'propia';
 type Calidad = Omit<Valores, 'campo' | 'nombres' | 'cuadros'>;
 
-const PREAJUSTES: Record<'baja' | 'media' | 'alta', Calidad> = {
-  baja: { resolucion: 0.65, sombras: 0, alcanceSombras: 120, edificios: 160, arboles: 0.4, pasto: 0, relieve: false, agua: 'baja' },
-  media: { resolucion: 0.85, sombras: 2048, alcanceSombras: 200, edificios: 240, arboles: 0.6, pasto: 0.5, relieve: true, agua: 'baja' },
-  alta: { resolucion: 1, sombras: 4096, alcanceSombras: 260, edificios: 360, arboles: 1, pasto: 1, relieve: true, agua: 'alta' },
+const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
+  papa: { // todo lo que se puede apagar, apagado
+    resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
+    edificios: 120, edificiosLejanos: false, arboles: 0, bosqueLejano: false, arbustos: 0, pasto: 0,
+  },
+  baja: {
+    resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
+    edificios: 160, edificiosLejanos: true, arboles: 0.4, bosqueLejano: true, arbustos: 0, pasto: 0,
+  },
+  media: {
+    resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, agua: 'alta', reflejos: false, oclusion: false, brillo: true, bruma: true, nubes: true,
+    edificios: 240, edificiosLejanos: true, arboles: 0.6, bosqueLejano: true, arbustos: 0.5, pasto: 0.5,
+  },
+  alta: {
+    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    edificios: 360, edificiosLejanos: true, arboles: 1, bosqueLejano: true, arbustos: 1, pasto: 1,
+  },
 };
 const PERSONALES = { campo: 68, nombres: true, cuadros: false };
 
@@ -35,16 +58,26 @@ export type Control = { clave: Clave; grupo: string; nombre: string; ayuda?: str
   | { tipo: 'opciones'; opciones: [valor: string | number, nombre: string][] }
   | { tipo: 'rango'; min: number; max: number; paso: number; decir: (v: number) => string }
   | { tipo: 'si' });
-const metros = (v: number) => `${Math.round(v)} m`, porciento = (v: number) => `${Math.round(v * 100)} %`;
+const metros = (v: number) => (v ? `${Math.round(v)} m` : 'No'), porciento = (v: number) => (v ? `${Math.round(v * 100)} %` : 'No');
 export const CONTROLES: Control[] = [
-  { clave: 'resolucion', grupo: 'Imagen', nombre: 'Resolución', ayuda: 'Lo que más alivia a la placa de video', tipo: 'rango', min: 0.4, max: 1, paso: 0.05, decir: porciento },
-  { clave: 'sombras', grupo: 'Imagen', nombre: 'Sombras', tipo: 'opciones', opciones: [[0, 'No'], [1024, 'Suaves'], [2048, 'Medias'], [4096, 'Nítidas']] },
-  { clave: 'alcanceSombras', grupo: 'Imagen', nombre: 'Alcance de las sombras', ayuda: 'Más lejos, menos nítidas', tipo: 'rango', min: 80, max: 400, paso: 20, decir: metros },
-  { clave: 'relieve', grupo: 'Imagen', nombre: 'Relieve en paredes y pisos', tipo: 'si' },
-  { clave: 'agua', grupo: 'Imagen', nombre: 'Agua del arroyo', tipo: 'opciones', opciones: [['baja', 'Simple'], ['alta', 'Detallada']] },
-  { clave: 'edificios', grupo: 'Distancia', nombre: 'Edificios con detalle', ayuda: 'Los demás se ven como volúmenes', tipo: 'rango', min: 120, max: 600, paso: 20, decir: metros },
-  { clave: 'arboles', grupo: 'Distancia', nombre: 'Árboles', tipo: 'rango', min: 0.3, max: 1.6, paso: 0.1, decir: (v) => metros(v * 2200) },
-  { clave: 'pasto', grupo: 'Distancia', nombre: 'Pasto', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
+  { clave: 'resolucion', grupo: 'Imagen', nombre: 'Resolución', ayuda: 'Lo que más alivia a la placa de video', tipo: 'rango', min: 0.3, max: 1, paso: 0.05, decir: porciento },
+  { clave: 'calidadRender', grupo: 'Imagen', nombre: 'Iluminación', tipo: 'opciones', opciones: [['baja', 'Simple'], ['media', 'Media'], ['alta', 'Completa']] },
+  { clave: 'suavizado', grupo: 'Imagen', nombre: 'Bordes suavizados', ayuda: 'Cambia al recargar la página', tipo: 'si' },
+  { clave: 'sombras', grupo: 'Efectos', nombre: 'Sombras', tipo: 'opciones', opciones: [[0, 'No'], [1024, 'Suaves'], [2048, 'Medias'], [4096, 'Nítidas']] },
+  { clave: 'alcanceSombras', grupo: 'Efectos', nombre: 'Alcance de las sombras', ayuda: 'Más lejos, menos nítidas', tipo: 'rango', min: 80, max: 400, paso: 20, decir: metros },
+  { clave: 'agua', grupo: 'Efectos', nombre: 'Agua', tipo: 'opciones', opciones: [['baja', 'Simple'], ['alta', 'Con ondas']] },
+  { clave: 'relieve', grupo: 'Efectos', nombre: 'Relieve en paredes y pisos', tipo: 'si' },
+  { clave: 'reflejos', grupo: 'Efectos', nombre: 'Reflejos', tipo: 'si' },
+  { clave: 'oclusion', grupo: 'Efectos', nombre: 'Sombra en los rincones', tipo: 'si' },
+  { clave: 'brillo', grupo: 'Efectos', nombre: 'Resplandor', tipo: 'si' },
+  { clave: 'bruma', grupo: 'Efectos', nombre: 'Bruma a lo lejos', tipo: 'si' },
+  { clave: 'nubes', grupo: 'Efectos', nombre: 'Nubes', tipo: 'si' },
+  { clave: 'edificios', grupo: 'Paisaje', nombre: 'Edificios con detalle', ayuda: 'Hasta qué distancia', tipo: 'rango', min: 120, max: 600, paso: 20, decir: metros },
+  { clave: 'edificiosLejanos', grupo: 'Paisaje', nombre: 'Edificios lejanos', ayuda: 'Los demás, como volúmenes', tipo: 'si' },
+  { clave: 'arboles', grupo: 'Paisaje', nombre: 'Árboles', ayuda: 'En cero no se baja ninguno', tipo: 'rango', min: 0, max: 1.6, paso: 0.1, decir: (v) => metros(v * 260) },
+  { clave: 'bosqueLejano', grupo: 'Paisaje', nombre: 'Bosque lejano', ayuda: 'Las copas de los cerros', tipo: 'si' },
+  { clave: 'arbustos', grupo: 'Paisaje', nombre: 'Arbustos', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
+  { clave: 'pasto', grupo: 'Paisaje', nombre: 'Pasto', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
   { clave: 'campo', grupo: 'Pantalla', nombre: 'Campo visual', tipo: 'rango', min: 50, max: 95, paso: 1, decir: (v) => `${v}°` },
   { clave: 'nombres', grupo: 'Pantalla', nombre: 'Nombres de cerros y barrios', tipo: 'si' },
   { clave: 'cuadros', grupo: 'Pantalla', nombre: 'Contador de cuadros', tipo: 'si' },
@@ -77,7 +110,7 @@ export class Ajustes {
       for (const c of CONTROLES) { const v = limpio(c, g.valores?.[c.clave]); if (v !== undefined) Object.assign(this.v, { [c.clave]: v }); }
       if (g.preajuste === 'propia') this.preajuste = 'propia';
       else { // un preajuste vale por su nombre: si en otra versión cambian sus números, se toman los nuevos
-        const p = (['baja', 'media', 'alta'] as const).find((n) => n === g.preajuste) ?? 'automatica';
+        const p = (['papa', 'baja', 'media', 'alta'] as const).find((n) => n === g.preajuste) ?? 'automatica';
         this.preajuste = p; Object.assign(this.v, calidadDe(p, tactil));
       }
     } catch { /* guardado roto o sin permiso: quedan los de fábrica */ }

@@ -15,7 +15,7 @@ export default defineConfig({
     name: 'version',
     apply: 'build',
     generateBundle(_, paquete) {
-      const datos = ['datos', 'texturas', 'texturas/veredas', 'texturas/edificios', 'texturas/arboles'].flatMap((d) => readdirSync(new URL(`./app/public/${d}`, import.meta.url), { withFileTypes: true })
+      const datos = ['datos', 'texturas', 'texturas/veredas', 'texturas/suelos', 'texturas/edificios', 'texturas/arboles'].flatMap((d) => readdirSync(new URL(`./app/public/${d}`, import.meta.url), { withFileTypes: true })
         .filter((f) => f.isFile() && !f.name.endsWith('.md')).map((f) => `./${d}/${f.name}?v=${version}`));
       // Los cuadrados se bajan solos al acercarse, por su huella (ver chunks.ts): acá va solo lo que está siempre cargado
       datos.push(...['indice.json', 'lejos.bin'].map((f) => `./datos/chunks/${f}?v=${version}`));

@@ -4,6 +4,13 @@ import type { Lago } from './relieve';
 export const SOL = new T.Vector3(-0.55, 0.62, -0.56).normalize(); // tarde de verano: el sol al noroeste
 export const BRUMA = new T.Color(0xa9c1cc);
 
+/** Prende o apaga un #define: lo apagado queda afuera del sombreador y no cuesta nada. */
+export function definir(m: T.Material, nombre: string, si: boolean) {
+  const d = (m.defines ??= {}) as Record<string, string>; if (nombre in d === si) return;
+  if (si) d[nombre] = ''; else delete d[nombre];
+  m.needsUpdate = true;
+}
+
 export function crearCielo() {
   const m = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, depthTest: false, fog: false,
@@ -17,9 +24,11 @@ export function crearCielo() {
         vec3 c = mix(bruma, vec3(.10, .27, .56), 1. - exp(-y * 4.2));
         float s = max(dot(v, sol), 0.);
         c += vec3(1., .85, .6) * (pow(s, 9.) * .13 + pow(s, 220.) * .4) + vec3(8.) * smoothstep(.99985, .99995, s);
+        #ifdef NUBES
         vec2 q = v.xz / (y + .12) * 1.7 + t * .004; float f = 0., a = .5;
         for (int i = 0; i < 5; i++) { f += a * n(q); q = q * 2.07 + 3.1; a *= .5; }
         c = mix(c, vec3(.93, .95, .97), smoothstep(.53, .82, f) * smoothstep(.02, .25, y) * .75);
+        #endif
         gl_FragColor = vec4(c, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -44,8 +53,12 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture) {
       #include <fog_pars_fragment>
       void main(){
         vec3 v = normalize(cameraPosition - w); float d = distance(cameraPosition, w);
+        #ifdef SIMPLE
+        vec2 o = vec2(0.);
+        #else
         vec2 o = (texture2D(r, w.xz / 9. + vec2(t * .05, t * .03)).rg - .5) + (texture2D(r, w.zx / 31. - vec2(t * .02, t * .025)).gb - .5)
                + (texture2D(r, w.xz / 210. + t * .004).br - .5) * .8;
+        #endif
         vec3 n = normalize(vec3(o.x, 5. + d * .004, o.y));
         float f = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.);
         vec3 e = reflect(-v, n);

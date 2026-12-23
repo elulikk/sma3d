@@ -58,6 +58,8 @@ export class Chunks {
   readonly grupo = new T.Group();
   private cuadrados: Cuadrado[];
   private manzanas: Manzanas;
+  /** Los volúmenes de los cuadrados que no están completos (ajuste "Edificios lejanos"). Lo que se está armando se ve siempre. */
+  verLejanos = true;
   /** Avisa que hay un cuadrado nuevo completo (para sacar al jugador si quedó adentro de una casa). */
   alCompletar: () => void = () => {};
 
@@ -86,7 +88,8 @@ export class Chunks {
     for (const c of this.cuadrados) {
       c.d = this.lejania(c, centro);
       if (c.d > RADIO.suelta && c.estado !== 'lejos' && c.estado !== 'bajando') { cambio ||= c.estado === 'completo'; this.soltar(c); }
-      c.suelo.visible = c.estado !== 'completo' && this.lejania(c, camara) < SUELO_LEJOS;
+      c.casas.visible = c.estado !== 'completo' && (this.verLejanos || c.estado !== 'lejos');
+      c.suelo.visible = c.casas.visible && this.lejania(c, camara) < SUELO_LEJOS;
     }
     let bajando = this.cuadrados.filter((c) => c.estado === 'bajando').length;
     const costo = (c: Cuadrado) => c.d - 0.3 * ((c.x + lado / 2 - centro.x) * rumbo.x + (c.z + lado / 2 - centro.z) * rumbo.z);

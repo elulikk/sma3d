@@ -13,7 +13,7 @@ describe('ajustes gráficos', () => {
     expect(celu.valores.edificios).toBeLessThan(pc.valores.edificios); expect(celu.valores.sombras).toBeLessThan(pc.valores.sombras);
   });
   it('todo valor de preajuste cabe en su control', () => {
-    for (const p of ['baja', 'media', 'alta', 'automatica'] as const) for (const [k, v] of Object.entries(calidadDe(p, false)))
+    for (const p of ['papa', 'baja', 'media', 'alta', 'automatica'] as const) for (const [k, v] of Object.entries(calidadDe(p, false)))
       expect(limpio(CONTROLES.find((c) => c.clave === k)!, v), `${p}.${k}`).toBe(v);
     expect(CONTROLES.map((c) => c.clave).sort()).toEqual(Object.keys(new Ajustes(undefined, false).valores).sort());
   });
@@ -22,6 +22,16 @@ describe('ajustes gráficos', () => {
     a.poner('nombres', false); a.poner('campo', 80); expect(a.preajuste).toBe('automatica');
     a.poner('sombras', 1024); expect(a.preajuste).toBe('propia'); expect(a.valores.edificios).toBe(360);
     a.elegir('baja'); expect(a.valores.sombras).toBe(0); expect(a.valores.campo).toBe(80);
+  });
+  it('Papa apaga todo lo que se puede apagar', () => {
+    const v = calidadDe('papa', false) as unknown as Record<string, unknown>;
+    for (const c of CONTROLES.filter((c) => c.clave in v)) {
+      if (c.tipo === 'si') expect(v[c.clave], c.clave).toBe(false);
+      else if (c.tipo === 'opciones') expect(v[c.clave], c.clave).toBe(c.opciones[0][0]);
+      else if (c.clave !== 'resolucion') expect(v[c.clave], c.clave).toBe(c.min);
+    }
+    expect(v.resolucion).toBeLessThan(calidadDe('baja', false).resolucion);
+    const m = memoria(); new Ajustes(m, false).elegir('papa'); expect(new Ajustes(m, false).preajuste).toBe('papa');
   });
   it('se acuerda de lo elegido', () => {
     const m = memoria(), a = new Ajustes(m, false);

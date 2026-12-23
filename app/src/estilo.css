@@ -105,7 +105,7 @@ dt kbd{display:inline-block;min-width:1.8rem;padding:.1rem .45rem;margin-right:.
 .tira label:hover span{background:rgba(242,239,230,.12)}
 .tira input:checked+span{background:var(--papel);color:var(--tinta);font-weight:700}
 .tira.grande input:checked+span{background:#b94617;color:#fff}
-.tira.grande span{padding:.6rem .5rem;font-size:1rem}
+.tira.grande span{padding:.6rem .35rem;font-size:1rem}
 .tira input:focus-visible+span{outline:2px solid var(--papel);outline-offset:2px}
 .explica{min-height:2.9em;font-size:.92rem}
 .fila{display:grid;gap:.4rem;padding:.55rem 0}
