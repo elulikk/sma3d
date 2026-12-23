@@ -61,6 +61,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Arranque: `terreno.z` reemplaza a `terreno.bin` en la app. Si cambia `terreno.bin`, correr `comprimir-terreno.mjs`; una prueba avisa si quedaron distintos.
 - Celular: revisado solo emulado. Falta probar en un teléfono de verdad.
 
+### Frentes del centro, arbustos y rendimiento (v0.17, hecho)
+- `6_edificios.py`: los edificios hechos a mano fuera de la avenida arman su frente mirando a su calle más cercana.
+- Falta mirar: calle Moreno, el resto de Pérez y Drury, y el Centro Cívico (Cooperativa Telefónica, Teatro San José, Museo Primeros Pobladores, Artesanías Neuquinas). Diez edificios siguen por regla porque no tienen foto útil.
+- Arbustos, piedras y césped (`maleza.ts`, `arbustos_realistas.py`, `textura_cesped.py`): van con «Árboles y arbustos realistas». Los arbustos lejanos todavía se ven algo redondos.
+- Falta medir en una placa más floja y en un celular de verdad.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

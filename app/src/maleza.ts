@@ -135,7 +135,7 @@ export class Maleza {
     const r = await fetch(`./texturas/maleza.json?v=${this.version}`); if (!r.ok) throw new Error(`maleza.json: ${r.status}`);
     const formas: DatosMaleza = await r.json(), planta = materialPlanta(this.u), mata = materialPlanta(this.u), piedra = materialPiedra(this.version), negro = new T.MeshBasicMaterial(); mata.defines = { ...mata.defines, FINO: '' }; // ver render.ts
     return this.juntas(NOMBRES.map((n) => {
-      if (n === 'seto') { const nada = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([], 3)); return { cerca: nada, lejos: nada, m: [planta, planta], negro }; } // el simple es la bola sola
+      if (n === 'seto') { const vacio = new T.Float32BufferAttribute([], 3), nada = new T.BufferGeometry().setAttribute('position', vacio).setAttribute('normal', vacio); return { cerca: nada, lejos: nada, m: [planta, planta], negro }; } // el simple es la bola sola. Sin normales, three la toma por facetada y el sombreador de las plantas no compila
       const { clase } = MODELOS[n], m = clase === 'piedra' ? piedra : n === 'coiron' ? mata : planta;
       return n === 'coiron' ? { cerca: coiron(18, true), lejos: coiron(9, false), m: [m, m], negro } : { cerca: figura(formas[n].cerca, clase, clase === 'arbusto' ? 420 : 0), lejos: figura(formas[n].lejos, clase, clase === 'arbusto' ? 90 : 0), m: [m, m], negro };
     }), 0, false);

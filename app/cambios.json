@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.17.0",
+    "fecha": "2026-12-23",
+    "titulo": "Frentes del centro y arbustos de verdad",
+    "cambios": [
+      "63 edificios del centro rehechos mirando fotos de la calle: General Roca, General Villegas, la esquina oeste de la plaza y parte de Pérez y Drury. Las alturas y los fondos son estimados",
+      "Rosa mosqueta, radal, retama en flor, coirón y helecho con ramas y hojas; los canteros de la plaza también",
+      "Las piedras tienen textura y ya no se ven facetadas",
+      "El césped se nota como pasto: briznas, manchones y partes secas",
+      "Menos trabajo para el equipo: se dibuja solo lo que entra en la pantalla y las sombras se rehacen menos veces"
+    ]
+  },
+  {
     "version": "0.16.1",
     "fecha": "2026-12-23",
     "titulo": "Cipreses y pinos más tupidos",

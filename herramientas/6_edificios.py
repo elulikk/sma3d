@@ -84,7 +84,7 @@ def techo_faldones(p, alero, pend):
     filo = [[[*a, -alero * pend], [*b, -alero * pend]] for q in partes(afuera) for r in (q.exterior, *q.interiors) for a, b in zip(r.coords, r.coords[1:])]
     return tri, [], filo, H
 
-# ---------- frentes sobre la avenida San Martín: galerías, hastiales, porches, balcones, torres y carteles
+# ---------- frentes sobre la avenida San Martín y los hechos a mano en otras calles: galerías, hastiales, porches, balcones, torres y carteles
 elementos = leer()
 avenida = shapely.union_all([LineString(linea(e["geometry"])) for e in elementos if e["type"] == "way" and e.get("tags", {}).get("name") == "Avenida San Martín"])
 asfalto = shapely.union_all([Polygon(q[0], q[1:]).buffer(0) for q in ([list(zip(a[::2], a[1::2])) for a in m] for m in centro["asfalto"])]); shapely.prepare(asfalto)
@@ -93,14 +93,14 @@ comercios = [(Point(*linea([e])[0]), e["tags"]["name"]) for e in elementos if e[
 f = SALIDA / "carteles.json"     # los postes de esquina, si ya se corrió 7_carteles.py
 postes = [Point(q[0] - ox, q[1] - oy) for q in json.loads(f.read_text(encoding="utf-8"))["postes"]] if f.exists() else []
 
-def detalle(mano, t, p, lados):
+def detalle(via, mano, t, p, lados):
     """Traduce lo que dice el catálogo a lados del contorno. `lados`: (número, a, b, normal, da a la calle)."""
-    cerca = [(k, a, b) for k, a, b, n, calle in lados if np.linalg.norm(b - a) > 2.4 and avenida.distance(Point((a + b) / 2)) < 24
-             and avenida.distance(Point((a + b) / 2 + n * 2)) < avenida.distance(Point((a + b) / 2)) - 1.5]
+    cerca = [(k, a, b) for k, a, b, n, calle in lados if np.linalg.norm(b - a) > 2.4 and via.distance(Point((a + b) / 2)) < 24
+             and via.distance(Point((a + b) / 2 + n * 2)) < via.distance(Point((a + b) / 2)) - 1.5]
     if not cerca:
         return {}
-    justo = min(avenida.distance(Point((a + b) / 2)) for _, a, b in cerca)
-    frente = [c for c in cerca if avenida.distance(Point((c[1] + c[2]) / 2)) < justo + 2.5]     # de izquierda a derecha, vistos desde la calle
+    justo = min(via.distance(Point((a + b) / 2)) for _, a, b in cerca)
+    frente = [c for c in cerca if via.distance(Point((c[1] + c[2]) / 2)) < justo + 2.5]     # de izquierda a derecha, vistos desde la calle
     largos = [float(np.linalg.norm(b - a)) for _, a, b in frente]; total = sum(largos)
 
     def lugar(f):                                              # fracción del frente -> [lado, metros desde su comienzo]
@@ -115,7 +115,7 @@ def detalle(mano, t, p, lados):
     d = {}
     if mano.get("galeria"):
         d["galeria"] = [[k, vereda(a, b)] for k, a, b, _, calle in lados
-                        if (calle or k in [f[0] for f in frente]) and vereda(a, b) > .5 and np.linalg.norm(b - a) > 1 and avenida.distance(Point((a + b) / 2)) < justo + 14]
+                        if (calle or k in [f[0] for f in frente]) and vereda(a, b) > .5 and np.linalg.norm(b - a) > 1 and via.distance(Point((a + b) / 2)) < justo + 14]
         d["color_galeria"] = mano["galeria"] if isinstance(mano["galeria"], str) else "#484e56"
     for q in ("hastiales", "porches"):
         v = mano.get(q)
@@ -134,10 +134,16 @@ def detalle(mano, t, p, lados):
     if mano.get("torres"):
         d["torres"] = [[*lugar(g["en"]), g.get("ancho", 4), g["pisos"], g.get("punta", 2)] for g in mano["torres"]]
     propio = t.get("name") if any(k in t for k in ("shop", "amenity", "tourism", "office")) else None
-    nombre = mano.get("cartel", propio or next((n for q, n in comercios if q.distance(p) < 2 and q.distance(avenida) < 40), None))
+    nombre = mano.get("cartel", propio or next((n for q, n in comercios if q.distance(p) < 2 and q.distance(via) < 40), None))
     if nombre:
         k = frente[int(np.argmax(largos))][0]; d["cartel"] = [k, nombre]
     return d
+
+por_nombre = {}
+for e in elementos:
+    if e["type"] == "way" and "highway" in e.get("tags", {}) and e["tags"].get("name"):
+        por_nombre.setdefault(e["tags"]["name"], []).append(LineString(linea(e["geometry"])))
+calles = [shapely.union_all(v) for v in por_nombre.values()]     # los frentes hechos a mano fuera de la avenida miran a su calle más cercana
 
 sal, cuenta = [], {}
 for id_, t, p in lista:
@@ -185,7 +191,8 @@ for id_, t, p in lista:
             caras.append(0 if tapada or mano.get("liso") else 2 if (comercio or mano.get("vidriera")) and al_frente else 1)   # 0 medianera, 1 ventanas, 2 vidriera
     z = [altura(x, y) for x, y in p.exterior.coords]
     red = lambda tris: [round(float(v), 2) for k in tris for q in k for v in (q[0] - ox, q[1] - oy, q[2])]
-    nombre = t.get("name", ""); extra = detalle(mano, t, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1]) if avenida.distance(p) < 24 and not mano.get("hito") else {}
+    via = avenida if avenida.distance(p) < 24 or not mano else min(calles, key=lambda g: g.distance(p))
+    nombre = t.get("name", ""); extra = detalle(via, mano, t, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1]) if via.distance(p) < 24 and not mano.get("hito") else {}
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(np.mean(z)) + .15, 2), fondo=round(float(min(z)) - .3, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
                     anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {})))
