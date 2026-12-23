@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
+import { definir } from './ambiente';
 import { COLOR_MONTE, alcanceManto, conManto } from './manto';
 
 /** datos/arboles/indice.json (herramientas/10_arboles.py): qué teselas hay y cuántos árboles trae cada una. */
@@ -82,6 +83,7 @@ export class Arboles {
       const j = await this.juegos.get(si)!; if (this.quiere !== si || j === this.modelos) return;
       for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) { m.n = 0; for (const { malla } of m.piezas) malla.visible = false; }
       this.modelos = j; this.cambio = true;
+      const m = this.material as T.MeshLambertMaterial; m.flatShading = !si; definir(m, 'REDONDO', si); m.needsUpdate = true; // las copas lejanas acompañan: redondas o facetadas
     } catch (e) { this.juegos.delete(si); throw e; }
   }
 
@@ -272,7 +274,7 @@ const sorteo = (s: number) => () => ((s = (s * 48271 + 11) % 2147483647) / 21474
 const GLSL_NIVEL = `
   uniform vec3 ojo, alcance; // alcance = media, lejos, cerca
   float partido(float limite, float banda, float d) { return 1. - smoothstep(limite - banda, limite + banda, d); }`;
-const GLSL_RUIDO = 'float ruidoPantalla() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))); }';
+const GLSL_RUIDO = 'float ruidoPantalla() { vec3 p = fract(floor(gl_FragCoord.xyx) * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }';
 
 /**
  * Los modelos sin mapas de relieve o brillo van con el material mate del resto de la app: más barato y sin velo blanco a contraluz.
@@ -352,7 +354,7 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
       colorTipo: { value: tipos.map((t) => new T.Color(t.lejos.color)) }, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
     });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aPos, aDat; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia;
+        attribute vec4 aPos, aDat; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia; varying vec4 vMata;
         ${GLSL_NIVEL}
         uniform vec3 colorTipo[${tipos.length}]; uniform vec3 formaTipo[${tipos.length}];
         varying vec3 vCopa;
@@ -365,12 +367,17 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
         vMedia = alcance.x > 0. ? partido(alcance.x, ${BANDA[1]}., distance(aPos.xyz, ojo)) : 0.; if (vMedia >= 1.) tam = 0.; // ahí ya está el modelo
         float giro = aDat.z * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro));
         float anillo = position.y, radio = anillo < .5 ? forma.y : anillo < 1.5 ? forma.z : 0.;
+        float hombro = .62;
+        #ifdef REDONDO
+        hombro = .74; if (anillo > .5) radio *= .82; else radio *= .92;
+        #endif
         vec2 lado = g * position.xz;
         vec3 objectNormal = normalize(vec3(lado.x, anillo < .5 ? .25 : anillo < 1.5 ? .8 : 2., lado.y));`)
       .replace('#include <begin_vertex>', `
-        float subida = anillo < .5 ? forma.x : anillo < 1.5 ? mix(forma.x, 1., .62) : 1.;
+        float subida = anillo < .5 ? forma.x : anillo < 1.5 ? mix(forma.x, 1., hombro) : 1.;
         vec3 transformed = aPos.xyz + vec3(lado.x * radio * aDat.x * tam, subida * aPos.w * min(tam, 1.), lado.y * radio * aDat.x * tam);
         if (tam < .01) transformed = vec3(0., -1e5, 0.);
+        vMata = vec4(transformed, 1. - smoothstep(.15, .5, lejos));
         // Con la distancia toma el color del satélite, y al final no se nota dónde terminan
         vec3 suelo = texture2D(tSat, (aPos.xz - zona.xy) / zona.z).rgb;
         suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68);
@@ -378,8 +385,11 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve) {
         suelo = colorMonte(suelo, aPos.y); // el mismo del manto
         #endif
         vCopa = mix(colorTipo[tipo] * (.8 + .4 * aDat.z), suelo * 1.05, .25 + .6 * smoothstep(.15, .9, lejos)) * (anillo < .5 ? .62 : anillo < 1.5 ? 1. : 1.12);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCopa; varying float vMedia;\n${GLSL_RUIDO}`)
-      .replace('#include <map_fragment>', 'if (vMedia > 0. && ruidoPantalla() < vMedia) discard; diffuseColor.rgb = vCopa;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCopa; varying float vMedia; varying vec4 vMata;\n${GLSL_RUIDO}`)
+      .replace('#include <map_fragment>', `if (vMedia > 0. && ruidoPantalla() < vMedia) discard; diffuseColor.rgb = vCopa;
+        #ifdef REDONDO
+        vec3 q = vMata.xyz * 1.9 + sin(vMata.zxy * 1.3); diffuseColor.rgb *= 1. + .34 * vMata.w * sin(q.x) * sin(q.y * 1.4) * sin(q.z) + .12 * vMata.w * sin(q.y * 2.9 + q.x * 2.3); // matas de hojas
+        #endif`);
   };
   return conManto(m);
 }

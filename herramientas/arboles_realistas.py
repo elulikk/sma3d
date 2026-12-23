@@ -16,6 +16,7 @@ from scipy.spatial import cKDTree
 from zona import RAIZ
 
 DESTINO = RAIZ / "app" / "public" / "texturas" / "arboles"
+HONDO = .9                      # metros de tronco bajo tierra: en las laderas asoma el lado de abajo
 LADO = 512                      # píxeles de cada dibujo de hojas; el atlas es de 2 x 2: arriba dos ramitas, abajo dos matas
 lineal = lambda c: (np.asarray(c, float) / 255) ** 2.2
 uno = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
@@ -40,13 +41,13 @@ ESPECIES = {
                   tarjeta=1.35, tarjetas=900, media=(134, 1.95), hoja=dict(forma="ovada", largo=.075, ancho=.95, n=280, color=(98, 118, 54)), corteza=dict(color=(126, 120, 106), tipo="grietas")),
     # Ciprés de la cordillera: cono ancho y tupido, casi desde el piso, con ramitas aplanadas de escamas
     "conifera": dict(semilla=61, variantes=2, alto=18, copa=4.6, tronco=.5, cruz=.07, perfil=[(.07, .72), (.16, 1), (.4, .8), (.7, .46), (.9, .17), (1, .03)], pisos=26, ramas=6, levanta=(.35, .5), plano=.25, fina=.09, caida=.05,
-                     tarjeta=1.9, tarjetas=990, media=(140, 1.75), hoja=dict(forma="escama", largo=.05, ancho=.5, n=0, color=(62, 82, 50)), corteza=dict(color=(102, 86, 74), tipo="fibras")),
+                     tarjeta=1.9, tarjetas=990, media=(130, 1.75), hoja=dict(forma="escama", largo=.05, ancho=.5, n=0, color=(62, 82, 50)), corteza=dict(color=(102, 86, 74), tipo="fibras")),
     # Pino (ponderosa, murrayana): tronco a la vista abajo, ramas separadas y agujas en penachos
     "pino": dict(semilla=71, variantes=2, alto=16, copa=4.3, tronco=.42, cruz=.24, perfil=[(.24, .75), (.34, 1), (.6, .74), (.82, .43), (.95, .17), (1, .03)], pisos=14, ramas=6, levanta=(.05, .6), fina=.075, caida=.1,
-                 tarjeta=1.45, tarjetas=990, media=(140, 1.85), hoja=dict(forma="aguja", largo=.19, ancho=.02, n=1500, color=(64, 86, 50)), corteza=dict(color=(122, 98, 80), tipo="placas")),
+                 tarjeta=1.45, tarjetas=990, media=(130, 1.85), hoja=dict(forma="aguja", largo=.19, ancho=.02, n=1500, color=(64, 86, 50)), corteza=dict(color=(122, 98, 80), tipo="placas")),
     # Araucaria (pehuén): tronco pelado y sombrilla de ramas arqueadas, como sogas
     "araucaria": dict(semilla=81, variantes=1, alto=18, copa=5.2, tronco=.36, cruz=.55, perfil=[(.55, .8), (.68, 1), (.82, .9), (.93, .6), (1, .16)], pisos=9, ramas=8, levanta=(-.18, .75), fina=.1, caida=.12, lejos=.12,
-                      tarjeta=1.5, tarjetas=920, media=(140, 1.75), hoja=dict(forma="soga", largo=.06, ancho=.45, n=2600, color=(50, 72, 42)), corteza=dict(color=(104, 98, 92), tipo="placas")),
+                      tarjeta=1.5, tarjetas=920, media=(130, 1.75), hoja=dict(forma="soga", largo=.06, ancho=.45, n=2600, color=(50, 72, 42)), corteza=dict(color=(104, 98, 92), tipo="placas")),
 }
 
 
@@ -67,9 +68,9 @@ def sembrar(e, r):
 
 def crecer(e, r):
     """Nodos (posición, padre): tronco hasta la cruz y de ahí en más colonización del espacio."""
-    H, R = e["alto"], e["copa"]; paso = H * .028; P, padre = [np.array([0., -.15, 0.])], [-1]
+    H, R = e["alto"], e["copa"]; paso = H * .028; P, padre = [np.array([0., -HONDO, 0.]), np.array([0., 0., 0.])], [-1, 0]
     for pie in range(e.get("pies", 1)):                                             # ñire: varios troncos desde la base
-        a = pie * 2.4 + r.uniform(0, 1); abre = e.get("abre", 0) * np.array([math.cos(a), 0, math.sin(a)]); d = uno(np.array([0, 1., 0]) + abre); k = 0
+        a = pie * 2.4 + r.uniform(0, 1); abre = e.get("abre", 0) * np.array([math.cos(a), 0, math.sin(a)]); d = uno(np.array([0, 1., 0]) + abre); k = 1
         tope = H * (e["guia"] if pie == 0 else e["cruz"] * r.uniform(.8, 1.2))
         while P[k][1] < tope:
             d = uno(d + r.normal(size=3) * e.get("torcido", .06) + [0, .05, 0]); P.append(P[k] + d * paso); padre.append(k); k = len(P) - 1
@@ -93,8 +94,8 @@ def crecer(e, r):
 
 def crecer_conifera(e, r):
     """Un solo tronco hasta la punta y coronas de ramas que se acortan hacia arriba, cada una con sus ramitas a los costados."""
-    H, R = e["alto"], e["copa"]; n = 34; P, padre = [np.array([0., -.15, 0.])], [-1]; torcer = r.normal(size=(n + 1, 2)).cumsum(0) * H * .0012
-    for k in range(1, n + 1): P.append(np.array([torcer[k, 0], H * .97 * k / n, torcer[k, 1]])); padre.append(k - 1)
+    H, R = e["alto"], e["copa"]; n = 34; P, padre = [np.array([0., -HONDO, 0.])], [-1]; torcer = r.normal(size=(n + 1, 2)).cumsum(0) * H * .0012
+    for k in range(1, n + 1): P.append(np.array([torcer[k, 0], H * .97 * (k - 1) / (n - 1), torcer[k, 1]])); padre.append(k - 1)
     pf = np.array(e["perfil"]); giro = 0
     def rama(i, a, largo, sube0, sube1, pasos, costados):
         for s in range(1, pasos + 1):
