@@ -1,4 +1,4 @@
-"""Edificios de las manzanas del centro -> datos/edificios.json.
+"""Edificios hasta 1 km de la plaza, estén o no en una manzana con vereda -> datos/crudo/edificios.json (lo reparte 11_chunks.py).
 
 El contorno es real (OpenStreetMap). Altura, techo y materiales: primero lo que diga el catálogo
 (app/public/texturas/edificios.json), después OSM, y si no hay nada, reglas fijas por tamaño y ubicación.
@@ -13,13 +13,15 @@ from shapely.geometry.polygon import orient
 from lector_osm import *
 
 PISO = 2.9
-centro = json.loads((SALIDA / "centro.json").read_text(encoding="utf-8"))
+centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))
 catalogo = json.loads((RAIZ / "app/public/texturas/edificios.json").read_text(encoding="utf-8"))["edificios"]
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
 N, PASO = mundo["n"], mundo["paso"]
 h = np.fromfile(SALIDA / "terreno.bin", "<u2").reshape(N, N) / 20
-manzanas = shapely.union_all([Polygon(list(zip(m[::2], m[1::2]))) for m in centro["manzanas"]])
+manzanas = shapely.union_all([Polygon(list(zip(m[::2], m[1::2]))) for m in centro["manzanas"]]); shapely.prepare(manzanas)
+borde_manzanas = manzanas.boundary
 ox, oy = centro["origen"]
+RADIO, COMERCIAL = 1000, 330       # metros a la plaza: hasta dónde hay edificios, y hasta dónde casi todo lo que da a la calle es comercio
 
 def altura(x, y):
     u, v = (x - X0) / PASO, (Y1 - y) / PASO; i, j = int(u), int(v); a, b = u - i, v - j
@@ -31,7 +33,7 @@ for e in leer():
     if e["type"] != "node" and "building" in t and t["building"] not in ("roof", "construction"):
         for k, p in enumerate(partes(poligono(e))):
             p = p.simplify(0.15)
-            if p.area > 6 and manzanas.contains(p.representative_point()):
+            if p.area > 6 and (p.centroid.distance(Point(ox, oy)) < RADIO or manzanas.contains(p.representative_point())):
                 lista.append((f"{e['id']}" + (f"-{k}" if k else ""), t, orient(p, 1)))
 arbol = STRtree([p for _, _, p in lista])
 
@@ -85,11 +87,11 @@ sal, cuenta = [], {}
 for id_, t, p in lista:
     r = random.Random(id_); mano = catalogo.get(id_, {})
     vecinos = [k for k in arbol.query(p.buffer(1.2)) if lista[k][0] != id_ and lista[k][2].distance(p) < 0.6]
-    a_calle = p.distance(manzanas.boundary)
+    a_calle = p.distance(borde_manzanas); centrico = p.centroid.distance(Point(ox, oy)) < COMERCIAL
     lado = p.minimum_rotated_rectangle; W = min(LineString(c).length for c in zip(lado.exterior.coords, lado.exterior.coords[1:]))
     recto = p.area / lado.area
     publico = t.get("amenity") in ("townhall", "place_of_worship", "library", "theatre") or t.get("tourism") in ("museum", "hotel") or "office" in t
-    comercio = a_calle < 5 and p.area > 70 and not publico and t["building"] not in ("house", "detached") and r.random() < .8
+    comercio = a_calle < 5 and p.area > 70 and not publico and t["building"] not in ("house", "detached") and manzanas.contains(p.representative_point()) and r.random() < (.8 if centrico else .15)
 
     pisos = numero(mano.get("pisos")) or numero(t.get("building:levels")) or (numero(t.get("height")) and max(1, round(numero(t["height"]) / PISO - .6)))
     if not pisos:
@@ -133,7 +135,7 @@ for id_, t, p in lista:
     for k in (forma, f"{pisos} pisos", muro):
         cuenta[k] = cuenta.get(k, 0) + 1
 
-(SALIDA / "edificios.json").write_text(json.dumps({"origen": [ox, oy], "edificios": sal}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-print(len(sal), "edificios", cuenta, round((SALIDA / "edificios.json").stat().st_size / 1e6, 2), "MB")
+(CRUDO / "edificios.json").write_text(json.dumps({"origen": [ox, oy], "edificios": sal}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+print(len(sal), "edificios", cuenta, round((CRUDO / "edificios.json").stat().st_size / 1e6, 2), "MB")
 print([k for k in catalogo if k not in {s["id"] for s in sal}], "del catálogo sin edificio")
 print(*[(s["id"], s["nombre"]) for s in sal if s["nombre"]], sep="\n")

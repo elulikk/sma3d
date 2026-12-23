@@ -22,6 +22,7 @@ Para cambiarle el piso a una:
 ```
 
 `npm run check` avisa si un nombre o un archivo está mal escrito.
+De cerca el cambio se ve solo; para que el color acompañe también de lejos, correr `11_chunks.py`.
 
 # Edificios
 
@@ -37,7 +38,8 @@ Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia.
 - `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra` o `revoque`. `techo`: `chapa` o `tejuela`.
 - `ultimo` y `color_ultimo`: material y color del último piso, si es distinto. `alero` (metros) y `pendiente` (0.3 = suave) ajustan el techo.
 - `liso`: `true` le saca las ventanas comunes, para edificios con frente propio en `app/src/hitos.ts`.
-- Después hay que correr `.venv\Scripts\python herramientas\6_edificios.py`.
+- Después hay que correr, en `herramientas/`, `6_edificios.py` y `11_chunks.py`.
+- `hito`: `true` si tiene un modelo propio en `app/src/hitos.ts`; así se ve también de lejos.
 
 Para cambiar una textura en todos lados, reemplazar su archivo en `edificios/`: abarca 3 m de ancho por 2,9 m de alto (un piso).
 

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.9.0",
+    "fecha": "2026-12-23",
+    "titulo": "Todo el casco céntrico",
+    "cambios": [
+      "Casi 4.500 edificios y 428 veredas hasta 1 km de la plaza: el contorno es real; alturas, techos y materiales son una suposición simple",
+      "El pueblo se carga por cuadrados a medida que te movés, y de lejos se ven los volúmenes de todas las casas",
+      "Arreglado: los carteles de las calles iban llenando la memoria al recorrer"
+    ]
+  },
+  {
     "version": "0.8.0",
     "fecha": "2026-12-22",
     "titulo": "Árboles con mejor forma",

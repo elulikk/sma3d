@@ -1,4 +1,4 @@
-"""Mobiliario de la Plaza San Martín -> datos/muebles.json.
+"""Mobiliario de la Plaza San Martín -> datos/crudo/muebles.json (lo reparte 11_chunks.py).
 
 Lugar real (OpenStreetMap): monumento y fuentes. A ojo, por capturas de referencia: monolito y parada.
 Por regla, hasta tener fotos: bancos, faroles, farolas, cestos y arbustos. Se corre después de 5_centro.py y 7_carteles.py.
@@ -9,7 +9,7 @@ from shapely.geometry import LineString, Point, Polygon
 from lector_osm import *
 
 azar = random.Random(1898)
-centro = json.loads((SALIDA / "centro.json").read_text(encoding="utf-8")); O = np.array(centro["origen"])
+centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8")); O = np.array(centro["origen"])
 plaza = next(p for p in (Polygon([(x - O[0], y - O[1]) for x, y in zip(m[::2], m[1::2])]) for m in centro["manzanas"]) if p.contains(Point(0, 0)))
 carteles = [Point(p[0] - O[0], p[1] - O[1]) for p in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
 osm = {e["id"]: e for e in leer()}
@@ -76,5 +76,5 @@ for k in range(n):
     if all(P.distance(c) > 3 for c in carteles) and all(c.distance(Point(p + O)) > 2.5 for c in cruces):
         poner("farola", p, afuera)
 
-(SALIDA / "muebles.json").write_text(json.dumps({"origen": O.tolist(), "puestos": puestos}, separators=(",", ":")), encoding="utf-8")
-print({k: len(v) for k, v in puestos.items()}, (SALIDA / "muebles.json").stat().st_size, "bytes")
+(CRUDO / "muebles.json").write_text(json.dumps({"origen": O.tolist(), "puestos": puestos}, separators=(",", ":")), encoding="utf-8")
+print({k: len(v) for k, v in puestos.items()}, (CRUDO / "muebles.json").stat().st_size, "bytes")

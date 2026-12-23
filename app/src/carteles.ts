@@ -27,6 +27,9 @@ export class Carteles {
   private textos = new Map<string, T.Material>();
   private tablas = new T.Group();
   private ux = NaN; private uz = NaN;
+  // Compartidas por todos los carteles: se rehacen seguido, y crear figuras nuevas cada vez llenaría la memoria
+  private cajaTabla = new T.BoxGeometry(TABLA.ancho, TABLA.alto, 0.045);
+  private cajaFlecha = new T.BoxGeometry(FLECHA, TABLA.alto, 0.045);
   private planoTabla = new T.PlaneGeometry(TABLA.ancho, TABLA.alto);
   private planoFlecha = new T.PlaneGeometry(FLECHA, TABLA.alto);
 
@@ -57,8 +60,8 @@ export class Carteles {
   private calle(x: number, y: number, z: number, ux: number, uy: number, nombre: string, sentido: number, altura: number) {
     const g = new T.Group(); g.position.set(x, y, z); g.rotation.y = Math.atan2(uy, ux); // +x local = se aleja de la esquina por la calle
     const canto = this.material('canto'), a = 0.1 + TABLA.ancho / 2, b = -0.1 - FLECHA / 2;
-    const tabla = new T.Mesh(new T.BoxGeometry(TABLA.ancho, TABLA.alto, 0.045), canto); tabla.position.x = a; tabla.castShadow = true;
-    const chica = new T.Mesh(new T.BoxGeometry(FLECHA, TABLA.alto, 0.045), canto); chica.position.x = b; chica.castShadow = true;
+    const tabla = new T.Mesh(this.cajaTabla, canto); tabla.position.x = a; tabla.castShadow = true;
+    const chica = new T.Mesh(this.cajaFlecha, canto); chica.position.x = b; chica.castShadow = true;
     g.add(tabla, chica);
     for (const cara of [1, -1]) {
       const n = new T.Mesh(this.planoTabla, this.material(`n:${nombre}|${altura}`)); n.position.set(a, 0, 0.024 * cara);

@@ -1,7 +1,8 @@
 import * as T from 'three';
+import { cajaDe } from './centro';
 import { dentroDe } from './relieve';
 
-/** Lo que arma herramientas/6_edificios.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
+/** Lo que arma herramientas/6_edificios.py y reparte 11_chunks.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
 export interface Edificio {
   id: string; nombre: string; piso: number; fondo: number; pisos: number; alto: number;
   muro: string; bajo: string; color: string; techo: string; tinte: string;
@@ -62,38 +63,45 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   return lotes;
 }
 
+/** Un material por textura, compartido por todos los cuadrados. */
+export class MaterialesEdificios {
+  private hechos = new Map<string, T.Material>();
+  private cargador = new T.TextureLoader();
+  constructor(private catalogo: CatalogoEdificios, private version: string) {}
+  de(nombre: string) {
+    let m = this.hechos.get(nombre);
+    if (!m) {
+      const map = this.cargador.load(`./texturas/edificios/${this.catalogo.texturas[nombre]}?v=${this.version}`);
+      map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+      this.hechos.set(nombre, (m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide })));
+    }
+    return m;
+  }
+}
+
+/** Edificios de un cuadrado (ver chunks.ts). */
 export class Edificios {
   readonly grupo = new T.Group();
   private cajas: { e: Edificio; x0: number; y0: number; x1: number; y1: number }[];
-  constructor(private d: DatosEdificios, catalogo: CatalogoEdificios, version: string) {
-    const cargador = new T.TextureLoader();
+  private limite: { x0: number; y0: number; x1: number; y1: number };
+  constructor(private d: DatosEdificios, materiales: MaterialesEdificios) {
     for (const [nombre, l] of armarCaras(d)) {
-      const map = cargador.load(`./texturas/edificios/${catalogo.texturas[nombre]}?v=${version}`);
-      map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(l.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2));
       g.setAttribute('color', new T.Float32BufferAttribute(l.col, 3)); g.computeVertexNormals();
-      const m = new T.Mesh(g, new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide }));
+      const m = new T.Mesh(g, materiales.de(nombre));
       m.castShadow = m.receiveShadow = true; m.name = nombre; this.grupo.add(m);
     }
-    this.cajas = d.edificios.map((e) => {
-      const xs = e.anillos[0].filter((_, i) => !(i % 2)), ys = e.anillos[0].filter((_, i) => i % 2);
-      return { e, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) };
-    });
+    this.cajas = d.edificios.map((e) => ({ e, ...cajaDe(e.anillos[0]) }));
+    this.limite = cajaDe(this.cajas.flatMap((c) => [c.x0, c.y0, c.x1, c.y1]));
   }
   /** Edificio que ocupa un punto, con `margen` metros de aire alrededor. */
   en(x: number, z: number, margen = 0): Edificio | null {
-    const px = x - this.d.origen[0], py = -z - this.d.origen[1], puntos = margen ? [[margen, 0], [-margen, 0], [0, margen], [0, -margen]] : [[0, 0]];
-    for (const c of this.cajas)
-      if (px > c.x0 - margen && px < c.x1 + margen && py > c.y0 - margen && py < c.y1 + margen && puntos.some(([a, b]) => dentroDe(c.e.anillos, px + a, py + b))) return c.e;
+    const px = x - this.d.origen[0], py = -z - this.d.origen[1], adentro = (c: { x0: number; y0: number; x1: number; y1: number }) => px > c.x0 - margen && px < c.x1 + margen && py > c.y0 - margen && py < c.y1 + margen;
+    if (!adentro(this.limite)) return null;
+    const puntos = margen ? [[margen, 0], [-margen, 0], [0, margen], [0, -margen]] : [[0, 0]];
+    for (const c of this.cajas) if (adentro(c) && puntos.some(([a, b]) => dentroDe(c.e.anillos, px + a, py + b))) return c.e;
     return null;
   }
-  /** Primer edificio en la dirección de la mirada, hasta `alcance` metros. */
-  mirado(o: T.Vector3, dir: T.Vector3, alcance = 90, paso = 0.5): Edificio | null {
-    for (let s = paso; s < alcance; s += paso) {
-      const e = this.en(o.x + dir.x * s, o.z + dir.z * s), y = o.y + dir.y * s;
-      if (e && y > e.fondo && y < e.piso + e.pisos * e.alto + 3) return e;
-    }
-    return null;
-  }
+  soltar() { for (const m of this.grupo.children) (m as T.Mesh).geometry.dispose(); }
 }

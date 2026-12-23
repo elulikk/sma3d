@@ -6,11 +6,11 @@ import { Relieve, calleCercana, type Mundo } from './relieve';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
 import { BRUMA, SOL, crearAgua, crearCielo } from './ambiente';
-import { Centro, type CatalogoVeredas, type DatosCentro } from './centro';
-import { Edificios, type CatalogoEdificios, type DatosEdificios } from './edificios';
+import { MaterialesSuelo, type CatalogoVeredas } from './centro';
+import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
+import { Chunks, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
-import { Muebles, type DatosMuebles } from './muebles';
 import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
@@ -53,13 +53,13 @@ const SOMBRA = 260; // metros a la redonda con sombras
 
 async function iniciar() {
   const barra = $('barraCarga').firstElementChild as HTMLElement;
-  const extra = Promise.all([dato('centro.json'), `./texturas/veredas.json?v=${__VERSION__}`, dato('edificios.json'), `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('muebles.json')].map(async (u) => {
+  const extra = Promise.all([dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json')].map(async (u) => {
     const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json();
-  })) as Promise<[DatosCentro, CatalogoVeredas, DatosEdificios, CatalogoEdificios, DatosCarteles, DatosMuebles]>;
-  extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
+  })) as Promise<[IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles]>;
+  const lejos = cargarLejos(__VERSION__); lejos.catch(() => {}); extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
   const { mundo, alturas, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
 
-  const [datosCentro, catalogo, datosEdificios, catalogoEdificios, datosCarteles, datosMuebles] = await extra;
+  const [indice, catalogo, catalogoEdificios, datosCarteles] = await extra;
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: true, powerPreference: 'high-performance' });
   render.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -82,20 +82,21 @@ async function iniciar() {
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
-  const vias = new Vias(mundo, datosCentro.asfalto, 8), terreno = new Terreno(relieve, satelite, vias);
-  const ruido = texturaRuido(), centro = new Centro(datosCentro, catalogo, ruido, __VERSION__);
-  const edificios = new Edificios(datosEdificios, catalogoEdificios, __VERSION__);
-  const piso = (x: number, z: number) => relieve.altura(x, z) + centro.escalon(x, z), granito = cargarGranito(__VERSION__);
-  const carteles3D = new Carteles(datosCarteles, piso, __VERSION__), muebles = new Muebles(datosMuebles, piso, granito);
+  const vias = new Vias(mundo, indice.asfalto, 8), terreno = new Terreno(relieve, satelite, vias);
+  const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
+  const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
+  const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
-  camara.add(bici.grupo); escena.add(terreno.grupo, centro.grupo, edificios.grupo, crearHitos(datosEdificios, granito), muebles.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, crearHitos(indice.hitos, granito), carteles3D.grupo, cielo, agua.grupo, camara);
 
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
-  Arboles.cargar(relieve, (x, z) => centro.escalon(x, z), satelite, __VERSION__).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
+  Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => centro.escalon(x, z), (x, z) => !!edificios.en(x, z, 0.35) || muebles.choca(x, z) || !!arboles?.choca(x, z, j.x, j.z));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || !!arboles?.choca(x, z, j.x, j.z));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
   let jugando = false, nombres = true;
+  // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
+  chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
 
   // ---------- interfaz
   const elegir = (m: Modo) => {
@@ -113,8 +114,8 @@ async function iniciar() {
     const [lat, lon] = aGeo(j.x, j.z);
     return { lat, lon, rumbo: aRumbo(j.giro), inclinacion: T.MathUtils.radToDeg(j.cabeceo), ojo: j.y - j.suelo(), campo: camara.fov };
   };
-  const pisando = () => (j.modo === 'volar' ? null : centro.veredaEn(j.x, j.z));
-  const mirando = () => edificios.mirado(camara.position, camara.getWorldDirection(new T.Vector3()));
+  const pisando = () => (j.modo === 'volar' ? null : chunks.veredaEn(j.x, j.z));
+  const mirando = () => chunks.mirado(camara.position, camara.getWorldDirection(new T.Vector3()));
   const copiar = () => {
     const v = pisando(), e = mirando(), t = textoVista(vista()) + (v ? ` · vereda ${v}` : '') + (e ? ` · edificio ${e.id}${e.nombre && ` (${e.nombre})`}` : '');
     return navigator.clipboard.writeText(t).then(() => avisar(`Copiado: ${t}`), () => avisar(t));
@@ -183,7 +184,7 @@ async function iniciar() {
   }
   const v = new T.Vector3();
   const tapado = (p: T.Vector3) => { // ¿hay un edificio o un cerro en el medio?
-    if (edificios.mirado(camara.position, v.subVectors(p, camara.position).normalize(), Math.min(150, p.distanceTo(camara.position)), 2)) return true;
+    if (chunks.mirado(camara.position, v.subVectors(p, camara.position).normalize(), Math.min(150, p.distanceTo(camara.position)), 2)) return true;
     for (let k = 1; k < 24; k++) { v.lerpVectors(camara.position, p, k / 24); if (relieve.altura(v.x, v.z) > v.y + 4) return true; }
     return false;
   };
@@ -230,7 +231,10 @@ async function iniciar() {
     const cercano = Math.min(15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld();
-    vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position); centro.actualizar(camara.position); muebles.actualizar(camara.position);
+    vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position);
+    // En la portada se va cargando la plaza, que es de donde se sale
+    const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
+    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) render.shadowMap.needsUpdate = true;
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
     sombrear(j.x, j.z, j.suelo());
     if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
@@ -248,7 +252,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, muebles, carteles3D, edificios, centro, j, render, camara, terreno, vias, escena, dibujar, relieve } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve } });
 
   $('barraCarga').hidden = true; $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

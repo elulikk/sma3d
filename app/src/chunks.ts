@@ -1,0 +1,173 @@
+import * as T from 'three';
+import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo } from './centro';
+import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
+import { Muebles, type DatosMuebles } from './muebles';
+
+/** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
+export interface IndiceChunks {
+  lado: number; esquina: [number, number]; fino: number; alto: number;
+  manzanas: number[][]; asfalto: number[][][];
+  hitos: { origen: [number, number]; edificios: Pick<Edificio, 'id' | 'piso' | 'anillos'>[] };
+  chunks: Record<string, { huella: string; base: number; casas: [number, number]; suelo: [number, number] }>;
+}
+/** datos/chunks/<columna>_<fila>.json: todo lo de un cuadrado, relativo a su esquina noroeste. */
+export type DatosChunk = DatosSuelo & DatosEdificios & DatosMuebles;
+
+const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches;
+/** Metros: a menos de `pide` el cuadrado se arma completo; a más de `suelta` se libera. La diferencia evita que vaya y venga en el borde. */
+export const RADIO = tactil ? { pide: 240, suelta: 340 } : { pide: 360, suelta: 480 };
+const SUELO_LEJOS = 1400; // más allá el relieve se dibuja con menos triángulos y el piso quedaría flotando: alcanza con lo pintado
+const A_LA_VEZ = 3;
+
+/** Volúmenes de un cuadrado: (x, y, z) en metros del mundo y color lineal. */
+export interface Volumen { pos: Float32Array; color: Float32Array; indice: Uint16Array }
+const LINEAL = Float32Array.from({ length: 256 }, (_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+
+/** Parte lejos.bin, ya descomprimido, en los volúmenes de cada cuadrado. */
+export function leerLejos(b: Uint8Array, d: IndiceChunks): Map<string, { casas: Volumen; suelo: Volumen }> {
+  const todo = new Map<string, { casas: Volumen; suelo: Volumen }>(); let o = 0;
+  const parte = ([nv, ni]: [number, number], k: string, base: number): Volumen => {
+    const [ex, ey] = esquina(d, k), v = new Int16Array(b.slice(o, o + nv * 6).buffer), indice = new Uint16Array(b.slice(o + nv * 6, o + nv * 6 + ni * 2).buffer), c = o + nv * 6 + ni * 2;
+    const pos = new Float32Array(nv * 3), color = new Float32Array(nv * 3); o = c + nv * 3;
+    for (let i = 0; i < nv * 3; i += 3) {
+      pos[i] = v[i] * d.fino + ex; pos[i + 1] = v[i + 2] * d.fino + base; pos[i + 2] = -v[i + 1] * d.fino - ey;
+      for (let q = 0; q < 3; q++) color[i + q] = LINEAL[b[c + i + q]];
+    }
+    return { pos, color, indice };
+  };
+  for (const [k, { base, casas, suelo }] of Object.entries(d.chunks)) todo.set(k, { casas: parte(casas, k, base), suelo: parte(suelo, k, base) });
+  if (o !== b.length) throw new Error(`lejos.bin: sobran ${b.length - o} bytes`);
+  return todo;
+}
+/** Esquina noroeste (este, norte) de un cuadrado. */
+export const esquina = (d: Pick<IndiceChunks, 'lado' | 'esquina'>, k: string): [number, number] => {
+  const [i, j] = k.split('_').map(Number); return [d.esquina[0] + i * d.lado, d.esquina[1] - j * d.lado];
+};
+
+interface Completo { suelo: Suelo; edificios: Edificios; muebles: Muebles }
+interface Cuadrado {
+  k: string; x: number; z: number; base: number; casas: T.Mesh; suelo: T.Mesh; d: number;
+  estado: 'lejos' | 'bajando' | 'armando' | 'completo'; pasos: (() => void)[]; partes: Partial<Completo>; espera: number;
+}
+
+/** El mundo por cuadrados de 250 m: completos los cercanos, volúmenes los demás. */
+export class Chunks {
+  readonly grupo = new T.Group();
+  private cuadrados: Cuadrado[];
+  private manzanas: Manzanas;
+  /** Avisa que hay un cuadrado nuevo completo (para sacar al jugador si quedó adentro de una casa). */
+  alCompletar: () => void = () => {};
+
+  constructor(private d: IndiceChunks, lejos: Uint8Array, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
+    private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
+    this.manzanas = new Manzanas(d.manzanas, d.alto);
+    const deCasas = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }), dePiso = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA });
+    this.cuadrados = [...leerLejos(lejos, d)].map(([k, v]) => {
+      const [x, y] = esquina(d, k), casas = malla(v.casas, deCasas), suelo = malla(v.suelo, dePiso); suelo.receiveShadow = casas.receiveShadow = true; this.grupo.add(suelo, casas);
+      return { k, x, z: -y, base: d.chunks[k].base, casas, suelo, d: Infinity, estado: 'lejos', pasos: [], partes: {}, espera: 0 };
+    });
+  }
+
+  /** Metros desde un punto hasta el cuadrado, 0 si está encima. */
+  private lejania(c: Cuadrado, p: { x: number; y: number; z: number }) {
+    const { lado } = this.d;
+    return Math.hypot(Math.max(c.x - p.x, 0, p.x - c.x - lado), Math.max(c.z - p.z, 0, p.z - c.z - lado), Math.max(0, p.y - c.base - 20));
+  }
+
+  /**
+   * Una vez por cuadro. `centro`: alrededor de qué punto se cargan; `rumbo`: hacia dónde se va, para pedir primero lo de adelante.
+   * Arma a lo sumo una parte por cuadro, para que no haya tirones. Devuelve true si cambió algo que da sombra.
+   */
+  actualizar(centro: { x: number; y: number; z: number }, camara: T.Vector3, rumbo = { x: 0, z: 0 }): boolean {
+    let cambio = false; const { lado } = this.d, ahora = performance.now();
+    for (const c of this.cuadrados) {
+      c.d = this.lejania(c, centro);
+      if (c.d > RADIO.suelta && c.estado !== 'lejos' && c.estado !== 'bajando') { cambio ||= c.estado === 'completo'; this.soltar(c); }
+      c.suelo.visible = c.estado !== 'completo' && this.lejania(c, camara) < SUELO_LEJOS;
+    }
+    let bajando = this.cuadrados.filter((c) => c.estado === 'bajando').length;
+    const costo = (c: Cuadrado) => c.d - 0.3 * ((c.x + lado / 2 - centro.x) * rumbo.x + (c.z + lado / 2 - centro.z) * rumbo.z);
+    for (const c of this.cuadrados.filter((c) => c.estado === 'lejos' && c.d < RADIO.pide && c.espera < ahora).sort((a, b) => costo(a) - costo(b))) {
+      if (bajando >= A_LA_VEZ) break;
+      bajando++; void this.bajar(c);
+    }
+    const armando = this.cuadrados.filter((c) => c.estado === 'armando').sort((a, b) => a.d - b.d)[0];
+    if (armando) {
+      armando.pasos.shift()?.();
+      if (!armando.pasos.length) { this.completar(armando); cambio = true; }
+    }
+    return cambio;
+  }
+
+  private async bajar(c: Cuadrado) {
+    c.estado = 'bajando';
+    try {
+      const d = await this.pedir(c.k, this.d.chunks[c.k].huella);
+      if (c.d > RADIO.suelta) { c.estado = 'lejos'; return; } // se fue mientras bajaba
+      c.estado = 'armando';
+      c.pasos = [
+        () => { c.partes.suelo = new Suelo(d, this.ms); },
+        () => { c.partes.edificios = new Edificios(d, this.me); },
+        () => { c.partes.muebles = new Muebles(d, (x, z) => this.altura(x, z) + this.escalon(x, z), this.granito); },
+      ];
+    } catch (e) { console.warn('cuadrado', c.k, e); c.estado = 'lejos'; c.espera = performance.now() + 15000; }
+  }
+  private completar(c: Cuadrado) {
+    c.estado = 'completo'; c.casas.visible = c.suelo.visible = false;
+    for (const p of Object.values(c.partes)) this.grupo.add(p.grupo);
+    this.alCompletar();
+  }
+  private soltar(c: Cuadrado) {
+    for (const p of Object.values(c.partes)) { this.grupo.remove(p.grupo); p.soltar(); }
+    c.partes = {}; c.pasos = []; c.estado = 'lejos'; c.casas.visible = true;
+  }
+
+  private *completos() { for (const c of this.cuadrados) if (c.estado === 'completo') yield c.partes as Completo; }
+  /** Cuántos cuadrados hay en cada estado. */
+  cuenta() { const n = { lejos: 0, bajando: 0, armando: 0, completo: 0 }; for (const c of this.cuadrados) n[c.estado]++; return n; }
+  /** Si ya está completo todo lo que tiene que estarlo. */
+  get listo() { return this.cuadrados.every((c) => c.estado === 'completo' || (c.estado === 'lejos' && c.d >= RADIO.pide)); }
+
+  escalon(x: number, z: number) { return this.manzanas.escalon(x, z); }
+  veredaEn(x: number, z: number): string | null {
+    if (this.escalon(x, z)) for (const c of this.completos()) { const v = c.suelo.veredaEn(x, z); if (v) return v; }
+    return null;
+  }
+  /** Edificio que ocupa un punto, con `margen` metros de aire alrededor. */
+  edificioEn(x: number, z: number, margen = 0): Edificio | null {
+    for (const c of this.completos()) { const e = c.edificios.en(x, z, margen); if (e) return e; }
+    return null;
+  }
+  /** Primer edificio en la dirección de la mirada, hasta `alcance` metros. */
+  mirado(o: T.Vector3, dir: T.Vector3, alcance = 90, paso = 0.5): Edificio | null {
+    for (let s = paso; s < alcance; s += paso) {
+      const e = this.edificioEn(o.x + dir.x * s, o.z + dir.z * s), y = o.y + dir.y * s;
+      if (e && y > e.fondo && y < e.piso + e.pisos * e.alto + 3) return e;
+    }
+    return null;
+  }
+  /** Si un punto choca contra una pared o un mueble. */
+  choca(x: number, z: number) {
+    if (this.edificioEn(x, z, 0.35)) return true;
+    for (const c of this.completos()) if (c.muebles.choca(x, z)) return true;
+    return false;
+  }
+}
+
+function malla(v: Volumen, m: T.Material) {
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(v.pos, 3)); g.setAttribute('color', new T.BufferAttribute(v.color, 3)); g.setIndex(new T.BufferAttribute(v.indice, 1));
+  const o = new T.Mesh(g, m); o.matrixAutoUpdate = false;
+  return o;
+}
+
+/** La huella cambia solo si cambió el contenido: lo que sigue igual sale de la memoria del navegador, aun con versión nueva. */
+async function bajarChunk(k: string, huella: string): Promise<DatosChunk> {
+  const r = await fetch(`./datos/chunks/${k}.json?h=${huella}`); if (!r.ok) throw new Error(`${k}: ${r.status}`);
+  return r.json();
+}
+
+export async function cargarLejos(version: string): Promise<Uint8Array> {
+  const r = await fetch(`./datos/chunks/lejos.bin?v=${version}`); if (!r.ok || !r.body) throw new Error(`lejos.bin: ${r.status}`);
+  return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+}

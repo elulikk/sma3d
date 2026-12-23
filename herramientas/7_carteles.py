@@ -1,13 +1,14 @@
 """Carteles con el nombre de las calles en las esquinas del pueblo -> datos/carteles.json.
 
 En cada cruce de dos calles con nombre van hasta dos postes, en esquinas opuestas, parados sobre la vereda.
-Se corre después de 4_hornear.py (usa sus anchos de calle).
+Se corre después de 5_centro.py (usa el asfalto y los anchos de calle).
 """
 import json, math
 from collections import defaultdict
 import numpy as np
 from shapely import STRtree
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import nearest_points
 from lector_osm import *
 
 CALLES = ("primary", "secondary", "tertiary", "residential", "living_street", "unclassified")
@@ -71,6 +72,16 @@ for p, b in brazos.items():
         for c in [a] + ([otro] if otro is not a else []):
             if all(np.linalg.norm(c[0] - d[0]) > 14 for d in postes):
                 postes.append(c)
+
+# Donde la calle armada en 5_centro.py es más ancha que la cuenta de arriba, el poste se corre a la vereda
+aros = lambda a: [list(zip(r[::2], r[1::2])) for r in a]
+asfalto = [Polygon(a[0], a[1:]).buffer(.3) for a in map(aros, json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))["asfalto"])]
+corridos = 0
+for c in postes:
+    for a in asfalto:
+        if a.contains(Point(c[0])):
+            b = np.array(nearest_points(a.boundary, Point(c[0]))[0].coords[0]); c[0][:] = b + (b - c[0]) / np.linalg.norm(b - c[0]) * .4; corridos += 1
+print("corridos a la vereda:", corridos)
 
 ind = lambda n: nombres.setdefault(n, len(nombres))
 sal = [[round(float(q[0]), 2), round(float(q[1]), 2), *(round(float(x), 3) for x in u), ind(nu), su, *(round(float(x), 3) for x in v), ind(nv), sv, hu, hv]

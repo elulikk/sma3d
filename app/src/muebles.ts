@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { Piezas, materialDe } from './piezas';
 
-/** Lo que arma herramientas/9_muebles.py. Cada puesto: este y norte relativos a `origen`, giro y escala. */
+/** Muebles de un cuadrado (los ubica herramientas/9_muebles.py). Cada puesto: este y norte relativos a `origen`, giro y escala. */
 export interface DatosMuebles { origen: [number, number]; puestos: Record<string, number[][]> }
 
 /** Modelo de cada mueble: apoyado en y = 0 y mirando hacia -z. Y radio que no se puede atravesar. */
@@ -69,21 +69,23 @@ export const MUEBLES: Record<string, { modelo: () => Piezas; radio: number }> = 
   piedra: { radio: 0.3, modelo: () => { const p = new Piezas(); p.suma('piedra', new T.IcosahedronGeometry(0.4, 0).scale(1, 0.6, 0.8).translate(0, 0.12, 0)); return p; } },
 };
 
-/** Muebles de la plaza: un dibujo por material y tipo, repetido en cada lugar. */
+/** Cada modelo se arma una sola vez y lo comparten todos los cuadrados. */
+const armados = new Map<string, ReturnType<Piezas['juntas']>>();
+
+/** Muebles de un cuadrado (ver chunks.ts): un dibujo por material y tipo, repetido en cada lugar. */
 export class Muebles {
   readonly grupo = new T.Group();
   private bultos: { x: number; z: number; r: number }[] = [];
-  private mitad: T.Vector3;
   constructor(d: DatosMuebles, piso: (x: number, z: number) => number, granito: T.Texture) {
     const [ox, oy] = d.origen, m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0);
-    this.mitad = new T.Vector3(ox, piso(ox, -oy), -oy);
     for (const [tipo, puestos] of Object.entries(d.puestos)) {
       const def = MUEBLES[tipo]; if (!def) continue;
       const lugares = puestos.map(([x, y, g, e]) => {
         const X = x + ox, Z = -y - oy; this.bultos.push({ x: X, z: Z, r: def.radio * e });
         return m.compose(new T.Vector3(X, piso(X, Z), Z), giro.setFromAxisAngle(arriba, g), new T.Vector3(e, e, e)).clone();
       });
-      for (const [material, geometria] of def.modelo().juntas()) {
+      let juntas = armados.get(tipo); if (!juntas) armados.set(tipo, (juntas = def.modelo().juntas()));
+      for (const [material, geometria] of juntas) {
         const malla = new T.InstancedMesh(geometria, materialDe(material, granito), lugares.length);
         lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.castShadow = malla.receiveShadow = true; malla.name = tipo; this.grupo.add(malla);
       }
@@ -91,5 +93,5 @@ export class Muebles {
   }
   /** Si un punto choca contra algún mueble. */
   choca(x: number, z: number, margen = 0.25) { return this.bultos.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + margen); }
-  actualizar(camara: T.Vector3) { this.grupo.visible = camara.distanceTo(this.mitad) < 700; }
+  soltar() { for (const m of this.grupo.children) (m as T.InstancedMesh).dispose(); } // las figuras son compartidas: quedan
 }

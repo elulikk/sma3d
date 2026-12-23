@@ -8,28 +8,24 @@ Hecho: 13 manzanas alrededor de la plaza con cordón, vereda y canteros (`5_cent
 cada vereda por separado (`app/public/texturas/LEEME.md`).
 Falta: rampas en las esquinas.
 
-## 1b-bis. Todo el centro y alrededores, simple (lo que sigue después de los árboles)
-Pedido del usuario: primero ampliar todo en versión simple; después sumar detalle de a poco, con lo que vaya pasando.
-- Alcance propuesto: 1 km alrededor de la plaza, unas 80 manzanas y 4.500 edificios (hoy son 13 y 298). A 500 m son 46 y 1.309.
-- Simple: cordón y vereda común en todas las manzanas; edificios con contorno real, altura, techo y materiales por regla, con las mismas texturas.
-- Peso: hoy cada edificio ocupa 1 kB, así que 4.500 serían unos 4,5 MB. Hay que guardar solo contorno y parámetros, armar el techo en la app,
-  repartir en bloques que se cargan por cercanía y dibujar cajas simples a lo lejos (ver sección 6).
-- El detalle va siempre por los catálogos (`edificios.json`, `veredas.json`, `hitos.ts`), así ampliar o regenerar no pisa lo corregido a mano.
+## 1b-bis. Casco céntrico y alrededores, simple (v0.9, hecho)
+Pedido del usuario: primero llenar todo en versión simple; después sumar detalle de a poco, con lo que vaya pasando.
+- Hasta 1 km de la plaza: 104 manzanas, 428 veredas y 4.497 edificios. Unos 1.700 edificios están fuera de manzanas cerradas (laderas,
+  calles sin salida): van igual, sin vereda.
+- Contorno real; altura, techo y materiales por regla. Los comercios se concentran a menos de 330 m de la plaza (supuesto).
+- En las calles de tierra también hay cordón y vereda, y seguramente no sea así: corregir con fotos.
 - Alturas que faltan: estimarlas con los edificios vecinos de altura conocida, y si hay pocos, con la regla general. En toda la zona solo
   182 tienen altura y 158 pisos, así que sirve sobre todo donde el usuario vaya corrigiendo: cada dato bueno mejora a sus vecinos.
-- Antes de armar, dibujar un mapa plano con todos los edificios por altura: muestra en segundos si falta algo o quedó mal.
+- El detalle va siempre por los catálogos (`edificios.json`, `veredas.json`, `hitos.ts`), así ampliar o regenerar no pisa lo corregido a mano.
+- Para ampliar más: `RADIO` en `5_centro.py` y `6_edificios.py`, y volver a correr del 5 al 11.
 
-### Chunks (primer paso de la ampliación, antes de sumar manzanas)
-Pedido del usuario: va a agregar muchos más detalles, así que el mundo se parte en cuadrados que se cargan y se sueltan solos.
-- Cuadrados de 250 m, alineados con los bloques de 1 km del terreno (4 x 4 por bloque). Un archivo por chunk: `datos/chunks/<x>_<y>.json`.
-- Cada chunk trae todo lo suyo: veredas, edificios, muebles, árboles, carteles e hitos. Lo que cruza un borde va entero al chunk de su centro.
-- Tres niveles por distancia: completo cerca, simple a media distancia, y lejos solo volúmenes livianos de todo el pueblo, siempre cargados.
-- Carga: primero lo que está adelante del jugador, de a poco por cuadro para que no haya tirones, y con margen para no cargar y soltar en el borde.
-  Al soltar un chunk se libera su memoria. Los modelos y texturas son compartidos: se bajan una sola vez.
-- Choques, sombras y nombres miran solo los chunks cercanos.
-- Lo corregido a mano sigue en los catálogos, por id: regenerar un chunk no lo pisa. Se puede regenerar uno solo.
-- El actualizador baja solo los chunks que cambiaron.
-- El tamaño de 250 m es un punto de partida: se confirma midiendo.
+### Chunks (v0.9, hecho: `11_chunks.py` y `app/src/chunks.ts`)
+- Cuadrados de 250 m con piso, edificios y muebles, uno por archivo. Lo que cruza un borde va entero al cuadrado de su centro.
+- Completos a menos de 360 m (240 en celular) y se sueltan a los 480, liberando la memoria. Primero los de adelante, y se arma una parte por cuadro.
+- Lo demás se ve como volúmenes con el color promedio de cada textura (`lejos.bin`, siempre cargado).
+- Cada archivo lleva la huella de su contenido: con una versión nueva solo se bajan los que cambiaron.
+- Árboles y carteles de calles ya se cargaban solos por cercanía, por separado.
+- Falta: bajar el peso guardando solo contorno y parámetros, y armando el techo en la app (hoy 1 kB por edificio).
 
 ## 1c. Imagen satelital nítida (falta decidir la fuente)
 La actual es de 10 m por píxel. Esri World Imagery tiene 34 cm en el centro (enero de 2026). No se puede bajar ni guardar en el repo:

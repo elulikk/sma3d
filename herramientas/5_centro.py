@@ -1,4 +1,4 @@
-"""Zona detallada: manzanas con cordón y vereda alrededor de la Plaza San Martín -> datos/centro.json.
+"""Manzanas con cordón y vereda hasta 1 km de la Plaza San Martín -> datos/crudo/centro.json (lo reparte 11_chunks.py).
 
 Cada superficie se corta con los mismos triángulos del relieve, así queda apoyada exacta sobre el terreno.
 Se corre después de 4_hornear.py (usa sus alturas y sus anchos de calle).
@@ -10,7 +10,7 @@ from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import polygonize, unary_union
 from zona import *
 
-CENTRO, RADIO = (81, 72), 240       # plaza y manzanas vecinas
+CENTRO, RADIO = (81, 72), 1000      # casco céntrico y alrededores
 CORDON, ALTO, VEREDA = 0.15, 0.15, 3.0
 ESQUINA = 5.0                       # radio de giro del cordón en las esquinas
 
@@ -21,14 +21,19 @@ osm = json.loads((CRUDO / "osm.json").read_text(encoding="utf-8"))["elements"]
 linea = lambda e: list(zip(*A_LOCAL.transform([p["lon"] for p in e["geometry"]], [p["lat"] for p in e["geometry"]])))
 
 grande = Point(CENTRO).buffer(RADIO + 160)
-calles, nombres = [], []
+calles, nombres, asfaltadas = [], [], []
 for tipo, ancho, nombre, p in mundo["vias"]:
     l = LineString(list(zip(p[::2], p[1::2])))
-    if tipo == 0 and ancho >= 5 and l.intersects(grande):
+    if tipo in (0, 1) and ancho >= 5 and l.intersects(grande):      # las de tierra también separan manzanas
         calles.append((l, ancho)); nombres.append(nombre)
+        if tipo == 0:
+            asfaltadas.append(l.buffer(ancho / 2))
 calzada = unary_union([l.buffer(a / 2) for l, a in calles])
+asfaltada = unary_union(asfaltadas)
+aros = lambda a: [list(zip(r[::2], r[1::2])) for r in a]
+agua = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in map(aros, mundo["rios"])] + [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2) for t, a, _, p in mundo["vias"] if t == 2]).intersection(grande).buffer(1)
 # Las manzanas son lo que encierran las calles; lo angosto que queda entre dos calzadas es un cantero.
-manzanas, canteros = [], []
+manzanas, canteros, esquinas = [], [], []
 for m in polygonize(unary_union([l for l, _ in calles])):
     m = m.difference(calzada)
     for q in getattr(m, "geoms", [m]):
@@ -38,7 +43,7 @@ for m in polygonize(unary_union([l for l, _ in calles])):
         r = q.buffer(-ESQUINA).buffer(ESQUINA, quad_segs=6)
         for s in getattr(r, "geoms", [r]):
             if s.area > 400 and s.centroid.distance(Point(CENTRO)) < RADIO:
-                manzanas.append(s.simplify(0.03))
+                manzanas.append(s.simplify(0.03)); esquinas.append(q)
 
 verdes, sendas, cruces = [], [], []
 for e in osm:
@@ -148,9 +153,11 @@ def limpio(g):
     g = shapely.set_precision(g, .001)
     return unary_union([p for p in getattr(g, "geoms", [g]) if p.geom_type == "Polygon" and p.area > .01])
 
+usados = {}
+manzanas.sort(key=lambda m: m.centroid.distance(Point(CENTRO)))       # las del centro se quedan con el nombre sin número
 for m in manzanas:
     dentro = m.buffer(-CORDON)
-    fondo = dentro.buffer(-VEREDA)
+    fondo = dentro.buffer(-VEREDA).difference(agua)      # por donde pasa el arroyo no hay lote
     plaza = fondo.intersection(verdes)
     if plaza.area > .6 * fondo.area:        # la manzana entera es plaza
         plaza = fondo
@@ -162,9 +169,12 @@ for m in manzanas:
         flaco = resto.difference(resto.buffer(-.8).buffer(.85, join_style="mitre"))
         camino = limpio(camino.union(limpio(flaco)))
     capas["cordon"] += tapa(m.difference(dentro)) + frente(m)
-    partes = list(lados(m))
+    partes = []
+    for nombre, *resto in lados(m):         # si dos veredas se llaman igual, la segunda lleva número
+        usados[nombre] = usados.get(nombre, 0) + 1
+        partes.append((nombre if usados[nombre] == 1 else f"{nombre}-{usados[nombre]}", *resto))
     for nombre, eje, desde, region in partes:
-        vereda(nombre, eje, desde, dentro.difference(fondo).intersection(region))
+        vereda(nombre, eje, desde, dentro.difference(dentro.buffer(-VEREDA)).intersection(region))
     vereda("caminos-" + partes[0][0], partes[0][1], partes[0][2], camino)
     vereda("explanada-plaza-san-martin", partes[0][1], partes[0][2], redondel)
     for nombre, g in (("pasto", limpio(plaza.difference(camino.union(limpio(redondel))))), ("lote", limpio(limpio(fondo).difference(plaza)))):
@@ -177,9 +187,10 @@ for m in canteros:
 ids = [v["id"] for v in veredas]
 assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
 solidos = manzanas + canteros
-zona = unary_union(manzanas).convex_hull
-# Asfalto completo de la zona, metido 30 cm por debajo de las veredas para que no quede luz en las esquinas
-asfalto = zona.intersection(calzada.buffer(3)).difference(unary_union([m.buffer(-.3) for m in solidos]))
+zona = unary_union(manzanas).buffer(14)
+# Asfalto: la calle, más las esquinas redondeadas, metido 30 cm por debajo de las veredas para que no quede luz
+bordes = unary_union([m.boundary.buffer(.3) for m in solidos] + esquinas).intersection(asfaltada.buffer(3))
+asfalto = limpio(zona.intersection(asfaltada.union(bordes)).difference(unary_union([m.buffer(-.3) for m in solidos])))
 # Sendas peatonales donde OpenStreetMap marca el cruce: franjas de 50 cm a lo largo del tránsito
 libre = asfalto.difference(unary_union([m.buffer(.35) for m in solidos]))
 pintado = Polygon()
@@ -196,12 +207,8 @@ anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
 sal = {"origen": [ox, oy], "alto": ALTO, "manzanas": [anillo(m.exterior) for m in solidos],
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
        "veredas": veredas, **{k: plano(t) for k, t in capas.items()}}
-(SALIDA / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
+(CRUDO / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
 
-edif = [Polygon(linea(e)).buffer(0) for e in osm if e["type"] == "way" and "building" in e.get("tags", {}) and len(e["geometry"]) > 3]
-edif = [b for b in edif if b.within(zona)]
-calle = zona.difference(unary_union(manzanas))
-print("manzanas", len(manzanas), [round(m.area) for m in manzanas], "anchos", sorted({a for _, a in calles}))
-print("edificios", len(edif), "pisan la calzada >2 m2:", sum(b.intersection(calle).area > 2 for b in edif))
-print("canteros", len(canteros), "veredas", len(veredas)); print("\n".join(sorted(ids)))
-print(round((SALIDA / "centro.json").stat().st_size / 1e6, 2), "MB")
+print("manzanas", len(manzanas), [round(m.area) for m in manzanas])
+print("canteros", len(canteros), "veredas", len(veredas))
+print(round((CRUDO / "centro.json").stat().st_size / 1e6, 2), "MB")

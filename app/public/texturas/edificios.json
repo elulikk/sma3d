@@ -7,9 +7,9 @@
     "chapa": "chapa.jpg", "tejuela": "tejuela.jpg"
   },
   "edificios": {
-    "451972974": { "pisos": 2, "alto": 2.35, "forma": "faldones", "muro": "madera", "planta_baja": "revoque", "color": "#ffe2b8", "color_bajo": "#f4f2ea", "techo": "tejuela", "color_techo": "#fff4e2", "alero": 0.8, "pendiente": 0.75 },
-    "815953968": { "pisos": 3, "forma": "faldones", "muro": "revoque", "planta_baja": "revoque", "color": "#f7f6f2", "ultimo": "madera", "color_ultimo": "#d9a58a", "techo": "chapa", "color_techo": "#5b6066", "alero": 1.6, "pendiente": 0.3 },
-    "836815437": { "pisos": 2, "forma": "faldones", "muro": "revoque", "planta_baja": "revoque", "color": "#f5f2ea", "techo": "chapa", "color_techo": "#484e56", "liso": true },
+    "451972974": { "hito": true, "pisos": 2, "alto": 2.35, "forma": "faldones", "muro": "madera", "planta_baja": "revoque", "color": "#ffe2b8", "color_bajo": "#f4f2ea", "techo": "tejuela", "color_techo": "#fff4e2", "alero": 0.8, "pendiente": 0.75 },
+    "815953968": { "hito": true, "pisos": 3, "forma": "faldones", "muro": "revoque", "planta_baja": "revoque", "color": "#f7f6f2", "ultimo": "madera", "color_ultimo": "#d9a58a", "techo": "chapa", "color_techo": "#5b6066", "alero": 1.6, "pendiente": 0.3 },
+    "836815437": { "hito": true, "pisos": 2, "forma": "faldones", "muro": "revoque", "planta_baja": "revoque", "color": "#f5f2ea", "techo": "chapa", "color_techo": "#484e56", "liso": true },
     "836815436": { "pisos": 2, "muro": "madera", "techo": "chapa", "color_techo": "#8d969e" }
   }
 }

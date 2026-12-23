@@ -1,10 +1,9 @@
 import * as T from 'three';
 import { dentroDe } from './relieve';
 
-/** Lo que arma herramientas/5_centro.py. Las ternas son (este, norte, altura) relativas a `origen`. */
-export interface DatosCentro {
-  origen: [number, number]; alto: number;
-  manzanas: number[][]; asfalto: number[][][];
+/** Piso de un cuadrado (ver chunks.ts). Las ternas son (este, norte, altura) relativas a `origen`. */
+export interface DatosSuelo {
+  origen: [number, number];
   veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[] }[];
   cordon: number[]; pasto: number[]; lote: number[]; cebra: number[];
 }
@@ -17,45 +16,52 @@ export interface CatalogoVeredas {
 /** Textura que le toca a una vereda; si el catálogo no la nombra o apunta a algo que no existe, la común. */
 export const texturaDe = (c: CatalogoVeredas, id: string) => (c.texturas[c.veredas[id]] ? c.veredas[id] : 'comun');
 
-/** Manzanas en relieve: cordón, veredas, pasto y lotes. */
-export class Centro {
-  readonly grupo = new T.Group();
-  private caja: [number, number, number, number];
-  private mitad: T.Vector3;
+export const ENCIMA = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
 
-  constructor(private d: DatosCentro, catalogo: CatalogoVeredas, ruido: T.Texture, version: string) {
-    const sueltas = d.manzanas.flat(), xs = sueltas.filter((_, i) => !(i % 2)), ys = sueltas.filter((_, i) => i % 2);
-    this.caja = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    this.mitad = new T.Vector3((this.caja[0] + this.caja[2]) / 2, d.veredas[0].v[2], -(this.caja[1] + this.caja[3]) / 2);
-
-    const cargador = new T.TextureLoader(), pisos = new Map<string, { material: T.Material; metros: number }>();
-    const piso = (nombre: string) => {
-      let p = pisos.get(nombre);
-      if (!p) {
-        const { archivo, metros } = catalogo.texturas[nombre];
-        const map = cargador.load(`./texturas/veredas/${archivo}?v=${version}`);
-        map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
-        pisos.set(nombre, (p = { metros, material: new T.MeshLambertMaterial({ map, ...ENCIMA }) }));
-      }
-      return p;
+/** Materiales del piso, compartidos por todos los cuadrados: cada textura se baja una sola vez. */
+export class MaterialesSuelo {
+  readonly capas: Record<'cordon' | 'pasto' | 'lote' | 'cebra', T.Material>;
+  private pisos = new Map<string, T.Material>();
+  private cargador = new T.TextureLoader();
+  constructor(readonly catalogo: CatalogoVeredas, ruido: T.Texture, private version: string) {
+    this.capas = {
+      cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3),
+      pasto: granulado(ruido, [0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1),
+      lote: granulado(ruido, [0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3),
+      cebra: new T.MeshLambertMaterial({ color: 0xcfcfc8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     };
-    for (const v of d.veredas) {
-      const { material, metros } = piso(texturaDe(catalogo, v.id));
-      const g = this.geometria(v.v), uv = new Float32Array((v.v.length / 3) * 2);
-      for (let i = 0; i < v.v.length / 3; i++) {
-        // La baldosa corre a lo largo de la vereda, medida en metros reales
-        const dx = v.v[i * 3] + d.origen[0] - v.desde[0], dy = v.v[i * 3 + 1] + d.origen[1] - v.desde[1];
-        uv[i * 2] = (dx * v.eje[0] + dy * v.eje[1]) / metros; uv[i * 2 + 1] = (dy * v.eje[0] - dx * v.eje[1]) / metros;
-      }
-      g.setAttribute('uv', new T.BufferAttribute(uv, 2));
-      const m = new T.Mesh(g, material); m.name = v.id; this.grupo.add(m);
+  }
+  vereda(nombre: string) {
+    let m = this.pisos.get(nombre);
+    if (!m) {
+      const map = this.cargador.load(`./texturas/veredas/${this.catalogo.texturas[nombre].archivo}?v=${this.version}`);
+      map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
+      this.pisos.set(nombre, (m = new T.MeshLambertMaterial({ map, ...ENCIMA })));
     }
-    this.grupo.add(
-      new T.Mesh(this.geometria(d.cordon), granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3)),
-      new T.Mesh(this.geometria(d.pasto), granulado(ruido, [0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1)),
-      new T.Mesh(this.geometria(d.lote), granulado(ruido, [0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3)),
-      new T.Mesh(this.geometria(d.cebra), new T.MeshLambertMaterial({ color: 0xcfcfc8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 })),
-    );
+    return m;
+  }
+}
+
+/** Cordón, veredas, pasto y lotes de un cuadrado. */
+export class Suelo {
+  readonly grupo = new T.Group();
+  constructor(private d: DatosSuelo, m: MaterialesSuelo) {
+    const porTextura = new Map<string, { pos: number[]; uv: number[] }>();
+    for (const v of d.veredas) {
+      const nombre = texturaDe(m.catalogo, v.id), { metros } = m.catalogo.texturas[nombre];
+      let l = porTextura.get(nombre); if (!l) porTextura.set(nombre, (l = { pos: [], uv: [] }));
+      for (let i = 0; i < v.v.length; i += 3) {
+        // La baldosa corre a lo largo de la vereda, medida en metros reales
+        const dx = v.v[i] + d.origen[0] - v.desde[0], dy = v.v[i + 1] + d.origen[1] - v.desde[1];
+        l.pos.push(v.v[i], v.v[i + 1], v.v[i + 2]);
+        l.uv.push((dx * v.eje[0] + dy * v.eje[1]) / metros, (dy * v.eje[0] - dx * v.eje[1]) / metros);
+      }
+    }
+    for (const [nombre, l] of porTextura) {
+      const g = this.geometria(l.pos); g.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2));
+      this.grupo.add(new T.Mesh(g, m.vereda(nombre)));
+    }
+    for (const capa of ['cordon', 'pasto', 'lote', 'cebra'] as const) if (d[capa].length) this.grupo.add(new T.Mesh(this.geometria(d[capa]), m.capas[capa]));
     this.grupo.traverse((o) => (o.receiveShadow = true));
   }
 
@@ -66,30 +72,39 @@ export class Centro {
     return g;
   }
 
-  /** De lejos el relieve se dibuja con menos triángulos y esto quedaría flotando: ahí alcanza con lo pintado. */
-  actualizar(camara: T.Vector3) { this.grupo.visible = camara.distanceTo(this.mitad) < 1400; }
-
-  /** Cuánto se levanta el piso en un punto (el alto del cordón arriba de una manzana). */
-  escalon(x: number, z: number): number {
-    const [x0, y0, x1, y1] = this.caja;
-    if (x < x0 || -z < y0 || x > x1 || -z > y1) return 0;
-    return this.d.manzanas.some((m) => dentroDe([m], x, -z)) ? this.d.alto : 0;
-  }
-
   /** Nombre de la vereda que se está pisando, o null. */
   veredaEn(x: number, z: number): string | null {
-    if (!this.escalon(x, z)) return null;
     const px = x - this.d.origen[0], py = -z - this.d.origen[1];
     for (const { id, v } of this.d.veredas)
       for (let i = 0; i < v.length; i += 9)
         if (dentroDe([[v[i], v[i + 1], v[i + 3], v[i + 4], v[i + 6], v[i + 7]]], px, py)) return id;
     return null;
   }
+  soltar() { this.grupo.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
 }
 
-const ENCIMA = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
+/** Contorno de todas las manzanas con cordón. Va siempre cargado: de acá sale la altura del piso de árboles, carteles y jugador. */
+export class Manzanas {
+  private cajas: { m: number[]; x0: number; y0: number; x1: number; y1: number }[];
+  constructor(manzanas: number[][], private alto: number) {
+    this.cajas = manzanas.map((m) => ({ m, ...cajaDe(m) }));
+  }
+  /** Cuánto se levanta el piso en un punto (el alto del cordón arriba de una manzana). */
+  escalon(x: number, z: number): number {
+    const y = -z;
+    for (const c of this.cajas) if (x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1 && dentroDe([c.m], x, y)) return this.alto;
+    return 0;
+  }
+}
 
-/** Color entre dos tonos, mezclados con el ruido en metros del mundo. */
+/** Límites de un anillo de pares (este, norte). */
+export function cajaDe(a: number[]) {
+  const c = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  for (let i = 0; i < a.length; i += 2) { c.x0 = Math.min(c.x0, a[i]); c.x1 = Math.max(c.x1, a[i]); c.y0 = Math.min(c.y0, a[i + 1]); c.y1 = Math.max(c.y1, a[i + 1]); }
+  return c;
+}
+
+/** Color entre dos tonos, mezclados con el ruido en metros del mundo. El promedio de los dos se usa de lejos (11_chunks.py). */
 function granulado(ruido: T.Texture, a: number[], b: number[], metros: number) {
   const m = new T.MeshLambertMaterial(ENCIMA);
   m.onBeforeCompile = (s) => {

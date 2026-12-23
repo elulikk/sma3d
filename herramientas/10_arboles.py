@@ -33,7 +33,7 @@ HILOS = min(8, os.cpu_count() or 4)
 
 copas = np.load(CRUDO / "copas.npy", mmap_mode="r")
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
-centro = json.loads((SALIDA / "centro.json").read_text(encoding="utf-8"))
+centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))
 N, PASO = mundo["n"], mundo["paso"]
 relieve = np.fromfile(SALIDA / "terreno.bin", "<u2").reshape(N, N) / 20
 osm = leer()
@@ -61,7 +61,7 @@ lagos = [(pol(a), l["cota"]) for l in mundo["lagos"] for a in l["area"]]
 ox, oy = centro["origen"]
 pisos = [Polygon([(v[i + k] + ox, v[i + k + 1] + oy) for k in (0, 3, 6)]) for s in centro["veredas"] if s["id"].startswith(("caminos-", "explanada-")) for v in [s["v"]] for i in range(0, len(v), 9)]
 ANCHO = {"fuente": 3, "monumento": 5, "monolito": 3, "cartel-parque": 2.5, "banco": 1.5}
-muebles = [Point(q[0] + ox, q[1] + oy).buffer(ANCHO.get(t, .8)) for t, l in json.loads((SALIDA / "muebles.json").read_text(encoding="utf-8"))["puestos"].items() for q in l]
+muebles = [Point(q[0] + ox, q[1] + oy).buffer(ANCHO.get(t, .8)) for t, l in json.loads((CRUDO / "muebles.json").read_text(encoding="utf-8"))["puestos"].items() for q in l]
 postes = [Point(q[0], q[1]).buffer(1.2) for q in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
 entradas = [Point(31.4 + ox, 64.8 + oy).buffer(3.6), Point(-65 + ox, -30.5 + oy).buffer(4.5)]
 centro_a_mano = [g for g in partes(shapely.union_all([g.buffer(.02) for g in pisos if g.area > 1e-3])) if g.area > .5] + muebles + postes + entradas

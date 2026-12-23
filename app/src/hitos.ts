@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { DatosEdificios } from './edificios';
+import type { IndiceChunks } from './chunks';
 import { Piezas, type Material } from './piezas';
 
 // Agregados modelados a mano sobre edificios conocidos. Se suman en HITOS por identificador de OpenStreetMap.
@@ -121,13 +121,14 @@ function parques(): Piezas {
 }
 
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
-const HITOS: Record<string, { modelo: () => Piezas; desde: number; hasta: number }> = {
+export const HITOS: Record<string, { modelo: () => Piezas; desde: number; hasta: number }> = {
   '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
   '451972974': { modelo: parques, desde: 1, hasta: 0 },
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
 };
 
-export function crearHitos(d: DatosEdificios, granito: T.Texture): T.Group {
+/** Son pocos y se ven de lejos: van siempre. Los ids también llevan `"hito": true` en texturas/edificios.json. */
+export function crearHitos(d: IndiceChunks['hitos'], granito: T.Texture): T.Group {
   const todos = new T.Group(), [ox, oy] = d.origen;
   for (const e of d.edificios) {
     const h = HITOS[e.id]; if (!h) continue;

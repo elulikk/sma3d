@@ -35,6 +35,7 @@ python -m venv .venv
 .venv\Scripts\python herramientas\9_muebles.py
 .venv\Scripts\python herramientas\8_bajar_copas.py
 .venv\Scripts\python herramientas\10_arboles.py
+.venv\Scripts\python herramientas\11_chunks.py
 ```
 
 | Qué | Fuente | Detalle |
