@@ -43,7 +43,7 @@ Salen del mapa de altura de copas a 1 m de Meta / WRI (`8_bajar_copas.py`, `10_a
 |---|---|---|---|
 | Centro (13 manzanas) | 233 | 171 | 62 |
 | Pueblo (2,9 km2) | 5.175 | 3.388 | 1.787 |
-| Zona completa | 3.503.266 | 1.416.992 | 2.086.274 |
+| Zona completa | 3.503.261 | 1.416.990 | 2.086.271 |
 
 - Medido: dónde hay copas y su altura (fotos de 2015 a 2019; el pueblo, de febrero de 2019). Detectado: un máximo de altura = un árbol.
 - Estimado: en bosque cerrado el mapa muestra grupos de copas y no árboles, así que se completa con una separación supuesta
@@ -63,6 +63,13 @@ Falta:
   el mapa casi nada; al lado, una zona a cuadros poco confiable. Probar con la versión 2 del mapa (CHMv2).
 - Arbustos y pasto (menos de 3 m no entra). Movimiento con el viento. Que los carteles se tapen con los árboles.
 - Reemplazar las formas mínimas provisorias (26 a 52 triángulos) por modelos gratuitos bajados, con licencia revisada, de a uno (`app/public/texturas/LEEME.md`).
+
+### Modelos gratis bajados para reemplazar los provisorios
+Los tres son CC0 y están en `datos/crudo/modelos/` (fuera del repo): Trekkerac (9 pinos), flo-bit (3 pinos y 3 de hoja), Quaternius (pinos, de hoja,
+abedules y sauces; con color propio, porque los suyos salen muy oscuros). Tienen entre 800 y 3.000 triángulos contra 26 a 52 de los provisorios:
+van solo en `cerca` (80 m), midiendo la fluidez en el monte.
+- Propuesta: conífera = Trekkerac; pino = PineTree_3; coihue = CommonTree_1; lenga = CommonTree_2; vereda = CommonTree_5; ñire = common_tree_2.
+- Sin modelo parecido todavía: álamo y araucaria, siguen los provisorios. Faltan ciprés y haya de Sketchfab, que piden cuenta.
 
 ## 2b. Piedras
 Ninguna fuente actual ve piedras sueltas (satélite 10 m, relieve 30 m). Entonces:
