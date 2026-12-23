@@ -16,6 +16,18 @@ Pedido del usuario: primero ampliar todo en versión simple; después sumar deta
   repartir en bloques que se cargan por cercanía y dibujar cajas simples a lo lejos (ver sección 6).
 - El detalle va siempre por los catálogos (`edificios.json`, `veredas.json`, `hitos.ts`), así ampliar o regenerar no pisa lo corregido a mano.
 
+### Chunks (primer paso de la ampliación, antes de sumar manzanas)
+Pedido del usuario: va a agregar muchos más detalles, así que el mundo se parte en cuadrados que se cargan y se sueltan solos.
+- Cuadrados de 250 m, alineados con los bloques de 1 km del terreno (4 x 4 por bloque). Un archivo por chunk: `datos/chunks/<x>_<y>.json`.
+- Cada chunk trae todo lo suyo: veredas, edificios, muebles, árboles, carteles e hitos. Lo que cruza un borde va entero al chunk de su centro.
+- Tres niveles por distancia: completo cerca, simple a media distancia, y lejos solo volúmenes livianos de todo el pueblo, siempre cargados.
+- Carga: primero lo que está adelante del jugador, de a poco por cuadro para que no haya tirones, y con margen para no cargar y soltar en el borde.
+  Al soltar un chunk se libera su memoria. Los modelos y texturas son compartidos: se bajan una sola vez.
+- Choques, sombras y nombres miran solo los chunks cercanos.
+- Lo corregido a mano sigue en los catálogos, por id: regenerar un chunk no lo pisa. Se puede regenerar uno solo.
+- El actualizador baja solo los chunks que cambiaron.
+- El tamaño de 250 m es un punto de partida: se confirma midiendo.
+
 ## 1c. Imagen satelital nítida (falta decidir la fuente)
 La actual es de 10 m por píxel. Esri World Imagery tiene 34 cm en el centro (enero de 2026). No se puede bajar ni guardar en el repo:
 se carga en vivo, con cuenta y clave de Esri y su crédito a la vista. Google no permite este uso.
