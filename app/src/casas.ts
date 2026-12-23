@@ -11,6 +11,85 @@ interface Cuadrado { casas: Casa[]; x: number; z: number }
 const CELDA = 16; // metros de la grilla para chocar: así se miran unas pocas casas y no diez mil
 const PENDIENTES = [33, 38, 42, 48].map((g) => Math.tan((g * Math.PI) / 180));
 const VUELO = 0.3;
+const PUERTA = 0.6; // metros mínimos del centro de la puerta a la esquina
+
+/*
+ * Ventanas, puerta y textura se dibujan en el sombreador, sin mallas ni imágenes. Cada vértice lleva:
+ *  cara = (metros a lo largo del muro, largo del muro, altura sobre el piso, alto del muro); largo 0 = hastial,
+ *         -1 = techo a dos aguas (a lo largo de la cumbrera, _, desde la cumbrera) y -2 = techo plano (este, _, norte).
+ *  rasgo = (semilla de la casa, de 0 a 255; dónde está el centro de la puerta en ese muro, o -1).
+ * El detalle fino se apaga según cuántos metros entran en un píxel, así no titila de lejos.
+ */
+const GLSL = `
+varying vec4 vCara; varying vec2 vRasgo;
+float azar(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f);
+  return mix(mix(azar(i), azar(i + vec2(1, 0)), f.x), mix(azar(i + vec2(0, 1)), azar(i + vec2(1, 1)), f.x), f.y); }
+// cuánto de este píxel cae adentro de un rectángulo (centro y medio lado)
+float caja(vec2 p, vec2 c, vec2 m, vec2 px){ vec2 d = clamp((m - abs(p - c)) / px + .5, 0., 1.); return d.x * d.y; }
+// raya de ancho a (fracción del período) que se repite
+float raya(float x, float a, float px){ float d = abs(fract(x) - .5); return clamp((d - .5 + a) / px + .5, 0., 1.); }
+vec3 detallar(vec3 base){
+  float u = vCara.x, largo = vCara.y, h = vCara.z, alto = vCara.w, s = floor(vRasgo.x + .5), puerta = vRasgo.y;
+  vec2 q = vec2(u, h), px = max(fwidth(q), vec2(1e-4));
+  float m = max(px.x, px.y), ver = 1. - smoothstep(.15, .55, m), fino = 1. - smoothstep(.02, .08, m);
+  bool muro = largo > -.5, abierto = largo >= 2.;
+  vec3 lejos = abierto ? base * .92 : base; // el promedio de paredes y ventanas
+  if (ver <= 0.) return lejos;
+  vec3 c = base * (1. + (ruido(q * 1.7 + s) - .5) * .16 * fino);
+  if (!muro) {
+    if (largo < -1.5) c *= 1. + (ruido(q * .6 + s) - .5) * .22;
+    else if (mod(s, 2.) < 1.) c *= 1. + sin(u * 16.) * .13 * fino; // chapa acanalada
+    else c *= 1. - fino * (.28 * raya(h / .32, .09, px.y / .32) + .16 * raya(u / .28 + .5 * floor(h / .32), .05, px.x / .28)); // tejuela
+    return mix(base, c, ver);
+  }
+  float estilo = mod(s, 3.);
+  if (estilo < 1.) c *= 1. - .2 * fino * raya(h / .22, .08, px.y / .22);           // tablas acostadas
+  else if (estilo < 2.) c *= 1. - .16 * fino * raya(u / .3, .07, px.x / .3);       // tablas paradas
+  else c *= 1. + (ruido(q * 7. + s) - .5) * .14 * fino;                            // revoque
+  c *= 1. - .25 * clamp((.3 - h) / px.y, 0., 1.);                                  // zócalo
+  if (abierto) {
+    vec3 marco = mod(s, 4.) < 2. ? vec3(.72, .7, .64) : vec3(.07, .045, .03);
+    float pisos = max(1., floor(alto / 2.9 + .5)), paso = alto / pisos, piso = clamp(floor(h / paso), 0., pisos - 1.);
+    float n = max(1., floor(largo / (2.3 + mod(s, 5.) * .3))), vano = largo / n, k = clamp(floor(u / vano), 0., n - 1.), cu = (k + .5) * vano;
+    float w = min(.8 + mod(floor(s / 5.), 4.) * .2, vano - .7), a = min(.85 + mod(floor(s / 20.), 3.) * .2, paso - 1.15);
+    bool hay = azar(vec2(s * .13 + k * 7.1, piso + floor(largo * 10.) * .1)) > .12 && !(puerta >= 0. && piso < .5 && abs(cu - puerta) < w * .5 + .65);
+    if (hay) {
+      vec2 o = vec2(cu, piso * paso + .95 + a * .5), mm = vec2(w, a) * .5;
+      c = mix(c, marco, caja(q, o, mm + .08, px));
+      vec3 vidrio = mix(vec3(.025, .04, .06), vec3(.13, .2, .28), clamp((h - o.y) / a + .5, 0., 1.));
+      c = mix(c, vidrio, caja(q, o, mm, px));
+      c = mix(c, marco, fino * max(caja(q, o, vec2(.03, mm.y), px), caja(q, o, vec2(mm.x, .025), px) * step(1., mod(s, 7.))));
+    }
+    if (puerta >= 0.) {
+      float t = mod(floor(s / 3.), 4.);
+      vec3 hoja = t < 1. ? vec3(.12, .055, .025) : t < 2. ? vec3(.03, .085, .055) : t < 3. ? vec3(.2, .045, .03) : vec3(.22, .13, .07);
+      c = mix(c, marco, caja(q, vec2(puerta, 1.04), vec2(.55, 1.09), px));
+      c = mix(c, hoja, caja(q, vec2(puerta, .99), vec2(.46, 1.04), px));
+      c = mix(c, vec3(.6, .5, .25), fino * caja(q, vec2(puerta + .3, 1.), vec2(.04), px)); // picaporte
+    }
+  }
+  return mix(lejos, c, ver);
+}`;
+
+function materiales() {
+  const nuevo = () => new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide });
+  const liso = nuevo(), detallado = nuevo();
+  detallado.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 cara; attribute vec2 rasgo; varying vec4 vCara; varying vec2 vRasgo;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCara = cara; vRasgo = rasgo;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GLSL}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = detallar(diffuseColor.rgb);');
+  };
+  return { liso, detallado };
+}
+
+// Interruptores para los ajustes: valen aunque las casas todavía no hayan llegado
+let conDetalle = true, aLaVista = true, viva: Casas | undefined;
+/** Ventanas, puertas y textura de las casas simples. Apagado, se dibujan con el material liso. */
+export function usarDetalleCasas(si: boolean) { if (si !== conDetalle) { conDetalle = si; viva?.aplicar(); } }
+/** Muestra u oculta todas las casas simples; ocultas no se dibujan ni se choca contra ellas. */
+export function mostrarCasas(si: boolean) { if (si !== aLaVista) { aLaVista = si; viva?.aplicar(); } }
 
 /** Parte casas.bin, ya descomprimido. El formato está contado en 13_edificios_lejos.py. */
 export function leerCasas(b: Uint8Array) {
@@ -54,32 +133,61 @@ function rectangulo(a: number[]) {
   return s1 - s0 >= t1 - t0 ? mejor : { ...mejor, e: -n, n: e, s0: t0, s1: t1, t0: -s1, t1: -s0 };
 }
 
+type Altura = (x: number, z: number) => number;
+
+/** En qué muro va la puerta y a cuánto de su comienzo: el más largo donde el terreno no la tape. */
+function puerta(c: Casa, s: number, altura?: Altura): { lado: number; u: number } | null {
+  const a = c.anillo, lados = a.length / 2;
+  const muros = Array.from({ length: lados }, (_, i) => { const j = ((i + 1) % lados) * 2; return { lado: i, l: Math.hypot(a[j] - a[i * 2], a[j + 1] - a[i * 2 + 1]), j }; })
+    .filter((m) => m.l >= 2).sort((p, q) => q.l - p.l);
+  for (const { lado, l, j } of muros) {
+    const u = Math.min(l - PUERTA, Math.max(PUERTA, l * (0.3 + (s % 9) * 0.05))), f = u / l;
+    const x = a[lado * 2] + (a[j] - a[lado * 2]) * f, n = a[lado * 2 + 1] + (a[j + 1] - a[lado * 2 + 1]) * f;
+    if (!altura || altura(x, -n) < c.piso + 0.35) return { lado, u };
+  }
+  return null;
+}
+
 /** Muros y techo de todas las casas de un cuadrado, en una sola malla. */
-function geometria(casas: Casa[], colores: T.Color[]): T.BufferGeometry {
-  const pos: number[] = [], color: number[] = [], idx: number[] = [];
-  /** Suma un vértice (este, norte, altura) y devuelve su número. */
-  const v = (e: number, n: number, y: number, c: T.Color) => { pos.push(e, y, -n); color.push(c.r, c.g, c.b); return pos.length / 3 - 1; };
+function geometria(casas: Casa[], colores: T.Color[], altura?: Altura): T.BufferGeometry {
+  const pos: number[] = [], color: number[] = [], cara: number[] = [], rasgo: number[] = [], idx: number[] = [];
+  let s = 0, alto = 0, piso = 0, entrada = -1;
+  /** Suma un vértice (este, norte, altura) y devuelve su número. `u`, `largo` y `h`: ver `cara` más arriba. */
+  const v = (e: number, n: number, y: number, c: T.Color, u: number, largo: number, h = y - piso) => {
+    pos.push(e, y, -n); color.push(c.r, c.g, c.b); cara.push(u, largo, h, alto); rasgo.push(s, entrada); return pos.length / 3 - 1;
+  };
   for (const c of casas) {
-    const a = c.anillo, alero = c.piso + c.alto, muro = colores[c.muro], techo = colores[c.techo], lados = a.length / 2, base = pos.length / 3;
-    for (let i = 0; i < a.length; i += 2) { v(a[i], a[i + 1], c.fondo, muro); v(a[i], a[i + 1], alero, muro); }
-    for (let i = 0; i < lados; i++) { const p = base + i * 2, q = base + ((i + 1) % lados) * 2; idx.push(p, q, q + 1, p, q + 1, p + 1); }
+    const a = c.anillo, alero = c.piso + c.alto, muro = colores[c.muro], techo = colores[c.techo], lados = a.length / 2;
+    s = Math.imul(parseInt(c.id), 0x9e3779b1) >>> 24; alto = c.alto; piso = c.piso;
+    const donde = puerta(c, s, altura);
+    for (let i = 0; i < lados; i++) {
+      const p = i * 2, q = ((i + 1) % lados) * 2, l = Math.hypot(a[q] - a[p], a[q + 1] - a[p + 1]);
+      entrada = donde?.lado === i ? donde.u : -1;
+      const base = v(a[p], a[p + 1], c.fondo, muro, 0, l);
+      v(a[q], a[q + 1], c.fondo, muro, l, l); v(a[q], a[q + 1], alero, muro, l, l); v(a[p], a[p + 1], alero, muro, 0, l);
+      idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+    entrada = -1;
     if (c.dosAguas) {
       const r = rectangulo(a), medio = (r.t0 + r.t1) / 2, ancho = r.t1 - r.t0, sube = Math.min(c.pendiente, 5.5 / (ancho / 2));
-      const punto = (s: number, t: number, y: number, col = techo) => v(a[0] + r.e * s - r.n * t, a[1] + r.n * s + r.e * t, y, col);
+      const x = (l: number, t: number) => a[0] + r.e * l - r.n * t, y = (l: number, t: number) => a[1] + r.n * l + r.e * t;
+      const falda = (l: number, t: number, z: number) => v(x(l, t), y(l, t), z, techo, l - r.s0, -1, Math.abs(t - medio) * Math.hypot(1, sube));
+      const hastial = (l: number, t: number, z: number) => v(x(l, t), y(l, t), z, muro, t - r.t0, 0);
       const cumbre = alero + (ancho / 2) * sube, filo = alero - VUELO * sube + 0.06;
       for (const t of [r.t0 - VUELO, r.t1 + VUELO]) {
-        const A = punto(r.s0 - VUELO, t, filo), B = punto(r.s1 + VUELO, t, filo), C = punto(r.s1 + VUELO, medio, cumbre + 0.06), D = punto(r.s0 - VUELO, medio, cumbre + 0.06);
+        const A = falda(r.s0 - VUELO, t, filo), B = falda(r.s1 + VUELO, t, filo), C = falda(r.s1 + VUELO, medio, cumbre + 0.06), D = falda(r.s0 - VUELO, medio, cumbre + 0.06);
         idx.push(A, B, C, A, C, D);
       }
-      for (const s of [r.s0, r.s1]) idx.push(punto(s, r.t0, alero, muro), punto(s, r.t1, alero, muro), punto(s, medio, cumbre, muro)); // hastiales
+      for (const l of [r.s0, r.s1]) idx.push(hastial(l, r.t0, alero), hastial(l, r.t1, alero), hastial(l, medio, cumbre));
     } else {
       const planta = Array.from({ length: lados }, (_, i) => new T.Vector2(a[i * 2], a[i * 2 + 1])), t = pos.length / 3;
-      for (const p of planta) v(p.x, p.y, alero + 0.02, techo);
+      for (const p of planta) v(p.x, p.y, alero + 0.02, techo, p.x - a[0], -2, p.y - a[1]);
       for (const q of T.ShapeUtils.triangulateShape(planta, [])) idx.push(t + q[0], t + q[1], t + q[2]);
     }
   }
   const g = new T.BufferGeometry();
-  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(color, 3)); g.setIndex(idx);
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(color, 3));
+  g.setAttribute('cara', new T.Float32BufferAttribute(cara, 4)); g.setAttribute('rasgo', new T.Float32BufferAttribute(rasgo, 2)); g.setIndex(idx);
   g.computeBoundingSphere();
   return g;
 }
@@ -91,8 +199,13 @@ export class Casas {
   private cuadrados: Cuadrado[];
   private colores: T.Color[];
   private grilla = new Map<number, Casa[]>();
+  private m = materiales();
+  /** Avisa que cambió un interruptor (para rehacer las sombras y sacar al jugador si quedó adentro). */
+  alCambiar: () => void = () => {};
 
-  constructor(datos: Uint8Array) {
+  /** `altura`: la del terreno, para no poner puertas bajo tierra. */
+  constructor(datos: Uint8Array, private altura?: Altura) {
+    viva = this; this.grupo.visible = aLaVista;
     const d = leerCasas(datos);
     this.cuadrados = d.cuadrados; this.colores = d.paleta.map((c) => new T.Color(c));
     this.todas = d.cuadrados.flatMap((c) => c.casas);
@@ -107,25 +220,32 @@ export class Casas {
 
   /** Arma las mallas de a un cuadrado, con pausas para no trabar la imagen. */
   async armar(pausa: () => Promise<unknown> = () => new Promise((r) => setTimeout(r))) {
-    const m = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide });
     let desde = performance.now();
     for (const c of this.cuadrados) {
-      const o = new T.Mesh(geometria(c.casas, this.colores), m); o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = true; this.grupo.add(o);
+      const o = new T.Mesh(geometria(c.casas, this.colores, this.altura), conDetalle ? this.m.detallado : this.m.liso); o.matrixAutoUpdate = false; o.castShadow = o.receiveShadow = true; this.grupo.add(o);
       if (performance.now() - desde > 6) { await pausa(); desde = performance.now(); }
     }
     return this;
   }
 
+  /** Pone en las mallas lo que dicen los interruptores. */
+  aplicar() {
+    this.grupo.visible = aLaVista;
+    for (const o of this.grupo.children) (o as T.Mesh).material = conDetalle ? this.m.detallado : this.m.liso;
+    this.alCambiar();
+  }
+
   /** Casa que ocupa un punto (x, z del mundo), con `margen` metros de aire alrededor. `margen` hasta 1 m. */
   en(x: number, z: number, margen = 0): Casa | null {
+    if (!aLaVista) return null;
     const l = this.grilla.get(Math.floor(x / CELDA) * 1e5 + Math.floor(-z / CELDA)); if (!l) return null;
     const puntos = margen ? [[margen, 0], [-margen, 0], [0, margen], [0, -margen]] : [[0, 0]];
     for (const c of l) if (puntos.some(([a, b]) => dentroDe([c.anillo], x + a, -z + b))) return c;
     return null;
   }
 
-  static async cargar(url: string): Promise<Casas> {
+  static async cargar(url: string, altura?: Altura): Promise<Casas> {
     const r = await fetch(url); if (!r.ok || !r.body) throw new Error(`casas.bin: ${r.status}`);
-    return new Casas(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())).armar();
+    return new Casas(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), altura).armar();
   }
 }

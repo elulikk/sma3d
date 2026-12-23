@@ -99,7 +99,7 @@ async function iniciar() {
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
 
-  Casas.cargar(dato('casas.bin')).then((c) => { escena.add(c.grupo); chunks.lejanas = c; chunks.alCompletar(); render.shadowMap.needsUpdate = true; if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+  Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z)).then((c) => { c.alCambiar = () => { render.shadowMap.needsUpdate = true; chunks.alCompletar(); }; escena.add(c.grupo); chunks.lejanas = c; chunks.alCompletar(); render.shadowMap.needsUpdate = true; if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar las casas'); });
 
   // ---------- interfaz
