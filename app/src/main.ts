@@ -17,6 +17,7 @@ import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
 import { Pasto } from './pasto';
+import { Maleza } from './maleza';
 import { Suelos } from './suelos';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
@@ -96,10 +97,12 @@ async function iniciar() {
 
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn = chunks.datosEn.bind(chunks);
   const pasto = new Pasto(suelos, datosEn, satelite, ruido); escena.add(pasto.grupo);
+  let maleza: Maleza | undefined; // arbustos, yuyos y piedras
+  Maleza.cargar(suelos, datosEn, __VERSION__).then((m) => { maleza = m; escena.add(m.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { maleza }); }, (e) => console.warn('maleza', e));
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
   Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
   let jugando = false, nombres = true;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
@@ -245,7 +248,7 @@ async function iniciar() {
     if (jugando) carteles3D.actualizar(j.x, j.z, alto);
     sombrear(j.x, j.z, j.suelo());
     if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
-    pasto.actualizar(camara, alto, t);
+    pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) render.shadowMap.needsUpdate = true;
     arroyos.actualizar(camara.position, t); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     render.render(escena, camara);
     if (jugando && nombres) ubicarCarteles();

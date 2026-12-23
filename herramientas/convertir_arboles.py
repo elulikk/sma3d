@@ -51,18 +51,19 @@ def glb(ruta, partes):
     ruta.write_bytes(struct.pack("<III", 0x46546C67, 2, 28 + len(t) + len(datos)) + struct.pack("<II", len(t), 0x4E4F534A) + t + struct.pack("<II", len(datos), 0x004E4942) + datos)
 
 
-for tipo, (paquete, modelo, ancho) in ELEGIDOS.items():
-    v, caras = leer(paquete, modelo); H = TIPOS[tipo]["alto"]
-    es_tronco = lambda m: any(k in m.lower() for k in ("wood", "trunk", "white", "black"))
-    pie = np.unique([k for m, c in caras.items() if es_tronco(m) for k in np.ravel(c)]); y = v[:, 1].max()
-    bajo = v[pie][v[pie][:, 1] < y * .12]; centro = (bajo.min(0) + bajo.max(0)) / 2
-    v = (v - [centro[0], 0, centro[2]]) * H / y * [ancho, 1, ancho]
-    pecho = v[pie][(v[pie][:, 1] > H * .04) & (v[pie][:, 1] < H * .16)]; radio = np.ptp(pecho[:, [0, 2]], axis=0).min() / 2 if len(pecho) else np.ptp(bajo[:, [0, 2]], axis=0).min() / 2 * H / y * ancho
-    partes = []
-    for m, c in caras.items():
-        k, i = np.unique(np.array(c), return_inverse=True)
-        oscuro = "dark" in m.lower() and any("dark" not in q.lower() and not es_tronco(q) for q in caras)
-        color = [q * (.45 if m.startswith("Black") else 1) for q in CORTEZA] if es_tronco(m) else [q * (.86 if oscuro else 1) for q in TIPOS[tipo]["color"]]
-        partes.append(("corteza" if es_tronco(m) else "follaje", color, v[k], i.reshape(-1, 3)))
-    ruta = DESTINO / f"{tipo}-cerca.glb"; glb(ruta, partes)
-    print(ruta.name, sum(len(c) for c in caras.values()), "triángulos", round(ruta.stat().st_size / 1e3), "KB | radio del tronco", round(float(radio), 2), "| copa", round(float(np.abs(v[:, [0, 2]]).max()), 1))
+if __name__ == "__main__":
+    for tipo, (paquete, modelo, ancho) in ELEGIDOS.items():
+        v, caras = leer(paquete, modelo); H = TIPOS[tipo]["alto"]
+        es_tronco = lambda m: any(k in m.lower() for k in ("wood", "trunk", "white", "black"))
+        pie = np.unique([k for m, c in caras.items() if es_tronco(m) for k in np.ravel(c)]); y = v[:, 1].max()
+        bajo = v[pie][v[pie][:, 1] < y * .12]; centro = (bajo.min(0) + bajo.max(0)) / 2
+        v = (v - [centro[0], 0, centro[2]]) * H / y * [ancho, 1, ancho]
+        pecho = v[pie][(v[pie][:, 1] > H * .04) & (v[pie][:, 1] < H * .16)]; radio = np.ptp(pecho[:, [0, 2]], axis=0).min() / 2 if len(pecho) else np.ptp(bajo[:, [0, 2]], axis=0).min() / 2 * H / y * ancho
+        partes = []
+        for m, c in caras.items():
+            k, i = np.unique(np.array(c), return_inverse=True)
+            oscuro = "dark" in m.lower() and any("dark" not in q.lower() and not es_tronco(q) for q in caras)
+            color = [q * (.45 if m.startswith("Black") else 1) for q in CORTEZA] if es_tronco(m) else [q * (.86 if oscuro else 1) for q in TIPOS[tipo]["color"]]
+            partes.append(("corteza" if es_tronco(m) else "follaje", color, v[k], i.reshape(-1, 3)))
+        ruta = DESTINO / f"{tipo}-cerca.glb"; glb(ruta, partes)
+        print(ruta.name, sum(len(c) for c in caras.values()), "triángulos", round(ruta.stat().st_size / 1e3), "KB | radio del tronco", round(float(radio), 2), "| copa", round(float(np.abs(v[:, [0, 2]]).max()), 1))
