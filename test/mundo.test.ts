@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
-import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
+import { Relieve, abrirAlturas, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
 import { huellas } from '../app/src/vias';
 import { BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, TextureLoader, Vector3 } from 'three';
@@ -36,6 +36,13 @@ const nuevoMundo = (pedir = async (k: string) => datosChunk.get(k)!) => new Chun
 const cargarEn = async (c: Chunks, p = PLAZA) => { for (let i = 0; i < 2000; i++) { c.actualizar(p, OJO.set(p.x, p.y, p.z)); if (c.listo) return; await Promise.resolve(); } throw new Error('no terminó de cargar'); };
 const nada: Entrada = { adelante: 0, costado: 0, vertical: 0, rapido: false, saltar: false };
 const correr = (j: Jugador, e: Partial<Entrada>, s: number) => { for (let i = 0; i < s * 60; i++) j.paso({ ...nada, ...e }, 1 / 60); };
+
+describe('terreno.z', () => {
+  it('tiene las mismas alturas que terreno.bin (si falla: node herramientas/comprimir-terreno.mjs)', () => {
+    const h = abrirAlturas(new Uint8Array(inflateSync(readFileSync(ruta('terreno.z')))), mundo.n);
+    expect(h.length).toBe(alturas.length); expect(h.findIndex((v, k) => v !== alturas[k])).toBe(-1);
+  });
+});
 
 describe('coordenadas', () => {
   // Valores de referencia calculados con pyproj

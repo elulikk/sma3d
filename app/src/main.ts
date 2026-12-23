@@ -2,7 +2,7 @@ import * as T from 'three';
 import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
-import { Relieve, calleCercana, type Mundo } from './relieve';
+import { Relieve, abrirAlturas, calleCercana, type Mundo } from './relieve';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
 import { cargarRipio } from './ripio';
@@ -35,6 +35,10 @@ declare const __VERSION__: string;
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const dato = (n: string) => `./datos/${n}?v=${__VERSION__}`;
 
+// La foto grande está agrandada desde una de 10 m por píxel: en un celular o con calidad baja alcanza la chica, que pesa y ocupa la tercera parte
+const CHICA = matchMedia('(pointer:coarse)').matches || ajustes.preajuste === 'papa' || ajustes.preajuste === 'baja';
+const FOTO = CHICA ? 'satelite-chico.webp' : 'satelite.jpg', LA_OTRA = CHICA ? 'satelite.jpg' : 'satelite-chico.webp';
+
 let reloj = 0;
 function avisar(t: string) {
   const a = $('aviso'); a.textContent = t;
@@ -44,22 +48,22 @@ function avisar(t: string) {
 }
 
 async function bajar(alAvanzar: (p: number) => void) {
-  const leidos = [0, 0, 0], pesos = [2.9e6, 4.1e6, 0.8e6];
+  const leidos = [0, 0, 0], pesos = [1.16e6, CHICA ? 1.24e6 : 4.06e6, 0.76e6], total = pesos.reduce((a, b) => a + b);
   const uno = async (n: string, i: number) => {
     const r = await fetch(dato(n));
     if (!r.ok || !r.body) throw new Error(`${n}: ${r.status}`);
     const partes: BlobPart[] = [], l = r.body.getReader();
     for (;;) {
       const { done, value } = await l.read();
-      if (done) return new Blob(partes, { type: n.endsWith('jpg') ? 'image/jpeg' : '' });
+      if (done) return new Blob(partes, { type: n.endsWith('jpg') ? 'image/jpeg' : n.endsWith('webp') ? 'image/webp' : '' });
       partes.push(value); leidos[i] += value.length;
-      alAvanzar(leidos.reduce((s, v, k) => s + Math.min(v, pesos[k]), 0) / 7.8e6);
+      alAvanzar(leidos.reduce((s, v, k) => s + Math.min(v, pesos[k]), 0) / total);
     }
   };
-  const [t, s, m] = await Promise.all(['terreno.bin', 'satelite.jpg', 'mundo.json'].map(uno));
+  const [t, s, m] = await Promise.all(['terreno.z', FOTO, 'mundo.json'].map(uno));
   const mundo: Mundo = JSON.parse(await m.text());
-  const alturas = Float32Array.from(new Uint16Array(await t.arrayBuffer()), (v) => v / 20);
-  return { mundo, alturas, imagen: await createImageBitmap(s) };
+  const alturas = abrirAlturas(new Uint8Array(await new Response(t.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), mundo.n);
+  return { mundo, alturas, foto: s, imagen: await createImageBitmap(s) };
 }
 
 async function iniciar() {
@@ -67,8 +71,8 @@ async function iniciar() {
   const extra = Promise.all([dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('arroyos.json')].map(async (u) => {
     const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json();
   })) as Promise<[IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos]>;
-  const lejos = cargarLejos(__VERSION__); lejos.catch(() => {}); extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
-  const { mundo, alturas, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
+  extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
+  const { mundo, alturas, foto, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
 
   const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = await extra;
 
@@ -86,7 +90,7 @@ async function iniciar() {
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
   const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, datosArroyos.huecos, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
-  const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
+  const chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
   const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
@@ -122,8 +126,14 @@ async function iniciar() {
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
 
-  let casas: Casas | undefined, pidiendoCasas = false;
+  let casas: Casas | undefined, pidiendoCasas = false, pidiendoLejos = false;
+  const traerLejos = () => { // los volúmenes no demoran la portada: aparecen cuando llegan
+    if (pidiendoLejos) return;
+    pidiendoLejos = true;
+    cargarLejos(__VERSION__).then((b) => { chunks.ponerLejos(b); motor.sombrasViejas(); }).catch((e) => { pidiendoLejos = false; console.warn(e); avisar('No se pudieron cargar los edificios lejanos'); });
+  };
   const verCasas = (si: boolean) => { // escondidas tampoco frenan el paso
+    if (si) traerLejos();
     chunks.verLejanos = si; chunks.lejanas = si ? casas : undefined; motor.sombrasViejas();
     if (casas) { casas.grupo.visible = si; if (si) chunks.alCompletar(); return; }
     if (!si && !pidiendoCasas) hayCasas = true; // no van a llegar: el pasto no las espera
@@ -170,12 +180,18 @@ async function iniciar() {
     Object.assign($('yo').style, {
       left: `${((j.x - relieve.x0) / relieve.lado) * 100}%`, top: `${((j.z - relieve.z0) / relieve.lado) * 100}%`, transform: `rotate(${-j.giro}rad)`,
     });
-    abrir('dMapa');
+    const i = mapa.querySelector('img')!; if (!i.src) i.src = URL.createObjectURL(foto); // la misma foto del terreno, sin bajarla de nuevo
+    abrir('dMapa'); acercarMapa(false);
+  };
+  const mapa = $('mapa'), visor = $('visor');
+  const acercarMapa = (si: boolean) => {
+    mapa.classList.toggle('cerca', si); $('bAcercar').textContent = si ? 'Alejar' : 'Acercar';
+    const yo = $('yo'); visor.scrollTo(yo.offsetLeft - visor.clientWidth / 2, yo.offsetTop - visor.clientHeight / 2);
     // Sin encimar nombres: primero el pueblo, después cerros y barrios mientras haya lugar
-    const puestos: DOMRect[] = [];
+    const puestos: DOMRect[] = [], borde = mapa.getBoundingClientRect();
     for (const m of [...$('marcas').children].sort((a, b) => +a.classList.contains('menor') - +b.classList.contains('menor')) as HTMLElement[]) {
       m.style.visibility = ''; const a = m.getBoundingClientRect();
-      if (puestos.some((b) => a.left < b.right + 3 && b.left < a.right + 3 && a.top < b.bottom && b.top < a.bottom)) m.style.visibility = 'hidden';
+      if (a.left < borde.left || a.right > borde.right || puestos.some((b) => a.left < b.right + 3 && b.left < a.right + 3 && a.top < b.bottom && b.top < a.bottom)) m.style.visibility = 'hidden';
       else puestos.push(a);
     }
   };
@@ -197,8 +213,7 @@ async function iniciar() {
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
     if (e.target === d || (e.target as HTMLElement).closest('[data-cerrar]')) d.close();
   }));
-  const mapa = $('mapa');
-  mapa.querySelector('img')!.src = dato('satelite.jpg');
+  $('bAcercar').onclick = () => acercarMapa(!mapa.classList.contains('cerca'));
   mapa.onclick = (e) => {
     const b = mapa.getBoundingClientRect();
     viajar(relieve.x0 + ((e.clientX - b.left) / b.width) * relieve.lado, relieve.z0 + ((e.clientY - b.top) / b.height) * relieve.lado);
@@ -320,7 +335,7 @@ for (const c of cambios) {
   for (const l of c.cambios) { const i = document.createElement('li'); i.textContent = l; u.append(i); }
   d.append(h, u); $('novedades').append(d);
 }
-if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar);
+if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar, (f) => !f.includes(LA_OTRA));
 iniciar().catch((e) => {
   console.error(e); $('barraCarga').hidden = true;
   $('estado').textContent = /webgl/i.test(String(e)) ? 'Este navegador no puede mostrar 3D: activá la aceleración por hardware y recargá.' : 'No se pudo cargar el terreno. Revisá la conexión y recargá la página.';

@@ -1,4 +1,6 @@
-"""Convierte datos/crudo en lo que carga la web: app/public/datos/{terreno.bin,satelite.jpg,mundo.json}."""
+"""Convierte datos/crudo en lo que carga la web: app/public/datos/{terreno.bin,satelite.jpg,satelite-chico.webp,mundo.json}.
+
+Después hay que correr `node herramientas/comprimir-terreno.mjs`, que hace terreno.z: es lo que baja la app."""
 import json, numpy as np
 from PIL import Image, ImageFilter
 from rasterio.features import rasterize
@@ -141,6 +143,7 @@ gris = img.mean(0, keepdims=True)
 img = np.clip(gris + (img - gris) * 1.12, 0, 1)
 Image.fromarray((img.transpose(1, 2, 0) * 255).astype("uint8")).resize((4096, 4096), Image.LANCZOS).filter(
     ImageFilter.UnsharpMask(3, 60, 0)).save(SALIDA / "satelite.jpg", quality=84, optimize=True)
+Image.open(SALIDA / "satelite.jpg").resize((2560, 2560), Image.LANCZOS).save(SALIDA / "satelite-chico.webp", quality=72, method=6)  # para celulares
 Image.open(SALIDA / "satelite.jpg").resize((1000, 1000)).save(CRUDO / "ver.png")
 print("calles de 12 m:", sum(v[1] == 12 for v in vias), "| de 5 a 12:", sum(v[0] < 2 and 5 <= v[1] < 12 for v in vias))
 print("vías", len(vias), "ríos", len(rios), "lugares", len(lugares), "alturas", h.min(), h.max())

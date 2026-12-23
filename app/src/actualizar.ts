@@ -8,7 +8,7 @@ export function esMayor(a: string, b: string): boolean {
   return false;
 }
 
-export function vigilarVersiones(actual: string, boton: HTMLButtonElement, avisar: (t: string) => void) {
+export function vigilarVersiones(actual: string, boton: HTMLButtonElement, avisar: (t: string) => void, usa: (archivo: string) => boolean = () => true) {
   const linea = (t: string, chico: string) => {
     boton.textContent = t; const s = document.createElement('small'); s.textContent = chico; boton.append(s);
   };
@@ -23,10 +23,11 @@ export function vigilarVersiones(actual: string, boton: HTMLButtonElement, avisa
       boton.onclick = async () => {
         boton.disabled = true;
         try {
-          for (let i = 0; i < v.archivos.length; i++) {
-            linea('Actualizando…', `${Math.round((i / v.archivos.length) * 100)} %`);
-            const a = await fetch(v.archivos[i], { cache: 'reload' });
-            if (!a.ok) throw new Error(v.archivos[i]);
+          const lista = v.archivos.filter(usa);
+          for (let i = 0; i < lista.length; i++) {
+            linea('Actualizando…', `${Math.round((i / lista.length) * 100)} %`);
+            const a = await fetch(lista[i], { cache: 'reload' });
+            if (!a.ok) throw new Error(lista[i]);
             await a.arrayBuffer();
           }
           location.reload();

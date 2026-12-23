@@ -65,12 +65,12 @@
 </dialog>
 
 <dialog id="dMapa"><header><h2>¿A dónde vamos?</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
-  <div id="mapa"><img alt="Mapa satelital de la zona" draggable="false"><div id="marcas"></div><i id="yo"></i></div>
+  <div id="marco"><div id="visor"><div id="mapa"><img alt="Mapa satelital de la zona" draggable="false"><div id="marcas"></div><i id="yo"></i></div></div><button id="bAcercar" type="button">Acercar</button></div>
   <form id="ir"><label for="irA">Coordenadas o enlace de Street View</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form>
 </dialog>
 
 <dialog id="dAyuda"><header><h2>Controles</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
-  <dl>
+  <dl class="teclas">
     <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Moverse. En la bici: pedalear, doblar y frenar</dd>
     <dt>Mouse</dt><dd>Mirar: clic en la vista para tomarlo, Esc para soltarlo</dd>
     <dt><kbd>Shift</kbd></dt><dd>Correr, pedalear fuerte o volar rápido</dd>
@@ -83,12 +83,20 @@
     <dt><kbd>C</kbd></dt><dd>Copiar el punto de vista: coordenadas, rumbo, inclinación, vereda y edificio. Se puede pegar en el mapa para volver</dd>
     <dt><kbd>N</kbd></dt><dd>Mostrar u ocultar los nombres</dd>
   </dl>
-  <p>En el celular: palanca a la izquierda, arrastrar a la derecha para mirar.</p>
+  <p class="teclas">En el celular: palanca a la izquierda, arrastrar el dedo por la vista para mirar.</p>
+  <dl class="dedos">
+    <dt>Palanca</dt><dd>Moverse. Si pasás el dedo del borde: correr, pedalear fuerte o volar rápido</dd>
+    <dt>Un dedo en la vista</dt><dd>Mirar. Se puede a la vez que la palanca</dd>
+    <dt>Flechas</dt><dd>Caminando, saltar. Volando, subir y bajar</dd>
+    <dt>Mapa</dt><dd>Tocá un punto para ir. «Acercar» lo agranda, y se corre con el dedo</dd>
+    <dt>Coordenadas</dt><dd>Tocalas, abajo, para copiar el punto de vista. Se puede pegar en el mapa para volver</dd>
+    <dt>Ajustes</dt><dd>Si anda lento o se calienta, probá «Baja» o «Papa»</dd>
+  </dl>
 </dialog>
 
 <dialog id="dAcerca"><header><h2>SMA 3D <small id="version"></small></h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
   <p>San Martín de los Andes recorrible en el navegador, hecho con datos geográficos reales.</p>
-  <img class="logo" src="./tiniebla.svg" alt="Tiniebla Studio">
+  <img class="logo" loading="lazy" src="./tiniebla.svg" alt="Tiniebla Studio">
   <p>Hecho por <strong>Tiniebla Studio</strong> · San Martín de los Andes, Argentina</p>
   <p class="nota">La silueta de la portada y de la brújula es el horizonte real desde la plaza San Martín, calculado con el relieve.</p>
   <h3>Novedades</h3><div id="novedades"></div>

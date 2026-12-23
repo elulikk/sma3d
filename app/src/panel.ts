@@ -6,20 +6,21 @@ const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...de
 
 const NOMBRES: [Exclude<Preajuste, 'propia'>, string][] = [['automatica', 'Automática'], ['papa', 'Papa'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']];
 const EXPLICA: Record<Preajuste, string> = {
-  automatica: 'Elige según tu equipo, y baja o sube la resolución sola para que se mueva fluido.',
-  papa: 'Todo apagado y a media resolución, para que ande en cualquier cosa.',
-  baja: 'Sin sombras y con menos distancia: para equipos justos o para cuidar la batería.',
-  media: 'Sombras cercanas y distancia moderada.',
-  alta: 'Todo a la vista. Pide una buena placa de video.',
-  propia: 'A tu medida: cambiaste algún valor a mano. Elegí una de arriba para volver.',
+  automatica: 'Según tu equipo; la nitidez se ajusta sola',
+  papa: 'Todo apagado, para que ande en cualquier cosa',
+  baja: 'Sin sombras y menos distancia: cuida la batería',
+  media: 'Sombras cercanas y distancia moderada',
+  alta: 'Todo a la vista; pide una buena placa de video',
+  propia: 'A tu medida: para volver, elegí una de arriba.',
 };
 
 /** Tira de opciones, una sola elegida. Son radios de verdad: andan con las flechas y con lector de pantalla. */
-function tira<V extends string | number>(grupo: string, opciones: [V, string][], alElegir: (v: V) => void) {
+function tira<V extends string | number>(grupo: string, opciones: [V, string, string?][], alElegir: (v: V) => void) {
   const e = crear('div', 'tira'); e.setAttribute('role', 'radiogroup');
-  const radios = opciones.map(([v, nombre]) => {
+  const radios = opciones.map(([v, nombre, detalle]) => {
     const r = crear('input'); r.type = 'radio'; r.name = grupo; r.onchange = () => alElegir(v);
-    e.append(crear('label', '', r, crear('span', '', nombre))); return r;
+    const s = crear('span', '', nombre); if (detalle) s.append(crear('small', '', detalle));
+    e.append(crear('label', '', r, s)); return r;
   });
   return { e, marcar: (v: unknown) => radios.forEach((r, i) => (r.checked = opciones[i][0] === v)) };
 }
@@ -49,17 +50,26 @@ function fila(c: Control): { e: HTMLElement; poner: (v: Readonly<Valores>) => vo
   };
 }
 
-/** Panel de ajustes: los preajustes, y un control por cada clave que algún módulo haya registrado. */
+/** Panel de ajustes: los preajustes, y un control por cada clave que algún módulo haya registrado, en grupos que arrancan plegados. */
 export function crearPanel(lugar: HTMLElement) {
-  const pre = tira('preajuste', NOMBRES, (p) => ajustes.elegir(p)), explica = crear('p', 'explica'), cuerpo = crear('div');
-  pre.e.classList.add('grande'); pre.e.setAttribute('aria-label', 'Calidad'); lugar.append(pre.e, explica, cuerpo);
+  const pre = tira('preajuste', NOMBRES.map(([p, n]): [typeof p, string, string] => [p, n, EXPLICA[p]]), (p) => ajustes.elegir(p)), explica = crear('p', 'explica'), cuerpo = crear('div');
+  pre.e.classList.add('lista'); pre.e.setAttribute('aria-label', 'Calidad'); lugar.append(pre.e, explica, cuerpo);
   let filas: ReturnType<typeof fila>[] = [];
-  const poner = () => { pre.marcar(ajustes.preajuste); explica.textContent = EXPLICA[ajustes.preajuste]; for (const f of filas) f.poner(ajustes.valores); };
+  const grupos = new Map<string, { e: HTMLDetailsElement; cuenta: HTMLElement }>(); // no se rehacen: si alguno está abierto, sigue abierto
+  const poner = () => {
+    pre.marcar(ajustes.preajuste); explica.textContent = ajustes.preajuste === 'propia' ? EXPLICA.propia : 'Abrí un grupo para cambiar algo a mano.';
+    for (const f of filas) f.poner(ajustes.valores);
+    for (const [g, { cuenta }] of grupos) {
+      const n = g === 'Pantalla' ? 0 : ajustes.visibles().filter((c) => c.grupo === g && !ajustes.valores[c.clave]).length;
+      cuenta.textContent = n ? `${n} ${n > 1 ? 'apagados' : 'apagado'}` : '';
+    }
+  };
   const armar = () => {
-    cuerpo.replaceChildren(); filas = []; let grupo = '';
+    filas = []; for (const { e } of grupos.values()) e.replaceChildren(e.firstElementChild!);
     for (const c of ajustes.visibles()) {
-      if (c.grupo !== grupo) cuerpo.append(crear('h3', '', grupo = c.grupo));
-      const f = fila(c); filas.push(f); cuerpo.append(f.e);
+      let g = grupos.get(c.grupo);
+      if (!g) { const cuenta = crear('small'); grupos.set(c.grupo, g = { cuenta, e: crear('details', '', crear('summary', '', c.grupo, cuenta)) }); }
+      cuerpo.append(g.e); const f = fila(c); filas.push(f); g.e.append(f.e);
     }
     poner();
   };
