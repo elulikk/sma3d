@@ -2,6 +2,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
 import { definir } from './ambiente';
+import { lucesDeHojas } from './render';
 import { COLOR_MONTE, alcanceManto, conManto } from './manto';
 
 /** datos/arboles/indice.json (herramientas/10_arboles.py): qué teselas hay y cuántos árboles trae cada una. */
@@ -329,8 +330,11 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
     if (!hojas) return;
     s.fragmentShader = s.fragmentShader
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal), nonPerturbedNormal = normal;') // la del bulto de copa, se mire la tarjeta de donde se mire
+      .replace('#include <lights_fragment_begin>', lucesDeHojas)
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        reflectedLight.indirectDiffuse *= 1.35; // entre las hojas la luz rebota
+        #if NUM_HEMI_LIGHTS > 0
+        reflectedLight.indirectDiffuse *= 1.35; // con luz plana, lo que rebota entre las hojas
+        #endif
         #if NUM_DIR_LIGHTS > 0
         reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, .5) * RECIPROCAL_PI * .5 * saturate(.35 - dot(normal, directLight.direction)); // a contraluz, la hoja deja pasar luz
         #endif`)
