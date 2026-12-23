@@ -67,14 +67,21 @@ export class Chunks {
   /** Los edificios sin detalle (casas.ts), que llegan después del arranque. */
   lejanas?: { en(x: number, z: number, margen?: number): Bulto | null };
 
-  constructor(private d: IndiceChunks, lejos: Uint8Array, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
+  /** `lejos` (lejos.bin) puede llegar después, con `ponerLejos`. */
+  constructor(private d: IndiceChunks, lejos: Uint8Array | null, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
     this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde);
     const deCasas = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }), dePiso = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA });
-    this.cuadrados = [...leerLejos(lejos, d)].map(([k, v]) => {
-      const [x, y] = esquina(d, k), casas = malla(v.casas, deCasas), suelo = malla(v.suelo, dePiso); suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.grupo.add(suelo, casas);
+    this.cuadrados = Object.keys(d.chunks).map((k) => {
+      const [x, y] = esquina(d, k), casas = new T.Mesh(new T.BufferGeometry(), deCasas), suelo = new T.Mesh(new T.BufferGeometry(), dePiso); casas.matrixAutoUpdate = suelo.matrixAutoUpdate = false; suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.grupo.add(suelo, casas);
       return { k, x, z: -y, base: d.chunks[k].base, casas, suelo, d: Infinity, estado: 'lejos', pasos: [], partes: {}, espera: 0 };
     });
+    if (lejos) this.ponerLejos(lejos);
+  }
+
+  ponerLejos(b: Uint8Array) {
+    const v = leerLejos(b, this.d);
+    for (const c of this.cuadrados) { c.casas.geometry = geometria(v.get(c.k)!.casas); c.suelo.geometry = geometria(v.get(c.k)!.suelo); }
   }
 
   /** Metros desde un punto hasta el cuadrado, 0 si está encima. */
@@ -170,11 +177,10 @@ export class Chunks {
   }
 }
 
-function malla(v: Volumen, m: T.Material) {
+function geometria(v: Volumen) {
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.BufferAttribute(v.pos, 3)); g.setAttribute('color', new T.BufferAttribute(v.color, 3)); g.setIndex(new T.BufferAttribute(v.indice, 1));
-  const o = new T.Mesh(g, m); o.matrixAutoUpdate = false;
-  return o;
+  return g;
 }
 
 /** La huella cambia solo si cambió el contenido: lo que sigue igual sale de la memoria del navegador, aun con versión nueva. */

@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.16.0",
+    "fecha": "2026-12-23",
+    "titulo": "Árboles de verdad, asfalto y mejor en el celular",
+    "cambios": [
+      "Todos los árboles tienen corteza, ramas y hojas, cada especie con su forma: coihue, lenga, ñire, ciprés, pino, álamo y araucaria. Se puede caminar por adentro del bosque",
+      "El bosque de lejos se ve redondeado y sigue sin cortes hasta el cerro",
+      "Las calles dejaron de ser una mancha gris: se ven las piedritas, los parches, las grietas con brea y la marca de las ruedas, y los cordones son de piezas",
+      "Hay tapas de registro y bocas de tormenta. Dónde van, igual que los parches y las grietas, es una suposición",
+      "En el celular se baja un tercio para arrancar: 2,9 MB en vez de 8,4. En la computadora también arranca antes",
+      "El mapa se puede acercar y correr con el dedo, la palanca corre si la pasás del borde, y los ajustes gráficos van en grupos que se abren",
+      "El pasto a la sombra ya no se ve negro, y la imagen es más liviana de dibujar"
+    ]
+  },
+  {
     "version": "0.15.0",
     "fecha": "2026-12-23",
     "titulo": "Luz nueva, cielo con nubes y el primer árbol realista",

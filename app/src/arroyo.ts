@@ -109,8 +109,11 @@ export class Arroyos {
   /** Si un paso choca contra una piedra grande. */
   choca(x: number, z: number) { return this.piedras.some((l) => l.some((p) => p.r > 0.45 && Math.abs(p.x - x) < 1 && Math.hypot(p.x - x, p.z - z) < p.r * 0.8)); }
 
+  /** Texturas que todavía no se pidieron: se bajan al acercarse por primera vez a un arroyo. */
+  private faltan: [T.Texture, string][] = [];
+
   armar(altura: (x: number, z: number) => number, escalon: (x: number, z: number) => number, ruido: T.Texture, bruma: T.Color, sol: T.Vector3, version: string) {
-    const cargar = (f: string, color: boolean) => { const t = new T.TextureLoader().load(`./texturas/suelos/${f}?v=${version}`); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = T.SRGBColorSpace; return t; };
+    const cargar = (f: string, color: boolean) => { const t = new T.Texture(); this.faltan.push([t, `./texturas/suelos/${f}?v=${version}`]); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = T.SRGBColorSpace; return t; };
     const tex = { lecho: cargar('lecho.jpg', true), roca: cargar('roca.jpg', true), agua: cargar('agua.png', false) };
     const total = this.cauces.reduce((s, c) => s + Math.ceil((c.n - 1) / TRAMO), 0), W = (TRAMO * CADA) * PX, espuma = new Uint8Array(W * FILAS * total * 4), tE = new T.DataTexture(espuma, W, FILAS * total);
     tE.minFilter = tE.magFilter = T.LinearFilter; tE.needsUpdate = true;
@@ -148,8 +151,9 @@ export class Arroyos {
   simple(si: boolean) { if (this.mAgua) definir(this.mAgua, 'SIMPLE', si); }
 
   actualizar(cam: T.Vector3, t: number, version: string) {
-    this.uT.value = t; let cerca = false;
-    for (const r of this.tramos) { const d = Math.hypot(r.x - cam.x, r.z - cam.z, 0); r.todo.visible = d < 420; cerca ||= d < 200; for (const p of r.piedras) p.visible = d < 260; } // de más lejos el terreno tapa el cauce: ahí va pintado
+    this.uT.value = t; let cerca = false, pronto = false;
+    for (const r of this.tramos) { const d = Math.hypot(r.x - cam.x, r.z - cam.z, 0); r.todo.visible = d < 420; pronto ||= d < 700; cerca ||= d < 200; for (const p of r.piedras) p.visible = d < 260; } // de más lejos el terreno tapa el cauce: ahí va pintado
+    if (pronto) for (const [x, url] of this.faltan.splice(0)) new T.ImageLoader().load(url, (i) => { x.image = i; x.needsUpdate = true; }, undefined, () => console.warn('arroyo', url));
     if (cerca) { LECHO_N.pedir(version); ROCA_N.pedir(version); }
   }
 

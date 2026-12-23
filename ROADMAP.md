@@ -53,7 +53,13 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Luz (`render.ts`, `atmosfera.ts`, `posproceso.ts`, `vidrios.ts`): tres mapas de sombra hasta 1,6 km, luz ambiente que sale del cielo, nubes, bruma, reflejos y oclusión. Tres niveles e interruptor por efecto.
 - Los materiales con sombreador propio reciben la luz porque se parchan los trozos de three: no repetir ahí nombres de variables (`cara`, `soleado`, `directa`).
 - Ventanas y puertas de las casas simples: dibujadas en el sombreador de `casas.ts`, sin mallas nuevas. Inventadas.
-- Árbol de vereda y jardín realista, hecho por código (`arboles_realistas.py`). Falta: coihue, lenga, ñire, ciprés, pino, álamo y araucaria (en marcha).
+- Árbol de vereda y jardín realista, hecho por código (`arboles_realistas.py`).
+
+### Árboles realistas, asfalto y celular (v0.16, hecho)
+- Todas las especies salen de `arboles_realistas.py` (2,9 MB, se bajan solo con «Árboles realistas»). Baja y Papa siguen con formas simples.
+- Asfalto, cordones y tapas (`asfalto.ts`, `tapas.ts`, `textura_asfalto.py`): van con el ajuste de relieve. Ubicación supuesta.
+- Arranque: `terreno.z` reemplaza a `terreno.bin` en la app. Si cambia `terreno.bin`, correr `comprimir-terreno.mjs`; una prueba avisa si quedaron distintos.
+- Celular: revisado solo emulado. Falta probar en un teléfono de verdad.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

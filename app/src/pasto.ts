@@ -165,7 +165,7 @@ const num = (v: number) => v.toFixed(4), vec = (c: number[]) => `vec3(${c.map(nu
 const granulado = ([a, b, metros]: Terna) => `mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, texture2D(tRui, pie / ${num(metros)}).r * .5 + texture2D(tRui, pie.yx / ${num(metros * 11)}).g * .5))`;
 
 function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], satelite: T.Texture, ruido: T.Texture) {
-  const m = new T.MeshLambertMaterial({ side: T.DoubleSide });
+  const m = new T.MeshLambertMaterial({ side: T.DoubleSide }); m.defines = { ...m.defines, FINO: '' }; // ver render.ts
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformes, { tSat: { value: satelite }, tRui: { value: ruido }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>

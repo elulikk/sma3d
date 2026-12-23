@@ -2,9 +2,11 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
-import { Relieve, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
+import { Relieve, abrirAlturas, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
-import { huellas } from '../app/src/vias';
+import { huellas, parches } from '../app/src/vias';
+import { cantos } from '../app/src/asfalto';
+import { ubicarTapas } from '../app/src/tapas';
 import { BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, TextureLoader, Vector3 } from 'three';
 import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
 import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
@@ -36,6 +38,13 @@ const nuevoMundo = (pedir = async (k: string) => datosChunk.get(k)!) => new Chun
 const cargarEn = async (c: Chunks, p = PLAZA) => { for (let i = 0; i < 2000; i++) { c.actualizar(p, OJO.set(p.x, p.y, p.z)); if (c.listo) return; await Promise.resolve(); } throw new Error('no terminó de cargar'); };
 const nada: Entrada = { adelante: 0, costado: 0, vertical: 0, rapido: false, saltar: false };
 const correr = (j: Jugador, e: Partial<Entrada>, s: number) => { for (let i = 0; i < s * 60; i++) j.paso({ ...nada, ...e }, 1 / 60); };
+
+describe('terreno.z', () => {
+  it('tiene las mismas alturas que terreno.bin (si falla: node herramientas/comprimir-terreno.mjs)', () => {
+    const h = abrirAlturas(new Uint8Array(inflateSync(readFileSync(ruta('terreno.z')))), mundo.n);
+    expect(h.length).toBe(alturas.length); expect(h.findIndex((v, k) => v !== alturas[k])).toBe(-1);
+  });
+});
 
 describe('coordenadas', () => {
   // Valores de referencia calculados con pyproj
@@ -283,7 +292,7 @@ describe('mapas de normales', () => {
   it('cada uno que se nombra existe y es de una textura que existe', () => {
     for (const [t, f] of Object.entries(catEdificios.relieves!)) { expect(catEdificios.texturas, t).toHaveProperty([t]); expect(existsSync(ruta(`../texturas/edificios/${f}`)), f).toBe(true); }
     for (const { relieve } of Object.values(catVeredas.texturas)) if (relieve) expect(existsSync(ruta(`../texturas/veredas/${relieve}`)), relieve).toBe(true);
-    for (const f of ['edificios/granito-n.jpg', 'suelos/ripio-n.jpg', 'suelos/lecho-n.jpg', 'suelos/roca-n.jpg']) expect(existsSync(ruta(`../texturas/${f}`)), f).toBe(true); // nombrados en el código
+    for (const f of ['edificios/granito-n.jpg', 'suelos/ripio-n.jpg', 'suelos/lecho-n.jpg', 'suelos/roca-n.jpg', 'suelos/asfalto-n.jpg', 'suelos/asfalto-m.jpg']) expect(existsSync(ruta(`../texturas/${f}`)), f).toBe(true); // nombrados en el código
   });
   it('se bajan recién de cerca, y de lejos o apagados queda el material común', () => {
     const original = TextureLoader.prototype.load, pedidos: string[] = []; let llego = () => {};
@@ -307,6 +316,24 @@ describe('mapas de normales', () => {
       usarRelieve(true); mapa.pedir('0'); mapa.pedir('0'); expect(bajadas).toBe(1); expect(mapa.cuanto.value).toBe(1); expect(m.defines).toHaveProperty('CON_RELIEVE');
       usarRelieve(false); expect(sueltas).toBe(1);
     } finally { usarRelieve(true); TextureLoader.prototype.load = original; }
+  });
+});
+
+describe('asfalto', () => {
+  it('los parches quedan adentro de la calle y son siempre los mismos', () => {
+    const p = [0, 0, 200, 0, 200, 150], l = parches(9, p, 5); expect(l.length).toBeGreaterThan(4); expect(parches(9, p, 5)).toEqual(l); expect(parches(4, p, 5)).toEqual([]);
+    for (const q of l) for (let i = 0; i < 8; i += 2) expect(lejania([p], q[i], q[i + 1])).toBeLessThan(4.5);
+  });
+  it('el cordón sabe dónde está su canto y para dónde cae', () => {
+    const frente = [0, 0, 5, 4, 0, 5, 4, 0, 5.2, 0, 0, 5, 4, 0, 5.2, 0, 0, 5.2], tapa = [0, 0, 5.2, 4, 0, 5.2, 4, 0.15, 5.2], c = cantos([...frente, ...tapa]);
+    expect([c[1], c[5], c[9]].map((v) => +v.toFixed(3))).toEqual([0.2, 0.2, 0]); expect(c[4] - c[0]).toBeCloseTo(4);
+    expect([c[25], c[29], c[33]].map((v) => +v.toFixed(3))).toEqual([0, 0, 0.15]); expect(c[27]).toBeGreaterThan(0.99); // la calle está al sur: +z
+    for (const d of datosChunk.values()) for (const v of cantos(d.cordon)) if (!Number.isFinite(v)) throw new Error('canto roto');
+  });
+  it('las tapas y las bocas caen sobre el asfalto y fuera de las manzanas', () => {
+    const { tapas, bocas } = ubicarTapas(mundo, indiceChunks); expect(tapas.length).toBeGreaterThan(100); expect(bocas.length).toBeGreaterThan(100);
+    for (const [x, z] of [...tapas, ...bocas]) expect(indiceChunks.asfalto.some((a) => dentroDe(a, x, -z))).toBe(true);
+    for (const [x, z] of bocas) expect(indiceChunks.manzanas.some((m) => dentroDe([m], x, -z))).toBe(false);
   });
 });
 

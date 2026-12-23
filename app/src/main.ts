@@ -2,10 +2,12 @@ import * as T from 'three';
 import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
-import { Relieve, calleCercana, type Mundo } from './relieve';
+import { Relieve, abrirAlturas, calleCercana, type Mundo } from './relieve';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
 import { cargarRipio } from './ripio';
+import { pedirAsfalto } from './asfalto';
+import { Tapas, ubicarTapas } from './tapas';
 import { CERCA, RIPIO_N, acercar, usarRelieve } from './normales';
 import { BRUMA, SOL, crearAgua, crearCielo, definir } from './ambiente';
 import { MaterialesSuelo, type CatalogoVeredas } from './centro';
@@ -35,6 +37,10 @@ declare const __VERSION__: string;
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const dato = (n: string) => `./datos/${n}?v=${__VERSION__}`;
 
+// La foto grande está agrandada desde una de 10 m por píxel: en un celular o con calidad baja alcanza la chica, que pesa y ocupa la tercera parte
+const CHICA = matchMedia('(pointer:coarse)').matches || ajustes.preajuste === 'papa' || ajustes.preajuste === 'baja';
+const FOTO = CHICA ? 'satelite-chico.webp' : 'satelite.jpg', LA_OTRA = CHICA ? 'satelite.jpg' : 'satelite-chico.webp';
+
 let reloj = 0;
 function avisar(t: string) {
   const a = $('aviso'); a.textContent = t;
@@ -44,22 +50,22 @@ function avisar(t: string) {
 }
 
 async function bajar(alAvanzar: (p: number) => void) {
-  const leidos = [0, 0, 0], pesos = [2.9e6, 4.1e6, 0.8e6];
+  const leidos = [0, 0, 0], pesos = [1.16e6, CHICA ? 1.24e6 : 4.06e6, 0.76e6], total = pesos.reduce((a, b) => a + b);
   const uno = async (n: string, i: number) => {
     const r = await fetch(dato(n));
     if (!r.ok || !r.body) throw new Error(`${n}: ${r.status}`);
     const partes: BlobPart[] = [], l = r.body.getReader();
     for (;;) {
       const { done, value } = await l.read();
-      if (done) return new Blob(partes, { type: n.endsWith('jpg') ? 'image/jpeg' : '' });
+      if (done) return new Blob(partes, { type: n.endsWith('jpg') ? 'image/jpeg' : n.endsWith('webp') ? 'image/webp' : '' });
       partes.push(value); leidos[i] += value.length;
-      alAvanzar(leidos.reduce((s, v, k) => s + Math.min(v, pesos[k]), 0) / 7.8e6);
+      alAvanzar(leidos.reduce((s, v, k) => s + Math.min(v, pesos[k]), 0) / total);
     }
   };
-  const [t, s, m] = await Promise.all(['terreno.bin', 'satelite.jpg', 'mundo.json'].map(uno));
+  const [t, s, m] = await Promise.all(['terreno.z', FOTO, 'mundo.json'].map(uno));
   const mundo: Mundo = JSON.parse(await m.text());
-  const alturas = Float32Array.from(new Uint16Array(await t.arrayBuffer()), (v) => v / 20);
-  return { mundo, alturas, imagen: await createImageBitmap(s) };
+  const alturas = abrirAlturas(new Uint8Array(await new Response(t.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), mundo.n);
+  return { mundo, alturas, foto: s, imagen: await createImageBitmap(s) };
 }
 
 async function iniciar() {
@@ -67,8 +73,8 @@ async function iniciar() {
   const extra = Promise.all([dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('arroyos.json')].map(async (u) => {
     const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json();
   })) as Promise<[IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos]>;
-  const lejos = cargarLejos(__VERSION__); lejos.catch(() => {}); extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
-  const { mundo, alturas, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
+  extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
+  const { mundo, alturas, foto, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
 
   const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = await extra;
 
@@ -86,11 +92,11 @@ async function iniciar() {
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
   const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, datosArroyos.huecos, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
-  const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
+  const chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
-  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
+  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   let hayCasas = false; // hasta saber dónde están, no se siembra
@@ -122,8 +128,14 @@ async function iniciar() {
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
 
-  let casas: Casas | undefined, pidiendoCasas = false;
+  let casas: Casas | undefined, pidiendoCasas = false, pidiendoLejos = false;
+  const traerLejos = () => { // los volúmenes no demoran la portada: aparecen cuando llegan
+    if (pidiendoLejos) return;
+    pidiendoLejos = true;
+    cargarLejos(__VERSION__).then((b) => { chunks.ponerLejos(b); motor.sombrasViejas(); }).catch((e) => { pidiendoLejos = false; console.warn(e); avisar('No se pudieron cargar los edificios lejanos'); });
+  };
   const verCasas = (si: boolean) => { // escondidas tampoco frenan el paso
+    if (si) traerLejos();
     chunks.verLejanos = si; chunks.lejanas = si ? casas : undefined; motor.sombrasViejas();
     if (casas) { casas.grupo.visible = si; if (si) chunks.alCompletar(); return; }
     if (!si && !pidiendoCasas) hayCasas = true; // no van a llegar: el pasto no las espera
@@ -170,12 +182,18 @@ async function iniciar() {
     Object.assign($('yo').style, {
       left: `${((j.x - relieve.x0) / relieve.lado) * 100}%`, top: `${((j.z - relieve.z0) / relieve.lado) * 100}%`, transform: `rotate(${-j.giro}rad)`,
     });
-    abrir('dMapa');
+    const i = mapa.querySelector('img')!; if (!i.src) i.src = URL.createObjectURL(foto); // la misma foto del terreno, sin bajarla de nuevo
+    abrir('dMapa'); acercarMapa(false);
+  };
+  const mapa = $('mapa'), visor = $('visor');
+  const acercarMapa = (si: boolean) => {
+    mapa.classList.toggle('cerca', si); $('bAcercar').textContent = si ? 'Alejar' : 'Acercar';
+    const yo = $('yo'); visor.scrollTo(yo.offsetLeft - visor.clientWidth / 2, yo.offsetTop - visor.clientHeight / 2);
     // Sin encimar nombres: primero el pueblo, después cerros y barrios mientras haya lugar
-    const puestos: DOMRect[] = [];
+    const puestos: DOMRect[] = [], borde = mapa.getBoundingClientRect();
     for (const m of [...$('marcas').children].sort((a, b) => +a.classList.contains('menor') - +b.classList.contains('menor')) as HTMLElement[]) {
       m.style.visibility = ''; const a = m.getBoundingClientRect();
-      if (puestos.some((b) => a.left < b.right + 3 && b.left < a.right + 3 && a.top < b.bottom && b.top < a.bottom)) m.style.visibility = 'hidden';
+      if (a.left < borde.left || a.right > borde.right || puestos.some((b) => a.left < b.right + 3 && b.left < a.right + 3 && a.top < b.bottom && b.top < a.bottom)) m.style.visibility = 'hidden';
       else puestos.push(a);
     }
   };
@@ -197,8 +215,7 @@ async function iniciar() {
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
     if (e.target === d || (e.target as HTMLElement).closest('[data-cerrar]')) d.close();
   }));
-  const mapa = $('mapa');
-  mapa.querySelector('img')!.src = dato('satelite.jpg');
+  $('bAcercar').onclick = () => acercarMapa(!mapa.classList.contains('cerca'));
   mapa.onclick = (e) => {
     const b = mapa.getBoundingClientRect();
     viajar(relieve.x0 + ((e.clientX - b.left) / b.width) * relieve.lado, relieve.z0 + ((e.clientY - b.top) / b.height) * relieve.lado);
@@ -221,11 +238,11 @@ async function iniciar() {
       const m = document.createElement('span'); m.textContent = nombre; m.className = nombre.includes('San Martín') ? '' : 'menor';
       m.style.left = `${((x - relieve.x0) / relieve.lado) * 100}%`; m.style.top = `${((-y - relieve.z0) / relieve.lado) * 100}%`; $('marcas').append(m);
     }
-    return { e, alcance: clase === 'cerro' ? 14000 : mayor ? 7000 : 2200, p: new T.Vector3(x, relieve.altura(x, -y) + (clase === 'cerro' ? 25 : 30), -y), w: 0 };
+    return { e, alcance: clase === 'cerro' ? 14000 : mayor ? 7000 : 2200, p: new T.Vector3(x, relieve.altura(x, -y) + (clase === 'cerro' ? 25 : 30), -y), w: 0, tapa: true, visto: -99 };
   });
   {
     const e = document.createElement('span'); e.textContent = 'Lago Lácar'; e.className = 'lago'; $('carteles').append(e);
-    carteles.push({ e, alcance: 12000, p: new T.Vector3(-5200, 646, 600), w: 0 });
+    carteles.push({ e, alcance: 12000, p: new T.Vector3(-5200, 646, 600), w: 0, tapa: true, visto: -99 });
   }
   const v = new T.Vector3();
   const tapado = (p: T.Vector3) => { // ¿hay un edificio o un cerro en el medio?
@@ -233,13 +250,15 @@ async function iniciar() {
     for (let k = 1; k < 24; k++) { v.lerpVectors(camara.position, p, k / 24); if (relieve.altura(v.x, v.z) > v.y + 4) return true; }
     return false;
   };
+  // Averiguarlo es caro: cada nombre se vuelve a fijar cada 12 cuadros, repartidos, y mientras tanto vale lo último
+  const sigueTapado = (c: (typeof carteles)[number]) => { if (cuadro - c.visto >= 12) { c.tapa = tapado(c.p); c.visto = cuadro - (c.visto < 0 ? Math.floor(Math.random() * 12) : 0); } return c.tapa; };
   const ubicarCarteles = () => {
     const puestos: number[][] = [];
     for (const c of carteles.map((c) => ({ c, d: c.p.distanceTo(camara.position) })).sort((a, b) => a.d / a.c.alcance - b.d / b.c.alcance)) {
       const { e, alcance, p } = c.c; v.copy(p).project(camara);
       const x = (v.x * 0.5 + 0.5) * innerWidth, y = (0.5 - v.y * 0.5) * innerHeight, w = (c.c.w ||= e.offsetWidth);
       const ver = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && c.d < alcance && c.d > 60
-        && !puestos.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 + 8 && Math.abs(q[1] - y) < 20) && !tapado(p);
+        && !puestos.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 + 8 && Math.abs(q[1] - y) < 20) && !sigueTapado(c.c);
       e.style.visibility = ver ? 'visible' : 'hidden';
       if (!ver) continue;
       puestos.push([x, y, w]);
@@ -280,9 +299,9 @@ async function iniciar() {
     // En la portada se va cargando la plaza, que es de donde se sale
     const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas();
-    if (jugando && alto < 60) RIPIO_N.pedir(__VERSION__);
+    if (jugando && alto < 60) { RIPIO_N.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
-    if (jugando) carteles3D.actualizar(j.x, j.z, alto);
+    if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }
     motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
     pasto.actualizar(camara, alto, t); if (maleza?.actualizar(camara, alto, t)) motor.sombrasViejas();
@@ -307,7 +326,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, usarRelieve, pasto, ajustes, graficos, motor, calidadRender, efectosRender } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, calidadRender, efectosRender } });
 
   $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
@@ -320,7 +339,7 @@ for (const c of cambios) {
   for (const l of c.cambios) { const i = document.createElement('li'); i.textContent = l; u.append(i); }
   d.append(h, u); $('novedades').append(d);
 }
-if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar);
+if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar, (f) => !f.includes(LA_OTRA));
 iniciar().catch((e) => {
   console.error(e); $('barraCarga').hidden = true;
   $('estado').textContent = /webgl/i.test(String(e)) ? 'Este navegador no puede mostrar 3D: activá la aceleración por hardware y recargá.' : 'No se pudo cargar el terreno. Revisá la conexión y recargá la página.';

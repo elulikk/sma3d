@@ -3,7 +3,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Efectos, Nivel } from './render';
 
 /**
- * Lo que se hace sobre la imagen ya dibujada: la escena va a una textura con luz sin recortar (HDR) y antialias de 4 muestras; de su
+ * Lo que se hace sobre la imagen ya dibujada: la escena va a una textura con luz sin recortar (HDR) y antialias (4 muestras, o 2 en pantallas densas); de su
  * profundidad sale la oclusión ambiental a media resolución (rincones, aleros, pie de los árboles); el brillo de lo muy luminoso se
  * esparce apenas; y al final van exposición, curva de color y grano mínimo contra las bandas del cielo.
  */
@@ -13,7 +13,7 @@ const pase = (fragmentShader: string, uniforms: Record<string, T.IUniform>, defi
 
 /** Oclusión por horizontes (GTAO): en cada dirección se busca hasta dónde tapan los vecinos y se integra el cielo que queda. */
 const OCLUSION = `
-  uniform highp sampler2D tHondo; uniform vec4 lente; uniform vec2 px; uniform float radio;
+  uniform highp sampler2D tHondo; uniform sampler2D tC; uniform vec4 lente; uniform vec2 px; uniform float radio;
   float lejos(float h){ return lente.z * lente.w / (lente.w - h * (lente.w - lente.z)); }
   float hondo(vec2 u){ return lejos(textureLod(tHondo, u, 0.).r); }
   vec3 punto(vec2 u, float z){ return vec3((u * 2. - 1.) * lente.xy * z, -z); }
@@ -36,7 +36,7 @@ const OCLUSION = `
         float s = (float(k) + azar2) / float(PASOS); s = s * s + .006; vec2 w = salto * s + sign(o) * px * .5;
         for (int l = 0; l < 2; l++) {
           vec2 u = l == 0 ? vUv - w : vUv + w; vec3 q = punto(u, hondo(u)) - P; float m = length(q), base = l == 0 ? cos(n - 1.5707963) : cos(n + 1.5707963);
-          float ch = mix(base, dot(q, V) / m, clamp(1.6 - m / r * 1.6, 0., 1.)); // lo que está lejos deja de contar
+          float ch = mix(base, dot(q, V) / m, clamp(1.6 - m / r * 1.6, 0., 1.) * step(textureLod(tC, u, 0.).a, 1.2)); // lo que está lejos deja de contar, y las briznas (FINO) también
           if (l == 0) hz.x = max(hz.x, ch); else hz.y = max(hz.y, ch);
         }
       }
@@ -114,7 +114,7 @@ export class Posproceso {
     this.ao = [0, 1].map(() => destino(T.HalfFloatType, T.RGFormat, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }));
     for (let i = 0; i < HALO; i++) { this.halo.push(destino(T.HalfFloatType)); this.sube.push(destino(T.HalfFloatType)); }
     const v = (value: unknown) => ({ value }), px = () => v(new T.Vector2());
-    this.mOclusion = pase(OCLUSION, { tHondo: v(this.escena.depthTexture), lente: this.lente, px: px(), radio: v(1.5) }, { CORTES: 2, PASOS: 4 });
+    this.mOclusion = pase(OCLUSION, { tHondo: v(this.escena.depthTexture), tC: v(this.escena.texture), lente: this.lente, px: px(), radio: v(1.5) }, { CORTES: 2, PASOS: 4 });
     this.mAlisar = pase(ALISAR, { tO: v(this.ao[0].texture), px: px() });
     this.mBajar = pase(BAJAR, { tC: v(null), px: px(), tope: v(0) }); this.mSubir = pase(SUBIR, { tC: v(null), tA: v(null), px: px() });
     this.mFinal = pase(FINAL, { tC: v(this.escena.texture), tB: v(this.sube[0].texture), tO: v(this.ao[1].texture), tHondo: v(this.escena.depthTexture), lente: this.lente, medio: px(), exposicion: v(1.95), brillo: v(0.06) });
@@ -129,6 +129,7 @@ export class Posproceso {
 
   private medir() {
     const { x, y } = this.render.getDrawingBufferSize(this.tam); if (this.escena.width === x && this.escena.height === y) return;
+    this.escena.samples = !this.render.getContextAttributes()?.antialias ? 0 : this.render.getPixelRatio() >= 1.5 ? 2 : 4; // con píxeles tan chicos, 4 no se distinguen
     const mitad = (v: number, n: number) => Math.max(1, Math.ceil(v / 2 ** n)); this.escena.setSize(x, y);
     for (const a of this.ao) a.setSize(mitad(x, 1), mitad(y, 1));
     for (let i = 0; i < HALO; i++) { this.halo[i].setSize(mitad(x, i + 1), mitad(y, i + 1)); this.sube[i].setSize(mitad(x, i + 1), mitad(y, i + 1)); }

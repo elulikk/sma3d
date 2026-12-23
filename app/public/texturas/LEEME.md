@@ -74,7 +74,9 @@ Es opcional, textura por textura: una segunda imagen que dice para dónde mira c
 Solo se usa a menos de 60 m y se baja al acercarse.
 
 - Muros y techos: en `edificios.json`, `"relieves": { "madera": "madera-n.jpg" }`. Veredas: en `veredas.json`, `"relieve": "laja-n.jpg"` al lado de `archivo`.
-- El ripio (`suelos/ripio-n.jpg`, que también da el grano del asfalto) y el granito (`edificios/granito-n.jpg`) van por nombre fijo.
+- El ripio (`suelos/ripio-n.jpg`) y el granito (`edificios/granito-n.jpg`) van por nombre fijo.
+- El asfalto son dos imágenes que no son fotos, `suelos/asfalto-n.jpg` (piedritas) y `asfalto-m.jpg` (grietas y aceite): qué va en cada color está en `herramientas/textura_asfalto.py`.
+  Parches, huellas, tapas y bocas de tormenta los ubica el código (`vias.ts`, `tapas.ts`) y son inventados.
 - **Al cambiar una textura a mano, cambiar también su relieve o sacar su renglón** (en el ripio y el granito, borrar el `-n.jpg` y su nombre de la prueba en `test/mundo.test.ts`);
   si no, se ven las juntas de la imagen vieja sobre la nueva.
 - Formato: convención OpenGL (verde hacia arriba), mismo encuadre que la imagen. En DirectX el verde va al revés y las juntas parecen salir para afuera.
