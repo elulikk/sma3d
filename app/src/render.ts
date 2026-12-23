@@ -76,7 +76,11 @@ const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del r
 const VIDRIO = `
 #if defined( VIDRIO ) && defined( USE_MAP )
   { // Los vidrios se reconocen por el celeste de la textura: adentro oscuro, y encima el cielo o la vereda de enfrente
+    #ifdef USE_NORMALMAP
+    float vidrio = smoothstep(.36, .1, mapN.z); // con relieve (normales.ts) el mapa dice justo dónde hay vidrio
+    #else
     float vidrio = clamp((sampledDiffuseColor.b - sampledDiffuseColor.r * 1.08) / (sampledDiffuseColor.b + sampledDiffuseColor.r + .02) * 9., 0., 1.);
+    #endif
     if (vidrio > 0.) {
       vec3 v = transformDirectionByInverseViewMatrix(-normalize(vViewPosition), viewMatrix), n = transformNormalByInverseViewMatrix(normal, viewMatrix);
       vec2 q = fract(sin(floor(vMapUv * vec2(2., 1.)) * mat2(12.99, 78.23, 39.35, 11.14)) * 4375.85) - .5; vec3 e = reflect(v, normalize(n + q.xyx * .05)); // cada paño, apenas torcido: no reflejan todos lo mismo
@@ -114,6 +118,10 @@ function parchar(sol: T.DirectionalLight) {
   // Derecho a la pantalla (TONE_MAPPING) no: ahí la transparencia se vería
   const conLuz = '( defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG ) )';
   C.opaque_fragment = `#if ${conLuz}
+    // Hasta lo más oscuro devuelve un poco del cielo por el brillo de su superficie: sin esto, la madera barnizada en sombra queda negra
+    #ifdef LAMBERT
+    { vec3 r = irradiance * RECIPROCAL_PI * .035; reflectedLight.indirectDiffuse += r; outgoingLight += r; }
+    #endif
     float directa = 1. - clamp(dot(reflectedLight.indirectDiffuse, vec3(.33)) / max(dot(outgoingLight, vec3(.33)), 1e-4), 0., 1.);
     ${VIDRIO.replaceAll('SOL_DIR', SOL_GLSL)}
   #endif
@@ -145,7 +153,7 @@ export class Motor {
   readonly luz = new T.DirectionalLight(0xfff0d8, 3.1);
   readonly pos: Posproceso;
   private luces = [this.luz, new T.DirectionalLight(0, 0), new T.DirectionalLight(0, 0)];
-  private plana = new T.HemisphereLight(0xbcd6ea, 0x8a8672, 1.75);
+  private plana = new T.HemisphereLight(0xbcd6ea, 0xc2b69c, 1.85);
   private mapas: Mapa[] = [];
   private pendientes = new Set<number>();
   private ejes = [new T.Vector3(), new T.Vector3()]; // a los costados del rayo de sol

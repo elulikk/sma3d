@@ -27,7 +27,7 @@ export function cieloBase(x: number, y: number, z: number): [number, number, num
 }
 
 const NUBES = 0.32; // parte del cielo tapada por nubes, que aclaran la sombra
-const SUELO = [0.2, 0.175, 0.125]; // lo que devuelve en promedio el piso: pasto, tierra y vereda
+const SUELO = [0.36, 0.315, 0.235]; // lo que devuelven el piso y las paredes de enfrente, con más de un rebote: sin esto la madera en sombra queda negra
 
 /**
  * Luz que llega de cada lado, sin la directa del sol, en nueve números por color (armónicos esféricos): arriba el cielo, más claro y cálido
