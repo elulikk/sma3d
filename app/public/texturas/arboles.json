@@ -1,0 +1,12 @@
+{
+  "tipos": {
+    "lenga": { "nombre": "Lenga", "cerca": "lenga-cerca.glb", "media": "lenga-media.glb", "alto": 15, "tronco": 0.31, "color": "#ffffff", "lejos": { "color": "#5c7038", "base": 0.28, "abajo": 0.85, "arriba": 1 } },
+    "coihue": { "nombre": "Coihue", "cerca": "coihue-cerca.glb", "media": "coihue-media.glb", "alto": 20, "tronco": 0.4, "color": "#ffffff", "lejos": { "color": "#425830", "base": 0.3, "abajo": 1, "arriba": 0.8 } },
+    "nire": { "nombre": "Ñire", "cerca": "nire-cerca.glb", "media": "nire-media.glb", "alto": 5, "tronco": 0.14, "color": "#ffffff", "lejos": { "color": "#68743e", "base": 0.15, "abajo": 0.85, "arriba": 1 } },
+    "pino": { "nombre": "Pino", "cerca": "pino-cerca.glb", "media": "pino-media.glb", "alto": 16, "tronco": 0.33, "color": "#ffffff", "lejos": { "color": "#3e543a", "base": 0.18, "abajo": 1, "arriba": 0.5 } },
+    "ornamental": { "nombre": "Árbol de vereda o jardín", "cerca": "ornamental-cerca.glb", "media": "ornamental-media.glb", "alto": 8, "tronco": 0.19, "color": "#ffffff", "lejos": { "color": "#667a3e", "base": 0.24, "abajo": 0.85, "arriba": 1 } },
+    "alamo": { "nombre": "Álamo", "cerca": "alamo-cerca.glb", "media": "alamo-media.glb", "alto": 16, "tronco": 0.33, "color": "#ffffff", "lejos": { "color": "#667a40", "base": 0.1, "abajo": 0.85, "arriba": 1 } },
+    "conifera": { "nombre": "Conífera ornamental", "cerca": "conifera-cerca.glb", "media": "conifera-media.glb", "alto": 18, "tronco": 0.48, "color": "#ffffff", "lejos": { "color": "#425c52", "base": 0.05, "abajo": 1, "arriba": 0.5 } },
+    "araucaria": { "nombre": "Araucaria", "cerca": "araucaria-cerca.glb", "media": "araucaria-media.glb", "alto": 18, "tronco": 0.36, "color": "#ffffff", "lejos": { "color": "#2c422c", "base": 0.55, "abajo": 1, "arriba": 0.8 } }
+  }
+}

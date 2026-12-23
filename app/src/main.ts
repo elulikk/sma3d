@@ -8,6 +8,7 @@ import { Terreno, texturaRuido } from './terreno';
 import { BRUMA, SOL, crearAgua, crearCielo } from './ambiente';
 import { Centro, type CatalogoVeredas, type DatosCentro } from './centro';
 import { Edificios, type CatalogoEdificios, type DatosEdificios } from './edificios';
+import { Arboles } from './arboles';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -81,7 +82,10 @@ async function iniciar() {
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
   camara.add(bici.grupo); escena.add(terreno.grupo, centro.grupo, edificios.grupo, cielo, agua.grupo, camara);
 
-  const j = new Jugador(relieve, mundo.lagos, (x, z) => centro.escalon(x, z), (x, z) => !!edificios.en(x, z, 0.35));
+  let arboles: Arboles | undefined; // llegan después: no demoran el arranque
+  Arboles.cargar(relieve, (x, z) => centro.escalon(x, z), satelite, __VERSION__).then((a) => { arboles = a; escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
+    (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => centro.escalon(x, z), (x, z) => !!edificios.en(x, z, 0.35) || !!arboles?.choca(x, z, j.x, j.z));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
   let jugando = false, nombres = true;
 
@@ -208,6 +212,7 @@ async function iniciar() {
     camara.updateMatrixWorld();
     vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position); centro.actualizar(camara.position);
     sombrear(j.x, j.z, j.suelo());
+    if (arboles?.actualizar(camara.position)) render.shadowMap.needsUpdate = true;
     agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     render.render(escena, camara);
     if (jugando && nombres) ubicarCarteles();

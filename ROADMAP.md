@@ -13,10 +13,33 @@ La actual es de 10 m por píxel. Esri World Imagery tiene 34 cm en el centro (en
 se carga en vivo, con cuenta y clave de Esri y su crédito a la vista. Google no permite este uso.
 Lo mejor sería una foto propia de dron, desde arriba y con mucha superposición: sin límites de uso y más nítida.
 
-## 2. Árboles
-Mapa mundial de altura de copas a 1 m de Meta / WRI (cubre el pueblo; tesela `210233230`). Detectar cada copa como un
-máximo local: posición y altura de cada árbol. Separar especies por zona y altura (lenga, coihue, ñire, pino) y dibujarlos por
-instancias, con versión simple a lo lejos.
+## 2. Árboles (primera versión hecha)
+Salen del mapa de altura de copas a 1 m de Meta / WRI (`8_bajar_copas.py`, `9_arboles.py`) y se dibujan en toda la zona (`app/src/arboles.ts`).
+
+| | Total | Detectados u OSM | Relleno |
+|---|---|---|---|
+| Centro (13 manzanas) | 233 | 171 | 62 |
+| Pueblo (2,9 km2) | 5.176 | 3.390 | 1.786 |
+| Zona completa | 3.503.266 | 1.416.992 | 2.086.274 |
+
+- Medido: dónde hay copas y su altura (fotos de 2015 a 2019; el pueblo, de febrero de 2019). Detectado: un máximo de altura = un árbol.
+- Estimado: en bosque cerrado el mapa muestra grupos de copas y no árboles, así que se completa con una separación supuesta
+  (relleno, marcado aparte en los datos). La cantidad en el monte es un orden de magnitud, no un conteo.
+- En las cortinas de OSM, los huecos se llenan con un árbol cada 5 m (también supuesto; cuentan en la columna del medio).
+- Supuesto: la especie, por altura y zona (`especies()`), salvo los pocos que nombra OSM. Se corrige con las fotos del usuario.
+- El mapa de copas estaba corrido 4 m al oeste y 3 al sur de las calles; se corrige en `9_arboles.py`.
+- Se dibuja: hasta 80 m el modelo completo, hasta 260 m el simple (los dos con sombra), hasta 2,2 km un volumen de 15 triángulos,
+  cada vez menos y del color del satélite; más lejos, solo el suelo. En pantallas táctiles, 45 / 150 / 1.300 m.
+- Teselas de 1 km que se bajan alrededor del que mira (9 MB en total, unos 0,4 MB desde la plaza).
+
+Falta:
+- Corregir especies y colores con fotos. En el pueblo, lo que pasa de 10 m se sortea entre conífera ornamental, pino, coihue y araucaria.
+  Vistas a ojo y sin ubicar todavía: coníferas muy altas y una araucaria en la esquina de la plaza de Pérez y Rosas; una conífera azulada
+  grande delante de la torre de la parroquia San José y otra más chica sobre Roca. Sumar roble pellín, raulí, ciprés, maitén y radal, que hoy caen en otros grupos.
+- Un hueco del mapa de origen: unos 2 x 3,5 km al norte (x de -5.000 a -3.000, y de 5.500 a 9.000) donde el satélite muestra bosque y
+  el mapa casi nada; al lado, una zona a cuadros poco confiable. Probar con la versión 2 del mapa (CHMv2).
+- Arbustos y pasto (menos de 3 m no entra). Movimiento con el viento. Que los carteles se tapen con los árboles.
+- Reemplazar las formas mínimas provisorias (26 a 52 triángulos) por modelos gratuitos bajados, con licencia revisada, de a uno (`app/public/texturas/LEEME.md`).
 
 ## 2b. Piedras
 Ninguna fuente actual ve piedras sueltas (satélite 10 m, relieve 30 m). Entonces:

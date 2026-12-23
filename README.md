@@ -31,6 +31,8 @@ python -m venv .venv
 .venv\Scripts\python herramientas\4_hornear.py
 .venv\Scripts\python herramientas\5_centro.py
 .venv\Scripts\python herramientas\6_edificios.py
+.venv\Scripts\python herramientas\8_bajar_copas.py
+.venv\Scripts\python herramientas\9_arboles.py
 ```
 
 | Qué | Fuente | Detalle |
@@ -38,6 +40,7 @@ python -m venv .venv
 | Relieve | Copernicus DEM GLO-30 | 30 m |
 | Color | Sentinel-2, 30/01/2024 | 10 m |
 | Calles, agua, nombres | OpenStreetMap (ODbL) | vectorial |
+| Árboles | Mapa de altura de copas de Meta / WRI, 2024 (CC BY 4.0) | 1 m, fotos de 2015 a 2019 |
 
 Límites conocidos: el relieve de 30 m redondea los picos filosos (Chapelco Grande queda unos 40 m bajo) y no
 muestra barrancos chicos; de cerca, el color del satélite se ve borroso.
