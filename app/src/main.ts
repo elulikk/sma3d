@@ -17,7 +17,7 @@ import { Arroyos, type DatosArroyos } from './arroyo';
 import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
-import { Casas } from './casas';
+import { Casas, usarDetalleCasas } from './casas';
 import { Pasto } from './pasto';
 import { Maleza } from './maleza';
 import { Suelos } from './suelos';
@@ -123,15 +123,16 @@ async function iniciar() {
 
   let casas: Casas | undefined, pidiendoCasas = false;
   const verCasas = (si: boolean) => { // escondidas tampoco frenan el paso
-    chunks.verLejanos = si; chunks.lejanas = si ? casas : undefined; render.shadowMap.needsUpdate = true;
+    chunks.verLejanos = si; chunks.lejanas = si ? casas : undefined; motor.sombrasViejas();
     if (casas) { casas.grupo.visible = si; if (si) chunks.alCompletar(); return; }
     if (!si && !pidiendoCasas) hayCasas = true; // no van a llegar: el pasto no las espera
     if (!si || pidiendoCasas) return;
     pidiendoCasas = true;
-    Casas.cargar(dato('casas.bin')).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+    Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z)).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
       (e) => { pidiendoCasas = false; hayCasas = true; console.warn(e); avisar('No se pudieron cargar las casas'); });
   };
   ajustes.registrar('edificiosLejanos', verCasas);
+  ajustes.registrar('detalleCasas', usarDetalleCasas);
 
   // ---------- interfaz
   const elegir = (m: Modo) => {
