@@ -18,7 +18,8 @@ import { cargarGranito } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
 import { Casas } from './casas';
-import { Pasto, Sembrador } from './pasto';
+import { Pasto } from './pasto';
+import { Suelos } from './suelos';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
@@ -87,7 +88,8 @@ async function iniciar() {
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici(), hitos = crearHitos(indice.hitos, granito);
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
 
-  const pasto = new Pasto(new Sembrador(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), (x, z) => !arroyos.enHueco(x, z)), (...c) => chunks.datosEn(...c), relieve, satelite, ruido); escena.add(pasto.grupo);
+  const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn = chunks.datosEn.bind(chunks);
+  const pasto = new Pasto(suelos, datosEn, satelite, ruido); escena.add(pasto.grupo);
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
   Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z)).then((a) => { arboles = a; ajustes.registrar('arboles', (k) => a.alcanzar(k)); escena.add(a.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles }); },
     (e) => { console.warn(e); avisar('No se pudieron cargar los árboles'); });

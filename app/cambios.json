@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.13.0",
+    "fecha": "2026-12-23",
+    "titulo": "Pasto, relieve, todas las casas y ajustes gráficos",
+    "cambios": [
+      "Pasto en 3D que se mueve con el viento: cortito en la plaza y los canteros, alto en los baldíos y la ladera",
+      "De cerca, la piedra, la madera, el ladrillo, las tejuelas, la chapa, las baldosas y el ripio tienen relieve, y los vidrios reflejan el cielo",
+      "Están todos los edificios que marca OpenStreetMap en los 24 por 24 km: 10.204 casas simples más, con su contorno real; alturas, colores y techos son supuestos",
+      "Ajustes gráficos (tecla G): calidad Automática, Baja, Media o Alta, o cada cosa por separado: resolución, sombras, relieve, pasto, árboles y distancias",
+      "En Automática, si el equipo no llega, baja sola la resolución y la vuelve a subir cuando afloja",
+      "Interfaz nueva: la portada y la brújula dibujan el horizonte real que se ve desde la plaza San Martín"
+    ]
+  },
+  {
     "version": "0.12.0",
     "fecha": "2026-12-23",
     "titulo": "El arroyo, con agua, rocas y puentes",
