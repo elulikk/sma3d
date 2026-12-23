@@ -4,7 +4,8 @@ import type { Entrada, Jugador } from './jugador';
 export class Controles {
   activo = false;
   private teclas = new Set<string>();
-  private palanca = { x: 0, y: 0 }; private vertical = 0;
+  private palanca = { x: 0, y: 0, correr: false }; private vertical = 0;
+  private bola = document.querySelector<HTMLElement>('#palanca i')!;
   constructor(private lienzo: HTMLCanvasElement, private j: Jugador, alTeclear: (k: string) => void) {
     addEventListener('keydown', (e) => {
       if (!this.activo || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
@@ -16,7 +17,8 @@ export class Controles {
     addEventListener('blur', () => this.soltar());
     this.mirar(); this.tactil();
   }
-  soltar() { this.teclas.clear(); this.palanca.x = this.palanca.y = this.vertical = 0; }
+  soltar() { this.teclas.clear(); this.vertical = 0; this.centrar(); }
+  private centrar() { this.palanca = { x: 0, y: 0, correr: false }; this.bola.style.transform = ''; this.bola.parentElement!.classList.remove('corre'); }
 
   leer(): Entrada {
     const t = (...k: string[]) => +k.some((c) => this.teclas.has(c));
@@ -25,7 +27,7 @@ export class Controles {
       adelante: lim(t('KeyW', 'ArrowUp') - t('KeyS', 'ArrowDown') - this.palanca.y),
       costado: lim(t('KeyD', 'ArrowRight') - t('KeyA', 'ArrowLeft') + this.palanca.x),
       vertical: lim(t('Space', 'KeyE') - t('KeyQ') + this.vertical),
-      rapido: !!t('ShiftLeft', 'ShiftRight') || Math.hypot(this.palanca.x, this.palanca.y) > 0.97,
+      rapido: !!t('ShiftLeft', 'ShiftRight') || this.palanca.correr,
       saltar: !!t('Space') || this.vertical > 0,
     };
   }
@@ -46,7 +48,7 @@ export class Controles {
       if (e.pointerId !== dedo) return;
       girar(e.clientX - x, e.clientY - y, 0.0045); x = e.clientX; y = e.clientY;
     });
-    for (const f of ['pointerup', 'pointercancel']) lienzo.addEventListener(f, (e) => { if ((e as PointerEvent).pointerId === dedo) dedo = -1; });
+    for (const f of ['pointerup', 'pointercancel', 'lostpointercapture']) lienzo.addEventListener(f, (e) => { if ((e as PointerEvent).pointerId === dedo) dedo = -1; });
     lienzo.addEventListener('wheel', (e) => {
       e.preventDefault();
       if (this.activo && j.modo === 'volar') j.crucero = Math.max(8, Math.min(400, j.crucero * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
@@ -54,20 +56,22 @@ export class Controles {
   }
 
   private tactil() {
-    const p = document.getElementById('palanca')!, bola = p.firstElementChild as HTMLElement;
+    const { bola } = this, p = bola.parentElement!;
     const mover = (e: PointerEvent) => {
       const b = p.getBoundingClientRect(), r = b.width / 2;
       let x = (e.clientX - b.left - r) / r, y = (e.clientY - b.top - r) / r;
-      const l = Math.max(1, Math.hypot(x, y)); x /= l; y /= l;
-      this.palanca = { x, y }; bola.style.transform = `translate(${x * r * 0.7}px,${y * r * 0.7}px)`;
+      // Un poco de juego en el centro, para no caminar al apoyar el dedo; hasta el borde se camina y más allá se corre
+      const l = Math.hypot(x, y), f = Math.min(1, Math.max(0, (l - 0.12) / 0.8)) / (l || 1), correr = l > 1.3;
+      this.palanca = { x: x * f, y: y * f, correr }; p.classList.toggle('corre', correr); x /= Math.max(1, l); y /= Math.max(1, l); bola.style.transform = `translate(${x * r * 0.7}px,${y * r * 0.7}px)`;
     };
-    p.addEventListener('pointerdown', (e) => { p.setPointerCapture(e.pointerId); mover(e); });
-    p.addEventListener('pointermove', (e) => { if (p.hasPointerCapture(e.pointerId)) mover(e); });
-    for (const f of ['pointerup', 'pointercancel']) p.addEventListener(f, () => { this.palanca = { x: 0, y: 0 }; bola.style.transform = ''; });
+    let dedo = -1;
+    p.addEventListener('pointerdown', (e) => { if (dedo >= 0) return; dedo = e.pointerId; p.setPointerCapture(dedo); mover(e); });
+    p.addEventListener('pointermove', (e) => { if (e.pointerId === dedo) mover(e); });
+    for (const f of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) p.addEventListener(f, (e) => { if (e.pointerId === dedo) { dedo = -1; this.centrar(); } });
     for (const [id, v] of [['tSube', 1], ['tBaja', -1]] as const) {
       const b = document.getElementById(id)!;
-      b.addEventListener('pointerdown', () => (this.vertical = v));
-      for (const f of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(f, () => (this.vertical = 0));
+      b.addEventListener('pointerdown', (e) => { this.vertical = v; b.setPointerCapture(e.pointerId); }); // aunque el dedo se corra un poco, sigue apretado
+      for (const f of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(f, () => (this.vertical = 0));
     }
   }
 }

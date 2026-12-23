@@ -6,6 +6,17 @@ export interface Mundo {
   lugares: [clase: 'cerro' | 'barrio', nombre: string, x: number, y: number, mayor: number][];
 }
 
+/** Abre terreno.z ya descomprimido (herramientas/comprimir-terreno.mjs): cada altura es la diferencia con lo que anuncian sus vecinas, primero los bytes bajos y después los altos. */
+export function abrirAlturas(b: Uint8Array, n: number): Float32Array {
+  const m = n * n, u = new Uint16Array(m), h = new Float32Array(m);
+  if (b.length !== m * 2) throw new Error(`terreno.z: ${b.length} bytes, se esperaban ${m * 2}`);
+  for (let k = 0; k < m; k++) {
+    const z = b[k] | (b[k + m] << 8), izq = k % n ? u[k - 1] : 0, arr = k >= n ? u[k - n] : 0, dia = k % n && k >= n ? u[k - n - 1] : 0;
+    u[k] = izq + arr - dia + ((z >> 1) ^ -(z & 1)); h[k] = u[k] / 20;
+  }
+  return h;
+}
+
 /** Alturas en grilla regular. `altura` sigue los mismos triángulos que se dibujan, para no flotar ni hundirse. */
 export class Relieve {
   readonly x0: number; readonly z0: number; readonly lado: number;
