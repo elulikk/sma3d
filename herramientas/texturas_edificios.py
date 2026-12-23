@@ -34,6 +34,22 @@ def piedra():
     im = np.stack([v * (1 + calido), v, v * (.97 - calido)], -1)
     return np.clip(np.where((b < 3.2)[..., None], .36, im) * .82, 0, 1)
 
+def granito():
+    """Bloques de piedra clara en hiladas irregulares con junta fina, como la torre de la municipalidad (3 m por imagen)."""
+    global r
+    r = np.random.default_rng(1970)     # azar propio: no cambia las demás texturas
+    filas, col = 12, 6
+    p = np.array([[(f + .5 + r.uniform(-.24, .24)) / filas, ((c + .5 * (f % 2) + .5 + r.uniform(-.3, .3)) / col) % 1] for f in range(filas) for c in range(col) if r.random() > .07]) * S
+    n = len(p); escala = np.array([1, .62])
+    todo = np.concatenate([p + [i * S, j * S] for i in (-1, 0, 1) for j in (-1, 0, 1)]) * escala
+    q = np.stack([y + ruido(12, 12) * 2.5 + ruido(3, 3) * .8, x + ruido(12, 12) * 2.5 + ruido(3, 3) * .8], -1).reshape(-1, 2) * escala
+    d, i = cKDTree(todo).query(q, k=2)
+    b = (d[:, 1] - d[:, 0]).reshape(S, S); i = i[:, 0].reshape(S, S) % n
+    v = r.uniform(.56, .74, n)[i] + ruido(1.2, 1.2) * .035 + ruido(5, 5) * .03 + ruido(30, 30) * .02
+    calido = r.uniform(-.035, .02, n)[i]
+    im = np.stack([v * (1 + calido), v, v * (.97 - calido)], -1) * np.clip(.82 + b / 50, 0, 1)[..., None]
+    return np.clip(np.where((b < 2.6)[..., None], .47 + ruido(2, 2)[..., None] * .02, im), 0, 1)
+
 def revoque():
     return color(.86 + ruido(1.1, 1.1) * .018 + ruido(35, 35) * .018, (1, 1, 1))
 
@@ -78,7 +94,7 @@ def tejuela():
 
 M, P, R = madera(), piedra(), revoque()
 for n, t in {"madera": M, "madera-ventana": con(M, ventana), "piedra": P, "piedra-ventana": con(P, ventana), "revoque": R,
-             "revoque-ventana": con(R, ventana), "vidriera": con(P, vidriera), "chapa": chapa(), "tejuela": tejuela()}.items():
+             "revoque-ventana": con(R, ventana), "vidriera": con(P, vidriera), "chapa": chapa(), "tejuela": tejuela(), "granito": granito()}.items():
     Image.fromarray((t * 255).astype("uint8")).save(OUT / f"{n}.jpg", quality=86)
 fs = sorted(OUT.glob("*.jpg")); hoja = Image.new("RGB", (len(fs) * 256, 512))
 for i, f in enumerate(fs):

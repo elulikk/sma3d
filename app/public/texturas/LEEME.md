@@ -35,6 +35,7 @@ Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia.
 ```
 
 - `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra` o `revoque`. `techo`: `chapa` o `tejuela`.
+- `ultimo` y `color_ultimo`: material y color del último piso, si es distinto. `alero` (metros) y `pendiente` (0.3 = suave) ajustan el techo.
 - `liso`: `true` le saca las ventanas comunes, para edificios con frente propio en `app/src/hitos.ts`.
 - Después hay que correr `.venv\Scripts\python herramientas\6_edificios.py`.
 

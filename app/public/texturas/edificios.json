@@ -7,6 +7,7 @@
     "chapa": "chapa.jpg", "tejuela": "tejuela.jpg"
   },
   "edificios": {
+    "815953968": { "pisos": 3, "forma": "faldones", "muro": "revoque", "planta_baja": "revoque", "color": "#f7f6f2", "ultimo": "madera", "color_ultimo": "#d9a58a", "techo": "chapa", "color_techo": "#5b6066", "alero": 1.6, "pendiente": 0.3 },
     "836815437": { "pisos": 2, "forma": "faldones", "muro": "revoque", "planta_baja": "revoque", "color": "#f5f2ea", "techo": "chapa", "color_techo": "#484e56", "liso": true },
     "836815436": { "pisos": 2, "muro": "madera", "techo": "chapa", "color_techo": "#8d969e" }
   }

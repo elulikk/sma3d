@@ -56,6 +56,7 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - Plaza San Martín, esquina de Pérez y Rosas: monolito con placas y murito de piedra, canteros con piedras, bancos, farolas altas curvas
   y parada de colectivo. Cipreses muy altos y una araucaria (van con los árboles).
 - Galerías techadas sobre la vereda con postes de madera, cordón amarillo en las esquinas, atrio con escalones en la parroquia.
+- Hecho en v0.4.1: Municipalidad. Le faltan los ventanales anchos, el ciervo de bronce, los rosales y los escalones de la entrada.
 - Alturas de los carteles: solo 139 de 2222 tablas tienen dato; el resto se completa con direcciones nuevas en OpenStreetMap o a mano.
 
 ## 6. Rendimiento

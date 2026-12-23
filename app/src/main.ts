@@ -82,7 +82,7 @@ async function iniciar() {
   const edificios = new Edificios(datosEdificios, catalogoEdificios, __VERSION__);
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + centro.escalon(x, z), __VERSION__);
   const cielo = crearCielo(), agua = crearAgua(mundo.lagos, ruido), bici = crearBici();
-  camara.add(bici.grupo); escena.add(terreno.grupo, centro.grupo, edificios.grupo, crearHitos(datosEdificios), carteles3D.grupo, cielo, agua.grupo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, centro.grupo, edificios.grupo, crearHitos(datosEdificios, __VERSION__), carteles3D.grupo, cielo, agua.grupo, camara);
 
   const j = new Jugador(relieve, mundo.lagos, (x, z) => centro.escalon(x, z), (x, z) => !!edificios.en(x, z, 0.35));
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín

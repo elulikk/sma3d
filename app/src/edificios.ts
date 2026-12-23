@@ -6,6 +6,7 @@ export interface Edificio {
   id: string; nombre: string; piso: number; fondo: number; pisos: number; alto: number;
   muro: string; bajo: string; color: string; techo: string; tinte: string;
   anillos: number[][]; caras: number[]; // por lado: 0 medianera, 1 ventanas, 2 vidriera
+  ultimo?: string; color_ultimo?: string; // material del último piso, si es distinto
   tejado: number[]; cierre: number[]; filo: number[];
 }
 export interface DatosEdificios { origen: [number, number]; edificios: Edificio[] }
@@ -35,8 +36,8 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
       const liso = !e.caras[k] || largo < 1.8 || e.alto < PISO, u = liso ? largo / MODULO : Math.max(1, Math.round(largo / MODULO));
       muro(bajo, colorBajo, a, b, e.fondo, e.piso, largo / MODULO, (e.piso - e.fondo) / PISO);
       for (let p = 0; p < e.pisos; p++) {
-        const t = p ? e.muro : bajo, z = e.piso + p * e.alto;
-        muro(liso ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, p ? e.color : !liso && e.caras[k] === 2 ? '#ffffff' : colorBajo, a, b, z, z + e.alto, u, e.alto / PISO);
+        const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;
+        muro(liso ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : !liso && e.caras[k] === 2 ? '#ffffff' : colorBajo, a, b, z, z + e.alto, u, e.alto / PISO);
       }
     }
     // Techo: la textura corre a favor de la pendiente, medida en metros

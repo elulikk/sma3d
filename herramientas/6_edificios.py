@@ -109,7 +109,8 @@ for id_, t, p in lista:
     pend = min(math.tan(math.radians(r.choice([33, 38, 42]))), 5.5 / (W / 2))
     if t.get("amenity") == "place_of_worship":
         pend = math.tan(math.radians(48)); pisos = max(pisos, 2)
-    techo = techo_dos_aguas(p, 0 if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, 0 if vecinos else .45, pend) if forma == "faldones" else None
+    pend = mano.get("pendiente", pend); vuelo = mano.get("alero")
+    techo = techo_dos_aguas(p, vuelo if vuelo is not None else 0 if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else 0 if vecinos else .45, pend) if forma == "faldones" else None
     if techo is None:
         forma = "plano"
         techo = [[[x, y, 0] for x, y in list(k.exterior.coords)[:3]] for k in shapely.constrained_delaunay_triangles(p).geoms], [], [], 0
@@ -128,7 +129,7 @@ for id_, t, p in lista:
     nombre = t.get("name", "")
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(np.mean(z)) + .15, 2), fondo=round(float(min(z)) - .3, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
-                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2])))
+                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {})))
     for k in (forma, f"{pisos} pisos", muro):
         cuenta[k] = cuenta.get(k, 0) + 1
 
