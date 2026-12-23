@@ -14,6 +14,7 @@ import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { MUEBLES } from '../app/src/muebles';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
+import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
 import { esMayor } from '../app/src/actualizar';
@@ -417,4 +418,30 @@ describe('árboles', () => {
 
 it('compara versiones por número, no por texto', () => {
   expect(esMayor('0.10.0', '0.9.9')).toBe(true); expect(esMayor('0.1.0', '0.1.0')).toBe(false); expect(esMayor('0.1.0', '0.2.0')).toBe(false);
+});
+
+describe('manto de copas', () => {
+  it('la textura no aclara, no oscurece ni inclina el terreno en promedio', () => {
+    const d = datosCopas(256), n = d.length / 4, m = [0, 0, 0, 0];
+    d.forEach((v, k) => (m[k % 4] += v / n));
+    expect(Math.abs(m[3] - 127.5)).toBeLessThan(4); // luz: la mitad
+    expect(Math.abs(m[0] - 127.5)).toBeLessThan(2); expect(Math.abs(m[2] - 127.5)).toBeLessThan(2);
+    let huecos = 0; for (let k = 1; k < d.length; k += 4) if (!d[k]) huecos++;
+    expect(huecos / n).toBeLessThan(0.3); // casi todo es copa
+  });
+  it('entra antes de que los árboles se raleen', () => {
+    alcanceManto(2200); const { x, y } = MANTO.uManto.value;
+    expect(x).toBeLessThan(y); expect(muestra(y / 2200)).toBe(1);
+  });
+  it('se apaga del todo: queda fuera del sombreador, sin tocar lo demás', () => {
+    const m = conManto(Object.assign(new MeshLambertMaterial(), { defines: { OTRO: 1 } })), v = m.version;
+    expect(m.defines).toEqual({ OTRO: 1, MANTO: '' });
+    usarManto(false); expect(m.defines).toEqual({ OTRO: 1 }); expect(m.version).toBeGreaterThan(v);
+    usarManto(true); expect(m.defines).toEqual({ OTRO: 1, MANTO: '' });
+    const los2 = conManto(shaderConRelieve(new MeshLambertMaterial())); // los dos interruptores no se pisan
+    usarRelieve(false); expect(los2.defines).toEqual({ MANTO: '' });
+    usarManto(false); usarRelieve(true); expect(los2.defines).toEqual({ CON_RELIEVE: 1 }); usarManto(true);
+    expect(MANTO_SUELO.trim()).toMatch(/^#ifdef MANTO[^]*#endif$/);
+  });
+  it('la máscara está y pesa poco', () => expect(readFileSync(ruta('bosque.webp')).length).toBeLessThan(700e3));
 });

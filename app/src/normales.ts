@@ -88,7 +88,9 @@ export class Mapa {
   }
 }
 const propios: T.Material[] = [];
-const definir = (m: T.Material) => { m.defines = prendido ? { ...m.defines, CON_RELIEVE: 1 } : {}; m.needsUpdate = true; };
+const definir = (m: T.Material) => { // sin tocar los defines de otros módulos (manto.ts)
+  const { CON_RELIEVE: _, ...resto } = m.defines ?? {}; m.defines = prendido ? { ...resto, CON_RELIEVE: 1 } : resto; m.needsUpdate = true;
+};
 /** Para esos materiales: lo que esté entre `#ifdef CON_RELIEVE` y `#endif` solo existe con el relieve prendido. */
 export function shaderConRelieve<M extends T.Material>(m: M): M { propios.push(m); definir(m); return m; }
 

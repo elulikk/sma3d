@@ -25,6 +25,7 @@ import { Controles } from './controles';
 import { crearBici } from './bici';
 import { vigilarVersiones } from './actualizar';
 import { ajustes } from './ajustes';
+import { usarManto } from './manto';
 import { engancharGraficos } from './graficos';
 import { crearBrujula, crearPanel } from './panel';
 
@@ -81,6 +82,7 @@ async function iniciar() {
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
+  ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
   const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, datosArroyos.huecos, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const chunks = new Chunks(indice, await lejos, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
