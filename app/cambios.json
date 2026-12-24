@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.43.0",
+    "fecha": "2026-12-24",
+    "titulo": "Árboles altos y podados, y la avenida de hormigón",
+    "cambios": [
+      "Los árboles de la ciudad son más altos: los de vereda del centro pasaron de unos 6 a unos 11 metros",
+      "Todos los árboles de la ciudad tienen el tronco pelado hasta casi 3 metros, como los podan acá; la montaña queda como estaba",
+      "La avenida San Martín es de hormigón, con sus juntas, y las esquinas tienen rampas donde llega cada senda peatonal",
+      "Edificios nuevos o corregidos en la avenida: Hotel Rosa de los Viajes, la farmacia Lácar y varios locales, con más canteros y tachos",
+      "En calidad Papa ya no quedan cuadrados de tierra vacíos en las veredas"
+    ]
+  },
+  {
     "version": "0.42.0",
     "fecha": "2026-12-24",
     "titulo": "Aterrizaje de héroe de verdad",

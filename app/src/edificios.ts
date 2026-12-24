@@ -403,7 +403,8 @@ function armarCarteles(d: DatosEdificios): T.Mesh | null {
       (e.detalle!.galeria?.find((q) => q[0] === k)?.[1] ?? 0) + och + (bajo ? 0.22 : 0.14);
     const h0 = bajo ? 0.4 : altura, w0 = Math.min(l.largo - 0.3, porche ? porche[2] + 0.8 : Infinity, usa / alto * h0);
     const w = tablero ? Math.min(tablero[2] - 0.4, usa / alto * (tablero[3] - 0.2)) : w0, h = tablero ? w * alto / usa : porche ? Math.max(0.3, w * alto / usa) : h0;
-    const z = tablero ? e.piso + e.pisos * e.alto + (tablero[3] - h) / 2 - 0.05 : e.piso + (bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42);
+    const techito = !porche && !tablero && e.detalle!.balcon?.some((q) => q[0] === k && q[1] === 1) ? e.alto - 0.2 - h : Infinity; // debajo del balcón del primer piso, que si no lo tapa
+    const z = tablero ? e.piso + e.pisos * e.alto + (tablero[3] - h) / 2 - 0.05 : e.piso + Math.min(techito, bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42);
     const m = Math.min(Math.max(tablero ? tablero[1] : porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2), o = tablero ? tablero[4] + 0.04 : sale;
     const A = l.p(m - w / 2, o, z), B = l.p(m + w / 2, o, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + alto) / lienzo.height, v1 = 1 - y / lienzo.height;
     for (const [q, u, v] of [[A, u0, v0], [B, u1, v0], [B, u1, v1], [A, u0, v0], [B, u1, v1], [A, u0, v1]] as [number[], number, number][]) { pos.push(q[0] + ox, z + (v === v1 ? h : 0), -q[1] - oy); uv.push(u, v); }

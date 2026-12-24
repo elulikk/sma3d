@@ -175,6 +175,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Aterrizaje en picada (v0.42, hecho)
 - `aterrizaje.ts`: curva desde la dirección de vuelo hasta el piso; arranca a la velocidad que traía y solo acelera. El sacudón baja a la quinta parte si Windows pide menos movimiento.
 
+### Árboles urbanos, hormigón y rampas (v0.43, hecho)
+- `arboles_urbanos.py`: 35.485 árboles marcados como podados; la app sube la copa en metros. Alturas estimadas por las notas de calle.
+- Avenida San Martín en hormigón desde E -452 (OpenStreetMap y dos fotos libres); rampas en 33 manzanas.
+- Falta: 288 copas que pasan una pared más de 1,5 m; barras de senda cortadas en punta junto a algunas rampas; ropa en la vidriera de la farmacia; OpenStreetMap marca de hormigón casi todo el centro y solo se hizo la avenida; el edificio Kplov y la esquina Dublin, sin ubicar.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
