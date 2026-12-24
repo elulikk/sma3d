@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { pedidos } from './cola';
 import { SOL_FIJO as SOL } from './atmosfera'; // el dibujo de las copas se hace una sola vez, con la hora fija
 
 // Manto de copas: de lejos, el propio terreno se ve como el techo de un bosque. Tapa el piso donde los árboles de arboles.ts se ralean
@@ -31,7 +32,7 @@ export const mantoPrendido = () => prendido;
 
 function poner(m: T.Material) {
   const { MANTO: _, ...resto } = m.defines ?? {}; m.defines = prendido ? { ...resto, MANTO: '' } : resto; m.needsUpdate = true;
-  if (prendido) carga ??= cargar();
+  if (prendido) carga ??= pedidos.seguir(cargar());
 }
 
 /** Se carga aparte: mientras no llega, o si falla, el terreno queda con el color del satélite. */

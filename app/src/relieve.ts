@@ -74,6 +74,22 @@ export function dentroDe(anillos: number[][], x: number, y: number): boolean {
       if (a[i + 1] > y !== a[j + 1] > y && x < ((a[j] - a[i]) * (y - a[i + 1])) / (a[j + 1] - a[i + 1]) + a[i]) s = !s;
   return s;
 }
+/** Lo mismo para muchos polígonos y muchos puntos: los lados quedan repartidos en franjas de norte a sur, y cada punto mira solo la suya. */
+export function enAlguno(poligonos: number[][][], franja = 8) {
+  const filas = poligonos.map((anillos) => {
+    const f = new Map<number, number[]>();
+    for (const a of anillos) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) {
+      const y0 = Math.min(a[i + 1], a[j + 1]), y1 = Math.max(a[i + 1], a[j + 1]);
+      for (let k = Math.floor(y0 / franja); k <= Math.floor(y1 / franja); k++) { const l = f.get(k); l ? l.push(a[i], a[i + 1], a[j], a[j + 1]) : f.set(k, [a[i], a[i + 1], a[j], a[j + 1]]); }
+    }
+    return f;
+  });
+  return (x: number, y: number) => filas.some((f) => {
+    const l = f.get(Math.floor(y / franja)); let s = false; if (!l) return false;
+    for (let i = 0; i < l.length; i += 4) if (l[i + 1] > y !== l[i + 3] > y && x < ((l[i + 2] - l[i]) * (y - l[i + 1])) / (l[i + 3] - l[i + 1]) + l[i]) s = !s;
+    return s;
+  });
+}
 
 /** Cota del agua en un punto, o -Infinity si no hay lago. */
 export function cotaAgua(lagos: Lago[], x: number, z: number): number {

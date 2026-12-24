@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { hayRelieve } from './normales';
-import { dentroDe, type Mundo, type Relieve } from './relieve';
+import { dentroDe, enAlguno, type Mundo, type Relieve } from './relieve';
 import type { IndiceChunks } from './chunks';
 
 /** Un lugar: x, z y giro. */
@@ -9,7 +9,7 @@ const ALCANCE = 90, SALTO = 15; // metros a la redonda, y cada cuánto se vuelve
 
 /** Dónde irían las tapas de registro y las bocas de tormenta. Son supuestas: no hay datos de dónde están las de verdad. */
 export function ubicarTapas(m: Pick<Mundo, 'vias'>, d: Pick<IndiceChunks, 'manzanas' | 'tierra' | 'asfalto'>): { tapas: Lugar[]; bocas: Lugar[] } {
-  const tapas: Lugar[] = [], bocas: Lugar[] = [], enAsfalto = (x: number, y: number) => d.asfalto.some((a) => dentroDe(a, x, y));
+  const tapas: Lugar[] = [], bocas: Lugar[] = [], enAsfalto = enAlguno(d.asfalto);
   for (const [tipo, ancho, , p] of m.vias) if (tipo === 0 && ancho >= 7) for (let i = 0, falta = 18; i + 3 < p.length; i += 2) {
     const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], l = Math.hypot(dx, dy);
     for (; falta < l; falta += 75) { const x = p[i] + (dx * falta - dy * 1.1) / l, y = p[i + 1] + (dy * falta + dx * 1.1) / l; if (enAsfalto(x, y)) tapas.push([x, -y, falta]); }

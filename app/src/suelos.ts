@@ -28,7 +28,29 @@ function dentro(l: number[], x: number, y: number) {
   return s;
 }
 
-type Fijo = Caja & { a: number[][] };
+type Fijo = Caja & { a: number[][]; filas?: Map<number, number[]> };
+const FILA = 16; // metros
+/** `lados`, para lo que no se mueve. En los contornos largos (la calzada de todo el pueblo es uno solo) los lados quedan repartidos en filas: se miran solo las de la caja. */
+function ladosDe(q: Fijo, c: Caja): number[] {
+  if (q.a.reduce((n, a) => n + a.length, 0) < 200) return lados(q.a, c);
+  if (!q.filas) {
+    q.filas = new Map();
+    for (const a of q.a) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) {
+      const y0 = Math.floor(Math.min(a[i + 1], a[j + 1]) / FILA), y1 = Math.floor(Math.max(a[i + 1], a[j + 1]) / FILA);
+      for (let k = y0; k <= y1; k++) { const l = q.filas.get(k); l ? l.push(a[i], a[i + 1], a[j], a[j + 1], y0) : q.filas.set(k, [a[i], a[i + 1], a[j], a[j + 1], y0]); }
+    }
+  }
+  const l: number[] = [], desde = Math.floor(c.y0 / FILA);
+  for (let k = desde; k <= Math.floor(c.y1 / FILA); k++) {
+    const f = q.filas.get(k); if (!f) continue;
+    for (let i = 0; i < f.length; i += 5) {
+      if (Math.max(f[i + 4], desde) !== k) continue; // un lado que cruza varias filas cuenta una sola vez
+      const ax = f[i], ay = f[i + 1], bx = f[i + 2], by = f[i + 3];
+      if (Math.max(ay, by) >= c.y0 && Math.min(ay, by) <= c.y1 && Math.max(ax, bx) >= c.x0) l.push(ax, ay, bx, by);
+    }
+  }
+  return l;
+}
 const conCaja = (l: number[][][]): Fijo[] => l.map((a) => ({ a, ...cajaDe(a[0]) }));
 
 export class Suelos {
@@ -48,8 +70,8 @@ export class Suelos {
   /** Junta lo que hay en una caja (este, norte), para después preguntar punto por punto sin recorrer todo el mapa. */
   *mirar(c: Caja, datos: DatosChunk[]): Generator<void, Sitio> {
     const cerca = <E extends Caja>(l: E[], m = 0) => l.filter((q) => toca(q, c, m)), t = new Sitio(this.r);
-    t.manzanas = cerca(this.manzanas).map((q) => lados(q.a, c)); t.asfalto = cerca(this.asfalto).map((q) => lados(q.a, c)); t.huecos = cerca(this.huecos).map((q) => lados(q.a, c));
-    t.agua = cerca(this.agua).map((q) => ({ l: lados(q.a, c), cota: q.cota }));
+    t.manzanas = cerca(this.manzanas).map((q) => ladosDe(q, c)); t.asfalto = cerca(this.asfalto).map((q) => ladosDe(q, c)); t.huecos = cerca(this.huecos).map((q) => ladosDe(q, c));
+    t.agua = cerca(this.agua).map((q) => ({ l: ladosDe(q, c), cota: q.cota }));
     const tramo = (l: number[], ax: number, ay: number, bx: number, by: number, medio: number, tipo: number, m: number) => {
       if (Math.min(ax, bx) < c.x1 + m && Math.max(ax, bx) > c.x0 - m && Math.min(ay, by) < c.y1 + m && Math.max(ay, by) > c.y0 - m) l.push(ax, ay, bx - ax, by - ay, medio, tipo);
     };

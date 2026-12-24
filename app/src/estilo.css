@@ -4,7 +4,11 @@
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:linear-gradient(#5d8ba0,#c9d6d6);overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-#lienzo{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#lienzo,#quieta{position:fixed;inset:0;width:100%;height:100%;display:block;transition:opacity .3s}
+#lienzo{touch-action:none}
+#quieta{pointer-events:none}#quieta.irse{opacity:0} /* la última imagen, mientras se prepara otra calidad (carga.ts) */
+.cargando #lienzo{opacity:0}
+#preparando{position:fixed;left:50%;bottom:max(6.5rem,calc(env(safe-area-inset-bottom) + 6rem));transform:translateX(-50%);background:var(--tinta);border-radius:13px;outline:1.5px solid var(--linea);outline-offset:-5px;padding:.75rem 1.2rem;font-variant-numeric:tabular-nums;pointer-events:none}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;border-radius:8px;padding:.5rem .8rem}
 :focus-visible{outline:2px solid var(--papel);outline-offset:2px;box-shadow:0 0 0 5px var(--lenga)}
@@ -28,11 +32,12 @@ kbd{font:inherit;font-size:.75rem;opacity:.65}
   background:var(--papel);color:var(--tinta);border-radius:13px;box-shadow:inset 0 0 0 4px var(--papel),inset 0 0 0 5.5px rgba(18,38,43,.35);transition:background .15s,color .15s,box-shadow .15s}
 .modos .ic{grid-row:span 2;width:2.3rem;height:2.3rem;color:var(--lenga);stroke-width:1.6}
 .modos button[data-modo]:hover{background:var(--lenga);color:#fff;box-shadow:inset 0 0 0 4px var(--lenga),inset 0 0 0 5.5px rgba(255,255,255,.6)}
+.modos button[data-modo][aria-pressed=true]{background:var(--lenga);color:#fff;box-shadow:inset 0 0 0 4px var(--lenga),inset 0 0 0 5.5px rgba(255,255,255,.6)}.modos button[aria-pressed=true] .ic{color:inherit}
 .modos button:hover .ic{color:inherit}
 .modos b{font-size:1.25rem;line-height:1.2}.modos button[data-modo] span{font-size:.86rem}
 #bAjustes0{display:flex;align-items:center;gap:.5rem;padding:.8rem}
 #bAjustes0 .ic{width:1.35rem;height:1.35rem;color:inherit}
-#bAjustes0:hover{background:rgba(242,239,230,.12)}
+#igual,#reintentar{padding:.8rem 1.1rem;box-shadow:inset 0 0 0 1.5px var(--linea)}#igual:hover,#reintentar:hover,#bAjustes0:hover{background:rgba(242,239,230,.12)}
 .inicio #hud,.inicio #carteles{display:none}
 body:not(.inicio) #portada{display:none}
 

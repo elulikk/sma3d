@@ -188,6 +188,8 @@ export class Pajaros {
     }
     for (const c of ['bandurria', 'zorzal'] as const) { const { m, v } = this.mallas[c]; m.count = n[c]; m.visible = n[c] > 0; m.instanceMatrix.needsUpdate = v.needsUpdate = true; }
   }
+  /** Deja hechas las figuras antes de que aparezca el primero. */
+  alistar() { if (this.activos) this.mallas ??= this.armar(); }
   private armar() {
     const una = (c: Clase, media: number, raiz: number) => {
       const g = forma(c), v = new T.InstancedBufferAttribute(new Float32Array(TOPE * 8), 4), m = new T.InstancedMesh(g, material(media, raiz), TOPE * 2);

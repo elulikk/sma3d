@@ -1,3 +1,4 @@
+import { cola } from '../app/src/cola';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -37,7 +38,7 @@ TextureLoader.prototype.load = () => new Texture();
 const PLAZA = { x: 81, y: 650, z: -72 }, OJO = new Vector3(81, 650, -72);
 const nuevoMundo = (pedir = async (k: string) => datosChunk.get(k)!) => new Chunks(indiceChunks, lejos, new MaterialesSuelo(catVeredas, new Texture(), new Texture(), 'x'), new MaterialesEdificios(catEdificios, 'x'), new Texture(), (x, z) => r.altura(x, z), pedir);
 /** Avanza cuadros hasta que esté armado todo lo cercano a un punto. */
-const cargarEn = async (c: Chunks, p = PLAZA) => { for (let i = 0; i < 2000; i++) { c.actualizar(p, OJO.set(p.x, p.y, p.z)); if (c.listo) return; await Promise.resolve(); } throw new Error('no terminó de cargar'); };
+const cargarEn = async (c: Chunks, p = PLAZA) => { for (let i = 0; i < 2000; i++) { c.actualizar(p, OJO.set(p.x, p.y, p.z)); cola.correr(); if (c.listo) return; await Promise.resolve(); } throw new Error('no terminó de cargar'); };
 const nada: Entrada = { adelante: 0, costado: 0, vertical: 0, rapido: false, saltar: false };
 const correr = (j: Jugador, e: Partial<Entrada>, s: number) => { for (let i = 0; i < s * 60; i++) j.paso({ ...nada, ...e }, 1 / 60); };
 
@@ -128,6 +129,23 @@ describe('cuadrados', () => {
     }
     expect(casas.size).toBe(n); expect(veredas.size).toBe(m); expect(n).toBeGreaterThan(290);
   });
+  it('en ladera ningún edificio queda con el alero bajo el terreno ni flota', () => {
+    const mal: string[] = [];
+    for (const d of datosChunk.values()) for (const e of d.edificios) {
+      const c = e.anillos[0]; let alto = -Infinity, bajo = Infinity;
+      for (let i = 0; i < c.length; i += 2) {
+        const j = (i + 2) % c.length, n = Math.ceil(Math.hypot(c[j] - c[i], c[j + 1] - c[i + 1]) / 2) || 1;
+        for (let q = 0; q <= n; q++) {
+          const h = r.altura(d.origen[0] + c[i] + ((c[j] - c[i]) * q) / n, -(d.origen[1] + c[i + 1] + ((c[j + 1] - c[i + 1]) * q) / n));
+          alto = Math.max(alto, h); bajo = Math.min(bajo, h);
+        }
+      }
+      const alero = e.piso + e.pisos * e.alto;
+      if (alero < alto + 0.5 || e.fondo > bajo) mal.push(e.id);
+      else if (e.detalle?.base && e.piso - bajo > 5 && alero - alto > 1.6 && e.id !== '1336898899') mal.push(`${e.id} basamento`); // más de 4 m solo si lo pide el alero
+    }
+    expect(mal).toEqual([]);
+  });
   it('lo lejano trae todos los cuadrados, sin números rotos, y a la misma altura que lo completo', () => {
     const l = leerLejos(lejos, indiceChunks); expect(l.size).toBe(datosChunk.size);
     for (const [k, v] of l) for (const p of [v.casas, v.suelo]) {
@@ -149,7 +167,7 @@ describe('cuadrados', () => {
     for (let i = 0; i < 40; i++) await cargarEn(c, { ...PLAZA, x: PLAZA.x + (i % 2 ? 40 : -40) });
     expect(pedidos - antes).toBeLessThanOrEqual(6); expect(RADIO.suelta - RADIO.pide).toBeGreaterThan(80);
     const roto = nuevoMundo(async () => { throw new Error('sin red'); }), w = console.warn; console.warn = () => {};
-    for (let i = 0; i < 50; i++) { roto.actualizar(PLAZA, OJO); await Promise.resolve(); } console.warn = w;
+    for (let i = 0; i < 50; i++) { roto.actualizar(PLAZA, OJO); cola.correr(); await Promise.resolve(); } console.warn = w;
     expect(roto.cuenta().lejos).toBe(datosChunk.size);
   });
   it('para la sombra se cuentan solo los árboles hasta donde llega el mapa', () => {
@@ -265,9 +283,47 @@ describe('edificios', async () => {
       expect(l.pos.length / 3).toBe(l.uv.length / 2); expect(l.pos.every(Number.isFinite) && l.uv.every(Number.isFinite) && l.col.every(Number.isFinite), t).toBe(true);
     }
   });
+  it('ventanas a medida, zócalo y chimeneas: la pared va lisa donde hay vanos', () => {
+    const e = { id: 'x', nombre: '', piso: 0, fondo: -0.3, pisos: 2, alto: 2.9, muro: 'revoque', bajo: 'revoque', color: '#ffffff', techo: 'chapa', tinte: '#333333', forma: 'plano',
+      anillos: [[0, 0, 9, 0, 9, 6, 0, 6]], caras: [1, 0, 0, 0], tejado: [], cierre: [], filo: [] };
+    const tri = (detalle?: object) => new Map([...armarCaras({ origen: [0, 0], edificios: [{ ...e, detalle }] } as never)].map(([t, l]) => [t, l.pos.length / 9]));
+    const antes = tri(), despues = tri({ vanos: [[0, 0, 3, 1.2, 1.3, 0.9], [0, 1, 4.5, 2.4, 1.4, 0.8]], zocalo: [0.8, [0]], chimeneas: [[4, 3, 2]] });
+    expect(antes.get('revoque-ventana')).toBe(4);
+    expect(despues.get('revoque-ventana') ?? 0).toBe(0);
+    expect(despues.get('vidriera')).toBe(10); // 3 ventanas abajo y 2 arriba
+    expect(despues.get('piedra')).toBeGreaterThan(8); // zócalo y chimenea
+  });
+  it('los techos partidos en alas cubren toda la planta, sin huecos ni paños encimados', () => {
+    const conAlas = todos.filter((e) => (e as { alas?: number }).alas);
+    expect(conAlas.length).toBeGreaterThan(100);
+    const cuanto = (x: number, y: number, t: number[]) => { // en cuántos triángulos del techo cae el punto
+      let n = 0;
+      for (let i = 0; i < t.length; i += 9) {
+        const l = [0, 3, 6].map((o, k) => { const p = i + o, q = i + [3, 6, 0][k]; return (t[q] - t[p]) * (y - t[p + 1]) - (t[q + 1] - t[p + 1]) * (x - t[p]); });
+        if (l.every((v) => v > 0) || l.every((v) => v < 0)) n++;
+      }
+      return n;
+    };
+    let puntos = 0, huecos = 0, encimados = 0;
+    for (const e of conAlas) {
+      const a = e.anillos[0], xs = a.filter((_, i) => !(i % 2)), ys = a.filter((_, i) => i % 2);
+      for (let x = Math.min(...xs) + 0.137; x < Math.max(...xs); x += 1.31) for (let y = Math.min(...ys) + 0.191; y < Math.max(...ys); y += 1.17) {
+        let dentro = false; // solo lo que cae en la planta (afuera de los patios)
+        for (const r of e.anillos) for (let i = 0; i < r.length; i += 2) {
+          const j = (i + 2) % r.length;
+          if (r[i + 1] > y !== r[j + 1] > y && x < r[i] + ((y - r[i + 1]) / (r[j + 1] - r[i + 1])) * (r[j] - r[i])) dentro = !dentro;
+        }
+        if (!dentro) continue;
+        const n = cuanto(x, y, e.tejado);
+        puntos++; if (!n) huecos++; if (n > 1) encimados++;
+      }
+    }
+    expect(huecos / puntos).toBeLessThan(0.002); // los que caen justo en una arista
+    expect(encimados / puntos).toBeLessThan(0.002);
+  });
   it('el catálogo a mano solo nombra edificios que existen', () => {
     const ids = new Set(todos.map((e) => e.id));
-    for (const id of Object.keys(catalogo.edificios)) expect(ids, id).toContain(id);
+    for (const [id, m] of Object.entries(catalogo.edificios as Record<string, { oculto?: boolean }>)) if (!m.oculto) expect(ids, id).toContain(id);
   });
   it('las galerías de la avenida no pisan la calle, ni un tronco, ni un cartel', () => {
     const indice: IndiceArboles = JSON.parse(readFileSync(ruta('arboles/indice.json'), 'utf-8')), postes = (JSON.parse(readFileSync(ruta('carteles.json'), 'utf-8')) as DatosCarteles).postes.map((p) => [p[0], p[1]]), troncos: number[][] = [];

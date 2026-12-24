@@ -43,6 +43,22 @@ describe('caminos.json', () => {
     for (const a of [...indice.manzanas, ...json('arroyos.json').huecos.map((h: number[][]) => h[0])]) for (let i = 0; i < a.length; i += 2) igual(a[i], a[i + 1], 'manzana o cauce');
     for (const v of mundo.vias) if (v[5] && v[0] < 2) for (let i = 0; i < v[3].length; i += 2) igual(v[3][i], v[3][i + 1], `puente ${v[2]}`);
   });
+  it('alrededor de cada edificio el suelo queda como estaba: ni enterrado ni flotando', () => {
+    let peor = 0, donde = '', pegados = 0;
+    const vuelta = (a: number[], ox: number, oy: number, id: unknown) => {
+      const n = a.length / 2; let cx = 0, cy = 0, cerca = false; for (let k = 0; k < n; k++) { cx += a[k * 2] / n; cy += a[k * 2 + 1] / n; }
+      for (let k = 0; k < n; k++) for (let ax = a[k * 2], ay = a[k * 2 + 1], m = (k + 1) % n, bx = a[m * 2], by = a[m * 2 + 1], l = Math.hypot(bx - ax, by - ay), s = 0; s <= l; s++) {
+        const x = ax + ((bx - ax) * s) / (l || 1), y = ay + ((by - ay) * s) / (l || 1), d = Math.hypot(x - cx, y - cy) || 1;
+        for (const f of [0, 1, 2]) { const X = ox + x + ((x - cx) / d) * f, Y = oy + y + ((y - cy) / d) * f, q = Math.abs(r.altura(X, -Y) - r.base(X, -Y)); if (q > peor) { peor = q; donde = `${id} a ${f} m: ${X.toFixed()}, ${Y.toFixed()}`; } }
+        cerca ||= r.cortada(ox + x, -oy - y) > 0;
+      }
+      if (cerca) pegados++;
+    };
+    for (const q of leerCasas(new Uint8Array(inflateSync(readFileSync(ruta('casas.bin'))))).cuadrados) for (const c of q.casas) vuelta(c.anillo, 0, 0, `casa ${c.id}`);
+    for (const k of Object.keys(indice.chunks)) { const d: DatosChunk = json(`chunks/${k}.json`); for (const e of d.edificios) vuelta(e.anillos[0], d.origen[0], d.origen[1], `edificio ${e.id}`); }
+    console.log(`${pegados} edificios en celdas cortadas; lo que más se movió el suelo: ${peor.toFixed(3)} m (${donde})`);
+    expect(pegados).toBeGreaterThan(100); expect(peor).toBeLessThan(0.05);
+  });
   it('en la ladera, las calzadas quedan planas a lo ancho y sin escalones a lo largo', () => {
     let n = 0, torcidas = 0, saltos = 0, antes = 0, peor = '';
     for (const [medio, p] of datos.tramos) for (let k = 0, x = 0, y = 0; k < p.length; k += 5) {

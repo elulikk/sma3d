@@ -269,6 +269,16 @@ export class Motor {
   /** Para el panel de ajustes: `lado` del mapa en píxeles (0 = sin sombras) y `alcance` en metros, medido como en `baja` (260 es lo normal). */
   ajustarSombras(quiere: { lado?: number; alcance?: number }) { Object.assign(this.quiere, quiere); this.aplicar(); }
 
+  /** De qué dependen todos los sombreadores a la vez: si cambia, hay que preparar todo de nuevo (ver portero.ts). */
+  get sello() { return `${this.luces.map((l) => +l.visible + +l.castShadow)}${this.plana.visible}${this.escena.fog === this.honda}${!this.escena.fog}${this.pos.hace}`; }
+  /** Dónde se dibuja la escena. */
+  get destino() { return this.pos.destino; }
+  /** Mapas de sombra que falta hacer. */
+  get porHacer() { return this.luz.intensity < 0.01 ? 0 : [0, 1, 2].filter((i) => (this.pendientes.has(i) || this.viejos.has(i)) && !(i === 0 && this.altoFino)).length; }
+  private altoFino = false;
+  /** Con la imagen tapada los mapas viejos se rehacen sin esperar, pero recién cuando `carga.ts` no tiene nada más pendiente: antes sería hacerlos de más. */
+  apuro = false; tranquilo = false;
+
   aplicar() {
     const { lado, alcance } = this.quiere, tope = this.render.capabilities.maxTextureSize, alto = nivel !== 'baja';
     this.mapas = lado === 0 || !efectos.sombras ? [] : MAPAS[nivel].map((m, i) => ({ ...m, lado: Math.min(lado ?? m.lado, tope, nivel === 'media' && i ? 2048 : tope), alcance: m.alcance * (alcance ?? 260) / 260 }));
@@ -333,7 +343,7 @@ export class Motor {
    * siempre en el mismo lugar y no tiemblan al caminar. Se rehace a lo sumo uno por cuadro, el que haga más falta.
    */
   seguir(x: number, suelo: number, z: number, alto: number) {
-    this.cuadro++; const altoFino = this.mapas.length > 1 && alto > 90; // volando el más fino no se nota
+    this.cuadro++; const altoFino = this.altoFino = this.mapas.length > 1 && alto > 90; // volando el más fino no se nota
     this.entorno.conCopas = nivel !== 'baja' && this.mapas.length > 1 && this.luz.intensity > 0.01 && LUZ.y > 0.16 && VIENTO_U.vienA.value.z > 0; this.entorno.conCerros = hora.viva && this.finos && this.luz.intensity > 0.01; this.entorno.conTechos = nivel !== 'baja' && CLIMA_U.climB.value.z > 0.5 && CLIMA_U.climA.value.z > 0; this.entorno.seguir(x, suelo, z, alto); VIENTO_U.vienB.value.w = +this.entorno.conCopas; CLIMA_U.climB.value.y = +(this.entorno.conTechos && alto < 60);
     const p = new T.Vector3(x, suelo, z), media = nivel === 'baja' ? 800 : LARGO / 2;
     if (hora.viva) this.moverSol(altoFino);
@@ -345,7 +355,7 @@ export class Motor {
     }, donde = this.mapas.map(lugar);
     if (this.luz.intensity < 0.01) return; // sin sol no hay sombras: cuando vuelva se hacen las que falten
     const lejos = (i: number) => this.luces[i].target.position.distanceTo(p) / this.mapas[i].alcance;
-    const maduros = [...this.viejos].filter((i) => this.cuadro - this.hechos[i] >= JUNTAR && !(i === 0 && altoFino && this.luces[0].shadow.map));
+    const maduros = [...this.viejos].filter((i) => (this.apuro ? this.tranquilo : this.cuadro - this.hechos[i] >= JUNTAR) && !(i === 0 && altoFino && this.luces[0].shadow.map));
     const cual = [...this.pendientes].sort((a, b) => lejos(b) - lejos(a))[0] ?? maduros.sort((a, b) => this.hechos[a] - this.hechos[b])[0];
     if (cual === undefined) return;
     this.pendientes.delete(cual); this.viejos.delete(cual); this.hechos[cual] = this.cuadro;

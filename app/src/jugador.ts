@@ -42,6 +42,9 @@ export class Jugador {
     return true;
   }
 
+  /** Lugar libre más cercano abajo: ni agua honda, ni techo, ni tronco. */
+  dondeCaer() { const { x, z } = this; this.salir(); const d = { x: this.x, y: this.suelo(), z: this.z }; this.x = x; this.z = z; return d; }
+
   private hondo(x: number, z: number) { return cotaAgua(this.lagos, x, z) - this.suelo(x, z) > VADEO; }
 
   private trabado(x: number, z: number) { return this.hondo(x, z) || this.pared(x, z); }
@@ -70,6 +73,8 @@ export class Jugador {
     let dx = fx * c * e.adelante - fz * e.costado, dy = Math.sin(this.cabeceo) * e.adelante + e.vertical, dz = fz * c * e.adelante + fx * e.costado;
     const l = Math.max(1, Math.hypot(dx, dy, dz));
     this.vx += ((dx / l) * v - this.vx) * k; this.vy += ((dy / l) * v - this.vy) * k; this.vz += ((dz / l) * v - this.vz) * k;
+    const banca = -e.costado * 0.38 * Math.min(1, this.vel / 35);
+    this.inclinacion += (banca - this.inclinacion) * (1 - Math.exp(-dt * 5));
     this.mover(this.vx * dt, this.vz * dt);
     const piso = Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)) + 2;
     this.y = Math.min(7000, Math.max(piso, this.y + this.vy * dt));

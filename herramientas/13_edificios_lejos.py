@@ -18,6 +18,7 @@ from shapely.geometry.polygon import orient
 from PIL import Image
 import lector_osm
 from lector_osm import *
+import ladera
 
 LADO, PISO = 1000, 2.9
 if len(sys.argv) > 1:
@@ -119,7 +120,7 @@ for osm_id, k, t, p in edificios():
     borde = np.array([u + (v - u) * s for u, v in zip(a, np.roll(a, -1, 0)) for s in np.linspace(0, 1, int(np.linalg.norm(v - u) / 2) + 2)])
     x0, y0, x1, y1 = p.bounds
     gx, gy = np.meshgrid(np.arange(x0, x1 + 3, 3), np.arange(y0, y1 + 3, 3)); adentro = shapely.contains_xy(p, gx, gy)
-    piso = float(alturas(a[:, 0], a[:, 1]).mean()) + .15
+    piso = ladera.nivel(float(alturas(a[:, 0], a[:, 1]).mean()), float(alturas(borde[:, 0], borde[:, 1]).min()), float(alturas(borde[:, 0], borde[:, 1]).max()), pisos * (2.3 if p.area < 25 else PISO))
     minimo = float(min(alturas(borde[:, 0], borde[:, 1]).min(), alturas(gx[adentro], gy[adentro]).min() if adentro.any() else 1e9))
 
     celda = (int((c.x - X0) // LADO), int((c.y - Y0) // LADO))

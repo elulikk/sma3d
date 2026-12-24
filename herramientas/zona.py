@@ -34,7 +34,11 @@ CANTEROS = [(440.5, 180.5), (452.5, 173.5)]     # hay un maitén en el medio de 
 
 # Arboledas cerradas que el mapa de copas no trae (son de después de sus fotos), por fotos de calle de mayo de 2026. Dónde está cada tronco es supuesto.
 # Parques Nacionales: toda la franja sobre la avenida, desde Mariano Moreno hasta Emilio Frei.
-ARBOLEDAS = [[(1, -21), (57, 5), (46, 33), (30, 26), (-9, 6)]]
+ARBOLEDAS = [[(1, -21), (57, 5), (46, 33), (30, 26), (-9, 6)],
+             # centro de la manzana de MAG; posición estimada a ojo
+             [(425.4, 356.2), (443.7, 364.3), (451.4, 345.9), (433.1, 337.8)]]
+# terrenos de tierra (estacionamientos sin pavimento): sin pasto ni árboles; contorno estimado a ojo
+TIERRA_SUELTA = [[(445.0, 363.8), (467.9, 373.9), (475.3, 356.4), (452.3, 346.3)]]
 CONIFERA_ESQUINA = (2.5, -14.5)     # la conífera grande de la esquina con Moreno
 
 # Arroyos con cauce hundido, agua y rocas (12_arroyo.py): caminos de OpenStreetMap, aguas abajo

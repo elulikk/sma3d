@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { cola } from './cola';
 import { VIENTO_GLSL } from './viento';
 import { LOTE, MANCHONES, PASTO, UMBRIA, type Terna } from './centro';
 import type { DatosChunk } from './chunks';
@@ -121,7 +122,7 @@ export class Pasto {
 
   /** Siembra de a pedacitos, sin pasarse del tiempo que le toca en este cuadro. */
   private armar() {
-    const t0 = performance.now(), tope = this.faltan.length > 25 ? 1.5 : 0.6; // recién llegado a un lugar, un poco más rápido
+    const t0 = performance.now(), tope = cola.resto(this.faltan.length > 25 ? 1.5 : 0.6); // recién llegado a un lugar, un poco más rápido
     do {
       if (!this.obra) {
         const f = this.faltan.pop(); if (!f) break;

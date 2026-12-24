@@ -1,5 +1,93 @@
 [
   {
+    "version": "0.31.0",
+    "fecha": "2026-12-24",
+    "titulo": "Entrada sin trabas",
+    "cambios": [
+      "Al entrar ya no se traba varios segundos: se espera un poco más en la portada, y se entra con lo de alrededor listo",
+      "Se puede elegir cómo recorrer desde el primer momento, y la portada dice qué está preparando",
+      "Menos tirones en bici y volando: las calles se pintan aparte",
+      "Si se corta la conexión, reintenta solo o con un botón"
+    ]
+  },
+  {
+    "version": "0.30.0",
+    "fecha": "2026-12-24",
+    "titulo": "Casas mejor metidas en la loma",
+    "cambios": [
+      "En las laderas empinadas los edificios se meten en la loma, en lugar de quedar como torres de piedra",
+      "Cinco frentes nuevos al sur y suroeste de la plaza"
+    ]
+  },
+  {
+    "version": "0.29.0",
+    "fecha": "2026-12-24",
+    "titulo": "Ex hotel Sol y casas en ladera",
+    "cambios": [
+      "El ex hotel Sol de los Andes, con su esqueleto de hormigón de cinco niveles, se ve desde el pueblo",
+      "Los edificios en ladera ya no quedan enterrados: asoman de la loma sobre un basamento de piedra"
+    ]
+  },
+  {
+    "version": "0.28.0",
+    "fecha": "2026-12-24",
+    "titulo": "Techos por alas",
+    "cambios": [
+      "Los edificios grandes o en L, U y T ya no tienen un solo techo gigante: cada ala lleva su cumbrera. Son 270, entre ellos el Paseo de Compras, la Escuela 5 y la terminal",
+      "Seis frentes nuevos al nordeste de la plaza"
+    ]
+  },
+  {
+    "version": "0.27.0",
+    "fecha": "2026-12-24",
+    "titulo": "Más frentes y ventanas distintas en el centro",
+    "cambios": [
+      "Más edificios con frente propio al norte de Perito Moreno, sobre Roca y Mariano Moreno, y cerca de Elordi y Villegas",
+      "Los edificios genéricos del centro ya no repiten todos la misma ventana"
+    ]
+  },
+  {
+    "version": "0.26.0",
+    "fecha": "2026-12-24",
+    "titulo": "Ocho manzanas alrededor de la plaza",
+    "cambios": [
+      "54 edificios de las 8 manzanas más cercanas a la plaza, con frentes propios en lugar de los genéricos",
+      "Ventanas de distinto tamaño según el piso y el frente, zócalos de piedra y chimeneas",
+      "Muchos son estimados: faltan fotos de varias cuadras"
+    ]
+  },
+  {
+    "version": "0.25.0",
+    "fecha": "2026-12-24",
+    "titulo": "Pérez, Drury y el Museo",
+    "cambios": [
+      "Museo Primeros Pobladores como casa de poblador, de madera y con porche. Es estimado: falta una foto",
+      "Pérez: chalet de madera con hastial vidriado y balcón, y la esquina de la avenida con galería",
+      "Drury: la casona salmón con zócalo de piedra y sus vecinos"
+    ]
+  },
+  {
+    "version": "0.24.0",
+    "fecha": "2026-12-24",
+    "titulo": "Manzana de MAG y calle Moreno",
+    "cambios": [
+      "Manzana de MAG completa: locales y casas del frente de Elordi, la esquina de Sarmiento, los galpones de enfrente y la arboleda del medio",
+      "Mariano Moreno: casas de piedra y madera al sur de Villegas, y galpones y casas pasando Rudecindo Roca",
+      "La barra de abajo ya no muestra nombres internos de los edificios"
+    ]
+  },
+  {
+    "version": "0.23.0",
+    "fecha": "2026-12-23",
+    "titulo": "Traje de vuelo",
+    "cambios": [
+      "Al volar se ve el traje desde atrás: flota parado y se acuesta hacia adelante cuando avanza",
+      "La cámara queda cerca a cualquier velocidad",
+      "Con F, volando, aterrizás de un golpe y seguís a pie. En el celular, tocando Caminar",
+      "Se puede volver a la primera persona en Ajustes, grupo Vuelo. En Papa viene apagado"
+    ]
+  },
+  {
     "version": "0.22.0",
     "fecha": "2026-12-23",
     "titulo": "Plazas más tupidas, MAG y Banco Nación",

@@ -76,7 +76,7 @@ for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edi
     if "galeria" in e.get("detalle", {}):
         lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
         galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in e["detalle"]["galeria"]]
-prohibido = edificios + calles + centro_a_mano + galerias + [p for _, p in faltantes()]      # los de 5_contornos.py
+prohibido = edificios + calles + centro_a_mano + galerias + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py
 indice = STRtree(prohibido)
 espacios = verdes(osm)
 manzanas = shapely.union_all([pol([m]) for m in centro["manzanas"]]).buffer(12)

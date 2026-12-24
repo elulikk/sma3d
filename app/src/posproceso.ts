@@ -110,6 +110,7 @@ export class Posproceso {
   claridad = 1; private exposicion = 1.95;
   /** Si hay algo para hacer; si no, la escena se dibuja derecho a la pantalla. */
   get hace() { return this.usa.oclusion || this.usa.brillo; }
+  get destino() { return this.hace ? this.escena : null; }
 
   constructor(private render: T.WebGLRenderer) {
     const destino = (type: T.TextureDataType, format: T.PixelFormat = T.RGBAFormat, mas = {}) => new T.WebGLRenderTarget(1, 1, { type, format, depthBuffer: false, ...mas });
