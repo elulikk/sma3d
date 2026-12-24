@@ -14,7 +14,7 @@ import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks }
 import { HITOS } from '../app/src/hitos';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
-import { MUEBLES } from '../app/src/muebles';
+import { MUEBLES, Muebles } from '../app/src/muebles';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, cuantosHasta, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
@@ -390,9 +390,30 @@ it('los muebles tienen modelo y no pisan la calle', () => {
   let n = 0;
   for (const d of datosChunk.values()) for (const [tipo, puestos] of Object.entries(d.puestos)) {
     expect(MUEBLES[tipo], tipo).toBeTruthy(); expect(MUEBLES[tipo].modelo().juntas().length).toBeGreaterThan(0);
-    for (const p of puestos) { n++; expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false); }
+    for (const p of puestos) { n++; if (!tipo.startsWith('puesto-feria')) expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false); }
   }
   expect(n).toBeGreaterThan(100);
+  for (const d of datosChunk.values()) if (Object.keys(d.puestos).length) {
+    const dibujados = new Set(new Muebles(d, () => 0, new Texture()).grupo.children.map((m) => m.name));
+    expect([...dibujados].sort()).toEqual(Object.keys(d.puestos).sort());
+  }
+});
+
+it('la feria está en la peatonal Emilio Frei, se camina entre los puestos y queda libre media calle', () => {
+  const ps = [...datosChunk.values()].flatMap((d) => Object.entries(d.puestos).filter(([t]) => t.startsWith('puesto-feria')).flatMap(([t, l]) => l.map((p) => ({ t, x: p[0] + d.origen[0], z: -p[1] - d.origen[1], g: p[2] }))));
+  expect(ps.length).toBe(5);
+  const [ax, ay, bx, by] = mundo.vias.find((v) => v[2] === 'Emilio Frei')![3], largo = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / largo, uy = (by - ay) / largo;
+  const lado = (x: number, z: number) => -uy * (x - ax) + ux * (-z - ay); // metros del eje de la calle, positivo hacia Parques
+  const enPuesto = (p: (typeof ps)[number], x: number, z: number): [number, number] => [p.x + x * Math.cos(p.g) + z * Math.sin(p.g), p.z - x * Math.sin(p.g) + z * Math.cos(p.g)];
+  for (const p of ps) for (const x of [-1.47, 1.47]) for (const z of [-1.18, 1.15]) { const d = lado(...enPuesto(p, x, z)); expect(d).toBeGreaterThan(-0.1); expect(d).toBeLessThan(2.5); }
+  const c = nuevoMundo(); return cargarEn(c).then(() => {
+    const orden = [...ps].sort((a, b) => b.z - a.z);
+    for (let k = 1; k < orden.length; k++) { // el hueco entre un puesto y el siguiente se cruza de lado a lado
+      const x = (orden[k - 1].x + orden[k].x) / 2, z = (orden[k - 1].z + orden[k].z) / 2;
+      for (let d = -2; d <= 2; d += 0.2) expect(c.choca(x - uy * d, z - ux * d), `hueco ${k} a ${d.toFixed(1)}`).toBe(false);
+    }
+    for (const p of ps) { expect(c.choca(...enPuesto(p, 0, -0.6))).toBe(true); expect(c.choca(...enPuesto(p, 0, 0.6))).toBe(false); }
+  });
 });
 
 it('lee puntos de vista: el que copia la app, Street View y coordenadas sueltas', () => {

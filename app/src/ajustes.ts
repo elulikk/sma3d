@@ -18,6 +18,7 @@ export interface Valores {
   /** Cantidad de arbustos, 0 a 1. */ arbustos: number;
   /** Cantidad de pasto, 0 a 1. */ pasto: number;
   /** Relieve en paredes y pisos (mapas de normales), y muros y techos con foto. */ relieve: boolean;
+  /** Banderines de colores de los puestos de feria. */ banderines: boolean;
   /** Agua del lago y los arroyos. */ agua: 'baja' | 'alta';
   /** Reflejos en vidrios y agua. */ reflejos: boolean;
   /** Sombra suave en rincones y encuentros. */ oclusion: boolean;
@@ -35,19 +36,19 @@ type Calidad = Omit<Valores, 'campo' | 'nombres' | 'cuadros'>;
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
     resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
-    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0,
+    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, banderines: false,
   },
   baja: {
     resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
-    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0,
+    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, banderines: true,
   },
   media: {
     resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5,
+    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, banderines: true,
   },
   alta: {
     resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1,
+    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, banderines: true,
   },
 };
 const PERSONALES = { campo: 68, nombres: true, cuadros: false };
@@ -84,6 +85,7 @@ export const CONTROLES: Control[] = [
   { clave: 'bosqueLejano', grupo: 'Paisaje', nombre: 'Bosque lejano', ayuda: 'El monte tupido de los cerros', tipo: 'si' },
   { clave: 'arbustos', grupo: 'Paisaje', nombre: 'Arbustos, yuyos y piedras', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
   { clave: 'pasto', grupo: 'Paisaje', nombre: 'Pasto', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
+  { clave: 'banderines', grupo: 'Paisaje', nombre: 'Banderines de la feria', tipo: 'si' },
   { clave: 'campo', grupo: 'Pantalla', nombre: 'Campo visual', tipo: 'rango', min: 50, max: 95, paso: 1, decir: (v) => `${v}°` },
   { clave: 'nombres', grupo: 'Pantalla', nombre: 'Nombres de cerros y barrios', tipo: 'si' },
   { clave: 'cuadros', grupo: 'Pantalla', nombre: 'Contador de cuadros', tipo: 'si' },

@@ -1,6 +1,7 @@
 """Mobiliario de la Plaza San Martín -> datos/crudo/muebles.json (lo reparte 11_chunks.py).
 
-Lugar real (OpenStreetMap): monumento y fuentes. A ojo, por capturas de referencia: monolito y parada.
+Lugar real (OpenStreetMap): monumento y fuentes. A ojo, por capturas de referencia: monolito, parada, y el monumento y la feria
+de la esquina de San Martín y Frei.
 Por regla, hasta tener fotos: bancos, faroles, farolas, cestos y arbustos. Se corre después de 5_centro.py y 7_carteles.py.
 """
 import json, math, random
@@ -68,6 +69,14 @@ poner("cartel-parque", (-46.2, -31.8), (.92, .39)); poner("panel", (-50.8, -17),
 a, b = np.array([-72.18, -20.48]), np.array([-63.38, -43.23]); t = (b - a) / np.linalg.norm(b - a); n = np.array([-t[1], t[0]])
 for s in [*np.arange(.8, 8, 1.15), *np.arange(17.8, 24, 1.15)]:
     poner("arbusto", a + t * s + n * 1.3, n, azar.uniform(.6, .85))
+
+# Esquina de San Martín y Frei, a ojo por captura: monumento sobre el césped de Parques, mirando a la esquina
+poner("monumento-esquina", np.array([50.0, 9.0]) - O, (.8, -.6))
+# La feria, sobre Emilio Frei (peatonal, "Zona de feria para artesanos" en OpenStreetMap): una fila del lado de Parques, y queda libre
+# la otra mitad de la calle. Cuántos puestos y dónde empiezan, supuesto. El frente da al este, a la calle.
+a, b = local(296083142)[:2]; t = (b - a) / np.linalg.norm(b - a); n = np.array([-t[1], t[0]])       # n: hacia Parques
+for k in range(5):
+    poner("puesto-feria-2" if k % 2 else "puesto-feria", a + t * (8.4 + 3.8 * k) + n * 1.2, -n)
 
 # Farolas altas en la vereda que rodea la plaza, con el brazo hacia la calle
 n = round(borde.length / 27)

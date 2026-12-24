@@ -16,7 +16,7 @@ import { Chunks, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
 import { Arroyos, type DatosArroyos } from './arroyo';
-import { cargarGranito } from './piezas';
+import { cargarGranito, usarBanderines } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
 import { Casas, usarDetalleCasas } from './casas';
@@ -173,6 +173,7 @@ async function iniciar() {
   };
   ajustes.registrar('campo', abrirCampo);
   ajustes.registrar('relieve', usarRelieve);
+  ajustes.registrar('banderines', usarBanderines);
   ajustes.registrar('pasto', (v) => { pasto.densidad = v; });
   ajustes.registrar('nombres', (v) => { $('carteles').hidden = !v; });
   ajustes.registrar('cuadros', (v) => { $('dCuadros').hidden = !v; });
