@@ -387,7 +387,11 @@ async function iniciar() {
   const cerca = () => (jugando && !!chunks.faltan ? chunks.faltan : 0) + (arboles?.faltan ?? 0) + (jugando ? Math.ceil((pasto.cuenta().faltan + (maleza?.cuenta().faltan ?? 0)) / 20) : 0);
   carga.enganchar({
     render, portero, dibujar, colocar,
-    faltan: () => ({ programas: portero.faltan, resto: pedidos.faltan + imagenes.faltan + cola.faltan + cerca() }), sombras: () => motor.porHacer, alTerminar: (si) => { motor.tranquilo = si; },
+    faltan: () => {
+      const manzanas = jugando ? chunks.faltanEn(150) : 0, programas = portero.faltan, bajando = pedidos.faltan + imagenes.faltan, cuadrados = jugando ? chunks.faltan : 0;
+      return { programas, resto: bajando + cola.faltan + cerca(), cerca: manzanas + portero.faltanDe([terreno.grupo, chunks.grupo, agua.grupo, cielo]),
+        que: cuadrados ? `faltan ${cuadrados} manzanas` : bajando ? 'casas, árboles y texturas' : cola.faltan ? 'casas y árboles' : programas ? `faltan ${programas} materiales` : 'pasto y plantas' };
+    }, sombras: () => motor.porHacer, alTerminar: (si) => { motor.tranquilo = si; },
     // Con la portada a la vista se va dejando lista la plaza, que es de donde se suele salir
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, bici.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,

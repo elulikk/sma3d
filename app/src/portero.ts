@@ -107,6 +107,12 @@ export class Portero {
   }
   get faltan() { return this.faltas.length + this.compilando.length + this.subiendo.size; }
 
+  /** Lo que falta de unos grupos en particular. */
+  faltanDe(grupos: T.Object3D[]) {
+    const de = (o: T.Object3D | null): boolean => !!o && (grupos.includes(o) || de(o.parent));
+    let n = 0; for (const f of this.faltas) n += +de(f.obj); for (const { f } of this.compilando) n += +de(f.obj); return n;
+  }
+
   private compilar(f: Falta) {
     const { render, escena } = this, { mat, obj } = f, m = mat as any, antes = render.getRenderTarget(), eran = LADOS.map((l) => m[l]), { fog, environment } = escena;
     const uno = Object.create(obj, { material: { value: mat } }), falso = { traverse: (fn: (o: unknown) => void) => fn(uno), traverseVisible: () => {} };

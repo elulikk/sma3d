@@ -12,14 +12,15 @@ import type { Portero } from './portero';
 const ETAPAS = { bajar: [0, 0.35, 'Bajando el terreno y el pueblo'], armar: [0.35, 0.45, 'Armando cerros y calles'], placa: [0.45, 1, 'Preparando la vista'] } as const;
 /** Los ajustes que cambian sombreadores o traen modelos: estos se preparan antes de mostrarse. */
 const PESADAS: Clave[] = ['calidadRender', 'sombras', 'agua', 'relieve', 'reflejos', 'oclusion', 'brillo', 'bruma', 'nubes', 'efectosClima', 'efectosHora', 'edificiosLejanos', 'detalleCasas', 'arbolesRealistas', 'bosqueLejano', 'banderines'];
+const GRACIA = 2000; // ms que se espera lo de más lejos cuando lo de alrededor ya está: después se entra y lo demás llega jugando
 const TARDA = 10000, RENDIRSE = 25000; // ms sin que avance nada: se avisa, y después se entra con lo que haya
 const ENTRANDO: Record<Modo, string> = { caminar: 'Entrás caminando', bici: 'Entrás en bici', volar: 'Entrás volando' };
 
 export interface Mundo3D {
   render: T.WebGLRenderer; portero: Portero;
   dibujar(ahora: number): void; colocar(m: Modo): void; entrar(): void; adelantar(): void; avisar(t: string): void;
-  /** Lo que falta para poder entrar. `sombras`: mapas por rehacer; `alTerminar`: ya se puede con ellos. */
-  faltan(): { programas: number; resto: number }; sombras(): number; alTerminar(si: boolean): void;
+  /** Lo que falta para poder entrar. `cerca`: lo que rodea al que mira, sin lo que no se entra; `que`: con qué anda. `sombras`: mapas por rehacer; `alTerminar`: ya se puede con ellos. */
+  faltan(): { programas: number; resto: number; cerca: number; que: string }; sombras(): number; alTerminar(si: boolean): void;
 }
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const espera = (ms: number) => (document.hidden ? respirar() : new Promise<void>((r) => setTimeout(r, ms)));
@@ -92,15 +93,18 @@ export class Carga {
   /** Dibuja con la imagen tapada hasta que no falte nada. Devuelve false si mientras tanto empezó otra preparación (se eligió otro modo). */
   private async preparar(alAvanzar = (p: number, detalle: string) => this.etapa('placa', p, detalle)): Promise<boolean> {
     const yo = ++this.vuelta, { m } = this, inicio = performance.now(); this.rendirse = false;
-    let quietos = 0, menos = Infinity, mas = 1, ultimo = -1e9, avance = inicio, hechos = m.portero.hechos;
+    let quietos = 0, menos = Infinity, mas = 1, ultimo = -1e9, avance = inicio, hechos = m.portero.hechos, desde = 0;
     m.dibujar(performance.now()); m.portero.recorrer();
     for (;;) {
       await espera(quietos ? 0 : 4); if (yo !== this.vuelta) return false;
-      const ahora = performance.now(), { programas, resto } = m.faltan(), antes = programas * 3 + resto + (m.portero.salteados ? 1 : 0), f = antes + m.sombras();
-      m.alTerminar(!antes);
+      const ahora = performance.now(), { programas, resto, cerca, que } = m.faltan(), antes = programas * 3 + resto + (m.portero.salteados ? 1 : 0), f = antes + m.sombras();
+      desde = cerca ? 0 : desde || ahora; const basta = !!desde && ahora - desde > GRACIA; // lo de alrededor ya está: no se espera más por lo lejano
+      if (this.modo && this.modo !== 'volar') m.adelantar(); // el pasto y los árboles se piden desde ya, no cuando les toca crecer
+      m.alTerminar(!antes || basta);
       if (f < menos || m.portero.hechos !== hechos) avance = ahora;
-      menos = f; hechos = m.portero.hechos; mas = Math.max(mas, f); alAvanzar(1 - f / mas, programas ? ` · faltan ${programas} materiales` : '');
-      if (f) quietos = 0; else if (++quietos > 3) return true;
+      menos = f; hechos = m.portero.hechos; mas = Math.max(mas, f); alAvanzar(1 - f / mas, `: ${antes ? que : 'sombras'}`);
+      if (f && !(basta && (!m.sombras() || ahora - desde > GRACIA + 1500))) quietos = 0;
+      else if (++quietos > 3) { if (antes) m.avisar('Lo que está más lejos va a ir apareciendo'); return true; }
       if (ahora - avance > TARDA) $('igual').hidden = false;
       if (this.rendirse || ahora - avance > RENDIRSE) { console.warn('se entra sin', m.faltan()); m.avisar('Faltan algunas cosas: van a ir apareciendo'); return true; }
       if (programas && ahora - ultimo < 120) { cola.empezar(20); m.portero.seguir(); cola.correr(); continue; } // la placa está compilando: no se la distrae

@@ -152,7 +152,8 @@ export class Chunks {
   get listo() { return this.cuadrados.every((c) => c.estado === 'completo' || (c.estado === 'lejos' && c.d >= RADIO.pide)); }
 
   /** Cuántos faltan para estarlo. */
-  get faltan() { return this.cuadrados.filter((c) => c.d < RADIO.pide && c.estado !== 'completo' && c.espera < performance.now()).length; }
+  get faltan() { return this.faltanEn(RADIO.pide); }
+  faltanEn(m: number) { return this.cuadrados.filter((c) => c.d < m && c.estado !== 'completo' && c.espera < performance.now()).length; }
 
   /** Datos de los cuadrados que tocan un rectángulo, o null si alguno todavía no está completo. */
   datosEn(x0: number, z0: number, x1: number, z1: number): DatosChunk[] | null {
