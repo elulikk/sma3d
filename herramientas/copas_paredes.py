@@ -100,7 +100,7 @@ def separar(a, centro, casas, prohibido, puertas, postes, edificios):
         for _ in range(3):
             if cuanto <= TAPADO:
                 break
-            suyos = [q for q in letreros if np.hypot(*(q[1] - a[i, :2])) < 16]; total = lambda x, y: max(tapa(q, x, y, *a[i, 2:4]) for q in suyos)      # que no pase a tapar el de al lado
+            suyos = [q for q in letreros if q is c or np.hypot(*(q[1] - a[i, :2])) < 16]; total = lambda x, y: max(tapa(q, x, y, *a[i, 2:4]) for q in suyos)      # que no pase a tapar el de al lado
             bien = [q for q in lugares(i) if q[3] + AIRE >= a[i, 3] and total(q[0], q[1]) <= TAPADO]
             if not bien:
                 break

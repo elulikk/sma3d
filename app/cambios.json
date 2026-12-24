@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.44.0",
+    "fecha": "2026-12-24",
+    "titulo": "Villegas y Roca, hormigón en el centro y copas fuera de las casas",
+    "cambios": [
+      "Unos 40 edificios corregidos en Villegas, Roca y las calles que cruzan la avenida: el Casino Magic, el complejo de troncos de Villegas, el hotel de la esquina de Drury y más",
+      "Las copas de los árboles ya no se meten en las casas, y no tapan los carteles de los comercios vistos desde enfrente",
+      "Hormigón en todas las calles que el mapa marca así, con los paños siguiendo cada calle",
+      "Las rayas de las sendas peatonales terminan prolijas junto a las rampas, y el cordón amarillo queda pintado entero",
+      "Las farmacias y el casino ya no muestran ropa en la vidriera"
+    ]
+  },
+  {
     "version": "0.43.0",
     "fecha": "2026-12-24",
     "titulo": "Árboles altos y podados, y la avenida de hormigón",

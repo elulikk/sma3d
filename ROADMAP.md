@@ -180,6 +180,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Avenida San Martín en hormigón desde E -452 (OpenStreetMap y dos fotos libres); rampas en 33 manzanas.
 - Falta: 288 copas que pasan una pared más de 1,5 m; barras de senda cortadas en punta junto a algunas rampas; ropa en la vidriera de la farmacia; OpenStreetMap marca de hormigón casi todo el centro y solo se hizo la avenida; el edificio Kplov y la esquina Dublin, sin ubicar.
 
+### Paralelas, transversales, hormigón y copas (v0.44, hecho)
+- Villegas de Rohde a Sarmiento y Roca de Moreno a Elordi, con fotos libres; qué foto corresponde a cada edificio es estimado.
+- `copas_paredes.py`: 4.567 copas pasaban más de 50 cm una pared, ahora 0 (2.260 corridas, 4.488 angostadas, 10 sacadas).
+- Falta: Roca de Rohde a Moreno y de Elordi a Sarmiento, Jumbo Express, Rohde, Rivadavia y Sarmiento, la obra junto a Don Queso y la casa verde con torre cerca de Belgrano, sin ubicar.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
