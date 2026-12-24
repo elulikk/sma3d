@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.33.0",
+    "fecha": "2026-12-24",
+    "titulo": "Árboles de vereda",
+    "cambios": [
+      "Los árboles de las veredas crecen en su cuadrado de tierra con borde, algunos con yuyos o piedras, en lugar de salir del cemento",
+      "195 árboles nuevos, con filas de ciruelos de hoja púrpura en la avenida San Martín y Drury",
+      "Los que ya estaban en la vereda tienen la copa más llena"
+    ]
+  },
+  {
     "version": "0.32.0",
     "fecha": "2026-12-24",
     "titulo": "Caminos que cortan la montaña",

@@ -131,6 +131,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Senderos, calles residenciales y de servicio no se cortan. Falta probar en celular y en una placa floja.
 - Para mejorar: de lejos el borde del talud se ve muy parejo, sin pasto que lo corte.
 
+### Árboles de vereda (v0.33, hecho)
+- `arboles_vereda.py`: qué cuadras llevan fila sale de mirar fotos de calle; el lugar de cada tronco es supuesto y la especie, estimada.
+- Sin fila donde la galería llega casi al cordón, como San Martín entre Belgrano y Elordi, vereda sur.
+- Falta: en Papa quedan los cuadrados sin árbol; los rosales del Banco Nación pisan algún borde; un modelo de ciruelo de copa redonda; mirar los barrios de cerca.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
