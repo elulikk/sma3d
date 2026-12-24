@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.27.0",
+    "fecha": "2026-12-24",
+    "titulo": "Más frentes y ventanas distintas en el centro",
+    "cambios": [
+      "Más edificios con frente propio al norte de Perito Moreno, sobre Roca y Mariano Moreno, y cerca de Elordi y Villegas",
+      "Los edificios genéricos del centro ya no repiten todos la misma ventana"
+    ]
+  },
+  {
     "version": "0.26.0",
     "fecha": "2026-12-24",
     "titulo": "Ocho manzanas alrededor de la plaza",
