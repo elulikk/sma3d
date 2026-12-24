@@ -172,6 +172,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Tres cuadras comparadas con fotos libres; La Anónima con `playa` (`6_edificios.py`) y la Cooperativa Obrera con su cuerpo alto.
 - Falta: entrada de autos a la playa de La Anónima; cuadra Pérez–Rosas; hotel de ladrillo de cuatro pisos y edificio de piedra moderno entre Rosas y Drury; motas blancas bajo los vidrios del Caupolicán.
 
+### Aterrizaje en picada (v0.42, hecho)
+- `aterrizaje.ts`: curva desde la dirección de vuelo hasta el piso; arranca a la velocidad que traía y solo acelera. El sacudón baja a la quinta parte si Windows pide menos movimiento.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

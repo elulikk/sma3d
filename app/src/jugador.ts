@@ -42,8 +42,21 @@ export class Jugador {
     return true;
   }
 
-  /** Lugar libre más cercano abajo: ni agua honda, ni techo, ni tronco. */
-  dondeCaer() { const { x, z } = this; this.salir(); const d = { x: this.x, y: this.suelo(), z: this.z }; this.x = x; this.z = z; return d; }
+  /** Metros por segundo hacia cada lado. */
+  get velocidad() { return { x: this.vx, y: this.vy, z: this.vz }; }
+  /** Lugar libre más cercano a un punto (o abajo): ni agua honda, ni techo, ni tronco. */
+  dondeCaer(cx = this.x, cz = this.z) { const { x, z } = this; if (this.r.adentro(cx, cz, 30)) { this.x = cx; this.z = cz; } this.salir(); const d = { x: this.x, y: this.suelo(), z: this.z }; this.x = x; this.z = z; return d; }
+
+  /** Como `dondeCaer`, pero si puede elige a menos de 18 m un lugar abierto: sin paredes alrededor ni atrás, donde va la cámara. */
+  claro(cx: number, cz: number) {
+    const abierto = (x: number, z: number) => {
+      if (!this.r.adentro(x, z, 30) || this.trabado(x, z)) return false;
+      for (let k = 0; k < 8; k++) for (const d of [1.5, 3]) if (this.trabado(x + d * Math.cos(k * 0.785), z + d * Math.sin(k * 0.785))) return false;
+      return !this.trabado(x + Math.sin(this.giro) * 4.5, z + Math.cos(this.giro) * 4.5);
+    };
+    for (let d = 0; d <= 18; d += 3) for (let k = 0; k < (d ? 12 : 1); k++) { const x = cx + d * Math.cos(k * 0.5236), z = cz + d * Math.sin(k * 0.5236); if (abierto(x, z)) return { x, y: this.suelo(x, z), z }; }
+    return this.dondeCaer(cx, cz);
+  }
 
   private hondo(x: number, z: number) { return cotaAgua(this.lagos, x, z) - this.suelo(x, z) > VADEO; }
 

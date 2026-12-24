@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.42.0",
+    "fecha": "2026-12-24",
+    "titulo": "Aterrizaje de héroe de verdad",
+    "cambios": [
+      "Volando, la tecla F te tira en picada a la velocidad que traés, sin frenar, y te clava contra el piso con temblor y polvareda: más fuerte cuanto más rápido venís",
+      "El golpe busca un lugar abierto cerca, para no caer pegado a una pared",
+      "El estacionamiento de La Anónima tiene su entrada desde la calle, y se fueron las motitas blancas de algunos vidrios"
+    ]
+  },
+  {
     "version": "0.41.0",
     "fecha": "2026-12-24",
     "titulo": "Avenida San Martín, La Anónima y la Cooperativa",

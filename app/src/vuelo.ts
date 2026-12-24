@@ -47,19 +47,19 @@ export function crearTrajeVuelo() {
   const mancha = new T.DataTexture(px, LADO, LADO); mancha.magFilter = mancha.minFilter = T.LinearFilter; mancha.needsUpdate = true;
   const polvo = new T.Group(), nube = new T.MeshLambertMaterial({ color: 0xcbbda3, map: mancha, transparent: true, depthWrite: false }), hoja = new T.PlaneGeometry(2, 2); polvo.visible = false;
   for (let i = 0; i < 30; i++) { const m = new T.Mesh(hoja, nube); m.userData = { a: (i / 30) * 6.283 + Math.sin(i * 7) * 0.15, r: 0.75 + 0.35 * Math.abs(Math.sin(i * 12.9)) }; polvo.add(m); }
-  /** Un cuadro del aterrizaje. `golpe`: segundos desde que tocó el piso (negativo si cae); `lejos`: de 1 a 0, la cámara entra en los ojos. */
-  const aterrizar = (x: number, y: number, z: number, rumbo: number, resta: number, golpe: number, lejos: number) => {
+  /** Un cuadro del aterrizaje. `golpe`: segundos desde que tocó el piso (negativo si cae); `lejos`: de 1 a 0, la cámara entra en los ojos; `fuerza`: agranda la polvareda. */
+  const aterrizar = (x: number, y: number, z: number, rumbo: number, resta: number, golpe: number, lejos: number, fuerza = 1) => {
     const abajo = golpe >= 0; vuelo.visible = !abajo; rodillas.visible = abajo && lejos > 0.3;
-    grupo.position.set(x, y - 1.05 + (abajo ? 0 : 0.42 * (1 - resta)), z); grupo.rotation.set(-0.75 * resta, rumbo, 0); // cae casi parado, con los pies adelante
-    for (const l of empuje) { l.scale.y = 0.2 + 0.5 * (1 - resta); l.position.y = l.userData.pie - l.scale.y / 2; } // frena al llegar
-    polvo.visible = abajo && golpe < 1.2; polvo.position.set(x, y - 1.7, z); nube.opacity = 0.9 * Math.max(0, 1 - golpe / 1.2) ** 1.5;
+    grupo.position.set(x, y - 1.05 + (abajo ? 0 : 0.42 * (1 - resta)), z); grupo.rotation.set(picada * resta, rumbo, 0); // venía de cabeza: gira y cae con los pies
+    for (const l of empuje) { l.scale.y = 0.2 + 0.55 * resta; l.position.y = l.userData.pie - l.scale.y / 2; } // se apagan al llegar
+    polvo.visible = abajo && golpe < 1.2; polvo.position.set(x, y - 1.7, z); polvo.scale.setScalar(0.6 + 0.65 * fuerza); nube.opacity = 0.9 * Math.max(0, 1 - golpe / 1.2) ** 1.5;
     const abre = 0.4 + 2.6 * (1 - Math.exp(-golpe * 3.5));
     for (const m of polvo.children) { const { a, r } = m.userData, t = 0.35 + 0.75 * Math.min(1, golpe * 1.5) * r; m.position.set(Math.cos(a) * abre * r, t * 0.4, Math.sin(a) * abre * r); m.scale.set(t * 1.3, t * 0.75, 1); m.rotation.y = rumbo; // de frente a la cámara, que siempre está atrás
       }
     primera = true;
   };
   const volver = () => { vuelo.visible = true; rodillas.visible = polvo.visible = false; };
-  let acostado = 0, vel = 0, primera = true; const antes = new T.Vector3(), gira = { rumbo: 0, cabeceo: 0 };
+  let acostado = 0, vel = 0, picada = 0, primera = true; const antes = new T.Vector3(), gira = { rumbo: 0, cabeceo: 0 };
   /** El cuerpo acompaña con un leve retraso: parado cuando flota, acostado hacia adelante cuando avanza. */
   const actualizar = (x: number, y: number, z: number, rumbo: number, cabeceo: number, balanceo: number, dt: number) => {
     const k = 1 - Math.exp(-dt * 7), dx = x - antes.x, dy = y - antes.y, dz = z - antes.z, salto = primera || Math.hypot(dx, dy, dz) > 60; antes.set(x, y, z);
@@ -68,7 +68,7 @@ export function crearTrajeVuelo() {
     vel += ((salto ? 0 : Math.hypot(dx, dy, dz) / dt) - vel) * k; acostado += (T.MathUtils.clamp(avance / 45, -0.25, 1) - acostado) * (1 - Math.exp(-dt * 4));
     gira.rumbo += Math.atan2(Math.sin(rumbo - gira.rumbo), Math.cos(rumbo - gira.rumbo)) * k; gira.cabeceo += (cabeceo - gira.cabeceo) * k;
     grupo.position.set(x, y - 1.05, z);
-    grupo.rotation.order = 'YXZ'; grupo.rotation.set(gira.cabeceo * Math.abs(acostado) - acostado * 1.25, gira.rumbo, balanceo);
+    grupo.rotation.order = 'YXZ'; grupo.rotation.set(gira.cabeceo * Math.abs(acostado) - acostado * 1.25, gira.rumbo, balanceo); picada = grupo.rotation.x;
     const fuerza = Math.min(0.75, 0.22 + vel / 160) * (0.94 + Math.sin(performance.now() * 0.018) * 0.06);
     for (const llama of empuje) { llama.scale.y = fuerza; llama.position.y = llama.userData.pie - fuerza / 2; }
   };

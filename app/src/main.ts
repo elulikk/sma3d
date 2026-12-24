@@ -127,6 +127,7 @@ async function iniciar() {
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, hitos, ...(casas ? [casas.grupo] : [])];
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
+  const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
   ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; });
@@ -343,13 +344,13 @@ async function iniciar() {
       const tres = j.modo === 'volar' && vueloTerceraPersona;
       trajeVuelo.grupo.visible = tres;
       if (tres) {
-        if (aterrizaje) trajeVuelo.aterrizar(j.x, j.y, j.z, j.giro, aterrizaje.resta, aterrizaje.golpe, aterrizaje.lejos); else trajeVuelo.actualizar(j.x, j.y, j.z, j.giro, j.cabeceo, j.inclinacion, dt);
+        if (aterrizaje && aterrizaje.resta < 1) trajeVuelo.aterrizar(j.x, j.y, j.z, j.giro, aterrizaje.resta, aterrizaje.golpe, aterrizaje.lejos, aterrizaje.fuerza); else trajeVuelo.actualizar(j.x, j.y, j.z, j.giro, j.cabeceo, j.inclinacion, dt);
         trajeVuelo.seguir(camara, j, aterrizaje?.lejos); camara.position.y = Math.max(camara.position.y, relieve.altura(camara.position.x, camara.position.z) + 0.6);
       } else {
         camara.position.set(j.x, j.y + pie, j.z);
         camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
       }
-      if (aterrizaje) camara.position.y += aterrizaje.temblor;
+      if (aterrizaje) { const [lado, sube, gira] = aterrizaje.temblor; camara.position.x += Math.cos(j.giro) * lado * sacudon; camara.position.z -= Math.sin(j.giro) * lado * sacudon; camara.position.y += sube * sacudon; camara.rotation.z += gira * sacudon; }
       if (j.modo === 'bici') {
         bici.grupo.position.set(0, -0.5, -0.86); bici.grupo.rotation.x = -j.cabeceo; bici.grupo.position.applyAxisAngle(new T.Vector3(1, 0, 0), -j.cabeceo);
         bici.direccion.rotation.y = T.MathUtils.lerp(bici.direccion.rotation.y, quieto ? 0 : -e.costado * 0.22, 0.12);

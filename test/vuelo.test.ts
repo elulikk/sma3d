@@ -42,4 +42,20 @@ describe('vuelo en tercera persona', () => {
     expect(t).toBeLessThan(5); expect(j.y).toBeCloseTo(101.7); expect(pared(j.x, j.z)).toBe(false); expect(a.vale(j)).toBe(true);
     j.x += 50; expect(a.vale(j)).toBe(false);
   });
+
+  it('se tira a la velocidad que traía, sin frenar, y pega más fuerte cuanto más rápido', () => {
+    const caer = (crucero: number, alto: number) => {
+      const j = new Jugador(new Relieve(new Float32Array(10201).fill(100), 101, 20, -1000, 1000), []); j.x = 0; j.z = 0; j.modo = 'volar'; j.y = 100 + alto; j.crucero = crucero;
+      for (let i = 0; i < 120; i++) j.paso({ adelante: crucero ? 1 : 0, costado: 0, vertical: 0, rapido: false, saltar: false }, 1 / 60);
+      const v = j.vel, a = new Aterrizaje(j), z = j.z; let t = 0, antes = v - 1e-6, pos = [j.x, j.y, j.z], primero = 0;
+      while (a.golpe < 0 && t < 10) {
+        a.paso(j, 1 / 60); t += 1 / 60; if (!primero) primero = Math.hypot(j.x - pos[0], j.y - pos[1], j.z - pos[2]) * 60;
+        if (a.golpe < 0) { expect(j.vel).toBeGreaterThanOrEqual(antes); antes = j.vel; } pos = [j.x, j.y, j.z];
+      }
+      expect(j.y).toBeCloseTo(101.7); return { v, t, primero, avance: z - j.z, fuerza: a.fuerza };
+    };
+    const lento = caer(20, 60), rapido = caer(200, 60), quieto = caer(0, 60), alto = caer(60, 3000);
+    expect(rapido.primero).toBeGreaterThan(rapido.v * 0.97); expect(rapido.t).toBeLessThan(0.6); expect(rapido.avance).toBeGreaterThan(20);
+    expect(rapido.fuerza).toBeGreaterThan(lento.fuerza); expect(quieto.avance).toBeCloseTo(0); expect(quieto.t).toBeLessThan(1.6); expect(alto.t).toBeLessThan(2.6);
+  });
 });
