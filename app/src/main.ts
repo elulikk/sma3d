@@ -22,7 +22,7 @@ import { Chunks, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
 import { Arroyos, type DatosArroyos } from './arroyo';
-import { cargarGranito } from './piezas';
+import { cargarGranito, usarBanderines } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
 import { Casas, usarDetalleCasas } from './casas';
@@ -190,6 +190,7 @@ async function iniciar() {
   };
   ajustes.registrar('campo', abrirCampo);
   ajustes.registrar('relieve', usarRelieve);
+  ajustes.registrar('banderines', usarBanderines);
   ajustes.registrar('efectosClima', (v) => { clima.efectos = v; });
   ajustes.registrar('clima', (v) => { clima.elegir(v); if (!jugando) clima.saltar(); });
   ajustes.registrar('efectosHora', (v) => { hora.efectos = v; hora.saltar(); });
@@ -347,7 +348,7 @@ async function iniciar() {
       contados = 0; desde = ahora;
     }
     if (jugando && cuadro % 6 === 0) {
-      if (hora.viva) $('dHora').textContent = `${enHoras(hora.hora)}${hora.altura > 0 && hora.aca < 0.5 ? ' · sol tras el cerro' : ''}`;
+      if (hora.viva) $('dHora').textContent = `${enHoras(Math.floor(hora.hora * 60 + 1e-6) / 60)}${hora.altura > 0 && hora.aca < 0.5 ? ' · sol tras el cerro' : ''}`;
       $('dHora').hidden = !hora.viva;
       $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h`;
       $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : '');

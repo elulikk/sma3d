@@ -1,12 +1,116 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { alumbrar, vidrioDe } from './faroles';
-import { Piezas, materialDe } from './piezas';
+import { Piezas, conColor, materialDe, type Material } from './piezas';
+import { azarDe } from './suelos';
+import { SUELTOS, type Datos } from './sueltos';
 
-/** Muebles de un cuadrado (los ubica herramientas/9_muebles.py). Cada puesto: este y norte relativos a `origen`, giro y escala. */
-export interface DatosMuebles { origen: [number, number]; puestos: Record<string, number[][]> }
+/** Muebles de un cuadrado (los ubica herramientas/9_muebles.py). Cada puesto: este y norte relativos a `origen`, giro, escala y, si el tipo los toma, sus datos. */
+export type Puesto = [este: number, norte: number, giro: number, escala: number, datos?: Datos];
+export interface DatosMuebles { origen: [number, number]; puestos: Record<string, Puesto[]> }
 
-/** Modelo de cada mueble: apoyado en y = 0 y mirando hacia -z. Y radio que no se puede atravesar. */
-export const MUEBLES: Record<string, { modelo: () => Piezas; radio: number }> = {
+/** Banda de metal que sigue una curva, apoyada sobre la superficie imaginaria de una cabeza: el ancho va de costado y el canto mira desde `centro` hacia afuera. */
+function banda(puntos: number[][], centro: T.Vector3, ancho: number, canto = 0.018): T.BufferGeometry {
+  const c = new T.CatmullRomCurve3(puntos.map(([x, y, z]) => new T.Vector3(x, y, z))), n = puntos.length * 5, aros: T.Vector3[][] = [];
+  for (let i = 0; i <= n; i++) {
+    const p = c.getPoint(i / n), t = c.getTangent(i / n), r = p.clone().sub(centro); r.addScaledVector(t, -r.dot(t)).normalize();
+    const w = t.clone().cross(r).multiplyScalar(ancho / 2), e = r.multiplyScalar(canto / 2);
+    aros.push([p.clone().add(w).add(e), p.clone().sub(w).add(e), p.clone().sub(w).sub(e), p.clone().add(w).sub(e)]);
+  }
+  const v: T.Vector3[] = [], cara = (a: T.Vector3, b: T.Vector3, d: T.Vector3) => v.push(a, b, d);
+  for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) {
+    const a = aros[i][j], b = aros[i][(j + 1) % 4], a1 = aros[i + 1][j], b1 = aros[i + 1][(j + 1) % 4];
+    cara(a, b1, b); cara(a, a1, b1);
+  }
+  const [p, f] = [aros[0], aros[n]]; cara(p[0], p[1], p[2]); cara(p[0], p[2], p[3]); cara(f[0], f[2], f[1]); cara(f[0], f[3], f[2]);
+  const g = new T.BufferGeometry().setFromPoints(v); g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * Monumento de la esquina de San Martín y Frei: base redonda con dos reflectores, pedestal verde y una cabeza de bandas curvas.
+ * A ojo por una captura: no se sabe a quién representa, así que la placa va lisa.
+ */
+function monumentoEsquina(): Piezas {
+  const p = new Piezas(), metal = 0x3d372e, verde = 0x5b693a;
+  p.suma('pintado', new T.LatheGeometry([[1.25, -0.25], [1.25, 0.23], [1.18, 0.3], [0, 0.3]].map(([x, y]) => new T.Vector2(x, y)), 28), 0xa9a69c);
+  for (const s of [-1, 1]) { // reflectores al pie, apuntando al pedestal
+    const luz = (g: T.BufferGeometry) => g.rotateX(-0.6).rotateY(Math.atan2(-s, 1)).translate(s * 0.72, 0.4, -0.72);
+    p.caja('pintado', 0.05, 0.1, 0.05, s * 0.72, 0.28, -0.72, 0x222426);
+    p.suma('pintado', luz(new T.BoxGeometry(0.22, 0.13, 0.12)), 0x222426); p.suma('pintado', luz(new T.BoxGeometry(0.17, 0.09, 0.01).translate(0, 0, 0.066)), 0xdfe6e8);
+  }
+  p.caja('pintado', 0.74, 0.12, 0.74, 0, 0.3, 0, verde); p.caja('pintado', 0.6, 1.08, 0.6, 0, 0.42, 0, verde); p.caja('pintado', 0.7, 0.08, 0.7, 0, 1.5, 0, verde);
+  p.caja('pintado', 0.4, 0.3, 0.02, 0, 0.93, -0.306, 0x4c402b); p.caja('pintado', 0.34, 0.24, 0.02, 0, 0.96, -0.312, 0x7a6841);
+  const y = 1.58, cabeza = new T.Vector3(0, y + 0.66, 0.01), pecho = new T.Vector3(0, y, 0);
+  // la cabeza va más angosta que los hombros: ovalada, que de lejos no parezca una bola
+  const pon = (puntos: number[][], ancho: number, centro = cabeza) => p.suma('pintado', banda(puntos.map(([a, b, c]) => [centro === cabeza && b > 0.4 ? a * 0.86 : a, b + y, c]), centro, ancho), metal);
+  p.caja('pintado', 0.5, 0.05, 0.42, 0, y, 0, metal);
+  // de perfil: mentón, nariz y frente, que se va hacia un costado; aparte la coronilla, la nuca y la garganta
+  pon([[0, 0.42, -0.12], [0, 0.46, -0.19], [0, 0.55, -0.19], [0, 0.61, -0.26], [0.005, 0.7, -0.215], [0.06, 0.81, -0.19], [0.14, 0.89, -0.11]], 0.07);
+  pon([[-0.1, 0.94, -0.09], [0, 0.99, 0.04], [0.02, 0.9, 0.19], [0, 0.69, 0.22], [0, 0.48, 0.11], [0, 0.27, 0.09], [0, 0.04, 0.19]], 0.09);
+  pon([[0, 0.44, -0.11], [-0.04, 0.3, -0.08], [-0.1, 0.18, -0.16], [-0.2, 0.05, -0.19]], 0.085);
+  for (const s of [-1, 1]) pon([[s * 0.012, 0.69, -0.222], [s * 0.08, 0.745, -0.225], [s * 0.165, 0.73, -0.16], [s * 0.215, 0.69, -0.03]], 0.05); // cejas
+  pon([[-0.18, 0.67, -0.07], [-0.14, 0.51, -0.14], [0, 0.43, -0.19], [0.14, 0.51, -0.14], [0.18, 0.67, -0.07]], 0.065); // mandíbula
+  for (const s of [-1, 1]) pon([[s * 0.17, 0.72, 0.01], [s * 0.11, 0.52, 0.02], [s * 0.085, 0.37, 0.02], [s * 0.14, 0.2, 0.01], [s * 0.34, 0.08, 0]], 0.09); // costados: sien, cuello y hombro
+  pon([[-0.19, 0.71, -0.12], [-0.19, 0.59, -0.13], [-0.12, 0.49, -0.17], [-0.02, 0.44, -0.19]], 0.1); // una mejilla, de un lado solo
+  // el pelo: mechones anchos, distintos de un lado y del otro
+  pon([[-0.15, 0.82, -0.16], [-0.08, 0.98, -0.04], [0.11, 0.95, 0.09], [0.2, 0.78, 0.14], [0.14, 0.57, 0.17]], 0.12);
+  pon([[0.05, 0.9, -0.17], [0.18, 0.88, -0.03], [0.23, 0.72, 0.06], [0.18, 0.53, 0.09]], 0.1);
+  pon([[-0.1, 0.93, -0.12], [-0.21, 0.83, 0.02], [-0.17, 0.74, 0.17], [-0.02, 0.63, 0.22], [0.1, 0.5, 0.15]], 0.11);
+  for (const z of [-1, 1]) pon([[-0.38, 0.06, 0], [-0.22, 0.19, z * 0.17], [0, 0.23, z * 0.21], [0.22, 0.19, z * 0.17], [0.38, 0.06, 0]], 0.14, pecho); // hombros
+  return p;
+}
+
+/** Colores de la mercadería y de los banderines. */
+const COSAS = [0x9a6a3c, 0xb5552f, 0xd8cdb4, 0x56703a, 0x3f6f78, 0xc99a3a, 0x8c4a6b, 0x6b4a2f, 0xe4e0d4];
+const FLAMEO = [0xd63a2f, 0xf2c230, 0x2f74c0, 0x2e9c5a, 0xf0efe8, 0xe8762c];
+/** Chocan la mesa y los cuatro caños: por detrás y entre puesto y puesto se pasa. */
+const BULTOS_PUESTO = [[-0.9, -0.6, 0.4], [0, -0.6, 0.4], [0.9, -0.6, 0.4], [-1.35, -1, 0.05], [1.35, -1, 0.05], [-1.35, 1, 0.05], [1.35, 1, 0.05]];
+
+/** Puesto de feria: caño oscuro, techo de lona a dos aguas, mesa larga con mantel y banderines. x va a lo largo y -z es el frente. */
+function puestoFeria(mantel: number, corrida: number): Piezas {
+  const p = new Piezas(), cano = 0x2b2d2f, lona = 0x879181, falda = 0x76806f;
+  const tubo = (a: number[], b: number[], r = 0.025) => {
+    const d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), g = new T.CylinderGeometry(r, r, d.length(), 5, 1, true);
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())).translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
+    p.suma('pintado', g, cano);
+  };
+  for (const x of [-1.35, 1.35]) {
+    for (const z of [-1, 1]) tubo([x, -0.15, z], [x, 2.08, z]);
+    tubo([x, 2.07, -1], [x, 2.07, 1]); tubo([x, 2.07, -1], [x, 2.47, 0]); tubo([x, 2.47, 0], [x, 2.07, 1]);
+  }
+  for (const [y, z] of [[2.07, -1], [2.07, 1], [2.47, 0]]) tubo([-1.35, y, z], [1.35, y, z]);
+  for (const z of [-1, 1]) { // las dos aguas y su faldón
+    p.suma('pintado', new T.BoxGeometry(2.92, 0.025, 1.23).rotateX(z * 0.35).translate(0, 2.29, z * 0.575), lona);
+    p.caja('pintado', 2.92, 0.15, 0.015, 0, 1.94, z * 1.15, falda);
+  }
+  p.caja('pintado', 2.4, 0.04, 0.78, 0, 0.8, -0.6, mantel); p.caja('pintado', 2.4, 0.46, 0.012, 0, 0.38, -0.99, mantel);
+  for (const x of [-1.2, 1.2]) p.caja('pintado', 0.012, 0.3, 0.78, x, 0.54, -0.6, mantel);
+  for (const x of [-1.1, 1.1]) for (const z of [-0.9, -0.3]) p.caja('pintado', 0.04, 0.95, 0.04, x, -0.15, z, cano);
+  for (let i = 0; i < 18; i++) { // mercadería: cajitas, frascos y pilas, siempre en el mismo lugar
+    const a = azarDe(i, corrida), b = azarDe(corrida + 7, i), x = -1.07 + (i % 9) * 0.265 + (a - 0.5) * 0.08, z = -0.78 + Math.floor(i / 9) * 0.34 + (b - 0.5) * 0.08, color = COSAS[(i * 5 + corrida) % COSAS.length];
+    if (i % 3 === 1) p.suma('pintado', new T.CylinderGeometry(0.04 + 0.03 * a, 0.05 + 0.03 * b, 0.1 + 0.17 * b, 7).translate(x, 0.89 + 0.085 * b, z), color);
+    else p.caja('pintado', 0.12 + 0.1 * a, 0.04 + 0.14 * b * b, 0.12 + 0.12 * b, x, 0.84, z, color);
+  }
+  p.caja('pintado', 0.5, 0.32, 0.4, 0.8, 0, -0.45, 0x8a6238); p.caja('pintado', 0.42, 0.26, 0.36, -0.7, 0, -0.5, 0x6f6a60); // cajones abajo
+
+  // Banderines: en el borde del frente y en los de las dos puntas
+  const tira = (a: number[], b: number[], n: number, desde: number) => {
+    const punto = (f: number) => new T.Vector3(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f - 0.07 * 4 * f * (1 - f), a[2] + (b[2] - a[2]) * f);
+    for (let i = 0; i < n; i++) {
+      const u = punto((i + 0.08) / n), v = punto((i + 0.92) / n), abajo = u.clone().add(v).multiplyScalar(0.5); abajo.y -= 0.22;
+      const g = new T.BufferGeometry().setFromPoints([u, v, abajo]); g.computeVertexNormals(); p.suma('banderin', g, FLAMEO[(desde + i) % FLAMEO.length]);
+      const s = punto(i / n), t = punto((i + 1) / n), h = new T.BufferGeometry().setFromPoints([s, t, t.clone().setY(t.y - 0.012), s, t.clone().setY(t.y - 0.012), s.clone().setY(s.y - 0.012)]); h.computeVertexNormals(); p.suma('banderin', h, 0x35332f);
+    }
+  };
+  tira([-1.42, 1.95, -1.18], [1.42, 1.95, -1.18], 12, corrida);
+  for (const [i, x] of [-1.47, 1.47].entries()) tira([x, 1.95, -1.15], [x, 1.95, 1.15], 9, corrida + 2 + i);
+  return p;
+}
+
+/** Modelo de cada mueble: apoyado en y = 0 y mirando hacia -z. Y radio que no se puede atravesar, o los círculos (x, z, radio) de lo que es largo. */
+export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: number[][] | ((d: Datos) => number[][]) }> = {
+  ...SUELTOS,
   banco: { radio: 0.7, modelo: () => {
     const p = new Piezas();
     for (const s of [-1, 1]) { p.caja('techo', 0.07, 0.42, 0.45, s * 0.7, 0, 0); p.caja('techo', 0.07, 0.5, 0.07, s * 0.7, 0.4, 0.22); }
@@ -68,32 +172,56 @@ export const MUEBLES: Record<string, { modelo: () => Piezas; radio: number }> = 
   } },
   arbusto: { radio: 0.45, modelo: () => { const p = new Piezas(); p.suma('verde', new T.IcosahedronGeometry(0.75, 1).scale(1, 0.72, 1).translate(0, 0.42, 0)); return p; } },
   piedra: { radio: 0.3, modelo: () => { const p = new Piezas(); p.suma('piedra', new T.IcosahedronGeometry(0.4, 0).scale(1, 0.6, 0.8).translate(0, 0.12, 0)); return p; } },
+  'monumento-esquina': { radio: 1.25, modelo: monumentoEsquina },
+  'puesto-feria': { radio: 0.4, bultos: BULTOS_PUESTO, modelo: () => puestoFeria(0x7e3b32, 0) }, // dos surtidos, para que la fila no se vea repetida
+  'puesto-feria-2': { radio: 0.4, bultos: BULTOS_PUESTO, modelo: () => puestoFeria(0x31566a, 4) },
 };
 
 /** Cada modelo se arma una sola vez y lo comparten todos los cuadrados. */
 const armados = new Map<string, ReturnType<Piezas['juntas']>>();
 
-/** Muebles de un cuadrado (ver chunks.ts): un dibujo por material y tipo, repetido en cada lugar. */
+/**
+ * Muebles de un cuadrado (ver chunks.ts). Los de materiales propios van con un dibujo por material y tipo, repetido en cada lugar.
+ * Los de colores por vértice (`pintado` y `banderin`), que son muchos tipos distintos con pocas copias, se juntan en un solo dibujo por material.
+ */
 export class Muebles {
   readonly grupo = new T.Group();
   private bultos: { x: number; z: number; r: number }[] = [];
   constructor(d: DatosMuebles, piso: (x: number, z: number) => number, granito: T.Texture) {
     const [ox, oy] = d.origen, m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0);
+    const juntos = new Map<Material, T.BufferGeometry[]>(), repetidos = new Map<string, { juntas: ReturnType<Piezas['juntas']>; lugares: T.Matrix4[] }>();
     for (const [tipo, puestos] of Object.entries(d.puestos)) {
       const def = MUEBLES[tipo]; if (!def) continue;
-      const lugares = puestos.map(([x, y, g, e]) => {
-        const X = x + ox, Z = -y - oy; this.bultos.push({ x: X, z: Z, r: def.radio * e });
-        return m.compose(new T.Vector3(X, piso(X, Z), Z), giro.setFromAxisAngle(arriba, g), new T.Vector3(e, e, e)).clone();
-      });
-      let juntas = armados.get(tipo); if (!juntas) armados.set(tipo, (juntas = def.modelo().juntas()));
+      for (const [x, y, g, e, datos] of puestos) {
+        const X = x + ox, Z = -y - oy;
+        m.compose(new T.Vector3(X, piso(X, Z), Z), giro.setFromAxisAngle(arriba, g), new T.Vector3(e, e, e));
+        const circulos = typeof def.bultos === 'function' ? def.bultos(datos ?? {}) : def.bultos ?? [[0, 0, def.radio]];
+        for (const [bx, bz, r] of circulos) { const q = new T.Vector3(bx, 0, bz).applyMatrix4(m); this.bultos.push({ x: q.x, z: q.z, r: r * e }); }
+        const clave = datos ? `${tipo} ${JSON.stringify(datos)}` : tipo;
+        let juntas = armados.get(clave); if (!juntas) armados.set(clave, (juntas = def.modelo(datos).juntas()));
+        if (juntas.every(([material]) => conColor(material))) {
+          for (const [material, geometria] of juntas) { if (!juntos.has(material)) juntos.set(material, []); juntos.get(material)!.push(geometria.clone().applyMatrix4(m)); }
+        } else {
+          if (!repetidos.has(tipo)) repetidos.set(tipo, { juntas, lugares: [] });
+          repetidos.get(tipo)!.lugares.push(m.clone());
+        }
+      }
+    }
+    for (const [tipo, { juntas, lugares }] of repetidos) {
       for (const [material, geometria] of juntas) {
         const malla = new T.InstancedMesh(geometria, vidrioDe(tipo, material) ?? materialDe(material, granito), lugares.length);
         lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.castShadow = malla.receiveShadow = true; malla.name = tipo; this.grupo.add(malla);
       }
       for (const l of alumbrar(tipo, lugares, piso)) this.grupo.add(l);
     }
+    for (const [material, partes] of juntos) {
+      const malla = new T.Mesh(mergeGeometries(partes), materialDe(material, granito));
+      malla.receiveShadow = true; malla.castShadow = material !== 'banderin'; // los banderines son tan chicos que su sombra no se ve
+      malla.name = material; this.grupo.add(malla);
+    }
   }
   /** Si un punto choca contra algún mueble. */
   choca(x: number, z: number, margen = 0.25) { return this.bultos.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + margen); }
-  soltar() { for (const m of this.grupo.children) (m as T.InstancedMesh).dispose(); } // las figuras son compartidas: quedan
+  /** Las figuras repetidas son compartidas y quedan; las juntadas son de este cuadrado. */
+  soltar() { for (const m of this.grupo.children as T.Mesh[]) if (m instanceof T.InstancedMesh) m.dispose(); else m.geometry.dispose(); }
 }

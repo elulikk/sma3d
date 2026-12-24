@@ -36,6 +36,7 @@ for e in leer():
             p = p.simplify(0.15)
             if p.area > 6 and (en_detalle(p.centroid.x, p.centroid.y) or manzanas.contains(p.representative_point())):
                 lista.append((f"{e['id']}" + (f"-{k}" if k else ""), t, orient(p, 1)))
+lista += [(str(i), {"building": "yes"}, orient(p, 1)) for i, p in faltantes() if en_detalle(p.centroid.x, p.centroid.y) or manzanas.contains(p.representative_point())]      # los de 5_contornos.py
 arbol = STRtree([p for _, _, p in lista])
 
 MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}
@@ -46,6 +47,8 @@ def numero(v, d=None):
         return float(str(v).split()[0].replace(",", "."))
     except (ValueError, IndexError):
         return d
+
+PEGADO = .12     # metros que vuela el techo junto a un vecino: con 0, la cenefa queda en el mismo plano que la pared y parpadea
 
 def techo_dos_aguas(p, alero, pend):
     r = orient(p.minimum_rotated_rectangle, 1)
@@ -174,7 +177,7 @@ for id_, t, p in lista:
     if t.get("amenity") == "place_of_worship":
         pend = math.tan(math.radians(48)); pisos = max(pisos, 2)
     pend = mano.get("pendiente", pend); vuelo = mano.get("alero")
-    techo = techo_dos_aguas(p, vuelo if vuelo is not None else 0 if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else 0 if vecinos else .45, pend) if forma == "faldones" else None
+    techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend) if forma == "faldones" else None
     if techo is None:
         forma = "plano"
         techo = [[[x, y, 0] for x, y in list(k.exterior.coords)[:3]] for k in shapely.constrained_delaunay_triangles(p).geoms], [], [], 0

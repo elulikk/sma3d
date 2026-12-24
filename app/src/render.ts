@@ -93,7 +93,7 @@ const SOMBRAS = `
   vec3 vienSombra(vec3 rayo, vec3 cara){
     if (vienB.w < .5) return vec3(0.);
     vec3 q = cameraPosition + rayo - entoCentro.xyz; vec2 u = (q.xz - horaLuz.xz / horaLuz.y * q.y) / entoCentro.w; vec2 b = abs(u); if (max(b.x, b.y) > .98) return vec3(0.);
-    float cede = texture(entoMapa, entoUv(u)).g; if (cede < .002) return vec3(0.);
+    float cede = textureLod(entoMapa, entoUv(u), 0.).g; if (cede < .002) return vec3(0.);
     vec2 pie = cameraPosition.xz + rayo.xz; vec2 v = vienVa(pie, 0.) * cede + vienA.z * min(cede, .1) * .28 * vec2(sin(vienA.w * 3.3 + pie.x * 2.1 + pie.y), cos(vienA.w * 2.9 + pie.y * 2.3)); // las hojas, además, tiemblan
     vec3 d = vec3(v.x, 0., v.y); float a = dot(cara, horaLuz);
     return a < .15 ? vec3(0.) : d - horaLuz * dot(d, cara) / a; // sin salirse de la cara que recibe la sombra
@@ -142,7 +142,7 @@ const MOJADO = `
   float climRuido(vec2 p){ vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec4 h = fract(sin(vec4(0., 1., 57., 58.) + dot(i, vec2(1., 57.))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
   void climMojar(inout vec3 c, inout vec3 normal, vec3 rayo, vec3 cara){
     vec3 p = cameraPosition + rayo, q = p - entoCentro.xyz; float d = length(rayo); climMoja = climA.z;
-    vec2 u = (q.xz + cara.xz * .45) / entoCentro.w; if (climB.y > .5 && max(abs(u.x), abs(u.y)) < .98) climMoja *= 1. - smoothstep(.5, 1.4, texture(entoMapa, entoUv(u)).r - ALTURA. - q.y);
+    vec2 u = (q.xz + cara.xz * .45) / entoCentro.w; if (climB.y > .5 && max(abs(u.x), abs(u.y)) < .98) climMoja *= 1. - smoothstep(.5, 1.4, textureLod(entoMapa, entoUv(u), 0.).r - ALTURA. - q.y);
     float arriba = smoothstep(-.1, .6, cara.y); climMoja *= mix(.45, 1., arriba);
     if (climA.w > 0. && climB.z > .5 && climHondo > -.3 && d < 110. && cara.y > .97) {
       float h = climRuido(p.xz / 3.1) * .6 + climRuido(p.xz / .9 + 5.) * .25 + climRuido(p.xz / .23) * .06 + climHondo, tope = mix(1.05, .64, climA.w);
