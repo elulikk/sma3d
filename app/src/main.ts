@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { viento } from './viento';
+import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
@@ -97,7 +98,8 @@ async function iniciar() {
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
   const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
+  const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, hitos, ...(casas ? [casas.grupo] : [])];
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, camara);
 
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   let hayCasas = false; // hasta saber dónde están, no se siembra
@@ -174,6 +176,8 @@ async function iniciar() {
   };
   ajustes.registrar('campo', abrirCampo);
   ajustes.registrar('relieve', usarRelieve);
+  ajustes.registrar('efectosClima', (v) => { clima.efectos = v; });
+  ajustes.registrar('clima', (v) => { clima.elegir(v); if (!jugando) clima.saltar(); });
   ajustes.registrar('viento', (v) => { viento.ajuste = v; });
   ajustes.registrar('pasto', (v) => { pasto.densidad = v; });
   ajustes.registrar('nombres', (v) => { $('carteles').hidden = !v; });
@@ -258,7 +262,7 @@ async function iniciar() {
   const ubicarCarteles = () => {
     const puestos: number[][] = [];
     for (const c of carteles.map((c) => ({ c, d: c.p.distanceTo(camara.position) })).sort((a, b) => a.d / a.c.alcance - b.d / b.c.alcance)) {
-      const { e, alcance, p } = c.c; v.copy(p).project(camara);
+      const { e, p } = c.c, alcance = c.c.alcance * (1 - 0.75 * CLIMA_U.climA.value.y); v.copy(p).project(camara);
       const x = (v.x * 0.5 + 0.5) * innerWidth, y = (0.5 - v.y * 0.5) * innerHeight, w = (c.c.w ||= e.offsetWidth);
       const ver = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && c.d < alcance && c.d > 60
         && !puestos.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 + 8 && Math.abs(q[1] - y) < 20) && !sigueTapado(c.c);
@@ -295,7 +299,7 @@ async function iniciar() {
       [j.x, j.y, j.z] = camara.position.toArray();
     }
     const alto = Math.max(0, j.sobreSuelo());
-    viento.paso(dt);
+    clima.paso(dt); viento.paso(dt); motor.nublar(clima.sol); lluvia.actualizar(dt, alto, (2 * Math.tan(T.MathUtils.degToRad(camara.fov / 2))) / render.domElement.height);
     const cercano = Math.min(15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld();
@@ -332,7 +336,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, calidadRender, efectosRender } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, CLIMA_U, calidadRender, efectosRender } });
 
   $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
