@@ -22,15 +22,15 @@ export interface Arbolado { n: number; este: Float32Array; sur: Float32Array; al
 
 /**
  * Tesela ya descomprimida: un byte por celda de 25 m con cuántos árboles tiene, y después cuatro listas de n bytes:
- * este y sur dentro de la celda (m), altura (medios metros; el bit alto marca relleno) y copa (cuartos de metro × 8 + tipo).
+ * este (y en los tres bits altos, el tipo sin sus tres bits bajos) y sur dentro de la celda (m), altura (medios metros; el bit alto marca relleno) y copa (cuartos de metro × 8 + los tres bits bajos del tipo).
  */
 export function leerTesela(b: Uint8Array, lado: number, celda: number): Arbolado {
   const c = lado / celda, n = (b.length - c * c) / 4, E = c * c, S = E + n, A = S + n, C = A + n;
   const f = () => new Float32Array(n), r: Arbolado = { n, este: f(), sur: f(), alto: f(), copa: f(), tipo: new Uint8Array(n), relleno: new Uint8Array(n) };
   for (let k = 0, i = 0; k < E; k++) for (let q = b[k]; q > 0; q--, i++) {
-    r.este[i] = (k % c) * celda + b[E + i] + 0.5; r.sur[i] = Math.floor(k / c) * celda + b[S + i] + 0.5;
+    r.este[i] = (k % c) * celda + (b[E + i] & 31) + 0.5; r.sur[i] = Math.floor(k / c) * celda + b[S + i] + 0.5;
     r.alto[i] = (b[A + i] & 127) / 2; r.relleno[i] = b[A + i] >> 7;
-    r.copa[i] = (b[C + i] >> 3) / 4; r.tipo[i] = b[C + i] & 7;
+    r.copa[i] = (b[C + i] >> 3) / 4; r.tipo[i] = (b[C + i] & 7) | ((b[E + i] >> 5) << 3);
   }
   return r;
 }

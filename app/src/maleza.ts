@@ -46,7 +46,7 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
     if (k % 12 === 11) yield;
     const a1 = azarDe(k + 0.21, h1 * 83), a2 = azarDe(k + 0.77, h2 * 61), a3 = resto(a1 * 91.7 + a2 * 17.3), a4 = resto(a1 * 37.1 + a2 * 53.9);
     const x = x0 + resto(h1 + k * 0.7548776662466927 + a1 * 0.03) * LADO, z = z0 + resto(h2 + k * 0.5698402909980532 + a2 * 0.03) * LADO;
-    if (!sitio.en(x, z) || sitio.clase === CLASE.pasto) continue; // la plaza y los canteros están cuidados
+    if (!sitio.en(x, z) || sitio.clase === CLASE.pasto || sitio.clase === CLASE.umbria) continue; // la plaza y los canteros están cuidados
     const { clase, vigor, casa } = sitio, m = manchon(x / 2.6, z / 2.6), orilla = 1 - suave(1, ORILLA, sitio.orilla(x, z)), abierto = clase === CLASE.terreno ? 1 : 0.2 + 0.8 * suave(4, 14, casa);
     const [px, pz] = r.pendiente(x, z, 2), cuesta = Math.hypot(px, pz); if (cuesta > 0.85) continue;
     const alta = 1 - suave(1450, 1700, sitio.piso), banquina = clase === CLASE.borde || vigor < 1 ? 1 : 0;

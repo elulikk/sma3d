@@ -76,6 +76,7 @@ for e in osm:
         cruces.append(LineString(c))
     elif t.get("highway") in ("footway", "path", "pedestrian", "steps"):
         sendas.append(LineString(c).buffer(2.3 if e["id"] == 815964788 else 1.25, cap_style="flat"))     # la entrada de Parques es ancha
+umbria = next(poligono(e) for e in osm if e["id"] == SARMIENTO)      # plaza tupida: abajo, tierra y hojas más que pasto
 verdes, sendas = unary_union(verdes), unary_union(sendas)
 # Los senderos de la plaza terminan todos a 24-25 m del monumento: ahí empieza la explanada circular, con el jardín al medio.
 jardin = next(Polygon(linea(e)) for e in osm if e["id"] == 815964787)
@@ -188,7 +189,7 @@ def plano(t):
     v = np.concatenate(t)
     return np.column_stack([v[:, 0] - ox, v[:, 1] - oy, v[:, 2]]).round(2).ravel().tolist()
 
-capas, veredas = {"cordon": [], "pasto": [], "lote": [], "cebra": []}, []
+capas, veredas = {"cordon": [], "pasto": [], "lote": [], "cebra": [], "umbria": []}, []
 def vereda(nombre, eje, desde, g, borde=Polygon(), subida=PAREJA):
     """Una vereda con nombre: `v`, lo embaldosado; `borde`, lo que da a la tierra, en cuartetos (x, y, altura, parte de la subida)."""
     if g.area + borde.area > .5:
@@ -246,7 +247,7 @@ for m in manzanas:
     vereda("explanada-plaza-san-martin", partes[0][1], partes[0][2], redondel)
     for nombre, g in (("pasto", limpio(plaza.difference(camino.union(limpio(redondel))))), ("lote", limpio(limpio(fondo).difference(plaza)))):
         if not g.is_empty:
-            capas[nombre] += tapa(g)
+            capas["umbria" if nombre == "pasto" and umbria.contains(g.representative_point()) else nombre] += tapa(g)
 for m in canteros:
     capas["cordon"] += tapa(m.difference(m.buffer(-CORDON))) + frente(m)
     capas["pasto"] += tapa(m.buffer(-CORDON))

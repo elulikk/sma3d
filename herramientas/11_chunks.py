@@ -39,7 +39,7 @@ def mover(v, k, paso):
 for s in centro["veredas"]:
     v = np.concatenate([np.array(s["v"]).reshape(-1, 3)[:, :2], np.array(s.get("borde", [])).reshape(-1, 4)[:, :2]]); k = cual(*(v.min(0) + v.max(0)) / 2 + (ox, oy))
     chunks[k]["veredas"].append({**s, "v": mover(s["v"], k, 3), **({"borde": mover(s["borde"], k, 4)} if "borde" in s else {})})
-for capa in ("cordon", "pasto", "lote", "cebra"):       # triángulo por triángulo: no se corta nada, no quedan rendijas
+for capa in ("cordon", "pasto", "lote", "cebra", "umbria"):       # triángulo por triángulo: no se corta nada, no quedan rendijas
     t = np.array(centro[capa]).reshape(-1, 9); c = np.column_stack([t[:, [0, 3, 6]].mean(1) + ox, t[:, [1, 4, 7]].mean(1) + oy])
     donde = defaultdict(list)
     for i, p in enumerate(c):
@@ -62,7 +62,7 @@ promedio = lambda f: a_lineal(np.asarray(Image.open(f).convert("RGB"), float) / 
 casa = {n: promedio(TEXTURAS / "edificios" / f) for n, f in cat_casas["texturas"].items()}
 vereda = {n: promedio(TEXTURAS / "veredas" / t["archivo"]) for n, t in cat_veredas["texturas"].items()}
 ripio = promedio(TEXTURAS / "suelos/ripio.jpg")
-SUELOS = {"cordon": (.43, .4225, .4), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
+SUELOS = {"cordon": (.43, .4225, .4), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "umbria": (.0725, .07, .035), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
 
 
 class Malla:
@@ -128,7 +128,7 @@ for k in sorted(chunks):
         for t in np.array(s.get("borde", [])).reshape(-1, 3, 4):      # del ripio de la calle al pasto del lote
             f = min(1, t[:, 3].mean() * 1.2); suelo.suma(t[:, :3] - (0, 0, base), ripio * (1 - f) + np.array(SUELOS["lote"]) * f)
     for capa, color in SUELOS.items():
-        if c[capa]:
+        if c.get(capa):
             suelo.suma(bajar(c[capa]), color)
     texto = json.dumps({"origen": [ex, ey], **c}, ensure_ascii=False, separators=(",", ":")).encode()
     nombre = f"{k[0]}_{k[1]}"; (destino / f"{nombre}.json").write_bytes(texto)

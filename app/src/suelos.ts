@@ -3,7 +3,7 @@ import type { DatosChunk, IndiceChunks } from './chunks';
 import type { Mundo, Relieve } from './relieve';
 
 /** Qué hay en cada punto del suelo y dónde puede crecer algo. Lo usan el pasto (pasto.ts) y los arbustos y piedras (maleza.ts). Sin three.js: se prueba solo. */
-export const CLASE = { pasto: 0, lote: 1, borde: 2, terreno: 3 } as const;
+export const CLASE = { pasto: 0, lote: 1, borde: 2, terreno: 3, umbria: 4 } as const;
 
 export interface Caja { x0: number; y0: number; x1: number; y1: number }
 const toca = (a: Caja, b: Caja, m = 0) => a.x0 < b.x1 + m && a.x1 > b.x0 - m && a.y0 < b.y1 + m && a.y1 > b.y0 - m;
@@ -72,7 +72,7 @@ export class Suelos {
         }
       };
       for (const v of d.veredas) juntar(v.v, 3, -1); // primero: donde se tocan, manda la baldosa
-      juntar(d.pasto, 3, CLASE.pasto); juntar(d.lote, 3, CLASE.lote);
+      juntar(d.pasto, 3, CLASE.pasto); juntar(d.lote, 3, CLASE.lote); juntar(d.umbria ?? [], 3, CLASE.umbria);
       for (const v of d.veredas) if (v.borde) juntar(v.borde, 4, CLASE.borde);
       yield;
       for (const e of d.edificios) {
@@ -109,7 +109,7 @@ export class Sitio {
       }
       if (clase < 0) return false;
     }
-    let vigor = clase === CLASE.borde ? suave(0.22, 0.8, parte) : 1;
+    let vigor = clase === CLASE.borde ? suave(0.22, 0.8, parte) : clase === CLASE.umbria ? 0.16 : 1;
     if (clase === CLASE.terreno) {
       if (this.asfalto.some((l) => dentro(l, x, y))) return false;
       const { tramos } = this;

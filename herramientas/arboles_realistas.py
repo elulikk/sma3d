@@ -26,6 +26,9 @@ uno = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 ESPECIES = {
     "ornamental": dict(semilla=11, variantes=3, alto=8, copa=3.9, tronco=.24, cruz=.24, guia=.5, nubes=[(0, .62, 0, .8, .37)], lobulos=(9, .42, .15), puntos=1500,
                        tarjeta=1.15, tarjetas=830, media=(134, 2.05), hoja=dict(forma="ovada", largo=.085, ancho=.72, n=300, color=(90, 108, 52)), corteza=dict(color=(112, 102, 88), tipo="grietas")),
+    # Maitén: tronco grueso y corto, a veces abierto en varios; copa ancha y cerrada casi hasta el piso, de hoja chica y puntas que cuelgan
+    "maiten": dict(semilla=91, variantes=2, alto=10, copa=4.7, tronco=.34, pies=2, abre=.34, torcido=.07, cruz=.17, guia=.4, piso=.17, sube=.02, nubes=[(0, .56, 0, .84, .4)], lobulos=(11, .42, .16), puntos=1700, fina=.055,
+                   caida=-.6, tarjeta=1.62, tarjetas=760, calidad=62, media=(134, 1.95), hoja=dict(forma="lanza", largo=.05, ancho=.46, ramas=2, n=720, color=(83, 97, 49)), corteza=dict(color=(98, 90, 80), tipo="grietas")),
     # Coihue: tronco alto, ramas gruesas y el follaje en pisos chatos
     "coihue": dict(semilla=21, variantes=3, alto=14, copa=5.2, tronco=.35, cruz=.34, guia=.72, sube=.02, plano=.55, puntos=1700, fina=.06,
                    nubes=[(.05, .93, 0, .42, .06), (-.3, .82, .2, .55, .06), (.4, .76, -.2, .55, .06), (0, .66, .45, .55, .06), (-.42, .6, -.3, .52, .06), (.45, .52, .25, .5, .055), (-.2, .45, .45, .4, .05)],

@@ -11,7 +11,7 @@ import { Mapa, RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './no
 export interface DatosSuelo {
   origen: [number, number];
   veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[]; borde?: number[] }[];
-  cordon: number[]; pasto: number[]; lote: number[]; cebra: number[];
+  cordon: number[]; pasto: number[]; lote: number[]; cebra: number[]; /** Piso de una plaza tupida: tierra y hojas, con poco pasto. */ umbria?: number[];
 }
 /** texturas/veredas.json: qué piso lleva cada vereda. Se edita a mano (ver texturas/LEEME.md). */
 export interface CatalogoVeredas {
@@ -28,7 +28,7 @@ export const ENCIMA = { polygonOffset: true, polygonOffsetFactor: -1, polygonOff
 
 /** Materiales del piso, compartidos por todos los cuadrados: cada textura se baja una sola vez. */
 export class MaterialesSuelo {
-  readonly capas: Record<'cordon' | 'pasto' | 'lote' | 'cebra', T.Material>;
+  readonly capas: Record<'cordon' | 'pasto' | 'lote' | 'cebra' | 'umbria', T.Material>;
   readonly borde: T.Material;
   private pisos = new Map<string, T.Material>();
   private cargador = new T.TextureLoader();
@@ -38,7 +38,7 @@ export class MaterialesSuelo {
       cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3, 'cordon'),
       pasto: granulado(ruido, ...PASTO, 'cesped'),
       lote: granulado(ruido, ...LOTE, 'cesped'),
-      cebra: pintura(ruido),
+      cebra: pintura(ruido), umbria: granulado(ruido, ...UMBRIA, 'cesped'),
     };
   }
   vereda(nombre: string) {
@@ -79,8 +79,8 @@ export class Suelo {
       const g = this.geometria(tierra); g.setAttribute('subida', new T.Float32BufferAttribute(subida, 1));
       this.grupo.add(new T.Mesh(g, m.borde));
     }
-    for (const capa of ['cordon', 'pasto', 'lote', 'cebra'] as const) if (d[capa].length) {
-      const g = this.geometria(d[capa]); if (capa === 'cordon') g.setAttribute('canto', new T.BufferAttribute(cantos(d.cordon), 4));
+    for (const capa of ['cordon', 'pasto', 'lote', 'cebra', 'umbria'] as const) if (d[capa]?.length) {
+      const g = this.geometria(d[capa]!); if (capa === 'cordon') g.setAttribute('canto', new T.BufferAttribute(cantos(d.cordon), 4));
       this.grupo.add(new T.Mesh(g, m.capas[capa]));
     }
     this.grupo.traverse((o) => (o.receiveShadow = true));
@@ -140,6 +140,7 @@ export function cajaDe(a: number[]) {
 export type Terna = [number[], number[], number];
 export const PASTO: Terna = [[0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1];
 export const LOTE: Terna = [[0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3];
+export const UMBRIA: Terna = [[0.095, 0.095, 0.045], [0.05, 0.045, 0.025], 2.7];
 /** Briznas vistas de arriba, en grises (herramientas/textura_cesped.py): el piso se ve de pasto aunque las matas no estén. Va con el ajuste de relieve. */
 export const CESPED = new Mapa('cesped.webp');
 /** GLSL: manchones más claros, más oscuros y medio secos. La misma cuenta en el piso y en las matas. */
