@@ -389,14 +389,28 @@ describe('carteles', () => {
 it('los muebles tienen modelo y no pisan la calle', () => {
   let n = 0;
   for (const d of datosChunk.values()) for (const [tipo, puestos] of Object.entries(d.puestos)) {
-    expect(MUEBLES[tipo], tipo).toBeTruthy(); expect(MUEBLES[tipo].modelo().juntas().length).toBeGreaterThan(0);
-    for (const p of puestos) { n++; if (!tipo.startsWith('puesto-feria')) expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false); }
+    expect(MUEBLES[tipo], tipo).toBeTruthy();
+    for (const p of puestos) { // la feria ocupa la peatonal y la pintura va sobre el filo del cordón
+      expect(MUEBLES[tipo].modelo(p[4]).juntas().length).toBeGreaterThan(0); n++;
+      if (!tipo.startsWith('puesto-feria') && tipo !== 'cordon-amarillo') expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false);
+    }
   }
   expect(n).toBeGreaterThan(100);
-  for (const d of datosChunk.values()) if (Object.keys(d.puestos).length) {
-    const dibujados = new Set(new Muebles(d, () => 0, new Texture()).grupo.children.map((m) => m.name));
-    expect([...dibujados].sort()).toEqual(Object.keys(d.puestos).sort());
+  const vertices = (g: BufferGeometry) => g.attributes.position.count;
+  for (const d of datosChunk.values()) { // se dibuja todo lo puesto, ni más ni menos, sea repetido o juntado
+    const puesto = Object.entries(d.puestos).flatMap(([tipo, ps]) => ps.flatMap((p) => MUEBLES[tipo].modelo(p[4]).juntas())).reduce((s, [, g]) => s + vertices(g), 0);
+    const dibujado = new Muebles(d, () => 0, new Texture()).grupo.children.reduce((s, m) => s + vertices((m as Mesh).geometry) * ((m as InstancedMesh).count ?? 1), 0);
+    expect(dibujado).toBe(puesto);
   }
+});
+
+it('la pintura del cordón va sobre el filo: adelante está la calle y atrás la vereda', () => {
+  let n = 0;
+  for (const d of datosChunk.values()) for (const [x, y, g] of d.puestos['cordon-amarillo'] ?? []) {
+    const calle = (m: number) => indiceChunks.asfalto.some((a) => dentroDe(a, x + d.origen[0] - Math.sin(g) * m, y + d.origen[1] + Math.cos(g) * m));
+    n++; expect(calle(0.5)).toBe(true); expect(calle(-0.6)).toBe(false);
+  }
+  expect(n).toBeGreaterThan(10);
 });
 
 it('la feria está en la peatonal Emilio Frei, se camina entre los puestos y queda libre media calle', () => {
@@ -452,12 +466,13 @@ describe('árboles', () => {
     }
     expect(peso).toBeLessThan(3e6);
   });
-  it('no pisan los muebles de la plaza', () => {
-    const [ox, oy] = [PLAZA.x, -PLAZA.z], ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
-    const i = Math.floor((ox - mundo.x0) / indice.lado), j = Math.floor((mundo.y1 - oy) / indice.lado); let vistos = 0;
-    for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) {
-      const a = leer(`${i + q}_${j + w}`);
-      a.x.forEach((x, k) => { if (Math.hypot(x - ox, -a.z[k] - oy) > 150) return; vistos++; for (const m of ps) expect(Math.hypot(x - m[0], -a.z[k] - m[1])).toBeGreaterThan(0.6); });
+  it('no pisan los muebles, ni los de la plaza ni los de las esquinas', () => {
+    const ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
+    const teselas = new Set(ps.map(([x, y]) => `${Math.floor((x - mundo.x0) / indice.lado)}_${Math.floor((mundo.y1 - y) / indice.lado)}`)); let vistos = 0;
+    for (const t of teselas) {
+      if (!(t in indice.teselas)) continue;
+      const a = leer(t);
+      a.x.forEach((x, k) => { vistos++; for (const m of ps) if (Math.abs(x - m[0]) < 1) expect(Math.hypot(x - m[0], -a.z[k] - m[1]), `árbol en ${x.toFixed(1)} ${(-a.z[k]).toFixed(1)}`).toBeGreaterThan(0.6); });
     }
     expect(vistos).toBeGreaterThan(50);
   });

@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 export type Material = 'blanco' | 'techo' | 'vidrio' | 'madera' | 'piedra' | 'azul' | 'granito' | 'metal' | 'agua' | 'bronce' | 'verde' | 'tronco' | 'teja' | 'postigo' | 'amarillo' | 'pintado' | 'banderin';
 const COLORES: Record<Material, number> = { blanco: 0xf3f2ec, techo: 0x3b4148, vidrio: 0x1d2a33, madera: 0x8a4f2c, piedra: 0x9a978c, azul: 0x4a7396, granito: 0xffffff, metal: 0x8d9498, agua: 0x5d8c9c, bronce: 0x4f4a3a, verde: 0x41592c, tronco: 0xd9ad78, teja: 0x6e655a, postigo: 0x2c6a48, amarillo: 0xc9a43c, pintado: 0xffffff, banderin: 0xffffff };
 /** `pintado` y `banderin` llevan el color en cada vértice: muchos colores en un solo dibujo. */
-const conColor = (m: Material) => m === 'pintado' || m === 'banderin';
+export const conColor = (m: Material) => m === 'pintado' || m === 'banderin';
 /** Aparte para poder apagarlos (ajuste "Banderines de la feria"); de dos caras, porque son un solo triángulo. */
 const banderines = new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide });
 export const usarBanderines = (si: boolean) => { banderines.visible = si; };
@@ -19,13 +19,13 @@ function enMetros(g: T.BufferGeometry) {
 /** Junta formas simples por material, para armar modelos a mano de pocas caras. */
 export class Piezas {
   private lotes = new Map<Material, T.BufferGeometry[]>();
-  suma(m: Material, g: T.BufferGeometry, color = 0xffffff) {
+  suma(m: Material, g: T.BufferGeometry, color: T.ColorRepresentation = 0xffffff) {
     const p = g.index ? g.toNonIndexed() : g; m === 'granito' ? enMetros(p) : p.deleteAttribute('uv');
     if (conColor(m)) { const c = new T.Color(color), n = p.getAttribute('position').count; p.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: n }, () => [c.r, c.g, c.b]).flat(), 3)); }
     this.lotes.set(m, [...(this.lotes.get(m) ?? []), p]);
   }
   /** Caja apoyada en `y`, centrada en x, z. */
-  caja(m: Material, ancho: number, alto: number, fondo: number, x: number, y: number, z: number, color?: number) {
+  caja(m: Material, ancho: number, alto: number, fondo: number, x: number, y: number, z: number, color?: T.ColorRepresentation) {
     this.suma(m, new T.BoxGeometry(ancho, alto, fondo).translate(x, y + alto / 2, z), color);
   }
   /** Una sola geometría por material. */

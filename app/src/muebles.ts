@@ -1,9 +1,12 @@
 import * as T from 'three';
-import { Piezas, materialDe } from './piezas';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { Piezas, conColor, materialDe, type Material } from './piezas';
 import { azarDe } from './suelos';
+import { SUELTOS, type Datos } from './sueltos';
 
-/** Muebles de un cuadrado (los ubica herramientas/9_muebles.py). Cada puesto: este y norte relativos a `origen`, giro y escala. */
-export interface DatosMuebles { origen: [number, number]; puestos: Record<string, number[][]> }
+/** Muebles de un cuadrado (los ubica herramientas/9_muebles.py). Cada puesto: este y norte relativos a `origen`, giro, escala y, si el tipo los toma, sus datos. */
+export type Puesto = [este: number, norte: number, giro: number, escala: number, datos?: Datos];
+export interface DatosMuebles { origen: [number, number]; puestos: Record<string, Puesto[]> }
 
 /** Banda de metal que sigue una curva, apoyada sobre la superficie imaginaria de una cabeza: el ancho va de costado y el canto mira desde `centro` hacia afuera. */
 function banda(puntos: number[][], centro: T.Vector3, ancho: number, canto = 0.018): T.BufferGeometry {
@@ -105,7 +108,8 @@ function puestoFeria(mantel: number, corrida: number): Piezas {
 }
 
 /** Modelo de cada mueble: apoyado en y = 0 y mirando hacia -z. Y radio que no se puede atravesar, o los círculos (x, z, radio) de lo que es largo. */
-export const MUEBLES: Record<string, { modelo: () => Piezas; radio: number; bultos?: number[][] }> = {
+export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: number[][] | ((d: Datos) => number[][]) }> = {
+  ...SUELTOS,
   banco: { radio: 0.7, modelo: () => {
     const p = new Piezas();
     for (const s of [-1, 1]) { p.caja('techo', 0.07, 0.42, 0.45, s * 0.7, 0, 0); p.caja('techo', 0.07, 0.5, 0.07, s * 0.7, 0.4, 0.22); }
@@ -175,29 +179,45 @@ export const MUEBLES: Record<string, { modelo: () => Piezas; radio: number; bult
 /** Cada modelo se arma una sola vez y lo comparten todos los cuadrados. */
 const armados = new Map<string, ReturnType<Piezas['juntas']>>();
 
-/** Muebles de un cuadrado (ver chunks.ts): un dibujo por material y tipo, repetido en cada lugar. */
+/**
+ * Muebles de un cuadrado (ver chunks.ts). Los de materiales propios van con un dibujo por material y tipo, repetido en cada lugar.
+ * Los de colores por vértice (`pintado` y `banderin`), que son muchos tipos distintos con pocas copias, se juntan en un solo dibujo por material.
+ */
 export class Muebles {
   readonly grupo = new T.Group();
   private bultos: { x: number; z: number; r: number }[] = [];
   constructor(d: DatosMuebles, piso: (x: number, z: number) => number, granito: T.Texture) {
     const [ox, oy] = d.origen, m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0);
+    const juntos = new Map<Material, T.BufferGeometry[]>(), repetidos = new Map<string, { juntas: ReturnType<Piezas['juntas']>; lugares: T.Matrix4[] }>();
     for (const [tipo, puestos] of Object.entries(d.puestos)) {
       const def = MUEBLES[tipo]; if (!def) continue;
-      const lugares = puestos.map(([x, y, g, e]) => {
+      for (const [x, y, g, e, datos] of puestos) {
         const X = x + ox, Z = -y - oy;
         m.compose(new T.Vector3(X, piso(X, Z), Z), giro.setFromAxisAngle(arriba, g), new T.Vector3(e, e, e));
-        for (const [bx, bz, r] of def.bultos ?? [[0, 0, def.radio]]) { const q = new T.Vector3(bx, 0, bz).applyMatrix4(m); this.bultos.push({ x: q.x, z: q.z, r: r * e }); }
-        return m.clone();
-      });
-      let juntas = armados.get(tipo); if (!juntas) armados.set(tipo, (juntas = def.modelo().juntas()));
-      for (const [material, geometria] of juntas) {
-        const malla = new T.InstancedMesh(geometria, materialDe(material, granito), lugares.length);
-        lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.receiveShadow = true; malla.castShadow = material !== 'banderin'; // los banderines son tan chicos que su sombra no se ve
-        malla.name = tipo; this.grupo.add(malla);
+        const circulos = typeof def.bultos === 'function' ? def.bultos(datos ?? {}) : def.bultos ?? [[0, 0, def.radio]];
+        for (const [bx, bz, r] of circulos) { const q = new T.Vector3(bx, 0, bz).applyMatrix4(m); this.bultos.push({ x: q.x, z: q.z, r: r * e }); }
+        const clave = datos ? `${tipo} ${JSON.stringify(datos)}` : tipo;
+        let juntas = armados.get(clave); if (!juntas) armados.set(clave, (juntas = def.modelo(datos).juntas()));
+        if (juntas.every(([material]) => conColor(material))) {
+          for (const [material, geometria] of juntas) { if (!juntos.has(material)) juntos.set(material, []); juntos.get(material)!.push(geometria.clone().applyMatrix4(m)); }
+        } else {
+          if (!repetidos.has(tipo)) repetidos.set(tipo, { juntas, lugares: [] });
+          repetidos.get(tipo)!.lugares.push(m.clone());
+        }
       }
+    }
+    for (const [tipo, { juntas, lugares }] of repetidos) for (const [material, geometria] of juntas) {
+      const malla = new T.InstancedMesh(geometria, materialDe(material, granito), lugares.length);
+      lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.castShadow = malla.receiveShadow = true; malla.name = tipo; this.grupo.add(malla);
+    }
+    for (const [material, partes] of juntos) {
+      const malla = new T.Mesh(mergeGeometries(partes), materialDe(material, granito));
+      malla.receiveShadow = true; malla.castShadow = material !== 'banderin'; // los banderines son tan chicos que su sombra no se ve
+      malla.name = material; this.grupo.add(malla);
     }
   }
   /** Si un punto choca contra algún mueble. */
   choca(x: number, z: number, margen = 0.25) { return this.bultos.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + margen); }
-  soltar() { for (const m of this.grupo.children) (m as T.InstancedMesh).dispose(); } // las figuras son compartidas: quedan
+  /** Las figuras repetidas son compartidas y quedan; las juntadas son de este cuadrado. */
+  soltar() { for (const m of this.grupo.children as T.Mesh[]) if (m instanceof T.InstancedMesh) m.dispose(); else m.geometry.dispose(); }
 }
