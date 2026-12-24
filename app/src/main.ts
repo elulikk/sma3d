@@ -390,7 +390,7 @@ async function iniciar() {
     render, portero, dibujar, colocar,
     faltan: () => {
       const manzanas = jugando ? chunks.faltanEn(150) : 0, programas = portero.faltan, bajando = pedidos.faltan + imagenes.faltan, cuadrados = jugando ? chunks.faltan : 0;
-      return { programas, resto: bajando + cola.faltan + cerca(), cerca: manzanas + portero.faltanDe([terreno.grupo, chunks.grupo, agua.grupo, cielo]),
+      return { programas, resto: bajando + cola.faltan + cerca() + vias.faltan, cerca: manzanas + vias.faltan + portero.faltanDe([terreno.grupo, chunks.grupo, agua.grupo, cielo]),
         que: cuadrados ? `faltan ${cuadrados} manzanas` : bajando ? 'casas, árboles y texturas' : cola.faltan ? 'casas y árboles' : programas ? `faltan ${programas} materiales` : 'pasto y plantas' };
     }, sombras: () => motor.porHacer, alTerminar: (si) => { motor.tranquilo = si; },
     // Con la portada a la vista se va dejando lista la plaza, que es de donde se suele salir

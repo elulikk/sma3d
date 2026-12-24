@@ -32,7 +32,7 @@ export class Carga {
   borrador = false;
   /** Con la portada a la vista, se pide también lo que solo se ve de cerca. */
   adelanta = false;
-  private m!: Mundo3D; private modo: Modo | null = null; private vuelta = 0; private p = 0; private nombre = ''; private revisar = false; private adentro = false;
+  private m!: Mundo3D; private modo: Modo | null = null; private vuelta = 0; private p = 0; private nombre = ''; private dicho = 0; private revisar = false; private adentro = false;
   private quieta?: HTMLCanvasElement;
 
   constructor() {
@@ -45,7 +45,9 @@ export class Carga {
   /** Muestra en qué anda. `p`: cuánto de esa etapa, 0 a 1. La barra nunca retrocede. */
   etapa(cual: keyof typeof ETAPAS, p: number, detalle = '') {
     const [a, b, nombre] = ETAPAS[cual]; this.p = Math.max(this.p, a + (b - a) * Math.min(1, p));
-    ($('barraCarga').firstElementChild as HTMLElement).style.width = `${(this.p * 100).toFixed(1)}%`; this.nombre = nombre + detalle; this.decir();
+    ($('barraCarga').firstElementChild as HTMLElement).style.width = `${(this.p * 100).toFixed(1)}%`; const ahora = performance.now();
+    if (detalle && ahora - this.dicho < 500) return; // que el cartel se llegue a leer
+    this.dicho = ahora; this.nombre = nombre + detalle; this.decir();
   }
   private decir() { if (!this.adentro) $('estado').textContent = this.modo ? `${ENTRANDO[this.modo]} apenas termine. ${this.nombre}…` : `${this.nombre}… Ya podés elegir cómo recorrerlo.`; }
 
