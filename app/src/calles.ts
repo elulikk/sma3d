@@ -5,10 +5,24 @@ import type { Mundo } from './relieve';
  * Verde y azul juntos, solo de cerca: donde se saca el terreno porque el cauce va hundido (arroyo.ts).
  * Donde hay asfalto, y solo de cerca, verde y azul dicen otra cosa (ver asfalto.ts): verde, hasta 0,45, cuánto pisan las ruedas;
  * azul, 0,3 donde se estaciona y 1 en los parches.
+ * Verde alto (HORMIGON_V) sobre el asfalto: la calzada es de hormigón.
  * El verde lleva además el detalle de la tierra: hasta TIERRA, cuánta hay (de cerca, en degradé hacia el borde, para que
  * terreno.ts lo recorte irregular); de TIERRA a 1, las huellas de las ruedas.
  */
 export const TIERRA = 0.7;
+/**
+ * La avenida San Martín es de hormigón: OpenStreetMap la marca así (surface=concrete) desde E -452, y en fotos libres de Wikimedia
+ * (esquina de Drury, cuadra de la escuela) se ven los paños. Más al oeste es peatonal adoquinada. `ancho`: metros de más a los lados, para las bocas.
+ */
+export const HORMIGON = { calle: 'Avenida San Martín', desde: -452, ancho: 4 };
+const HORMIGON_V = 0.8;
+/** Los tramos de esa calle que son de hormigón, como pares de puntos (e1, n1, e2, n2). */
+export function hormigonado(vias: Mundo['vias']): number[][] {
+  const l: number[][] = [];
+  for (const [tipo, ancho, nombre, p] of vias) if (tipo === 0 && nombre === HORMIGON.calle)
+    for (let i = 0; i + 3 < p.length; i += 2) if ((p[i] + p[i + 2]) / 2 >= HORMIGON.desde) l.push([p[i], p[i + 1], p[i + 2], p[i + 3], ancho]);
+  return l;
+}
 const verde = (v: number) => `rgb(0,${Math.round(v * 255)},0)`;
 /** Cuánta tierra hay según lo que sobra del ancho de la calle, en metros. Se mete un poco debajo de los bordes de manzana, para que no quede luz. */
 const ORILLA = [[2.4, 0.2], [1.8, 0.4], [1.2, 0.6], [0.7, 0.8], [0.2, 1]];
@@ -42,7 +56,7 @@ export interface Hoja { ox: number; oz: number; lado: number; px: number; minPx:
 
 /** Pinta calles y arroyos. No usa three.js ni la página, para poder andar en un hilo aparte (calles.worker.ts). */
 export class Pintor {
-  private trazos: Trazo[]; private rios: Path2D; private calzada: Path2D; private huecos: Path2D;
+  private trazos: Trazo[]; private rios: Path2D; private calzada: Path2D; private huecos: Path2D; private hormigon: number[][];
   constructor(d: DatosCalles) {
     const relleno = (pols: number[][][]) => {
       const f = new Path2D();
@@ -62,7 +76,7 @@ export class Pintor {
       }
       return t;
     }).sort((a, b) => (b.tipo - a.tipo) || (a.ancho - b.ancho)); // el asfalto y lo más ancho, arriba
-    this.rios = relleno(d.rios); this.calzada = relleno(d.asfalto); this.huecos = relleno(d.cauces);
+    this.rios = relleno(d.rios); this.calzada = relleno(d.asfalto); this.huecos = relleno(d.cauces); this.hormigon = hormigonado(d.vias);
   }
   pintar(c: Lapiz, { ox, oz, lado, px, minPx, fina }: Hoja) {
     const { trazos, rios, calzada, huecos } = this, e = px / lado;
@@ -86,9 +100,18 @@ export class Pintor {
     aca.filter((v) => v.tipo === 0).forEach(trazar); // el asfalto, arriba de la tierra
     c.globalAlpha = 1; c.fillStyle = COLOR[0]; c.fill(calzada, 'evenodd');
     if (fina) this.uso(c, aca.filter((v) => v.tipo === 0 && v.ancho >= 5));
+    this.paños(c, ox, oz, lado);
     if (fina) { c.fillStyle = '#0ff'; c.fill(huecos, 'evenodd'); }
     // Borde negro: fuera de la ventana no hay nada.
     c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#000'; c.lineWidth = 4; c.strokeRect(0, 0, px, px);
+  }
+  /** La calzada de hormigón: la franja de la avenida, recortada al asfalto de las manzanas para no salirse a la tierra. */
+  private paños(c: Lapiz, ox: number, oz: number, lado: number) {
+    const aca = this.hormigon.filter(([ax, ay, bx, by]) => Math.max(ax, bx) > ox - 10 && Math.min(ax, bx) < ox + lado + 10 && Math.max(-ay, -by) > oz - 10 && Math.min(-ay, -by) < oz + lado + 10);
+    if (!aca.length) return;
+    c.save(); c.clip(this.calzada, 'evenodd'); c.strokeStyle = calle(HORMIGON_V, 0); c.lineCap = 'round';
+    for (const [ax, ay, bx, by, ancho] of aca) { c.lineWidth = ancho + HORMIGON.ancho; c.beginPath(); c.moveTo(ax, -ay); c.lineTo(bx, -by); c.stroke(); }
+    c.restore();
   }
   /** Asfalto usado. Por capas y no calle por calle, así en los cruces nadie estaciona. */
   private uso(c: Lapiz, calles: Trazo[]) {

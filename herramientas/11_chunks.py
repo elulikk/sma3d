@@ -29,7 +29,7 @@ def cual(x, y):
 
 
 esquina = lambda k: (X0 + k[0] * LADO, Y1 - k[1] * LADO)      # la del noroeste
-nuevo = lambda: dict(veredas=[], cordon=[], pasto=[], lote=[], cebra=[], edificios=[], puestos=defaultdict(list), calle=dict(puestos=defaultdict(list), cables=[]), enteras=[], al_pie=[])
+nuevo = lambda: dict(veredas=[], cordon=[], pasto=[], lote=[], cebra=[], edificios=[], puestos=defaultdict(list), calle=dict(puestos=defaultdict(list), cables=[]), arbolado=dict(puestos=defaultdict(list)), enteras=[], al_pie=[])
 chunks = defaultdict(nuevo)
 
 
@@ -61,22 +61,25 @@ def en_triangulos(g, t, baja=0):
 for s in centro["veredas"]:
     if not s["v"] or s["id"].startswith(("caminos-", "explanada-")):
         continue
-    t = np.array(s["v"]).reshape(-1, 3, 3); forma = shapely.polygons(t[:, :, :2]); tocados, cuales = arbol_huecos.query(forma, predicate="intersects"); sale = []
+    t = np.array(s["v"]).reshape(-1, 3, 3); forma = shapely.polygons(t[:, :, :2]); tocados, cuales = arbol_huecos.query(forma, predicate="intersects"); sale, tapa = [], []
     for i in np.unique(tocados):
         resto = forma[i]
         for j in cuales[tocados == i]:
-            hueco, capa = huecos[j]; al_pie[capa] += en_triangulos(forma[i].intersection(hueco), t[i], HUNDE); resto = resto.difference(hueco)
+            hueco, capa = huecos[j]; al_pie[capa] += en_triangulos(forma[i].intersection(hueco), t[i], HUNDE); tapa += en_triangulos(resto.intersection(hueco), t[i]); resto = resto.difference(hueco)
         sale += en_triangulos(resto, t[i])
     if len(tocados):
         s["v"] = np.concatenate([np.delete(t, np.unique(tocados), 0).ravel(), *sale]).round(3).tolist()
+    if tapa:                    # la baldosa que iría en los cuadrados: la app la dibuja cuando no hay árboles
+        s["tapa"] = np.concatenate(tapa).round(3).tolist()
+arbolado = defaultdict(list)       # lo del pie de cada árbol: aparte, porque sin árboles no se dibuja
 for x, y, ex, ey, lado, _, con in alcorques["cuadrados"]:
-    muebles["puestos"].setdefault("alcorque", []).append([x - ox, y - oy, round(float(np.arctan2(ey, ex)), 3), lado, *([{"con": con}] if con else [])])
+    arbolado["alcorque"].append([x - ox, y - oy, round(float(np.arctan2(ey, ex)), 3), lado, *([{"con": con}] if con else [])])
 for tipo, x, y, giro, tam in alcorques["muebles"]:
-    muebles["puestos"].setdefault(tipo, []).append([x - ox, y - oy, giro, tam])
+    arbolado[tipo].append([x - ox, y - oy, giro, tam])
 
 for s in centro["veredas"]:
     v = np.concatenate([np.array(s["v"]).reshape(-1, 3)[:, :2], np.array(s.get("borde", [])).reshape(-1, 4)[:, :2]]); k = cual(*(v.min(0) + v.max(0)) / 2 + (ox, oy))
-    chunks[k]["enteras"].append(mover(enteras[s["id"]], k, 3)); chunks[k]["veredas"].append({**s, "v": mover(s["v"], k, 3), **({"borde": mover(s["borde"], k, 4)} if "borde" in s else {})})
+    chunks[k]["enteras"].append(mover(enteras[s["id"]], k, 3)); chunks[k]["veredas"].append({**s, "v": mover(s["v"], k, 3), **({"borde": mover(s["borde"], k, 4)} if "borde" in s else {}), **({"tapa": mover(s["tapa"], k, 3)} if "tapa" in s else {})})
 for capa in ("cordon", "pasto", "lote", "cebra", "umbria"):       # triángulo por triángulo: no se corta nada, no quedan rendijas
     t = np.array(centro[capa]).reshape(-1, 9); c = np.column_stack([t[:, [0, 3, 6]].mean(1) + ox, t[:, [1, 4, 7]].mean(1) + oy])
     donde = defaultdict(list)
@@ -91,15 +94,18 @@ for e in casas["edificios"]:
     a = np.array(e["anillos"][0]).reshape(-1, 2); k = cual(*(a.min(0) + a.max(0)) / 2 + (ox, oy))
     chunks[k]["edificios"].append({**e, "anillos": [mover(r, k, 2) for r in e["anillos"]], **{q: mover(e[q], k, 3) for q in ("tejado", "cierre", "filo")}, **({"detalle": {**e["detalle"], **{q: [np.array(mover(r, k, 3)).reshape(-1, 3).tolist() for r in e["detalle"][q]] if q == "cerco" else
         np.array(mover(e["detalle"][q], k, 3)).reshape(-1, 3).tolist() for q in ("cerco", "chimeneas", "mastil", "portico", "senda", "playa") if e["detalle"].get(q)}}} if e.get("detalle") else {})})
-for tipo, l in muebles["puestos"].items():
-    for q in l:
-        k = cual(q[0] + ox, q[1] + oy); ex, ey = esquina(k)
-        chunks[k]["puestos"][tipo].append([round(q[0] + ox - ex, 2), round(q[1] + oy - ey, 2), *q[2:]])
+def repartir(puestos, donde):
+    """Cada puesto, al cuadrado de su lugar; `donde(cuadrado)` es la lista por tipo que lo recibe."""
+    for tipo, l in puestos.items():
+        for q in l:
+            k = cual(q[0] + ox, q[1] + oy); ex, ey = esquina(k)
+            donde(chunks[k])[tipo].append([round(q[0] + ox - ex, 2), round(q[1] + oy - ey, 2), *q[2:]])
+
+
 calle = leer("calle"); assert calle["origen"] == [ox, oy]           # postes, cables y demás (10_calle.py): aparte, para poder apagarlos
-for tipo, l in calle["puestos"].items():
-    for q in l:
-        k = cual(q[0] + ox, q[1] + oy); ex, ey = esquina(k)
-        chunks[k]["calle"]["puestos"][tipo].append([round(q[0] + ox - ex, 2), round(q[1] + oy - ey, 2), *q[2:]])
+repartir(muebles["puestos"], lambda c: c["puestos"])
+repartir(calle["puestos"], lambda c: c["calle"]["puestos"])
+repartir(arbolado, lambda c: c["arbolado"]["puestos"])
 for x1, y1, x2, y2, t in calle["cables"]:                           # cada tendido va al cuadrado de su medio
     k = cual((x1 + x2) / 2 + ox, (y1 + y2) / 2 + oy); ex, ey = esquina(k); dx, dy = ox - ex, oy - ey
     chunks[k]["calle"]["cables"].append([round(x1 + dx, 2), round(y1 + dy, 2), round(x2 + dx, 2), round(y2 + dy, 2), t])
@@ -170,6 +176,8 @@ for k in sorted(chunks):
     c = chunks[k]; ex, ey = esquina(k); enteras_k, al_pie_k = c.pop("enteras"), c.pop("al_pie")
     if not (c["calle"]["puestos"] or c["calle"]["cables"]):
         del c["calle"]
+    if not c["arbolado"]["puestos"]:
+        del c["arbolado"]
     alturas = [v for s in c["veredas"] for v in s["v"][2::3] + s.get("borde", [])[2::4]] + c["cordon"][2::3] + c["lote"][2::3] + [e["piso"] for e in c["edificios"]]
     base = round(float(np.median(alturas))) if alturas else 0      # un cuadrado puede tener solo muebles
     lejanas, suelo = Malla(), Malla()
@@ -192,6 +200,6 @@ for k in sorted(chunks):
     print(nombre, len(c["edificios"]), "edificios,", len(c["veredas"]), "veredas,", sum(map(len, c["puestos"].values())), "muebles,", round(len(texto) / 1e3), "kB | lejos", partes[0][1], partes[1][1])
 (destino / "lejos.bin").write_bytes(zlib.compress(lejos, 9))
 hitos = [{q: e[q] for q in ("id", "piso", "anillos")} for e in casas["edificios"] if cat_casas["edificios"].get(e["id"], {}).get("hito")]
-(destino / "indice.json").write_text(json.dumps({"lado": LADO, "esquina": [X0, Y1], "fino": FINO, "alto": centro["alto"], "borde": centro["borde"], "tierra": centro["tierra"], "manzanas": centro["manzanas"], "asfalto": centro["asfalto"],
+(destino / "indice.json").write_text(json.dumps({"lado": LADO, "esquina": [X0, Y1], "fino": FINO, "alto": centro["alto"], "borde": centro["borde"], "tierra": centro["tierra"], "manzanas": centro["manzanas"], "rampas": centro["rampas"], "asfalto": centro["asfalto"],
     "hitos": {"origen": [ox, oy], "edificios": hitos}, "chunks": indice}, separators=(",", ":")), encoding="utf-8")
 print(len(indice), "cuadrados |", sum(len(c["edificios"]) for c in chunks.values()), "edificios | lejos.bin", round((destino / "lejos.bin").stat().st_size / 1e3), "kB | indice", round((destino / "indice.json").stat().st_size / 1e3), "kB | hitos", len(hitos))

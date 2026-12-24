@@ -56,10 +56,19 @@ material.onBeforeCompile = (s) => {
 };
 material.customProgramCacheKey = () => 'cables';
 
-// ---------- el ajuste "Postes, cables y cosas de la calle"
-const grupos = new Set<T.Object3D>();
-let ver = true;
-export const usarCalle = (si: boolean) => { ver = si; for (const g of grupos) g.visible = si; };
-export const hayCalle = () => ver;
-/** Anota el grupo de un cuadrado para prenderlo y apagarlo; devuelve cómo olvidarlo. */
-export function seguirCalle(g: T.Object3D): () => void { g.visible = ver; grupos.add(g); return () => { grupos.delete(g); }; }
+// ---------- lo que se prende y se apaga de a un grupo por cuadrado
+/** `seguir` anota el grupo de un cuadrado (con `cuando` = false, se ve justo si está apagado) y devuelve cómo olvidarlo. */
+function interruptor() {
+  const grupos = new Map<T.Object3D, boolean>(); let ver = true;
+  return {
+    usar(si: boolean) { ver = si; for (const [g, cuando] of grupos) g.visible = si === cuando; },
+    hay: () => ver,
+    seguir(g: T.Object3D, cuando = true): () => void { g.visible = ver === cuando; grupos.set(g, cuando); return () => { grupos.delete(g); }; },
+  };
+}
+/** El ajuste "Postes, cables y cosas de la calle". */
+const calle = interruptor();
+export const usarCalle = calle.usar, hayCalle = calle.hay, seguirCalle = calle.seguir;
+/** Lo que va al pie de los árboles de vereda: sin árboles (ajuste en cero, como en Papa) no quedan cuadrados de tierra vacíos. */
+const arbolado = interruptor();
+export const usarArbolado = arbolado.usar, hayArbolado = arbolado.hay, seguirArbolado = arbolado.seguir;

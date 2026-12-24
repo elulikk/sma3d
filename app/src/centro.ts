@@ -1,5 +1,6 @@
 import { parchar } from './parches';
 import * as T from 'three';
+import { seguirArbolado } from './calle';
 import { dentroDe } from './relieve';
 import { RIPIO } from './ripio';
 import { ASFALTO_U, CORDON, GRANO_GLSL, cantos } from './asfalto';
@@ -11,7 +12,7 @@ import { Mapa, RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './no
  */
 export interface DatosSuelo {
   origen: [number, number];
-  veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[]; borde?: number[] }[];
+  veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[]; borde?: number[]; /** La baldosa que falta en los cuadrados de tierra: se dibuja cuando no hay árboles. */ tapa?: number[] }[];
   cordon: number[]; pasto: number[]; lote: number[]; cebra: number[]; /** Piso de una plaza tupida: tierra y hojas, con poco pasto. */ umbria?: number[];
 }
 /** texturas/veredas.json: qué piso lleva cada vereda. Se edita a mano (ver texturas/LEEME.md). */
@@ -71,25 +72,32 @@ export class MaterialesSuelo {
 /** Cordón, veredas, pasto y lotes de un cuadrado. */
 export class Suelo {
   readonly grupo = new T.Group();
+  private olvidar = () => {};
   constructor(private d: DatosSuelo, m: MaterialesSuelo) {
-    const porTextura = new Map<string, { pos: number[]; uv: number[] }>();
+    const porTextura = new Map<string, { pos: number[]; uv: number[] }>(), tapas: typeof porTextura = new Map();
     const tierra: number[] = [], subida: number[] = [];
     for (const v of d.veredas) {
       for (let i = 0; i < (v.borde?.length ?? 0); i += 4) { tierra.push(v.borde![i], v.borde![i + 1], v.borde![i + 2]); subida.push(v.borde![i + 3]); }
-      if (!v.v.length) continue;
       const nombre = texturaDe(m.catalogo, v.id), { metros } = m.catalogo.texturas[nombre];
-      let l = porTextura.get(nombre); if (!l) porTextura.set(nombre, (l = { pos: [], uv: [] }));
-      for (let i = 0; i < v.v.length; i += 3) {
-        // La baldosa corre a lo largo de la vereda, medida en metros reales
-        const dx = v.v[i] + d.origen[0] - v.desde[0], dy = v.v[i + 1] + d.origen[1] - v.desde[1];
-        l.pos.push(v.v[i], v.v[i + 1], v.v[i + 2]);
-        l.uv.push((dx * v.eje[0] + dy * v.eje[1]) / metros, (dy * v.eje[0] - dx * v.eje[1]) / metros);
+      for (const [en, puntos] of [[porTextura, v.v], [tapas, v.tapa ?? []]] as const) {
+        if (!puntos.length) continue;
+        let l = en.get(nombre); if (!l) en.set(nombre, (l = { pos: [], uv: [] }));
+        for (let i = 0; i < puntos.length; i += 3) {
+          // La baldosa corre a lo largo de la vereda, medida en metros reales
+          const dx = puntos[i] + d.origen[0] - v.desde[0], dy = puntos[i + 1] + d.origen[1] - v.desde[1];
+          l.pos.push(puntos[i], puntos[i + 1], puntos[i + 2]);
+          l.uv.push((dx * v.eje[0] + dy * v.eje[1]) / metros, (dy * v.eje[0] - dx * v.eje[1]) / metros);
+        }
       }
     }
-    for (const [nombre, l] of porTextura) {
-      const g = this.geometria(l.pos); g.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2));
-      this.grupo.add(new T.Mesh(g, m.vereda(nombre)));
-    }
+    const baldosas = (de: typeof porTextura, en: T.Group) => {
+      for (const [nombre, l] of de) {
+        const g = this.geometria(l.pos); g.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2));
+        en.add(new T.Mesh(g, m.vereda(nombre)));
+      }
+    };
+    baldosas(porTextura, this.grupo);
+    if (tapas.size) { const g = new T.Group(); g.name = 'tapas'; baldosas(tapas, g); this.grupo.add(g); this.olvidar = seguirArbolado(g, false); }
     if (tierra.length) {
       const g = this.geometria(tierra); g.setAttribute('subida', new T.Float32BufferAttribute(subida, 1));
       this.grupo.add(new T.Mesh(g, m.borde));
@@ -116,20 +124,27 @@ export class Suelo {
         if (dentroDe([[l[i], l[i + 1], l[i + n], l[i + n + 1], l[i + 2 * n], l[i + 2 * n + 1]]], px, py)) return id;
     return null;
   }
-  soltar() { this.grupo.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
+  soltar() { this.olvidar(); this.grupo.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
 }
+
+/** Donde llega una senda peatonal el cordón baja en rampa: metros hacia adentro, parte del alto que queda en el filo, y por número de manzana esos tramos del contorno. */
+export interface Rampas { fondo: number; filo: number; lineas: Record<string, number[][]> }
 
 /** Contorno de todas las manzanas. Va siempre cargado: de acá sale la altura del piso de árboles, carteles y jugador. */
 export class Manzanas {
-  private cajas: { m: number[]; tierra?: number[][]; x0: number; y0: number; x1: number; y1: number }[];
+  private cajas: { m: number[]; tierra?: number[][]; rampas?: number[][]; x0: number; y0: number; x1: number; y1: number }[];
   /** `tierra`: por número de manzana, las líneas de su contorno que dan a una calle de tierra; ahí no hay cordón y el piso sube de a poco en `borde` metros. */
-  constructor(manzanas: number[][], private alto: number, tierra: Record<string, number[][]> = {}, private borde = 1) {
-    this.cajas = manzanas.map((m, i) => ({ m, tierra: tierra[i], ...cajaDe(m) }));
+  constructor(manzanas: number[][], private alto: number, tierra: Record<string, number[][]> = {}, private borde = 1, private rampas?: Rampas) {
+    this.cajas = manzanas.map((m, i) => ({ m, tierra: tierra[i], rampas: rampas?.lineas[i], ...cajaDe(m) }));
   }
-  /** Cuánto se levanta el piso en un punto: el alto del cordón arriba de una manzana, menos cerca de una calle de tierra. */
+  /** Cuánto se levanta el piso en un punto: el alto del cordón arriba de una manzana, menos cerca de una calle de tierra y en las rampas. */
   escalon(x: number, z: number): number {
     const y = -z;
-    for (const c of this.cajas) if (x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1 && dentroDe([c.m], x, y)) return c.tierra ? this.alto * Math.min(1, lejania(c.tierra, x, y) / this.borde) : this.alto;
+    for (const c of this.cajas) if (x > c.x0 && x < c.x1 && y > c.y0 && y < c.y1 && dentroDe([c.m], x, y)) {
+      let parte = c.tierra ? Math.min(1, lejania(c.tierra, x, y) / this.borde) : 1;
+      if (c.rampas) { const { fondo, filo } = this.rampas!; parte = Math.min(parte, filo + (1 - filo) * Math.min(1, lejania(c.rampas, x, y) / fondo)); }
+      return this.alto * parte;
+    }
     return 0;
   }
 }
