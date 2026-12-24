@@ -279,6 +279,59 @@ function magRotulos(): T.Object3D[] {
   ];
 }
 
+/** Banco Nación: volumen alto de doble altura, losa blanca que sube y vuela sobre la avenida, pilares finos y piedra;
+ *  anexo de ladrillo retirado a la derecha. x = 0 es la derecha del que mira desde la calle; -z sale a San Martín. */
+function banco(): Piezas {
+  const p = new Piezas(), W = 24.5, F = 20, H = 7, paño = W / 7;
+  // losa inclinada: más alta hacia la calle, con borde grueso y filete verde
+  const losa = (m: Material, grueso: number, y: number, z0: number, z1: number) =>
+    p.suma(m, new T.BoxGeometry(W + 1, grueso, z1 - z0).rotateX(0.065).translate(W / 2, y + (F / 2 - 1.5 - (z0 + z1) / 2) * 0.065, (z0 + z1) / 2));
+  losa('blanco', 0.5, H + 0.2, -1.7, F + 0.3); losa('verde', 0.07, H + 0.5, -1.72, F + 0.32);
+  // costados y fondo de piedra
+  p.caja('sillar', 0.3, H, F, 0.1, -0.3, F / 2 - 0.05); p.caja('sillar', 0.3, H, F, W - 0.1, -0.3, F / 2 - 0.05); p.caja('sillar', W, H, 0.3, W / 2, -0.3, F - 0.15);
+  p.caja('blanco', W, H - 4.6, 0.14, W / 2, 4.6, -0.04);
+  for (let i = 0; i < 7; i++) {
+    const c = (i + 0.5) * paño, entrada = i === 6, tira = i !== 0 && i !== 3 && !entrada;
+    p.caja('grisoscuro', paño, 1.55, 0.18, c, 4.6, -0.08); p.caja('vidrio', paño - 0.2, 1.35, 0.22, c, 4.7, -0.09); // banda de ventanas
+    for (const s of [-0.25, 0.25]) p.caja('grisoscuro', 0.07, 1.4, 0.24, c + s * paño, 4.68, -0.1);
+    if (entrada) { // hacia la esquina (izquierda del que mira)
+      p.caja('grisoscuro', paño, 4.6, 0.1, c, 0, -0.04); p.caja('vidrio', 2.2, 2.8, 0.14, c, 0.15, -0.07); p.caja('metal', 0.07, 2.8, 0.18, c, 0.15, -0.08);
+      p.caja('vidrio', paño - 0.4, 1.3, 0.14, c, 3.15, -0.07);
+      p.suma('piedra', new T.BoxGeometry(4.2, 0.12, 1.4).rotateZ(-0.05).translate(c - 1.6, 0, -0.85)); // rampa y baranda
+      p.suma('metal', new T.BoxGeometry(4.2, 0.06, 0.06).rotateZ(-0.05).translate(c - 1.6, 0.95, -1.5));
+      for (let x = c - 3.6; x <= c + 0.4; x += 1) p.caja('metal', 0.05, 0.95, 0.05, x, 0, -1.5);
+    } else {
+      p.caja('sillar', paño - (tira ? 0.7 : 0.1), 4.6, 0.22, c + (tira ? 0.3 : 0), -0.3, -0.06);
+      if (tira) p.caja('vidrio', 0.55, 4.9, 0.2, c - paño / 2 + 0.45, -0.3, -0.07);
+      for (let y = 0.45; y < 4.3; y += 0.42) p.caja('gris', paño - (tira ? 0.7 : 0.1), 0.025, 0.02, c + (tira ? 0.3 : 0), y, -0.172); // hiladas
+      const ancho = paño - (tira ? 0.7 : 0.1), x0 = c + (tira ? 0.3 : 0) - ancho / 2;
+      for (let f = 0; f < 10; f++) for (let x = 0.3 + (f % 3) * 0.27; x < ancho - 0.1; x += 0.85) p.caja('gris', 0.025, 0.4, 0.02, x0 + x, 0.05 + f * 0.42, -0.172); // juntas trabadas
+    }
+  }
+  for (let i = 0; i <= 7; i++) p.caja('blanco', 0.28, H + 1.1, 0.34, Math.min(Math.max(i * paño, 0.14), W - 0.14), -0.3, -0.55);
+  for (const i of [1, 3, 5]) { // banderas argentinas en mástiles cortos
+    const bandera = (m: Material, y: number) => p.suma(m, new T.BoxGeometry(0.05, 0.28, 0.9).translate(0, y, -0.45).rotateX(0.6).translate(i * paño, 4.7, -0.75));
+    bandera('celeste', 0.28); bandera('blanco', 0); bandera('celeste', -0.28);
+    p.suma('metal', new T.BoxGeometry(0.06, 0.06, 1.2).rotateX(0.6).translate(i * paño, 4.68, -1.2));
+  }
+  // anexo bajo de ladrillo, retirado, con techo de chapa verde, ventana con reja y portón de madera
+  const z = 12;
+  p.caja('ladrillo', 7, 3.2, 0.2, -3.5, -0.3, z - 0.08);
+  p.suma('verde', new T.BoxGeometry(7.6, 0.16, 2.2).rotateX(-0.3).translate(-3.5, 3.15, z - 0.5));
+  p.caja('vidrio', 1.6, 1.2, 0.1, -2, 0.9, z - 0.2); for (let x = -2.7; x < -1.2; x += 0.23) p.caja('grisoscuro', 0.04, 1.3, 0.06, x, 0.85, z - 0.28);
+  p.caja('madera', 1.8, 2.4, 0.12, -5.2, -0.1, z - 0.2); p.caja('tronco', 0.04, 2.3, 0.14, -5.2, -0.1, z - 0.22);
+  // césped con rosales adelante del anexo, franja verde entre la vereda y el cordón, y cordón amarillo
+  p.caja('hoja', 6.6, 0.1, 9, -3.6, -0.14, z - 5.2);
+  p.caja('hoja', W + 6, 0.1, 0.8, W / 2 - 3, -0.17, -2.4); p.caja('amarillo', W + 8, 0.22, 0.16, W / 2 - 3, -0.3, -2.95);
+  const rosal = (x: number, zr: number, i: number) => {
+    p.suma('hoja', new T.IcosahedronGeometry(0.3, 0).translate(x, 0.12, zr));
+    for (let k = 0; k < 3; k++) p.suma(i % 2 ? 'rosa' : 'blanco', new T.IcosahedronGeometry(0.075, 0).translate(x + Math.cos(k * 2.1) * 0.2, 0.34 + 0.05 * k, zr + Math.sin(k * 2.1) * 0.2));
+  };
+  for (let i = 0; i < 17; i++) rosal(0.8 + i * 1.4, -2.4, i);
+  for (let i = 0; i < 9; i++) rosal(-6.3 + (i % 3) * 2.6, z - 8 + Math.floor(i / 3) * 2.4, i);
+  return p;
+}
+
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
 export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Object3D[]; desde: number; hasta: number }> = {
   '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
@@ -287,6 +340,7 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
   '815953971': { modelo: teatro, desde: 3, hasta: 2 },
   '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
+  '815953964': { modelo: banco, desde: 4, hasta: 3 },
   'mag-elordi-670': { modelo: mag, rotulos: magRotulos, desde: 0, hasta: 3 },
 };
 
