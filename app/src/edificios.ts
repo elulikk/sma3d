@@ -30,6 +30,10 @@ export interface Detalle {
   torres?: (number | string)[][]; // lado, posición, ancho, pisos, alto de la punta y material propio
   cartel?: [number, string];
   carteles?: [number, number, string, string][]; // lado, centro, texto, color de fondo
+  cruz?: [number, number]; // cruz verde de farmacia: lado y metros desde su comienzo
+  frontis?: [number, number, number, number, number, string]; // tablero sobre el alero: lado, centro, ancho, alto, cuánto sale y su cartel
+  senda?: number[][]; // senda peatonal suelta: cuatro esquinas [x, y, altura] por barra
+  marco?: number; // marcos de ventanas y vidrieras: 1 miel, 2 blanco
   faja?: [string, number[]]; // color y lados: remate de madera
   voladizo?: [number, number, number, number][]; // lado, cuánto sale arriba, y lo que se alarga en cada punta
   cruces?: number[]; celosia?: [number, number, number][]; // listones en X; paño calado: lado, centro, ancho
@@ -70,6 +74,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     // Los armados a mano (con su color de madera, sus ventanas o su modelo) quedan como están
     v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && !/^(banco|bbva)\b/i.test(e.nombre ?? ''); // un banco no tiene mercadería
     suelo = e.piso;
+    if (e.detalle?.marco) v = { ...v, marco: e.detalle.marco };
     if (e.detalle) armarFrente(e, e.detalle, cara);
     const alero = e.piso + e.pisos * e.alto, bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo;
     const colorBajo = e.color_bajo ?? (bajo === e.muro ? e.color : '#ffffff');
@@ -228,6 +233,17 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     for (const s of [-1, 1]) { caja(l, c + s * m - 0.1, c + s * m + 0.1, sale - 0.25, sale - 0.05, e.fondo, z); caja(l, c + s * m - 0.07, c + s * m + 0.07, 0.02, sale, z - 0.18, z); }
     caja(l, c - m, c + m, sale - 0.22, sale - 0.08, z - 0.18, z); caja(l, c - 0.06, c + 0.06, sale - 0.2, sale - 0.1, z, z + alto - 0.15);
   }
+  for (let i = 0; i + 3 < (f.senda?.length ?? 0); i += 4) { const [A, B, C, D] = f.senda!.slice(i, i + 4); paño('revoque', '#cfcdc4', A, B, C, D, 0.2, 1); }
+  if (f.cruz) { // saliente, para que se vea caminando por la vereda
+    const l = ladoDe(e, f.cruz[0]), s = f.cruz[1], z = e.piso + 3.5, verde = '#17a34a';
+    caja(l, s - 0.06, s + 0.06, 0.2, 1.1, z - 0.15, z + 0.15, verde, 'revoque'); caja(l, s - 0.07, s + 0.07, 0.5, 0.8, z - 0.45, z + 0.45, verde, 'revoque');
+    caja(l, s - 0.03, s + 0.03, 0, 0.22, z - 0.04, z + 0.04, OSCURO);
+  }
+  if (f.frontis) {
+    const [k, s, ancho, alto, sale] = f.frontis, l = ladoDe(e, k);
+    caja(l, s - ancho / 2, s + ancho / 2, sale - 0.2, sale, alero - 0.1, alero + alto, MIEL);
+    caja(l, s - ancho / 2 - 0.15, s + ancho / 2 + 0.15, sale - 0.25, sale + 0.08, alero + alto, alero + alto + 0.14);
+  }
   for (const [k, piso] of f.balcon ?? []) {
     const l = ladoDe(e, k), z = e.piso + piso * e.alto, sale = 1.1, L = l.largo;
     caja(l, 0.1, L - 0.1, 0.02, sale, z - 0.18, z, OSCURO);
@@ -367,12 +383,14 @@ export function estiloCartel(nombre: string) {
 function armarCarteles(d: DatosEdificios): T.Mesh | null {
   const con = d.edificios.flatMap((e) => [
     ...(e.detalle?.cartel ? [{ e, k: e.detalle.cartel[0], nombre: e.detalle.cartel[1], centro: undefined as number | undefined, fondo: '' }] : []),
+    ...(e.detalle?.frontis ? [{ e, k: e.detalle.frontis[0], nombre: e.detalle.frontis[5], centro: e.detalle.frontis[1], fondo: '', tablero: e.detalle.frontis }] : []),
     ...(e.detalle?.carteles ?? []).map(([k, centro, nombre, fondo]) => ({ e, k, nombre, centro: centro as number | undefined, fondo })),
   ]);
   if (!con.length || typeof document === 'undefined') return null;
   const ancho = 512, alto = 64, lienzo = document.createElement('canvas'), x = lienzo.getContext('2d')!, pos: number[] = [], uv: number[] = [], [ox, oy] = d.origen;
   lienzo.width = ancho; lienzo.height = alto * con.length; x.textAlign = 'center'; x.textBaseline = 'middle';
-  con.forEach(({ e, k, nombre, centro, fondo }, i) => {
+  con.forEach((q, i) => {
+    const { e, k, nombre, centro, fondo } = q, tablero = 'tablero' in q ? q.tablero : null;
     const l = ladoDe(e, k), y = i * alto;
     const [base, letra, filete, fuente, altura] = estiloCartel(nombre);
     x.fillStyle = fondo || base; x.fillRect(0, y, ancho, alto); x.font = fuente;
@@ -381,8 +399,11 @@ function armarCarteles(d: DatosEdificios): T.Mesh | null {
     const porche = e.detalle!.porches?.find((q) => q[0] === k), bajo = !!e.detalle!.faja && !!e.detalle!.voladizo?.some((q) => q[0] === k) && e.detalle!.ochava?.[0] !== k, och = e.detalle!.ochava?.[0] === k ? (e.detalle!.voladizo?.find((q) => q[0] === k)?.[1] ?? 0) : 0;
     const sale = porche ? porche[3] + 0.18 : // por delante de las tablas del techito
       (e.detalle!.galeria?.find((q) => q[0] === k)?.[1] ?? 0) + och + (bajo ? 0.22 : 0.14);
-    const h0 = bajo ? 0.4 : altura, w = Math.min(l.largo - 0.3, porche ? porche[2] + 0.8 : Infinity, usa / alto * h0), h = porche ? Math.max(0.3, w * alto / usa) : h0, z = e.piso + (bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42), m = Math.min(Math.max(porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2);
-    const A = l.p(m - w / 2, sale, z), B = l.p(m + w / 2, sale, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + alto) / lienzo.height, v1 = 1 - y / lienzo.height;
+    const h0 = bajo ? 0.4 : altura, w0 = Math.min(l.largo - 0.3, porche ? porche[2] + 0.8 : Infinity, usa / alto * h0);
+    const w = tablero ? Math.min(tablero[2] - 0.4, usa / alto * (tablero[3] - 0.2)) : w0, h = tablero ? w * alto / usa : porche ? Math.max(0.3, w * alto / usa) : h0;
+    const z = tablero ? e.piso + e.pisos * e.alto + (tablero[3] - h) / 2 - 0.05 : e.piso + (bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42);
+    const m = Math.min(Math.max(tablero ? tablero[1] : porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2), o = tablero ? tablero[4] + 0.04 : sale;
+    const A = l.p(m - w / 2, o, z), B = l.p(m + w / 2, o, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + alto) / lienzo.height, v1 = 1 - y / lienzo.height;
     for (const [q, u, v] of [[A, u0, v0], [B, u1, v0], [B, u1, v1], [A, u0, v0], [B, u1, v1], [A, u0, v1]] as [number[], number, number][]) { pos.push(q[0] + ox, z + (v === v1 ? h : 0), -q[1] - oy); uv.push(u, v); }
   });
   const map = new T.CanvasTexture(lienzo); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;

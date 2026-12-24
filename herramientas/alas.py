@@ -55,12 +55,12 @@ def banda(c, u, w, a, b, x=-LEJOS, y=LEJOS):
     """La franja a <= (q - c)·w <= b (y x <= (q - c)·u <= y)."""
     return Polygon([c + u * i + w * j for i, j in ((x, a), (y, a), (y, b), (x, b))])
 
-def alas(p):
+def alas(p, ancho=ANCHO, largo=LARGO):
     """Contorno -> alas sin superponerse: se sacan los rincones y lo muy ancho o muy largo se divide."""
     sal = []
     for q in cortar(p):
         c, u, w, L, W = ejes(q)
-        na, nl = math.ceil(W / ANCHO - .05) or 1, math.ceil(L / LARGO - .05) or 1
+        na, nl = math.ceil(W / ancho - .05) or 1, math.ceil(L / largo - .05) or 1
         for i in range(na):
             for j in range(nl):
                 trozo = q.intersection(banda(c, u, w, -W / 2 - .1 + i * W / na if i == 0 else -W / 2 + i * W / na, W / 2 + .1 if i == na - 1 else -W / 2 + (i + 1) * W / na,
@@ -68,9 +68,9 @@ def alas(p):
                 sal += partes(trozo)
     return sal
 
-def techo(p, alero, pend, azar, mas=ALTO):
+def techo(p, alero, pend, azar, mas=ALTO, ancho=ANCHO, largo=LARGO):
     """Como los otros techos: (triángulos, cierres, filo, altura) y cuántas alas. None si sale una sola."""
-    trozos = alas(p)
+    trozos = alas(p, ancho, largo)
     if len(trozos) < 2:
         return None
     afuera = p.buffer(alero, join_style="mitre", mitre_limit=2) if alero else p

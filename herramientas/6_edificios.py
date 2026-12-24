@@ -79,6 +79,25 @@ def numero(v, d=None):
     except (ValueError, IndexError):
         return d
 
+NAVE = dict(area=900, ancho=15, largo=90, alto=3.2, alero=.7, pend=math.tan(math.radians(22)))      # plantas enormes: cuerpos en paralelo, a dos aguas tendidas
+TONOS_NAVE = ["#41474e", "#5a6a5e", "#7c848a", "#8f959a", "#7a4a40"]
+
+def doble_techo(techo, p, alero, pend, metido):
+    """Un segundo techo más chico y levantado sobre el principal (estimado), con sus paredes."""
+    dentro = p.buffer(-metido, join_style="mitre", mitre_limit=2)
+    dentro = max(partes(dentro), key=lambda q: q.area, default=None) if not dentro.is_empty else None
+    if dentro is None or dentro.area < 12:
+        return techo
+    dentro = orient(dentro.simplify(.2), 1)
+    arriba = techo_faldones(dentro, .45, pend)
+    sube = min(techo[3], metido * pend) + .9
+    alzar = lambda tris: [[[x, y, z + sube] for x, y, z in t] for t in tris]
+    paredes = []
+    for a, b in zip(dentro.exterior.coords, dentro.exterior.coords[1:]):
+        A, B, C, D = [*a, 0], [*b, 0], [*b, sube], [*a, sube]
+        paredes += [[A, B, C], [A, C, D]]
+    return techo[0] + alzar(arriba[0]), techo[1] + paredes, techo[2] + alzar(arriba[2]), sube + arriba[3]
+
 PEGADO = .12     # metros que vuela el techo junto a un vecino: con 0, la cenefa queda en el mismo plano que la pared y parpadea
 
 def techo_dos_aguas(p, alero, pend):
@@ -167,12 +186,17 @@ def detalle(via, mano, t, p, lados):
         d["entramado"] = [f[0] for f in frente]
     if mano.get("torres"):
         d["torres"] = [[*lugar(g["en"]), g.get("ancho", 4), g["pisos"], g.get("punta", 2), g.get("muro", ""), g.get("lados", 4)] for g in mano["torres"]]
+    if mano.get("cruz"):       # la cruz verde de las farmacias, a una fracción del frente
+        d["cruz"] = lugar(mano["cruz"])
+    if mano.get("frontis"):    # tablero de madera levantado sobre el alero, con su cartel
+        v = mano["frontis"]; k, s = lugar(v["en"]); l = largos[[f[0] for f in frente].index(k)]; ancho = min(v["ancho"], l)
+        d["frontis"] = [k, round(min(max(s, ancho / 2), l - ancho / 2), 2), round(ancho, 2), v["alto"], v.get("sale", .75), v["texto"]]
     if mano.get("pasaje"):
         d["pasaje"] = [*lugar(mano["pasaje"]["en"]), mano["pasaje"]["ancho"]]
     if mano.get("reloj"):
         d["reloj"] = [*lugar(mano["reloj"]["en"]), mano["reloj"]["alto"]]
     propio = t.get("name") if any(k in t for k in ("shop", "amenity", "tourism", "office")) else None
-    nombre = mano.get("cartel", propio or next((n for q, n in comercios if q.distance(p) < 2 and q.distance(via) < 40), None))
+    nombre = mano.get("cartel", None if mano.get("frontis") else propio or next((n for q, n in comercios if q.distance(p) < 2 and q.distance(via) < 40), None))
     if nombre:
         k = frente[int(np.argmax(largos))][0]; d["cartel"] = [k, nombre]
     return d
@@ -243,17 +267,26 @@ for id_, t, p in lista:
     pend = min(math.tan(math.radians(r.choice([33, 38, 42]))), 5.5 / (W / 2))
     if t.get("amenity") == "place_of_worship":
         pend = math.tan(math.radians(48)); pisos = max(pisos, 2)
+    nave = bool(mano.get("nave")) or not mano and p.area > NAVE["area"] and "roof:shape" not in t and t.get("amenity") != "place_of_worship"
+    if nave:       # en vez de la tapa plana
+        forma = mano.get("forma", "faldones"); pend = NAVE["pend"]
+        if not mano:
+            mat, tinte = "chapa", random.Random(id_ + "n").choice(TONOS_NAVE)
     # la zona comercial: en los genéricos, techos empinados sin la parte de arriba chata, y colores apagados (hastiales.py les suma los del frente)
-    zona = not mano and centrico and p.area > 50 and not publico and "roof:shape" not in t and forma != "plano"
+    zona = not nave and not mano and centrico and p.area > 50 and not publico and "roof:shape" not in t and forma != "plano"
     g = random.Random(id_ + "t")        # aparte, para no correr los demás sorteos
     if zona:
         pend = min(math.tan(math.radians(g.choice([42, 45, 48, 50]))), 6 / (W / 2))
         if "roof:colour" not in t:
             mat, tinte = "chapa", g.choice(hastiales.TONOS)
-    pend = mano.get("pendiente", pend); vuelo = mano.get("alero")
+    pend = mano.get("pendiente", pend); vuelo = mano.get("alero", (PEGADO if vecinos else NAVE["alero"]) if nave else None)
     techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, [min(W / 2 - .25, 5.2 / pend)] if zona and W / 2 - .25 > 4 else ()) if forma == "faldones" else None
     enAlas = None       # plantas grandes o en L, U y T: un techo por ala (estimado). Con foto, solo si el catálogo lo pide
-    if techo and (mano.get("alas") or not mano) and t.get("amenity") != "place_of_worship" and (p.area > 290 or p.area > 150 and p.area < .72 * p.minimum_rotated_rectangle.area):
+    if techo and nave:
+        enAlas = alas.techo(p, vuelo, pend, random.Random(id_ + "a"), NAVE["alto"], NAVE["ancho"], NAVE["largo"])
+        if enAlas:
+            techo, forma = enAlas[0], "dos-aguas"
+    elif techo and (mano.get("alas") or not mano) and t.get("amenity") != "place_of_worship" and (p.area > 290 or p.area > 150 and p.area < .72 * p.minimum_rotated_rectangle.area):
         enAlas = alas.techo(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, random.Random(id_ + "a"), *([5.2] if zona else []))
         if enAlas:
             techo, forma = enAlas[0], "dos-aguas"
@@ -261,6 +294,8 @@ for id_, t, p in lista:
         forma = "plano"
         techo = [[[x, y, 0] for x, y in list(k.exterior.coords)[:3]] for k in shapely.constrained_delaunay_triangles(p).geoms], [], [], 0
 
+    if mano.get("doble"):
+        techo = doble_techo(techo, p, alero=mano["doble"], pend=pend, metido=mano["doble"])
     anillos, caras, lados = [], [], []
     for a in (p.exterior, *p.interiors):
         c = np.array(a.coords)
@@ -268,7 +303,7 @@ for id_, t, p in lista:
         for u, v in zip(c, c[1:]):
             m = (u + v) / 2; n = np.array([v[1] - u[1], u[0] - v[0]]); n /= np.linalg.norm(n) or 1
             tapada = any(lista[k][2].distance(Point(m + n * .8)) < .1 for k in arbol.query(Point(m + n * .8).buffer(.2)) if lista[k][0] != id_)
-            al_frente = not manzanas.contains(Point(m + n * 7))
+            al_frente = not manzanas.contains(Point(m + n * 7)) or "nave" in mano and "mira" in mano and float(n @ (math.sin(math.radians(mano["mira"])), math.cos(math.radians(mano["mira"])))) > .8      # con playa o jardín adelante, el frente se dice a mano
             lados.append((len(caras), u, v, n, al_frente and not tapada))
             caras.append(0 if tapada or mano.get("liso") else 2 if (comercio or mano.get("vidriera")) and al_frente else 1)   # 0 medianera, 1 ventanas, 2 vidriera
     if zona and forma != "plano" and g.random() < .85:
@@ -305,6 +340,8 @@ for id_, t, p in lista:
             extra["vanos"] = vanos
     if mano.get("madera"):
         extra["madera"] = mano["madera"]
+    if mano.get("marco"):       # "miel" o "blanco": los marcos de ventanas y vidrieras
+        extra["marco"] = {"miel": 1, "blanco": 2}[mano["marco"]]
     if mano.get("cerco"):       # muro con reja por el borde de la vereda (puntos en metros este, norte), cortado donde hay casa
         extra["cerco"] = []
         for tramo in mano["cerco"]:
@@ -318,6 +355,10 @@ for id_, t, p in lista:
                     extra["cerco"].append(trozo)
                 trozo.append([round(q.x - ox, 2), round(q.y - oy, 2), round(float(del_juego(q.x, q.y)), 2)])
         extra["cerco"] = [t_ for t_ in extra["cerco"] if len(t_) > 1]
+    if mano.get("senda"):      # [[este, norte], [este, norte]] de cordón a cordón, donde las sendas de 5_centro.py no llegan: barras de 50 cm
+        a, b = np.array(mano["senda"], float); L = np.linalg.norm(b - a); d_ = (b - a) / L; u_ = np.array([d_[1], -d_[0]])
+        extra["senda"] = [[round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + .1, 2)]
+                          for s in np.arange(.5, L - .4, 1.0) for q in (a + d_ * (s - .25) - u_ * 1.5, a + d_ * (s + .25) - u_ * 1.5, a + d_ * (s + .25) + u_ * 1.5, a + d_ * (s - .25) + u_ * 1.5)]
     if mano.get("mastil"):      # [este, norte]: mástil con la bandera argentina
         x, y = mano["mastil"]; extra["mastil"] = [[round(x - ox, 2), round(y - oy, 2), round(float(del_juego(x, y)), 2)]]
     if mano.get("portico"):     # [[este, norte], [este, norte]]: pórtico de vigas a dos aguas sobre la boca de un pasaje
