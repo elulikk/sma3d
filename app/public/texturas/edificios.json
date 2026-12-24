@@ -345,6 +345,11 @@
     "4000006162": {"muro": "revoque", "color": "#f2efe6", "techo": "chapa", "color_techo": "#484e56", "pisos": 1, "forma": "plano", "ventanas": {"*": [[0, 3, 1.8, 1.5, 0.6]]}},
     "4000013311": {"muro": "madera", "color": "#4a3a30", "techo": "chapa", "color_techo": "#3f4750", "pisos": 2, "forma": "dos-aguas", "pendiente": 0.7, "ventanas": {"*": [[0, 3, 1.4, 1.3, 0.9], [1, 3, 1.2, 1.2, 0.9]]}},
     "1271290609": {"muro": "revoque", "color": "#e8e2d6", "techo": "chapa", "color_techo": "#484e56", "pisos": 2, "forma": "faldones", "pendiente": 0.45, "vidriera": true, "alas": true},
-    "1336898899": {"entero": true, "nivel": "bajo", "pisos": 5, "forma": "plano", "muro": "revoque", "planta_baja": "revoque", "color": "#c4c0b4", "techo": "chapa", "color_techo": "#6a675f", "ventanas": {"*": [[0, 3.4, 2.9, 2.1, 0.35], [1, 3.4, 2.9, 2.1, 0.35], [2, 3.4, 2.9, 2.1, 0.35], [3, 3.4, 2.9, 2.1, 0.35], [4, 3.4, 2.9, 2.1, 0.35]]}}
+    "1336898899": {"entero": true, "nivel": "bajo", "pisos": 5, "forma": "plano", "muro": "revoque", "planta_baja": "revoque", "color": "#c4c0b4", "techo": "chapa", "color_techo": "#6a675f", "ventanas": {"*": [[0, 3.4, 2.9, 2.1, 0.35], [1, 3.4, 2.9, 2.1, 0.35], [2, 3.4, 2.9, 2.1, 0.35], [3, 3.4, 2.9, 2.1, 0.35], [4, 3.4, 2.9, 2.1, 0.35]]}},
+    "1360209932": {"muro": "madera", "color": "#b9873f", "techo": "chapa", "color_techo": "#2f2e2d", "pisos": 2, "forma": "dos-aguas", "planta_baja": "madera"},
+    "1377033118": {"muro": "piedra", "color": "#b5a48c", "techo": "chapa", "color_techo": "#4a4038", "pisos": 2, "forma": "dos-aguas", "planta_baja": "piedra"},
+    "1377033115": {"muro": "madera", "color": "#8796a0", "techo": "chapa", "color_techo": "#3f4a52", "pisos": 2, "forma": "dos-aguas", "planta_baja": "madera"},
+    "1375912678": {"muro": "madera", "color": "#c9a24a", "techo": "chapa", "color_techo": "#5f8550", "pisos": 2, "forma": "dos-aguas", "planta_baja": "madera"},
+    "1375915801": {"muro": "revoque", "color": "#b7ab97", "techo": "chapa", "color_techo": "#3b3f46", "pisos": 2, "forma": "faldones", "planta_baja": "piedra"}
   }
 }
