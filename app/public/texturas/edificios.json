@@ -256,6 +256,15 @@
     "1375881453": {"pisos": 2, "muro": "revoque", "color": "#efe6d2", "forma": "dos-aguas", "pendiente": 0.35, "techo": "chapa", "color_techo": "#8b9095"},
     "1375881449": {"pisos": 1, "muro": "madera", "color": "#c9a888", "planta_baja": "madera", "forma": "dos-aguas", "pendiente": 0.7, "porches": 1, "techo": "chapa", "color_techo": "#484e56"},
     "1375881443": {"pisos": 1, "muro": "revoque", "color": "#e8dfc4", "planta_baja": "revoque", "forma": "dos-aguas", "pendiente": 0.4, "techo": "chapa", "color_techo": "#8b9095"},
-    "1375881437": {"pisos": 1, "muro": "revoque", "color": "#efe6d2", "planta_baja": "revoque", "forma": "dos-aguas", "pendiente": 0.4, "techo": "chapa", "color_techo": "#a9aeb2"}
+    "1375881437": {"pisos": 1, "muro": "revoque", "color": "#efe6d2", "planta_baja": "revoque", "forma": "dos-aguas", "pendiente": 0.4, "techo": "chapa", "color_techo": "#a9aeb2"},
+    "815953969": {"muro": "madera", "color": "#a88a74", "techo": "chapa", "color_techo": "#96594a", "pisos": 1, "alto": 3.1, "forma": "dos-aguas", "pendiente": 0.9, "alero": 0.5, "planta_baja": "madera", "porches": 1, "cartel": ""},
+    "815953965": {"muro": "piedra", "color": "#ffffff", "techo": "chapa", "color_techo": "#484e56", "pisos": 2, "forma": "dos-aguas", "pendiente": 0.7, "vidriera": true, "galeria": "#6a4a38", "ultimo": "madera", "color_ultimo": "#a88a74", "cartel": ""},
+    "815953966": {"muro": "madera", "color": "#c9a888", "techo": "chapa", "color_techo": "#3f4248", "pisos": 2, "forma": "faldones", "pendiente": 0.6, "alero": 0.7, "planta_baja": "piedra", "vidriera": true, "balcon": [1], "hastiales": [{"en": 0.5, "ancho": 6, "cristal": true}], "cartel": ""},
+    "815953954": {"muro": "revoque", "color": "#dfa58c", "techo": "chapa", "color_techo": "#6d7278", "pisos": 2, "forma": "dos-aguas", "pendiente": 0.6, "planta_baja": "piedra", "balcon": [1]},
+    "815953955": {"muro": "revoque", "color": "#dfa58c", "techo": "chapa", "color_techo": "#6d7278", "pisos": 1, "forma": "faldones", "pendiente": 0.5, "planta_baja": "piedra"},
+    "836899954": {"muro": "madera", "color": "#8f7463", "techo": "chapa", "color_techo": "#484e56", "pisos": 2, "forma": "dos-aguas", "pendiente": 0.7, "vidriera": true, "hastiales": 1},
+    "836905446": {"muro": "revoque", "color": "#efe6d2", "techo": "chapa", "color_techo": "#8b9095", "pisos": 1, "forma": "faldones", "pendiente": 0.45, "planta_baja": "piedra", "porches": 1},
+    "836905447": {"muro": "madera", "color": "#c9a888", "techo": "chapa", "color_techo": "#58735f", "pisos": 2, "forma": "dos-aguas", "pendiente": 0.75, "vidriera": true, "balcon": [1]},
+    "947824219": {"muro": "revoque", "color": "#d8d3c6", "techo": "chapa", "color_techo": "#96594a", "pisos": 1, "forma": "faldones", "pendiente": 0.6, "planta_baja": "piedra", "porches": 1}
   }
 }
