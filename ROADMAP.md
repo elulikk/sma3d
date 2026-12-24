@@ -149,6 +149,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Falta: letrero de Spirit Patagonia (sin confirmar), cruz verde de la farmacia, marcos blancos del Patagonia Plaza, doble techo de Riche y senda de la YPF.
 - De la misma comparación siguen los objetos de la calle: postes con cables, faroles de brazo curvo, cordón amarillo, canteros y tachos.
 
+### Postes, cables y cosas de la calle (v0.37, hecho)
+- `10_calle.py` ubica todo (estimado, salvo calles y cestos de OSM) y va entre los árboles y `11_chunks.py`; con edificios nuevos hay que volver a correrlo. `calle.ts` dibuja los cables y el ajuste.
+- Falta: 159 de unos 900 tramos de cable pasan por copas, casi todas coníferas grandes de patios.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

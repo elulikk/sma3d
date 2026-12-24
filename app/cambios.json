@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.37.0",
+    "fecha": "2026-12-24",
+    "titulo": "Postes, cables y faroles en las calles",
+    "cambios": [
+      "Postes de luz con sus cables en las calles del pueblo, con cruces en las esquinas",
+      "Faroles altos de brazo curvo en la avenida y la plaza Sarmiento, que se prenden de noche",
+      "Canteros con arbustos, tachos y postes de parada en la avenida, y más cordones amarillos en las esquinas",
+      "Un ajuste nuevo, «Postes, cables y cosas de la calle», para apagarlos; en calidad Papa vienen apagados"
+    ]
+  },
+  {
     "version": "0.36.0",
     "fecha": "2026-12-24",
     "titulo": "Terminada la lista de edificios del centro",
