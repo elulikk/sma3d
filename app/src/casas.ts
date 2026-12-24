@@ -145,7 +145,7 @@ function puerta(c: Casa, s: number, altura?: Altura): { lado: number; u: number 
   for (const { lado, l, j } of muros) {
     const u = Math.min(l - PUERTA, Math.max(PUERTA, l * (0.3 + (s % 9) * 0.05))), f = u / l;
     const x = a[lado * 2] + (a[j] - a[lado * 2]) * f, n = a[lado * 2 + 1] + (a[j + 1] - a[lado * 2 + 1]) * f;
-    if (!altura || altura(x, -n) < c.piso + 0.35) return { lado, u };
+    if (!altura || Math.abs(altura(x, -n) - c.piso) < 0.6) return { lado, u }; // en ladera, ni enterrada ni colgada
   }
   return null;
 }

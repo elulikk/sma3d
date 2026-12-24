@@ -128,6 +128,21 @@ describe('cuadrados', () => {
     }
     expect(casas.size).toBe(n); expect(veredas.size).toBe(m); expect(n).toBeGreaterThan(290);
   });
+  it('en ladera ningún edificio queda con el alero bajo el terreno ni flota', () => {
+    const mal: string[] = [];
+    for (const d of datosChunk.values()) for (const e of d.edificios) {
+      const c = e.anillos[0]; let alto = -Infinity, bajo = Infinity;
+      for (let i = 0; i < c.length; i += 2) {
+        const j = (i + 2) % c.length, n = Math.ceil(Math.hypot(c[j] - c[i], c[j + 1] - c[i + 1]) / 2) || 1;
+        for (let q = 0; q <= n; q++) {
+          const h = r.altura(d.origen[0] + c[i] + ((c[j] - c[i]) * q) / n, -(d.origen[1] + c[i + 1] + ((c[j + 1] - c[i + 1]) * q) / n));
+          alto = Math.max(alto, h); bajo = Math.min(bajo, h);
+        }
+      }
+      if (e.piso + e.pisos * e.alto < alto + 0.5 || e.fondo > bajo) mal.push(e.id);
+    }
+    expect(mal).toEqual([]);
+  });
   it('lo lejano trae todos los cuadrados, sin números rotos, y a la misma altura que lo completo', () => {
     const l = leerLejos(lejos, indiceChunks); expect(l.size).toBe(datosChunk.size);
     for (const [k, v] of l) for (const p of [v.casas, v.suelo]) {

@@ -11,7 +11,7 @@ from shapely import STRtree
 from shapely.geometry import Point, Polygon
 from shapely.geometry.polygon import orient
 from lector_osm import *
-import alas
+import alas, ladera
 
 PISO = 2.9
 centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))
@@ -29,6 +29,12 @@ def altura(x, y):
     u, v = (x - X0) / PASO, (Y1 - y) / PASO; i, j = int(u), int(v); a, b = u - i, v - j
     return (h[j, i] * (1 - a) + h[j, i + 1] * a) * (1 - b) + (h[j + 1, i] * (1 - a) + h[j + 1, i + 1] * a) * b
 
+def del_juego(x, y):
+    """El terreno como lo dibuja el juego (dos triángulos por celda, no bilineal)."""
+    u, v = (x - X0) / PASO, (Y1 - y) / PASO; i, j = int(u), int(v); a, b = u - i, v - j
+    no, ne, so, se = h[j, i], h[j, i + 1], h[j + 1, i], h[j + 1, i + 1]
+    return no + a * (ne - no) + b * (so - no) if a + b <= 1 else se + (1 - a) * (so - se) + (1 - b) * (ne - se)
+
 lista = []
 for e in leer():
     t = e.get("tags", {})
@@ -42,6 +48,14 @@ for id_, m in catalogo.items():       # los que no están en el mapa: contorno e
     if "anillo" in m:
         lista.append((id_, {"building": "yes"}, orient(Polygon(m["anillo"]), 1)))
 lista = [q for q in lista if not catalogo.get(q[0], {}).get("oculto")]      # reemplazados por contornos del catálogo
+def escalonar(q):
+    id_, t, p = q
+    if p.area < 600 or catalogo.get(id_, {}).get("hito") or catalogo.get(id_, {}).get("anillo"):
+        return [q]
+    z = [altura(x, y) for x, y in p.exterior.segmentize(3).coords]
+    trozos = sorted(alas.alas(p), key=lambda g: -g.area) if max(z) - min(z) > 4 else []
+    return [(id_ + (f"-a{i}" if i else ""), t, orient(g.simplify(.05), 1)) for i, g in enumerate(trozos) if g.area > 12] or [q]
+lista = [r for q in lista for r in escalonar(q)]
 arbol = STRtree([p for _, _, p in lista])
 
 MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}
@@ -247,6 +261,7 @@ for id_, t, p in lista:
             lados.append((len(caras), u, v, n, al_frente and not tapada))
             caras.append(0 if tapada or mano.get("liso") else 2 if (comercio or mano.get("vidriera")) and al_frente else 1)   # 0 medianera, 1 ventanas, 2 vidriera
     z = [altura(x, y) for x, y in p.exterior.coords]
+    zz = [del_juego(x, y) for x, y in p.exterior.segmentize(1).coords]
     red = lambda tris: [round(float(v), 2) for k in tris for q in k for v in (q[0] - ox, q[1] - oy, q[2])]
     via = avenida if avenida.distance(p) < 24 or not mano else min(calles, key=lambda g: g.distance(p))
     nombre = t.get("name", ""); remate = {"faja": ["#5a3a28", [k for k, u, v, _, al in lados if al]]} if esquina and not mano else {}
@@ -266,7 +281,16 @@ for id_, t, p in lista:
         vanos += [[k, z, *arriba] for k, u, v, _, al in lados if al and caras[k] == 2 and k < len(p.exterior.coords) - 1 for z in range(1, pisos)]      # sobre los locales
         if vanos:
             extra["vanos"] = vanos
-    sal.append(dict(id=id_, nombre=nombre, piso=round(float(np.mean(z)) + .15, 2), fondo=round(float(min(z)) - .3, 2), pisos=pisos, alto=alto,
+    local = bajo == "vidriera" or extra.get("galeria") or extra.get("porches")
+    frente = [altura(*(u + (v - u) * s)) for k, u, v, _, al in lados if al and k < len(p.exterior.coords) - 1 for s in (0, .5, 1)] if local else []
+    piso = ladera.nivel(float(np.mean(z)), max(zz), pisos * alto, max(frente) if frente else None)
+    if piso - min(zz) > 1.6 and piso - float(np.mean(z)) > .3:      # quedó un basamento a la vista: de piedra y, si da la altura, con aberturas
+        extra["base"] = 1
+        for k, u, v, _, al in lados:
+            if k < len(p.exterior.coords) - 1 and caras[k] and np.linalg.norm(v - u) > 2.5:
+                suelo = max(altura(*(u + (v - u) * s)) for s in (0, .25, .5, .75, 1))
+                extra.setdefault("vanos", []).extend([k, -n, 3.2, 1.2, 1.2, .9] for n in (1, 2, 3) if suelo < piso - n * PISO + .7)
+    sal.append(dict(id=id_, nombre=nombre, piso=round(float(piso), 2), fondo=round(float(min(zz)) - .6, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
                     anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {})))
     for k in (forma, f"{pisos} pisos", muro):
