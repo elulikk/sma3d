@@ -102,7 +102,7 @@ def escuadra(p):
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
 centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))
 pol = lambda a: Polygon(list(zip(a[0][::2], a[0][1::2])), [list(zip(q[::2], q[1::2])) for q in a[1:]]).buffer(0)
-calles = [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2 if t < 2 else a / 2 + 1) for t, a, _, p in mundo["vias"]]
+calles = [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2 if t < 2 else a / 2 + 1) for t, a, _, p, *_ in mundo["vias"]]
 calles += [pol(a) for a in centro["asfalto"]]
 agua = [pol(a) for a in mundo["rios"]] + [pol(a) for l in mundo["lagos"] for a in l["area"]]
 plazas = []

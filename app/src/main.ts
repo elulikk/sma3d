@@ -9,6 +9,7 @@ import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
 import { Relieve, abrirAlturas, calleCercana, type Mundo } from './relieve';
+import type { DatosCaminos } from './caminos';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
 import { cargarRipio } from './ripio';
@@ -80,6 +81,8 @@ async function iniciar() {
     const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json();
   })) as Promise<[IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos]>;
   extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
+  const traerCaminos = (): Promise<DatosCaminos | null> => fetch(dato('caminos.json')).then((r) => { if (!r.ok) throw new Error(`caminos.json: ${r.status}`); return r.json(); }).catch((e) => { console.warn(e); return null; });
+  const caminos = ajustes.valores.caminos ? traerCaminos() : null; // apagados, ni se bajan; si falla, quedan pintados sobre la ladera
   const { mundo, alturas, foto, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
 
   const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = await extra;
@@ -97,11 +100,19 @@ async function iniciar() {
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
   const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, datosArroyos.huecos, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
-  let primerCorte = true;
-  ajustes.registrar('caminos', (activo) => {
-    if (primerCorte) { primerCorte = false; relieve.cortarCaminos(mundo, activo); terreno.rehacer(activo); }
-    else window.location.reload(); // al cambiar, reinicia todo lo que ya estaba apoyado en el suelo
-  });
+  let datosCaminos = await caminos, pidiendoCaminos = false;
+  const alCortar: (() => void)[] = []; // lo que ya estaba apoyado en el suelo se vuelve a apoyar
+  const verCaminos = (si: boolean) => {
+    if (si && !datosCaminos) {
+      if (pidiendoCaminos) return;
+      pidiendoCaminos = true;
+      void traerCaminos().then((d) => { pidiendoCaminos = false; datosCaminos = d; if (d) verCaminos(ajustes.valores.caminos); else avisar('No se pudieron cargar los caminos de montaña'); });
+      return;
+    }
+    if (si === !!relieve.cortes) return;
+    relieve.cortar(si ? datosCaminos! : undefined); terreno.caminos.rehacer(); for (const f of alCortar) f();
+  };
+  ajustes.registrar('caminos', verCaminos);
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
@@ -114,6 +125,7 @@ async function iniciar() {
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   let hayCasas = false; // hasta saber dónde están, no se siembra
   const pasto = new Pasto(suelos, datosEn, satelite, ruido); escena.add(pasto.grupo);
+  alCortar.push(() => { pasto.resembrar(); maleza?.resembrar(); arboles?.apoyar(); motor.sombrasViejas(); });
   let maleza: Maleza | undefined; // arbustos, yuyos y piedras
   let pidiendoMaleza = false;
   ajustes.registrar('arbustos', (v) => { // apagados desde el arranque, ni se bajan

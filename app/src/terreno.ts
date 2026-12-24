@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Relieve } from './relieve';
+import { CaminosMalla } from './caminosMalla';
 import { TIERRA, type Vias } from './vias';
 import { RIPIO } from './ripio';
 import { ASFALTO, ASFALTO_U } from './asfalto';
@@ -16,20 +17,21 @@ const ORDEN = 5; // el suelo se pinta después de lo que tiene encima: lo tapado
 export class Terreno {
   readonly grupo = new T.Group();
   readonly material: T.MeshLambertMaterial;
-  private bloques: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; x: number; z: number; y: number; nivel: number }[] = [];
+  private bloques: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; x: number; z: number; y: number; nivel: number; roto?: boolean; calado?: T.BufferAttribute }[] = [];
   private juntas: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; bloques: Terreno['bloques']; nivel: number }[] = [];
   private indices = new Map<number, T.BufferAttribute>();
-  private fina: MallaCaminos;
+  /** Lo que cortan los caminos en la ladera, de cerca. */
+  readonly caminos: CaminosMalla;
 
   constructor(private r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
     this.material = crearMaterial(r, satelite, vias, ripio);
-    this.fina = new MallaCaminos(r, vias, this.material);
-    this.grupo.add(this.fina.malla);
+    this.caminos = new CaminosMalla(r, this.material, (i, j) => { const b = this.bloques.find((b) => i >= b.i && i < b.i + CELDAS && j >= b.j && j < b.j + CELDAS); if (b) b.roto = true; });
+    this.grupo.add(this.caminos.grupo);
     const q = (r.n - 1) / CELDAS, km = CELDAS * r.paso;
     for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) {
       const malla = new T.Mesh(undefined, this.material); malla.receiveShadow = true;
       const x = r.x0 + (i + 0.5) * km, z = r.z0 + (j + 0.5) * km;
-      this.bloques.push({ malla, geos: [], i: i * CELDAS, j: j * CELDAS, x, z, y: r.altura(x, z), nivel: -1 });
+      this.bloques.push({ malla, geos: [], i: i * CELDAS, j: j * CELDAS, x, z, y: r.base(x, z), nivel: -1 });
       malla.matrixAutoUpdate = false; malla.renderOrder = ORDEN; this.grupo.add(malla);
     }
     for (let j = 0; j + JUNTA <= q; j += JUNTA) for (let i = 0; i + JUNTA <= q; i += JUNTA) {
@@ -41,7 +43,7 @@ export class Terreno {
   }
 
   actualizar(cam: T.Vector3) {
-    this.fina.actualizar(cam.x, cam.z);
+    this.caminos.actualizar(cam);
     for (const g of this.juntas) {
       const d = Math.min(...g.bloques.map((b) => Math.hypot(cam.x - b.x, cam.y - b.y, cam.z - b.z))), pasa = (k: number) => d > DISTANCIAS[k] * (g.nivel > k ? 1 : 1.08);
       const k = pasa(2) ? 3 : pasa(1) ? 2 : -1; // el detalle que le toca al bloque más cercano de los que junta
@@ -54,17 +56,18 @@ export class Terreno {
       const d = Math.hypot(cam.x - b.x, cam.y - b.y, cam.z - b.z);
       let k = DISTANCIAS.findIndex((m) => d < m);
       if (b.nivel >= 0 && k > b.nivel && d < DISTANCIAS[b.nivel] * 1.08) k = b.nivel; // evita ir y venir en el límite
-      if (k === b.nivel) continue;
-      b.nivel = k;
-      b.malla.geometry = b.geos[k] ??= this.geometria(b.i, b.j, k);
+      if (k !== b.nivel) { b.nivel = k; b.malla.geometry = b.geos[k] ??= this.geometria(b.i, b.j, k); }
+      if (b.roto && k === 0) { b.roto = false; this.calar(b); }
     }
   }
 
-  /** Rehace solo la geometría de los niveles ya visibles al cambiar el corte de caminos. */
-  rehacer(caminos = false) {
-    this.fina.rehacer(caminos);
-    for (const b of this.bloques) { for (const g of b.geos) g?.dispose(); b.geos = []; b.nivel = -1; }
-    for (const j of this.juntas) { for (const g of j.geos) g?.dispose(); j.geos = []; j.nivel = -1; }
+  /** Saca del bloque las celdas que dibuja `caminos`, con más detalle. */
+  private calar(b: Terreno['bloques'][number]) {
+    const entero = this.indices.get(CELDAS)!, g = b.geos[0]!, v = entero.array, s = (b.calado ??= new T.BufferAttribute(new Uint16Array(v.length), 1).setUsage(T.DynamicDrawUsage)), d = s.array;
+    let o = 0, q = 0;
+    for (let j = 0; j < CELDAS; j++) for (let i = 0; i < CELDAS; i++, q += 6) if (!this.caminos.tapa(b.i + i, b.j + j)) for (let k = 0; k < 6; k++) d[o++] = v[q + k];
+    const hay = o < q; for (; q < v.length; q++) d[o++] = v[q]; // las polleras quedan
+    if (hay) { s.needsUpdate = true; g.setIndex(s); g.setDrawRange(0, o); } else { g.setIndex(entero); g.setDrawRange(0, Infinity); }
   }
 
   private geometria(i0: number, j0: number, nivel: number, celdas = CELDAS) {
@@ -73,7 +76,7 @@ export class Terreno {
     let o = 0;
     const poner = (i: number, j: number, baja: number) => {
       const gi = i0 + i * p, gj = j0 + j * p;
-      pos[o++] = r.x0 + gi * r.paso; pos[o++] = r.altura(r.x0 + gi * r.paso, r.z0 + gj * r.paso) - baja; pos[o++] = r.z0 + gj * r.paso;
+      pos[o++] = r.x0 + gi * r.paso; pos[o++] = r.h[gj * r.n + gi] - baja; pos[o++] = r.z0 + gj * r.paso;
     };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) poner(i, j, 0);
     const pollera = 12 * p; // tapa las rendijas entre bloques de distinto detalle
@@ -98,7 +101,7 @@ export class Terreno {
     for (let k = m; k > 0; k -= 10) borde.push([k, m]);
     for (let k = m; k > 0; k -= 10) borde.push([0, k]);
     for (const [i, j] of borde) {
-      const x = r.x0 + i * r.paso, z = r.z0 + j * r.paso, y = r.altura(x, z), f = 1 + lejos / r.lado * 2;
+      const x = r.x0 + i * r.paso, z = r.z0 + j * r.paso, y = r.h[j * r.n + i], f = 1 + lejos / r.lado * 2;
       pos.push(x, y, z, cx + (x - cx) * f, 900 + (y - 900) * 0.4, cz + (z - cz) * f);
     }
     const t = borde.length;
@@ -108,52 +111,6 @@ export class Terreno {
     const malla = new T.Mesh(g, new T.MeshLambertMaterial({ color: 0x7f9088, side: T.DoubleSide }));
     malla.matrixAutoUpdate = false; malla.renderOrder = ORDEN;
     return malla;
-  }
-}
-
-/** Malla de 1 m de paso transversal y 2 m longitudinal, solo en un radio móvil de 320 m. */
-class MallaCaminos {
-  readonly malla: T.Mesh;
-  private activa = false;
-  private x = Infinity; private z = Infinity;
-  constructor(private r: Relieve, private vias: Vias, material: T.Material) {
-    this.malla = new T.Mesh(new T.BufferGeometry(), material); this.malla.visible = false; this.malla.receiveShadow = true; this.malla.renderOrder = ORDEN;
-  }
-  rehacer(activa: boolean) { this.activa = activa; this.x = this.z = Infinity; this.malla.geometry.dispose(); this.malla.geometry = new T.BufferGeometry(); this.malla.visible = false; }
-  actualizar(x: number, z: number) {
-    if (!this.activa) { this.malla.visible = false; return; }
-    if (Math.hypot(x - this.x, z - this.z) < 90) return;
-    this.x = x; this.z = z;
-    const alcance = 320, pos: number[] = [], idx: number[] = [];
-    const clases = new Set(['track', 'unclassified', 'tertiary', 'tertiary_link', 'secondary', 'secondary_link', 'primary', 'primary_link', 'path']);
-    for (const via of this.vias.datos) {
-      const [, ancho, , p, clase, puente] = via;
-      if (!clase || !clases.has(clase) || puente || p.length < 4) continue;
-      const medio = clase === 'path' ? Math.max(0.6, ancho / 2) : Math.max(1.5, ancho / 2), borde = medio + 12;
-      for (let i = 0; i + 3 < p.length; i += 2) {
-        const ax = p[i], az = -p[i + 1], bx = p[i + 2], bz = -p[i + 3];
-        const dx = bx - ax, dz = bz - az, largo = Math.hypot(dx, dz), radio = alcance + borde;
-        const tc = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (largo * largo || 1))), cx = ax + dx * tc, cz = az + dz * tc, d = Math.hypot(cx - x, cz - z);
-        if (d > radio) continue;
-        const mitad = Math.sqrt(radio * radio - d * d) / (largo || 1), t0 = Math.max(0, tc - mitad), t1 = Math.min(1, tc + mitad);
-        const pasos = Math.max(1, Math.ceil(largo * (t1 - t0) / 2)), filas = Math.ceil(borde * 2);
-        const inicio = pos.length / 3;
-        for (let j = 0; j <= pasos; j++) {
-          const t = t0 + (t1 - t0) * j / pasos, px0 = ax + dx * t, pz0 = az + dz * t;
-          for (let k = 0; k <= filas; k++) {
-            const lateral = -borde + (2 * borde * k) / filas, px = px0 - (dz / (largo || 1)) * lateral, pz = pz0 + (dx / (largo || 1)) * lateral;
-            pos.push(px, this.r.altura(px, pz) + 0.035, pz);
-          }
-        }
-        for (let j = 0; j < pasos; j++) for (let k = 0; k < filas; k++) {
-          const a = inicio + j * (filas + 1) + k, b = a + filas + 1;
-          idx.push(a, a + 1, b, a + 1, b + 1, b);
-        }
-      }
-    }
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
-    this.malla.geometry.dispose(); this.malla.geometry = g; this.malla.visible = pos.length > 0;
   }
 }
 
@@ -221,12 +178,12 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
       zona: { value: new T.Vector4(r.x0, r.z0, r.lado, r.n) },
     });
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vMundo; attribute vec4 corte; varying vec4 vCorte;') // sin ese atributo vale (0, 0, 0, 1): sin corte
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0.,1.,0.);')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position;');
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vCorte = corte;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        varying vec3 vMundo;
+        varying vec3 vMundo; varying vec4 vCorte;
         uniform sampler2D tSat, tNor, tRui, tV0, tV1, tV2;
         uniform vec3 v1, v2; uniform vec4 zona;
         ${RIPIO}${RELIEVE_RIPIO}${ASFALTO}
@@ -238,7 +195,8 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         float dist = distance(vMundo, cameraPosition);
         vec2 uvN = (uvZ * (zona.w - 1.) + .5) / zona.w;
         vec3 nMundo = texture2D(tNor, uvN).xyz * vec3(2., 1., 2.) - vec3(1., 0., 1.);
-        nMundo = normalize(nMundo);
+        vec3 nCorte = vec3(vCorte.x, 0., vCorte.z); nCorte.y = sqrt(max(.01, 1. - dot(nCorte, nCorte)));
+        nMundo = normalize(mix(nCorte, nMundo, vCorte.w)); // en el talud y la calzada, la de los triángulos chicos (ver caminosMalla.ts)
         vec3 suelo = texture2D(tSat, uvZ).rgb;
         suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; // levanta el bosque sin quemar lo claro
         suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68) * vec3(1., .96, .97); // bosque oliva apagado, no verde brillante
@@ -258,6 +216,20 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         suelo = mix(suelo, vec3(.19, .18, .165) * (.7 + g1.b * .6), roca * .7);
 
         ${MANTO_SUELO}
+        // Talud de un camino: arriba tierra cavada, con piedra donde quedó más parado; abajo relleno suelto, que el pasto va tapando
+        float pelado = abs(vCorte.y);
+        if (pelado > .01) {
+          // Se mira de costado, o en lo parado el grano saldría estirado. El nivel va a mano: adentro de un if no hay derivadas
+          float nivel = log2(max(1., dist * .18)), parado = smoothstep(.93, .8, nMundo.y), giro = smoothstep(.35, .65, abs(nMundo.x) / (abs(nMundo.x) + abs(nMundo.z) + .001));
+          #define COSTADO(k, n) mix(textureLod(tRui, vMundo.xy / k, n).rgb, textureLod(tRui, vMundo.zy / k, n).rgb, giro)
+          vec3 c1 = mix(g3, COSTADO(1.3, nivel + .8), parado), c2 = mix(g1, COSTADO(6.7, max(0., nivel - 1.6)), parado);
+          float vetas = textureLod(tRui, vec2((vMundo.x + vMundo.z) / 41., vMundo.y / 5.3), max(0., nivel - 1.)).g;
+          vec3 tierraT = mix(vec3(.17, .118, .07), vec3(.235, .18, .12), vetas) * (.2 + c2.r * .6 + c1.g * 1.);
+          vec3 piedraT = mix(vec3(.1, .095, .085), vec3(.22, .205, .18), smoothstep(.25, .75, vetas * .5 + c2.b * .5)) * (.1 + c2.g * .8 + c1.r * 1.05);
+          tierraT = mix(tierraT, piedraT, smoothstep(.86, .72, nMundo.y + (c2.r - .5) * .2) * step(0., vCorte.y));
+          float tapa = vCorte.y > 0. ? pelado : pelado * (.55 + .45 * smoothstep(.4, .6, g1.b * .5 + g2.g * .5));
+          suelo = mix(suelo, tierraT, smoothstep(.12, .62, tapa + (g1.g - .5) * .5 * (1. - tapa)));
+        }
         vec3 via = texture2D(tV0, uvZ).rgb;
         vec2 u1 = (vMundo.xz - v1.xy) / v1.z, u2 = (vMundo.xz - v2.xy) / v2.z;
         via = mix(via, texture2D(tV1, u1).rgb, peso(u1));

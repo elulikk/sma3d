@@ -76,6 +76,8 @@ export class Pasto {
     this.material = crearMaterial(this.uniformes, suelos.r, satelite, ruido);
   }
 
+  /** Tira lo sembrado y empieza de nuevo: cambió el suelo. */
+  resembrar() { for (const b of [...this.hechas.values(), ...(this.obra ? [this.obra.b] : [])]) { b.malla.visible = false; this.libres.push(b); } this.hechas.clear(); this.obra = null; this.ci = NaN; }
   /** De 0 (apagado, no gasta nada) a 1. Se puede cambiar en cualquier momento. */
   get densidad() { return this.uniformes.densidad.value; }
   set densidad(v: number) { this.uniformes.densidad.value = Math.min(1, Math.max(0, v || 0)); }

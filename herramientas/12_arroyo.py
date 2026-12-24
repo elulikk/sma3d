@@ -46,7 +46,7 @@ aros = lambda a: [np.reshape(r, (-1, 2)) for r in a]
 mapeado = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in map(aros, mundo["rios"])]).buffer(.6)
 manzanas = [Polygon(np.reshape(a, (-1, 2))).buffer(0) for a in indice["manzanas"]]; manzanas = [m for m in manzanas if m.area > 400]
 veredas = unary_union([m.difference(m.buffer(-VEREDA)) for m in manzanas])
-calles = unary_union([LineString(np.reshape(p, (-1, 2))).buffer(a / 2, cap_style="flat") for t, a, _, p in mundo["vias"] if t < 2 and a >= 3.9])
+calles = unary_union([LineString(np.reshape(p, (-1, 2))).buffer(a / 2, cap_style="flat") for t, a, _, p, *_ in mundo["vias"] if t < 2 and a >= 3.9])
 
 salida, huecos, puentes, pasarelas = [], [], [], []
 for nombre, ids in CAUCES.items():

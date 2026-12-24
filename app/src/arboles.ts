@@ -165,6 +165,16 @@ export class Arboles {
     return this.acomodar();
   }
 
+  /** Vuelve a apoyar todo en el suelo (cuando se prenden o apagan los cortes de los caminos). */
+  apoyar() {
+    for (const t of this.teselas.values()) if (typeof t !== 'string') for (const { pos, n, malla } of t.cuadros) {
+      let movio = false;
+      for (let o = 0; o < n * 4; o += 4) { const y = Math.fround(this.r.altura(pos[o], pos[o + 2]) + this.escalon(pos[o], pos[o + 2]) - 0.05); if (y !== pos[o + 1]) { pos[o + 1] = y; movio = true; } }
+      if (movio) malla.geometry.attributes.aPos.needsUpdate = true;
+    }
+    this.cambio = true;
+  }
+
   /** Libera un cuadro. La figura base la comparten todos: hay que sacarla antes, o se borraría de la placa de video para los demás. */
   private arrancar({ malla }: Cuadro) {
     const g = malla.geometry; this.grupo.remove(malla);

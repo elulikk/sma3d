@@ -38,7 +38,7 @@ def alturas(x, y):
 
 
 # calles asfaltadas: ninguna casa con el centro encima
-asfalto = [(LineString(list(zip(p[::2], p[1::2]))), ancho) for tipo, ancho, _, p in mundo["vias"] if tipo == 0]
+asfalto = [(LineString(list(zip(p[::2], p[1::2]))), ancho) for tipo, ancho, _, p, *_ in mundo["vias"] if tipo == 0]
 calles = STRtree([l for l, _ in asfalto])
 en_calle = lambda p: any(asfalto[k][0].distance(p) <= asfalto[k][1] / 2 + .3 for k in calles.query(p.buffer(10)))
 

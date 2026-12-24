@@ -165,6 +165,8 @@ export class Maleza {
     };
   }
 
+  /** Tira lo sembrado y empieza de nuevo: cambió el suelo. */
+  resembrar() { this.hechas.clear(); this.obra = null; this.ci = NaN; this.cambio = this.sombraVieja = true; }
   /** De 0 (apagado, no gasta nada) a 1. Se puede cambiar en cualquier momento. */
   get densidad() { return this.dens; }
   set densidad(v: number) { this.dens = Math.min(1, Math.max(0, v || 0)); this.cambio = this.sombraVieja = true; }

@@ -105,9 +105,7 @@ const COLOR = ['#f00', verde(TIERRA), '#00f'];
 
 export class Vias {
   readonly lejos: Ventana; readonly medio: Ventana; readonly cerca: Ventana;
-  readonly datos: Mundo['vias'];
   constructor(m: Mundo, asfalto: number[][][], cauces: number[][][], aniso: number) {
-    this.datos = m.vias;
     const relleno = (pols: number[][][]) => {
       const f = new Path2D();
       for (const pol of pols) for (const a of pol) {

@@ -17,7 +17,7 @@ osm = leer()
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
 edificios = [poligono(e) for e in osm if e["type"] == "way" and "building" in e.get("tags", {})]
 casas = STRtree(edificios)
-vias = [(LineString(list(zip(p[::2], p[1::2]))), a) for t, a, _, p in mundo["vias"] if t < 2 and a >= 4]
+vias = [(LineString(list(zip(p[::2], p[1::2]))), a) for t, a, _, p, *_ in mundo["vias"] if t < 2 and a >= 4]
 arbol = STRtree([l for l, _ in vias])
 
 brazos = defaultdict(list)      # nodo -> [(dirección, nombre, sentido)], sentido 1 = se aleja del nodo, -1 = viene, 0 = doble mano

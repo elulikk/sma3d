@@ -42,7 +42,7 @@ def abierta(m):
     return m.area > ABIERTA[0] or sum(casas[k].intersection(m).area for k in arbol_casas.query(m, "intersects")) < ABIERTA[1] * m.area
 
 calles, nombres, tipos, asfaltadas, de_tierra = [], [], [], [], []
-for tipo, ancho, nombre, p in mundo["vias"]:
+for tipo, ancho, nombre, p, *_ in mundo["vias"]:
     l = LineString(list(zip(p[::2], p[1::2])))
     if tipo in (0, 1) and ancho >= 5 and l.intersects(grande):      # las de tierra también separan manzanas
         calles.append((l, ancho)); nombres.append(nombre); tipos.append(tipo)
@@ -55,7 +55,7 @@ asfaltada = unary_union(asfaltadas)
 # Parte de cada manzana que da a una calle de tierra; en la esquina con una de pavimento manda el cordón
 da_a_tierra = unary_union([l.buffer(a / 2 + BORDE + 2.5) for l, a in de_tierra]).difference(asfaltada.buffer(BORDE + 1))
 aros = lambda a: [list(zip(r[::2], r[1::2])) for r in a]
-agua = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in map(aros, mundo["rios"])] + [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2) for t, a, _, p in mundo["vias"] if t == 2]).intersection(grande).buffer(1)
+agua = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in map(aros, mundo["rios"])] + [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2) for t, a, _, p, *_ in mundo["vias"] if t == 2]).intersection(grande).buffer(1)
 # Las manzanas son lo que encierran las calles; lo angosto que queda entre dos calzadas es un cantero.
 manzanas, canteros, esquinas = [], [], []
 for m in polygonize(unary_union([l for l, _ in calles])):

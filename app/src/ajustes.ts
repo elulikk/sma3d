@@ -22,7 +22,7 @@ export interface Valores {
   /** Luz según la hora: 0 = siempre la fija, 1 = los cerros tapan el sol para todo a la vez, 2 = cada lugar con su sombra y ventanas prendidas. */ efectosHora: number;
   /** Alguna bandada de vez en cuando. */ pajaros: boolean;
   /** Relieve en paredes y pisos (mapas de normales), y muros y techos con foto. */ relieve: boolean;
-  /** Caminos de montaña con calzada nivelada y talud. */ caminos: boolean;
+  /** Caminos que cortan la ladera, con calzada plana y talud (caminos.ts). */ caminos: boolean;
   /** Banderines de colores de los puestos de feria. */ banderines: boolean;
   /** Agua del lago y los arroyos. */ agua: 'baja' | 'alta';
   /** Reflejos en vidrios y agua. */ reflejos: boolean;
@@ -86,7 +86,7 @@ export const CONTROLES: Control[] = [
   { clave: 'alcanceSombras', grupo: 'Efectos', nombre: 'Alcance de las sombras', ayuda: 'Más lejos, menos nítidas', tipo: 'rango', min: 80, max: 400, paso: 20, decir: metros },
   { clave: 'agua', grupo: 'Efectos', nombre: 'Agua', tipo: 'opciones', opciones: [['baja', 'Simple'], ['alta', 'Con ondas']] },
   { clave: 'relieve', grupo: 'Efectos', nombre: 'Relieve en paredes y pisos', ayuda: 'Y muros y techos con foto', tipo: 'si' },
-  { clave: 'caminos', grupo: 'Paisaje', nombre: 'Caminos de montaña', ayuda: 'Calzada nivelada y taludes suaves; se aplica al recargar', tipo: 'si' },
+  { clave: 'caminos', grupo: 'Paisaje', nombre: 'Caminos de montaña', ayuda: 'Cortan la ladera, con talud de tierra; si no, van pintados', tipo: 'si' },
   { clave: 'reflejos', grupo: 'Efectos', nombre: 'Reflejos', tipo: 'si' },
   { clave: 'oclusion', grupo: 'Efectos', nombre: 'Sombra en los rincones', tipo: 'si' },
   { clave: 'brillo', grupo: 'Efectos', nombre: 'Resplandor', tipo: 'si' },

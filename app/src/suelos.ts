@@ -118,6 +118,7 @@ export class Sitio {
         vigor = Math.min(vigor, tramos[q + 5] === 1 ? suave(0.45 * orilla, 1.6 * orilla, d) : suave(0.3, 1, d));
       }
     }
+    if (clase === CLASE.terreno) vigor *= 1 - this.r.talud(x, z); // en la tierra recién cavada no crece nada
     if (vigor < 0.02) return false;
     const piso = this.r.altura(x, z);
     if (this.huecos.some((l) => dentro(l, x, y)) || this.agua.some((w) => piso < w.cota + 0.15 && dentro(w.l, x, y))) return false;
