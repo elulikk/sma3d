@@ -16,10 +16,14 @@ export const SOL_GLSL = v3(SOL.toArray());
 
 /** Color del cielo despejado, sin el disco del sol ni nubes. `v` de largo 1; abajo del horizonte sigue el color del horizonte. */
 export const CIELO_GLSL = `
+  uniform vec4 climA; // ver clima.ts: nublado, lluvia, mojado, charcos
+  // Cielo tapado: gris parejo, apenas más claro arriba
+  vec3 climGris(vec3 v){ return vec3(.47, .52, .575) * (.74 + .4 * max(v.y, 0.)) * (1. - .34 * climA.y); }
   vec3 luzFondo(vec3 v){
     float y = max(v.y, 0.), s = dot(v, ${SOL_GLSL}), h = exp(-y * ${f(CIELO.caida)}), m = max(s, 0.);
     vec3 c = mix(${v3(CIELO.cenit)}, ${v3(CIELO.horizonte)}, h) * (.86 + .14 * s * s);
-    return c + ${v3(CIELO.halo)} * (pow(m, 6.) * .1 + pow(m, 40.) * .16) * (.55 + .45 * h);
+    c += ${v3(CIELO.halo)} * (pow(m, 6.) * .1 + pow(m, 40.) * .16) * (.55 + .45 * h);
+    return climA.x > 0. ? mix(c, climGris(v), climA.x) : c;
   }`;
 export function cieloBase(x: number, y: number, z: number): [number, number, number] {
   const s = x * SOL.x + y * SOL.y + z * SOL.z, h = Math.exp(-Math.max(y, 0) * CIELO.caida), m = Math.max(s, 0), b = (m ** 6 * 0.1 + m ** 40 * 0.16) * (0.55 + 0.45 * h);
@@ -66,10 +70,12 @@ export const AIRE_GLSL = `${CIELO_GLSL}
   vec3 luzPasaAire(float ojo, vec3 rayo){
     float d = length(rayo), k = rayo.y / 1100., capa = exp(-max(ojo - 640., -200.) / 1100.) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
     float lejos = d / 27000.; // cerca del borde del mapa se cierra
-    return exp(-(d * capa * vec3(1.15, 1.6, 2.5) * 1e-5 + lejos * lejos * lejos));
+    float gris = 0.;
+    if (climA.x > 0.) gris = d * (climA.x * climA.x * 5e-5 + climA.y * 4.2e-4) + min(d, 1600.) * .0035 * smoothstep(230., 620., ojo + rayo.y - 640.) * smoothstep(.55, 1., climA.x) * (.3 + .7 * climA.y); // y las nubes bajas se comen los cerros
+    return exp(-(d * capa * vec3(1.15, 1.6, 2.5) * 1e-5 + lejos * lejos * lejos + gris));
   }
   vec3 luzAire(vec3 c, float ojo, vec3 rayo){
-    vec3 v = normalize(rayo); v.y = clamp(v.y, .015, .12);
+    vec3 v = normalize(rayo); v.y = clamp(v.y, .015, mix(.12, .6, climA.x));
     return mix(luzFondo(normalize(v)) * .96, c, luzPasaAire(ojo, rayo));
   }`;
 
@@ -77,13 +83,13 @@ export const AIRE_GLSL = `${CIELO_GLSL}
 export const NUBES_GLSL = `
   float luzMasa(vec2 p, float h, float m){ // \`m\`: metros que abarca un píxel a esa distancia
     float n = textureLod(tRui, p / 14000., log2(m / 55.)).r * .64 + textureLod(tRui, p.yx / 4300. + .31, log2(m / 17.)).g * .25 + textureLod(tRui, p / 1300. + .7, log2(m / 5.)).b * .11;
-    return clamp((n - .56 - h * h * .09) * 8., 0., 1.);
+    return clamp((n - .56 + climA.x * .2 - h * h * .09) * 8., 0., 1.);
   }
   vec4 luzNubes(vec3 v, int N, float t, float azar){
-    float y = max(v.y, 0.) + .045; vec4 r = vec4(0.); vec2 viento = vec2(t * 7., t * 4.), alSol = ${SOL_GLSL}.xz / ${SOL_GLSL}.y;
+    float y = max(v.y, 0.) + .045; vec4 r = vec4(0.); vec2 corre = vec2(t * 7., t * 4.), alSol = ${SOL_GLSL}.xz / ${SOL_GLSL}.y;
     float s = max(dot(v, ${SOL_GLSL}), 0.), m = 2.2 / (y * y);
     for (int i = 0; i < N; i++) {
-      float h = (float(i) + azar) / float(N); vec2 p = v.xz / y * (1500. + h * 90.) + viento;
+      float h = (float(i) + azar) / float(N); vec2 p = v.xz / y * (1500. + h * 90.) + corre;
       float d = luzMasa(p, h, m); if (d <= 0.) continue;
       float a = 1. - exp(-d * 9. / float(N)), sombra = luzMasa(p + alSol * 130., min(1., h + .3), m) + luzMasa(p + alSol * 330., min(1., h + .75), m) * .6;
       vec3 c = mix(vec3(.4, .48, .6), vec3(1.5, 1.42, 1.3), exp(-sombra * 1.7) * (.55 + .45 * h)) + vec3(1., .85, .65) * pow(s, 24.) * (1. - d) * 1.2;
@@ -94,4 +100,9 @@ export const NUBES_GLSL = `
     vec2 q = v.xz / (y + .05); float alta = textureLod(tRui, vec2(q.x * .9 + q.y * .3, q.y * .16 - q.x * .05) * .32 + t * 2e-5, 0.).g * .6 + textureLod(tRui, q.yx * vec2(.13, .5) + .2, 0.).r * .4;
     float w = smoothstep(.5, .85, alta) * .4 * (1. - r.a) * smoothstep(.03, .3, v.y);
     return (r + vec4(vec3(.95, .98, 1.02) * w, w)) * smoothstep(.0, .06, v.y);
+  }
+  // La capa baja y despareja de los días grises
+  vec3 climCapa(vec3 v, float t){
+    vec2 q = v.xz / (max(v.y, 0.) + .16); float n = textureLod(tRui, q * .045 + t * vec2(.0011, .0006), 0.).r * .6 + textureLod(tRui, q.yx * .13 + t * vec2(.0017, .001), 0.).g * .4;
+    return climGris(v) * (1. + (n - .5) * .75 * smoothstep(.02, .3, v.y));
   }`;

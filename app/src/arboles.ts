@@ -3,6 +3,8 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
 import { definir } from './ambiente';
 import { lucesDeHojas } from './render';
+import { VIENTO_ARBOL, VIENTO_GLSL, especie } from './viento';
+import type { Copa } from './entorno';
 import { COLOR_MONTE, alcanceManto, conManto } from './manto';
 
 /** datos/arboles/indice.json (herramientas/10_arboles.py): qué teselas hay y cuántos árboles trae cada una. */
@@ -39,7 +41,7 @@ const CUADRO = 250; // metros: lo que se descarta junto cuando queda fuera de la
 /** Metros hasta donde llega cada versión: modelo completo, modelo simple, y volumen sin textura. Después queda el color del suelo. */
 export const ALCANCE = { cerca: 80, media: 260, lejos: 2200 };
 const uAlcance = { value: new T.Vector3(ALCANCE.media, ALCANCE.lejos, ALCANCE.cerca) }; // los mismos números, para el sombreador
-const uOjo = { value: new T.Vector3(1e9, 0, 0) }, uTiempo = { value: 0 };
+const uOjo = { value: new T.Vector3(1e9, 0, 0) };
 const BANDA = [5, 14]; // metros a cada lado del límite cerca-media y media-lejos donde una versión se va deshaciendo en la otra
 const MARGEN = T.MathUtils.degToRad(5), COS_MARGEN = Math.cos(MARGEN / 2); // el giro de un cuaternión va por la mitad del ángulo
 const LLENO = 0.27; // hasta esta parte del alcance lejano se dibujan todos; después cada vez menos y más anchos
@@ -115,7 +117,7 @@ export class Arboles {
     const modelo: Modelo = { piezas, alto: t.alto, radio: Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z) * k, n: 0, bultos: new Float32Array(0), lejania: new Float32Array(0) };
     escena.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
-      const m = mate(o.material as T.MeshStandardMaterial, nivel);
+      const m = mate(o.material as T.MeshStandardMaterial, nivel, especie(t.cerca.split('-')[0]));
       const malla = new T.InstancedMesh(o.geometry, m, 0); malla.frustumCulled = false; malla.receiveShadow = true;
       const sombra = new T.InstancedMesh(o.geometry, m, 0), pieza: Pieza = { malla, sombra, tonos: new Float32Array(0), local: new T.Matrix4() }; sombra.frustumCulled = false; sombra.castShadow = true;
       // A un mapa de sombras chico solo le tocan los árboles cercanos: están en orden, así que alcanza con dibujar los primeros
@@ -137,7 +139,7 @@ export class Arboles {
 
   /** Pide y suelta teselas, y rearma lo cercano cada 20 m (60 volando). Devuelve true si cambió algo que da sombra. */
   actualizar(cam: T.Vector3): boolean {
-    uOjo.value.copy(cam); uTiempo.value = (performance.now() / 1000) % 3600;
+    uOjo.value.copy(cam);
     const { lado } = this.indice, { r } = this, M = ALCANCE.media, L = this.lejanos ? ALCANCE.lejos : M, suelta = M ? L + (this.lejanos ? 700 : 150) : -1, alto = cam.y - r.altura(cam.x, cam.z);
     const faltan: [number, string, number, number][] = [];
     if (alto < L) for (let j = Math.floor((cam.z - L - r.z0) / lado); j <= (cam.z + L - r.z0) / lado; j++) for (let i = Math.floor((cam.x - L - r.x0) / lado); i <= (cam.x + L - r.x0) / lado; i++) {
@@ -295,6 +297,17 @@ export class Arboles {
     return false;
   }
 
+  /** Las copas a menos de `d` metros, para que su sombra acompañe al viento. */
+  copas(x: number, z: number, d: number, ver: (c: Copa) => void) {
+    this.modelos.forEach((par, t) => {
+      const cede = especie(this.tipos[t].cerca.split('-')[0]).x;
+      for (const m of par.cerca) for (let i = 0; i < m.n; i++) {
+        const k = i * 4, [bx, by, bz] = m.bultos.subarray(k, k + 3), R = m.bultos[k + 3]; if (Math.abs(bx - x) > d || Math.abs(bz - z) > d) continue;
+        const { sombra, local } = m.piezas[0], alto = m.alto * Math.hypot(...sombra.instanceMatrix.array.slice(i * 16 + 4, i * 16 + 7)) / Math.hypot(...local.elements.slice(4, 7)); ver([bx, by - alto / 2, bz, alto, Math.sqrt(Math.max(0, R * R - alto * alto / 4)), cede]);
+      }
+    });
+  }
+
   /** Para mostrar o depurar: cuántos árboles hay en cada versión. */
   cuenta() {
     const suma = (v: Modelo[]) => v.reduce((s, m) => s + m.n, 0);
@@ -360,16 +373,16 @@ export function luzDeFollaje(s: { fragmentShader: string }) {
  * Los modelos sin mapas de relieve o brillo van con el material mate del resto de la app: más barato y sin velo blanco a contraluz.
  * nivel: 0 = cerca, 1 = media distancia. Con recorte (hojas) suma lo que hace falta para que el follaje se vea lleno, suave y sin titilar.
  */
-function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial | T.MeshLambertMaterial {
+function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3): T.MeshStandardMaterial | T.MeshLambertMaterial {
   const hojas = o.alphaTest > 0 && !!o.map, m = o.normalMap || o.roughnessMap || o.metalnessMap ? o
     : new T.MeshLambertMaterial({ map: o.map, color: o.color, vertexColors: o.vertexColors, flatShading: o.flatShading, alphaTest: o.alphaTest, side: o.side, name: o.name });
   if (m.map) m.map.anisotropy = 4;
   if (hojas) bordeDeHojas(m);
   m.defines = { ...m.defines, NIVEL: nivel, ...(hojas ? { HOJAS: '' } : {}) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { ojo: uOjo, alcance: uAlcance, tiempo: uTiempo });
+    Object.assign(s.uniforms, { ojo: uOjo, alcance: uAlcance, vienSer: { value: ser } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        varying vec2 vParte; uniform float tiempo;
+        varying vec2 vParte; uniform vec3 vienSer; ${VIENTO_GLSL}
         ${GLSL_NIVEL}`)
       .replace('#include <project_vertex>', `
         vec4 mvPosition = vec4(transformed, 1.);
@@ -378,9 +391,7 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1): T.MeshStandardMaterial |
         #else
         vec3 pieArbol = vec3(0.);
         #endif
-        #if defined(HOJAS) && NIVEL == 0
-        mvPosition.xyz += vec3(sin(tiempo * 1.7 + mvPosition.x * .9 + mvPosition.y), sin(tiempo * 2.3 + mvPosition.z * 1.3) * .5, cos(tiempo * 1.4 + mvPosition.z * .8 + mvPosition.y * 1.1)) * .022; // brisa
-        #endif
+        ${VIENTO_ARBOL}
         mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;
         float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, min(${BANDA[0]}., alcance.z * .06), dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
         #if NIVEL == 0

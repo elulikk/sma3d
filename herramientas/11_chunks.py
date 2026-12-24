@@ -118,7 +118,7 @@ indice, lejos = {}, b""
 for k in sorted(chunks):
     c = chunks[k]; ex, ey = esquina(k)
     alturas = [v for s in c["veredas"] for v in s["v"][2::3] + s.get("borde", [])[2::4]] + c["cordon"][2::3] + c["lote"][2::3] + [e["piso"] for e in c["edificios"]]
-    base = round(float(np.median(alturas)))
+    base = round(float(np.median(alturas))) if alturas else 0      # un cuadrado puede tener solo muebles
     lejanas, suelo = Malla(), Malla()
     for e in c["edificios"]:
         volumen(lejanas, e, base)

@@ -179,8 +179,14 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
 
   if (f.faja) for (const k of f.faja[1]) { // remate de madera y, si vuela, la de abajo del piso alto
     const l = ladoDe(e, k), vd = vuela(k), o = (vd?.[1] ?? 0) + 0.14, s0 = -(vd?.[2] ?? 0) - 0.02, s1 = l.largo + (vd?.[3] ?? 0) + 0.02;
-    caja(l, s0, s1, -0.05, o, alero - 0.4, alero + 0.18, f.faja[0]);
-    if (vd && f.ochava?.[0] !== k) caja(l, s0, s1, -0.05, o, e.piso + e.alto - 0.32, e.piso + e.alto + 0.06, f.faja[0]);
+    const dz = (k % 3) * 0.015; // en las esquinas dos fajas se cruzan: así no quedan en el mismo plano
+    caja(l, s0, s1, -0.05, o, alero - 0.4 - dz, alero + 0.18 + dz, f.faja[0]);
+    if (vd && f.ochava?.[0] !== k) caja(l, s0, s1, -0.05, o, e.piso + e.alto - 0.32 - dz, e.piso + e.alto + 0.06 + dz, f.faja[0]);
+  }
+  for (const [k, v, e0, e1] of f.voladizo ?? []) { // donde el piso alto no sigue en otro lado que vuela, se tapa el costado
+    if (f.ochava?.[0] === k) continue;
+    const l = ladoDe(e, k);
+    for (const [s, punta] of [[0, e0], [l.largo, e1]]) if (!punta) paño(e.muro, e.color, l.p(s, 0, e.piso + e.alto), l.p(s, v, e.piso + e.alto), l.p(s, v, alero), l.p(s, 0, alero), v / MODULO, (e.pisos - 1) * e.alto / PISO);
   }
   for (const k of f.cruces ?? []) { // listones en X entre ventana y ventana, en los pisos altos
     const l = ladoDe(e, k), n = Math.max(1, Math.round(l.largo / MODULO)), liston = listonDe(l, (vuela(k)?.[1] ?? 0) + 0.05);
@@ -189,7 +195,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
   for (const [k, c, ancho] of f.celosia ?? []) { // paño calado que tapa una galería
     const l = ladoDe(e, k), o = (vuela(k)?.[1] ?? 0) + 0.08, z0 = e.piso + e.alto + 0.1, z1 = alero - 0.45;
     caja(l, c - ancho / 2, c + ancho / 2, o - 0.1, o, z0, z1, '#e8e4da', 'revoque');
-    for (let s = c - ancho / 2 + 0.25; s < c + ancho / 2 - 0.1; s += 0.35) for (let z = z0 + 0.2; z < z1 - 0.15; z += 0.35) caja(l, s - 0.09, s + 0.09, o, o + 0.02, z, z + 0.18, OSCURO);
+    for (let s = c - ancho / 2 + 0.25; s < c + ancho / 2 - 0.1; s += 0.35) for (let z = z0 + 0.2; z < z1 - 0.15; z += 0.35) caja(l, s - 0.09, s + 0.09, o - 0.015, o + 0.025, z, z + 0.18, OSCURO);
   }
   if (f.pilares) for (const k of f.pilares[1]) {
     const l = ladoDe(e, k), n = Math.max(1, Math.round(l.largo / MODULO));
