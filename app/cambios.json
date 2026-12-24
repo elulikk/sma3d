@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.30.0",
+    "fecha": "2026-12-24",
+    "titulo": "Casas mejor metidas en la loma",
+    "cambios": [
+      "En las laderas empinadas los edificios se meten en la loma, en lugar de quedar como torres de piedra",
+      "Cinco frentes nuevos al sur y suroeste de la plaza"
+    ]
+  },
+  {
     "version": "0.29.0",
     "fecha": "2026-12-24",
     "titulo": "Ex hotel Sol y casas en ladera",
