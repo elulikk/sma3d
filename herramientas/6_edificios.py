@@ -40,6 +40,7 @@ lista += [(str(i), {"building": "yes"}, orient(p, 1)) for i, p in faltantes() if
 for id_, m in catalogo.items():       # los que no están en el mapa: contorno estimado, en metros (este, norte) como los muestra la app
     if "anillo" in m:
         lista.append((id_, {"building": "yes"}, orient(Polygon(m["anillo"]), 1)))
+lista = [q for q in lista if not catalogo.get(q[0], {}).get("oculto")]      # reemplazados por contornos del catálogo
 arbol = STRtree([p for _, _, p in lista])
 
 MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}
@@ -243,5 +244,5 @@ for id_, t, p in lista:
 
 (CRUDO / "edificios.json").write_text(json.dumps({"origen": [ox, oy], "edificios": sal}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 print(len(sal), "edificios", cuenta, round((CRUDO / "edificios.json").stat().st_size / 1e6, 2), "MB")
-print([k for k in catalogo if k not in {s["id"] for s in sal}], "del catálogo sin edificio")
+print([k for k, m in catalogo.items() if k not in {s["id"] for s in sal} and not m.get("oculto")], "del catálogo sin edificio")
 print(*[(s["id"], s["nombre"]) for s in sal if s["nombre"]], sep="\n")

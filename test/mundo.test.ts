@@ -267,7 +267,7 @@ describe('edificios', async () => {
   });
   it('el catálogo a mano solo nombra edificios que existen', () => {
     const ids = new Set(todos.map((e) => e.id));
-    for (const id of Object.keys(catalogo.edificios)) expect(ids, id).toContain(id);
+    for (const [id, m] of Object.entries(catalogo.edificios as Record<string, { oculto?: boolean }>)) if (!m.oculto) expect(ids, id).toContain(id);
   });
   it('las galerías de la avenida no pisan la calle, ni un tronco, ni un cartel', () => {
     const indice: IndiceArboles = JSON.parse(readFileSync(ruta('arboles/indice.json'), 'utf-8')), postes = (JSON.parse(readFileSync(ruta('carteles.json'), 'utf-8')) as DatosCarteles).postes.map((p) => [p[0], p[1]]), troncos: number[][] = [];
