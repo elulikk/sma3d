@@ -1,4 +1,8 @@
 import * as T from 'three';
+import { viento } from './viento';
+import { Pajaros } from './pajaros';
+import { CLASE } from './suelos';
+import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
@@ -96,7 +100,8 @@ async function iniciar() {
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, SOL, __VERSION__);
   const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, camara);
+  const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, hitos, ...(casas ? [casas.grupo] : [])];
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, camara);
 
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   let hayCasas = false; // hasta saber dónde están, no se siembra
@@ -115,7 +120,7 @@ async function iniciar() {
   const traerArboles = () => {
     pidiendo = true;
     Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas).then((a) => {
-      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
+      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
   ajustes.registrar('arboles', (k) => { if (arboles) arboles.alcanzar(k); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
@@ -124,6 +129,15 @@ async function iniciar() {
   ajustes.registrar('arbolesRealistas', (si) => maleza?.realistas(si).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
   const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
+  const pajaros = new Pajaros({
+    suelo: (x, z) => j.suelo(x, z), copas: (...c) => arboles?.copas(...c),
+    cesped: (x, z) => {
+      const d = datosEn(x - 25, z - 25, x + 25, z + 25); if (!d || chunks.choca(x, z) || arboles?.choca(x, z, j.x, j.z)) return false;
+      const g = suelos.mirar({ x0: x - 1, y0: -z - 1, x1: x + 1, y1: -z + 1 }, d); let r = g.next(); while (!r.done) r = g.next();
+      return r.value.en(x, z) && r.value.clase === CLASE.pasto && r.value.casa > 5;
+    },
+  });
+  escena.add(pajaros.grupo); ajustes.registrar('pajaros', (si) => { pajaros.activos = si; });
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
@@ -174,6 +188,9 @@ async function iniciar() {
   ajustes.registrar('campo', abrirCampo);
   ajustes.registrar('relieve', usarRelieve);
   ajustes.registrar('banderines', usarBanderines);
+  ajustes.registrar('efectosClima', (v) => { clima.efectos = v; });
+  ajustes.registrar('clima', (v) => { clima.elegir(v); if (!jugando) clima.saltar(); });
+  ajustes.registrar('viento', (v) => { viento.ajuste = v; });
   ajustes.registrar('pasto', (v) => { pasto.densidad = v; });
   ajustes.registrar('nombres', (v) => { $('carteles').hidden = !v; });
   ajustes.registrar('cuadros', (v) => { $('dCuadros').hidden = !v; });
@@ -257,7 +274,7 @@ async function iniciar() {
   const ubicarCarteles = () => {
     const puestos: number[][] = [];
     for (const c of carteles.map((c) => ({ c, d: c.p.distanceTo(camara.position) })).sort((a, b) => a.d / a.c.alcance - b.d / b.c.alcance)) {
-      const { e, alcance, p } = c.c; v.copy(p).project(camara);
+      const { e, p } = c.c, alcance = c.c.alcance * (1 - 0.75 * CLIMA_U.climA.value.y); v.copy(p).project(camara);
       const x = (v.x * 0.5 + 0.5) * innerWidth, y = (0.5 - v.y * 0.5) * innerHeight, w = (c.c.w ||= e.offsetWidth);
       const ver = v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05 && c.d < alcance && c.d > 60
         && !puestos.some((q) => Math.abs(q[0] - x) < (q[2] + w) / 2 + 8 && Math.abs(q[1] - y) < 20) && !sigueTapado(c.c);
@@ -294,6 +311,7 @@ async function iniciar() {
       [j.x, j.y, j.z] = camara.position.toArray();
     }
     const alto = Math.max(0, j.sobreSuelo());
+    clima.paso(dt); viento.paso(dt); motor.nublar(clima.sol); lluvia.actualizar(dt, alto, (2 * Math.tan(T.MathUtils.degToRad(camara.fov / 2))) / render.domElement.height);
     const cercano = Math.min(15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld();
@@ -304,6 +322,7 @@ async function iniciar() {
     if (jugando && alto < 60) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }
+    if (jugando) pajaros.actualizar(dt, camara.position.x, camara.position.y, camara.position.z, [-Math.sin(j.giro), -Math.cos(j.giro)], alto, CLIMA_U.climA.value.y);
     motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
     arboles?.recortar(camara);
@@ -330,7 +349,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, calidadRender, efectosRender } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, CLIMA_U, calidadRender, efectosRender } });
 
   $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';

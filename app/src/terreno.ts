@@ -220,6 +220,8 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         suelo = mix(suelo, vec3(.135, .135, .14) * rugoso, via.r * .95 * visible);
         nMundo = torcer(nMundo, vMundo.xz, dist, 3., tierra * (1. - huella * .5) * (1. - via.r));
         asfalto(suelo, nMundo, vMundo.xz, dist, calle, g1, g2);
+        climHondo = mix(-1., .1 * step(.3, 1. - huella), tierra * step(.5, tierra)); // charcos: en la tierra pocos, en el asfalto más, y sobre todo en los parches y contra el cordón (ver vias.ts)
+        climHondo = mix(climHondo, .02 + .12 * smoothstep(.12, .28, calle.b) + .06 * smoothstep(.6, .66, calle.b) - .05 * smoothstep(.2, .42, calle.g), step(.6, calle.r));
         diffuseColor.rgb = suelo;`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(nMundo, 0.)).xyz);');
   };

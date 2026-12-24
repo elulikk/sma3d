@@ -1,8 +1,24 @@
 import * as T from 'three';
 import type { Lago, Relieve } from './relieve';
+import { CLIMA_U } from './clima';
+import { VIENTO_GLSL, VIENTO_U } from './viento';
 import { BRUMA, CIELO_GLSL, NUBES_GLSL, SOL } from './atmosfera';
 
 export { BRUMA, SOL };
+
+/** Anillos de las gotas al caer en el agua: cuánto inclinan la superficie en `p` (metros). */
+export const GOTAS_GLSL = `
+  #ifndef CLIM_GOTAS
+  #define CLIM_GOTAS
+  uniform vec4 climB;
+  vec2 climAnillo(vec2 p, float t){
+    vec2 c = floor(p), f = p - c - .5; vec3 h = fract(vec3(c.xyx) * vec3(.1031, .103, .0973)); h += dot(h, h.yzx + 33.33); h = fract((h.xxy + h.yzz) * h.zyx);
+    float v = fract(t * 1.3 + h.z); f -= (h.xy - .5) * .5; float d = length(f), o = (d - v * .42) * 26.;
+    return f / max(d, .02) * sin(o) * exp(-o * o * .09) * (1. - v) * smoothstep(.5, .3, d);
+  }
+  vec2 climGotas(vec2 p, float t){ return climAnillo(p * 2.6, t) + climAnillo(p.yx * 3.7 + 7.3, t * 1.17 + .4).yx * .7; }
+  #endif
+  `;
 
 /** Prende o apaga un #define: lo apagado queda afuera del sombreador y no cuesta nada. */
 export function definir(m: T.Material, nombre: string, si: boolean) {
@@ -15,7 +31,7 @@ export function definir(m: T.Material, nombre: string, si: boolean) {
 export function crearCielo(ruido: T.Texture) {
   const m = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false,
-    uniforms: { sol: { value: SOL }, bruma: { value: BRUMA }, t: { value: 0 }, tRui: { value: ruido }, pasos: { value: 6 } },
+    uniforms: { sol: { value: SOL }, bruma: { value: BRUMA }, t: { value: 0 }, tRui: { value: ruido }, pasos: { value: 6 }, ...CLIMA_U },
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 d; uniform vec3 sol, bruma; uniform float t;
       #ifdef CIELO
@@ -23,13 +39,17 @@ export function crearCielo(ruido: T.Texture) {
       void main(){
         vec3 v = normalize(d), c = luzFondo(v); vec4 n = vec4(0.);
         #ifdef NUBES
-        n = luzNubes(v, pasos * 2, t, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
+        if (climA.x < .98) n = luzNubes(v, pasos * 2, t, fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))));
         #endif
-        gl_FragColor = vec4((c + vec3(60., 54., 44.) * smoothstep(.99985, .99995, dot(v, sol))) * (1. - n.a) + n.rgb, 1.);
+        gl_FragColor = vec4((c + vec3(60., 54., 44.) * smoothstep(.99985, .99995, dot(v, sol)) * max(0., 1. - climA.x * 1.6)) * (1. - n.a) + n.rgb, 1.);
+        #ifdef NUBES
+        if (climA.x > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, climCapa(v, t), smoothstep(.1, .95, climA.x));
+        #endif
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
       #else
+      uniform vec4 climA;
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       void main(){
@@ -42,7 +62,7 @@ export function crearCielo(ruido: T.Texture) {
         for (int i = 0; i < 5; i++) { f += a * n(q); q = q * 2.07 + 3.1; a *= .5; }
         c = mix(c, vec3(.93, .95, .97), smoothstep(.53, .82, f) * smoothstep(.02, .25, y) * .75);
         #endif
-        gl_FragColor = vec4(c, 1.);
+        gl_FragColor = vec4(mix(c, vec3(.5, .56, .62) * (.85 + .2 * y) * (1. - .3 * climA.y), climA.x), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
@@ -63,12 +83,13 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
       void main(){ w = position; vec4 mvPosition = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
       }`,
-    fragmentShader: `varying vec3 w; uniform vec3 sol, bruma; uniform float t; uniform sampler2D r;
+    fragmentShader: `varying vec3 w; uniform vec3 sol, bruma; uniform float t; uniform sampler2D r; ${VIENTO_GLSL}
       #ifdef REFLEJO
       uniform sampler2D tAlt, tSat, tRui; uniform vec4 zona; uniform int pasos;
       #endif
       #include <common>
       #include <fog_pars_fragment>
+      ${GOTAS_GLSL}
       #ifdef REFLEJO
       ${NUBES_GLSL}
       float cota(vec2 p){ return textureLod(tAlt, ((p - zona.xy) / zona.z * (zona.w - 1.) + .5) / zona.w, 0.).r + 640.; }
@@ -85,11 +106,11 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
           for (int i = 0; i < 4; i++) { float m = (s + antes) * .5; vec3 q = w + e * m; float h = cota(q.xz); h += 9. * smoothstep(1.5, 8., h - w.y); if (h > q.y + 1.2) s = m; else antes = m; }
           vec2 p = (w + e * s).xz; vec3 n = normalize(vec3(cota(p - vec2(25., 0.)) - cota(p + vec2(25., 0.)), 50., cota(p - vec2(0., 25.)) - cota(p + vec2(0., 25.))));
           c = textureLod(tSat, (p - zona.xy) / zona.z, 1.).rgb; c = c * 1.5 / (1. + c * 1.5) + .01; c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, .68);
-          c = luzAire(c * (vec3(1.3, 1.13, .9) * max(dot(n, sol), 0.) + vec3(.27, .34, .43)), w.y, e * s);
+          c = luzAire(c * (vec3(1.3, 1.13, .9) * max(dot(n, sol), 0.) * (1. - climA.x) + mix(vec3(.27, .34, .43), vec3(.5, .54, .58), climA.x)), w.y, e * s);
         } else {
           c = luzFondo(e);
           #ifdef NUBES
-          vec4 n = luzNubes(e, 2, t, .5); c = c * (1. - n.a) + n.rgb;
+          if (climA.x < .98) { vec4 n = luzNubes(e, 2, t, .5); c = mix(c * (1. - n.a) + n.rgb, c, climA.x); }
           #endif
         }
         return c;
@@ -102,18 +123,21 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         #else
         vec2 o = (texture2D(r, w.xz / 9. + vec2(t * .05, t * .03)).rg - .5) + (texture2D(r, w.zx / 31. - vec2(t * .02, t * .025)).gb - .5)
                + (texture2D(r, w.xz / 210. + t * .004).br - .5) * .8;
+        float riza = .72 + .28 * vienA.z + (vienRafaga(w.xz * .35) - .42) * .5 * min(vienA.z, 1.5); o *= riza; // con más viento, más ondas; y las ráfagas se ven pasar
+        if (climA.y > 0. && d < 40.) o += climGotas(w.xz, climB.x) * climA.y * 1.6 * (1. - smoothstep(12., 40., d));
         #endif
         vec3 n = normalize(vec3(o.x, 5. + d * .004, o.y));
         float f = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.);
         vec3 e = reflect(-v, n);
         #ifdef REFLEJO
-          e = reflect(-v, normalize(n + vec3(0., 1.1, 0.))); e.y = max(e.y, .004); e = normalize(e); // más calma que baja: el espejo exagera las ondas
-          vec3 fondo = vec3(.008, .046, .072) * (.8 + .2 * max(dot(v, sol), 0.));
-          gl_FragColor = vec4(mix(fondo, espejo(e), min(f, 1.) * .92) + vec3(1., .88, .68) * pow(max(dot(e, sol), 0.), 420.) * 9., 1.);
+          e = reflect(-v, normalize(n + vec3(0., 1.1 / max(1., vienA.z), 0.))); e.y = max(e.y, .004); e = normalize(e); // más calma que baja: el espejo exagera las ondas
+          vec3 fondo = vec3(.008, .046, .072) * (.8 + .2 * max(dot(v, sol), 0.)) * (1. - .35 * climA.x);
+          gl_FragColor = vec4(mix(fondo, espejo(e), min(f, 1.) * .92) + vec3(1., .88, .68) * pow(max(dot(e, sol), 0.), 420.) * 9. * max(0., 1. - climA.x * 1.5), 1.);
         #else
         vec3 cielo = mix(bruma, vec3(.10, .27, .56), 1. - exp(-max(e.y, 0.) * 4.2));
+        cielo = mix(cielo, vec3(.3, .34, .38) * (1. - .3 * climA.y), climA.x);
         vec3 c = mix(vec3(.008, .05, .075), cielo, f * .85);
-        c += vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 380.) * 2.5;
+        c += vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 380.) * 2.5 * max(0., 1. - climA.x * 1.5);
         gl_FragColor = vec4(c, 1.);
         #endif
         #include <tonemapping_fragment>
@@ -123,7 +147,7 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
   });
   const { h, n, x0, z0, lado } = relieve, alturas = new T.DataTexture(Uint16Array.from(h, (v) => T.DataUtils.toHalfFloat(v - 640)), n, n, T.RedFormat, T.HalfFloatType); // desde 640 m: cerca del lago es donde hace falta precisión
   alturas.minFilter = alturas.magFilter = T.LinearFilter; alturas.needsUpdate = true;
-  Object.assign(m.uniforms, { r: { value: ruido }, tRui: { value: ruido }, sol: { value: SOL }, tAlt: { value: alturas }, tSat: { value: satelite }, zona: { value: new T.Vector4(x0, z0, lado, n) }, pasos: { value: 6 } });
+  Object.assign(m.uniforms, VIENTO_U, CLIMA_U, { r: { value: ruido }, tRui: { value: ruido }, sol: { value: SOL }, tAlt: { value: alturas }, tSat: { value: satelite }, zona: { value: new T.Vector4(x0, z0, lado, n) }, pasos: { value: 6 } });
   const grupo = new T.Group();
   for (const l of lagos) for (const [fuera, ...islas] of l.area) {
     const pts = (a: number[]) => Array.from({ length: a.length / 2 }, (_, i) => new T.Vector2(a[i * 2], a[i * 2 + 1]));
