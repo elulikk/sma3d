@@ -29,6 +29,10 @@ export interface Detalle {
   pilares?: [string, number[]];
   lados?: [number, string, string][]; // lado, material y color propios, sin aberturas
   ochava?: [number, string, string];
+  base?: number[][]; // en ladera: lado y hasta qué altura llega el zócalo de piedra; arriba sigue la pared
+  vanos?: number[][]; // ventanas a medida: lado, piso, separación entre ejes, ancho, alto, antepecho (metros); reemplazan a las de la textura
+  zocalo?: [number, number[]]; // altura de piedra sobre el piso y lados
+  chimeneas?: number[][]; // x, y, altura sobre el alero
 }
 export interface DatosEdificios { origen: [number, number]; edificios: Edificio[] }
 /** `relieves`: el mapa de normales de cada textura; la que no figura va lisa. `fotos` y `aberturas`: con qué se pintan muros y techos si el relieve está prendido (fotos.ts). */
@@ -64,10 +68,17 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
       let A = a, B = b; // arriba, corrido hacia la calle si vuela
       if (vd) { const l = ladoDe(e, k); A = l.p(-vd[2], vd[1], 0).slice(0, 2); B = l.p(l.largo + vd[3], vd[1], 0).slice(0, 2); }
       if (otro) { muro(otro[1], otro[2], A, B, e.fondo, alero, largo / MODULO, (alero - e.fondo) / PISO); continue; }
-      muro(bajo, colorBajo, a, b, e.fondo, e.piso, largo / MODULO, (e.piso - e.fondo) / PISO);
+      const zocalo = d?.base?.find((q) => q[0] === k)?.[1];
+      if (zocalo === undefined) muro(bajo, colorBajo, a, b, e.fondo, e.piso, largo / MODULO, (e.piso - e.fondo) / PISO);
+      else {
+        muro('piedra', '#ffffff', a, b, e.fondo, zocalo, largo / MODULO, (zocalo - e.fondo) / PISO);
+        if (zocalo < e.piso) muro(e.muro, e.color, a, b, zocalo, e.piso, largo / MODULO, (e.piso - zocalo) / PISO);
+      }
+      const medida = (p: number) => !liso && d?.vanos?.some((q) => q[0] === k && q[1] === p); // ahí la pared va sola
       for (let p = 0; p < e.pisos; p++) {
         const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;
-        muro(liso ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : !liso && e.caras[k] === 2 ? '#ffffff' : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
+        const hueco = medida(p);
+        muro(liso || hueco ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : !liso && !hueco && e.caras[k] === 2 ? '#ffffff' : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
       }
     }
     // Techo: la textura corre a favor de la pendiente, medida en metros
@@ -81,7 +92,8 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     for (let i = 0; i < e.cierre.length; i += 9) {
       const p = [0, 3, 6].map((o) => [e.cierre[i + o], e.cierre[i + o + 1], e.cierre[i + o + 2] + alero]);
       const l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]);
-      cara('madera', e.muro === 'madera' ? e.color : '#e6cfb4', p, [[0, 0], [l / MODULO, 0], [l / 2 / MODULO, (p[2][2] - alero) / PISO]]);
+      const uv = p.map((q) => [((q[0] - p[0][0]) * (p[1][0] - p[0][0]) + (q[1] - p[0][1]) * (p[1][1] - p[0][1])) / (l || 1) / MODULO, (q[2] - alero) / PISO]);
+      cara('madera', e.muro === 'madera' ? e.color : '#e6cfb4', p, uv);
     }
     for (let i = 0; i < e.filo.length; i += 6) { // cenefa del alero
       const f = e.filo, a = [f[i], f[i + 1], f[i + 2] + alero + 0.06], b = [f[i + 3], f[i + 4], f[i + 5] + alero + 0.06], l = Math.hypot(b[0] - a[0], b[1] - a[1]) / MODULO;
@@ -182,6 +194,21 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     const dz = (k % 3) * 0.015; // en las esquinas dos fajas se cruzan: así no quedan en el mismo plano
     caja(l, s0, s1, -0.05, o, alero - 0.4 - dz, alero + 0.18 + dz, f.faja[0]);
     if (vd && f.ochava?.[0] !== k) caja(l, s0, s1, -0.05, o, e.piso + e.alto - 0.32 - dz, e.piso + e.alto + 0.06 + dz, f.faja[0]);
+  }
+  for (const [k, piso, cada, ancho, alto, antepecho] of f.vanos ?? []) { // marco de madera y vidrio, apenas salidos de la pared
+    const l = ladoDe(e, k), n = Math.max(1, Math.round(l.largo / cada)), v = vuela(k), o = v && piso ? v[1] : 0, a = Math.min(ancho, l.largo / n - 0.2), z = e.piso + piso * e.alto + antepecho;
+    if (a < 0.3 || piso >= e.pisos) continue;
+    for (let i = 0; i < n; i++) {
+      const c = (i + 0.5) * (l.largo / n), m = a / 2 + 0.09;
+      paño('madera', OSCURO, l.p(c - m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z + alto + 0.09), l.p(c - m, o + 0.03, z + alto + 0.09), (2 * m) / MODULO, (alto + 0.18) / PISO);
+      paño('vidriera', '#ffffff', l.p(c - a / 2, o + 0.06, z), l.p(c + a / 2, o + 0.06, z), l.p(c + a / 2, o + 0.06, z + alto), l.p(c - a / 2, o + 0.06, z + alto), Math.max(1, Math.round(a / MODULO)), alto / PISO);
+    }
+  }
+  if (f.zocalo) for (const k of f.zocalo[1]) { const l = ladoDe(e, k); caja(l, 0, l.largo, -0.04, 0.09, e.fondo, e.piso + f.zocalo[0], '#ffffff', 'piedra'); }
+  for (const [x, y, sube] of f.chimeneas ?? []) { // de piedra, con su tapa
+    const z = alero + sube, r = 0.32, q = [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
+    q.forEach((a, i) => { const b = q[(i + 1) % 4]; paño('piedra', '#ffffff', [...a, alero], [...b, alero], [...b, z], [...a, z], (2 * r) / MODULO, sube / PISO); });
+    paño('madera', OSCURO, [x - r, y - r, z], [x + r, y - r, z], [x + r, y + r, z], [x - r, y + r, z], (2 * r) / MODULO, 0.2);
   }
   for (const [k, v, e0, e1] of f.voladizo ?? []) { // donde el piso alto no sigue en otro lado que vuela, se tapa el costado
     if (f.ochava?.[0] === k) continue;

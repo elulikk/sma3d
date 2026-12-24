@@ -1,7 +1,7 @@
 {
   "name": "sma3d",
   "private": true,
-  "version": "0.22.0",
+  "version": "0.30.0",
   "description": "SMA 3D: San Martín de los Andes en 3D para caminar, andar en bici o volar. Tiniebla Studio.",
   "type": "module",
   "scripts": {
