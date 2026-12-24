@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.39.0",
+    "fecha": "2026-12-24",
+    "titulo": "Techos empinados en el centro",
+    "cambios": [
+      "Unos 276 edificios del centro tienen techos más empinados, en gris oscuro, verdoso o rojo apagado, y 75 suman hastiales al frente",
+      "Cien coníferas que tapaban frentes del centro pasaron a ser árboles de vereda",
+      "Las ventanas de la CPEM 13, Turismo y otros edificios muestran solo vidrio y marco, sin franjas de piedra"
+    ]
+  },
+  {
     "version": "0.38.0",
     "fecha": "2026-12-24",
     "titulo": "Vidrieras con vida y maderas más claras",

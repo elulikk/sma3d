@@ -292,7 +292,7 @@ describe('edificios', async () => {
     const antes = tri(), despues = tri({ vanos: [[0, 0, 3, 1.2, 1.3, 0.9], [0, 1, 4.5, 2.4, 1.4, 0.8]], zocalo: [0.8, [0]], chimeneas: [[4, 3, 2]] });
     expect(antes.get('revoque-ventana')).toBe(4);
     expect(despues.get('revoque-ventana') ?? 0).toBe(0);
-    expect(despues.get('vidriera')).toBe(10); // 3 ventanas abajo y 2 arriba
+    expect(despues.get('vidriera')).toBe(18); // 3 ventanas de una hoja abajo y 2 de tres hojas arriba
     expect(despues.get('piedra')).toBeGreaterThan(8); // zócalo y chimenea
   });
   it('los techos partidos en alas cubren toda la planta, sin huecos ni paños encimados', () => {

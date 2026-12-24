@@ -157,6 +157,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `variantes.ts` cambia marcos, pilares e interior de vidrieras en el sombreador, sin dibujos de más; `parches.ts` suma retoques a un material sin pisar los que ya tiene.
 - Los interiores están pintados por código, sin marcas. Los bancos no muestran mercadería.
 
+### Techos empinados y coníferas de vereda (v0.39, hecho)
+- `hastiales.py` suma hastiales donde encajan sin huecos; `sin_coniferas` (`arboles_vereda.py`) cambia las coníferas que tapaban frentes a menos de 500 m de la plaza.
+- Falta: techos grandes y lisos de La Anónima, la Escuela 134 y la Cooperativa Obrera; 149 tramos de cable siguen rozando copas de patios.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

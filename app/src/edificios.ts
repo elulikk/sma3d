@@ -171,6 +171,14 @@ function vidriera(e: Edificio, a: number[], b: number[], z: number, color: strin
 function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
   const alero = e.piso + e.pisos * e.alto, cielo = e.piso + PISO - 0.05, marron = f.madera ?? MARRON, marco = f.madera ?? MIEL;
   const paño = (t: string, color: string, A: number[], B: number[], C: number[], D: number[], u: number, v: number) => cara(t, color, [A, B, C, A, C, D], [[0, 0], [u, 0], [u, v], [0, 0], [u, v], [0, v]]);
+  /** Ventana de una o más hojas: de la imagen de la vidriera usa solo el paño de vidrio con su marco, sin el pilar ni la puerta. El 0,05 evita que dos ventanas iguales de 1,20 m redondeen distinto. */
+  const hojas = (l: Lado, s0: number, s1: number, o: number, z0: number, z1: number) => {
+    const n = Math.max(1, Math.round((s1 - s0) / 0.8 - 0.05)), paso = (s1 - s0) / n, [u0, u1, v0, v1] = [0.105, 0.6, 0.115, 0.815];
+    for (let i = 0; i < n; i++) {
+      const a = s0 + i * paso, A = l.p(a, o, z0), B = l.p(a + paso, o, z0), C = l.p(a + paso, o, z1), D = l.p(a, o, z1);
+      cara('vidriera', '#ffffff', [A, B, C, A, C, D], [[u0, v0], [u1, v0], [u1, v1], [u0, v0], [u1, v1], [u0, v1]]);
+    }
+  };
   /** Caja de madera entre s0..s1, o0..o1 y z0..z1. */
   const caja = (l: Lado, s0: number, s1: number, o0: number, o1: number, z0: number, z1: number, color = marron, t = 'madera') => {
     const { p } = l, a = (s1 - s0) / MODULO, h = (z1 - z0) / PISO, g = (o1 - o0) / MODULO;
@@ -248,7 +256,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     for (let i = 0; i < n; i++) {
       const c = (i + 0.5) * (l.largo / n), m = a / 2 + 0.09;
       paño('madera', marco, l.p(c - m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z + alto + 0.09), l.p(c - m, o + 0.03, z + alto + 0.09), (2 * m) / MODULO, (alto + 0.18) / PISO);
-      paño('vidriera', '#ffffff', l.p(c - a / 2, o + 0.06, z), l.p(c + a / 2, o + 0.06, z), l.p(c + a / 2, o + 0.06, z + alto), l.p(c - a / 2, o + 0.06, z + alto), Math.max(1, Math.round(a / MODULO)), alto / PISO);
+      hojas(l, c - a / 2, c + a / 2, o + 0.06, z, z + alto);
     }
   }
   if (f.zocalo) for (const k of f.zocalo[1]) { const l = ladoDe(e, k); caja(l, 0, l.largo, -0.04, 0.09, e.fondo, e.piso + f.zocalo[0], '#ffffff', 'piedra'); }
@@ -279,7 +287,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     const [k, muro, color] = f.ochava, l = ladoDe(e, k), o = vuela(k)?.[1] ?? 0, c = l.largo / 2, liston = listonDe(l, o + 0.05);
     const z = e.piso + e.alto + 0.7, m = Math.min(1, l.largo / 2 - 1.5);
     caja(l, c - m - 0.12, c + m + 0.12, o - 0.05, o + 0.08, z - 0.12, z + 1.42, OSCURO);
-    paño('vidriera', '#ffffff', l.p(c - m, o + 0.1, z), l.p(c + m, o + 0.1, z), l.p(c + m, o + 0.1, z + 1.3), l.p(c - m, o + 0.1, z + 1.3), 1, 1);
+    hojas(l, c - m, c + m, o + 0.1, z, z + 1.3);
     for (const s of [-1, 1]) equis(liston, c + s * (m + 0.75), 0.5, z - 0.1, z + 1.4);
     const v = Math.min(2.2, c - 0.6);
     caja(l, c - v - 0.1, c + v + 0.1, o - 0.05, o + 0.06, e.piso, e.piso + 2.3, OSCURO);
