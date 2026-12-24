@@ -90,7 +90,7 @@ for capa, l in al_pie.items():
 for e in casas["edificios"]:
     a = np.array(e["anillos"][0]).reshape(-1, 2); k = cual(*(a.min(0) + a.max(0)) / 2 + (ox, oy))
     chunks[k]["edificios"].append({**e, "anillos": [mover(r, k, 2) for r in e["anillos"]], **{q: mover(e[q], k, 3) for q in ("tejado", "cierre", "filo")}, **({"detalle": {**e["detalle"], **{q: [np.array(mover(r, k, 3)).reshape(-1, 3).tolist() for r in e["detalle"][q]] if q == "cerco" else
-        np.array(mover(e["detalle"][q], k, 3)).reshape(-1, 3).tolist() for q in ("cerco", "chimeneas") if e["detalle"].get(q)}}} if e.get("detalle") else {})})
+        np.array(mover(e["detalle"][q], k, 3)).reshape(-1, 3).tolist() for q in ("cerco", "chimeneas", "mastil", "portico") if e["detalle"].get(q)}}} if e.get("detalle") else {})})
 for tipo, l in muebles["puestos"].items():
     for q in l:
         k = cual(q[0] + ox, q[1] + oy); ex, ey = esquina(k)
@@ -133,11 +133,11 @@ def volumen(m, e, base):
             pisos = []
             for p in range(e["pisos"]):
                 if p and p == e["pisos"] - 1 and e.get("ultimo"):
-                    c = casa[e["ultimo"] + ventana] * hexa(e["color_ultimo"])
+                    c = casa.get(e["ultimo"] + ventana, casa[e["ultimo"]]) * hexa(e["color_ultimo"])
                 elif p:
-                    c = casa[e["muro"] + ventana] * hexa(e["color"])
+                    c = casa.get(e["muro"] + ventana, casa[e["muro"]]) * hexa(e["color"])
                 else:
-                    c = casa["vidriera"] if ventana and cara == 2 else casa[bajo + ventana] * hexa(color_bajo)
+                    c = casa["vidriera"] if ventana and cara == 2 else casa.get(bajo + ventana, casa[bajo]) * hexa(color_bajo)
                 z0, z1 = (e["fondo"] if not p else e["piso"] + p * e["alto"]), e["piso"] + (p + 1) * e["alto"]
                 if pisos and np.allclose(pisos[-1][2], c, atol=.004):
                     pisos[-1][1] = z1

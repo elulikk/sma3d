@@ -215,7 +215,20 @@ function artesanias(): Piezas {
   for (let x = cx - a / 2 + 0.2; x < cx + a / 2; x += 0.42) for (const s of [-1, 1]) p.caja('tronco', 0.17, 1.15, 0.08, x, y + 1.45, cz + s * f / 2);
   p.suma('techo', new T.BoxGeometry(a + 1.8, 0.24, f + 1.8).rotateZ(0.07).translate(cx, y + 2.9, cz));
   for (const x of [0.2, 3.4, 6.5, 9.7]) p.caja('barniz', 0.22, 3, 0.22, x, -0.1, -0.85); // postes bajo el alero
+  // frontón tallado sobre la entrada
+  p.suma('barniz', new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-2.6, 0), new T.Vector2(2.6, 0), new T.Vector2(0, 1.7)]), { depth: 0.2, bevelEnabled: false }).translate(cx, 2.85, -1.0));
+  for (const [dx, h] of [[-1.3, 0.3], [-0.65, 0.65], [0, 0.95], [0.65, 0.65], [1.3, 0.3]]) p.caja('marron', 0.14, h, 0.06, cx + dx, 3.02, -1.03);
+  // busto blanco sobre su pedestal, a la izquierda del que mira
+  p.caja('piedra', 0.6, 1.1, 0.6, A - 0.6, -0.1, -3.2); p.caja('blanco', 0.5, 0.35, 0.3, A - 0.6, 1.0, -3.2);
+  p.suma('blanco', new T.SphereGeometry(0.19, 12, 10).translate(A - 0.6, 1.55, -3.2));
+  for (const x of [1.2, 3.6]) p.caja('tronco', 0.12, 1.3, 0.12, x, -0.1, -3); // patas del cartel
   return p;
+}
+
+function artesaniasRotulos(): T.Object3D[] {
+  return [rotulo(2.4, 1.0, -3.08, 3, 0.7, (c, w, h) => {
+    c.fillStyle = '#7a4a28'; c.fillRect(0, 0, w, h); c.fillStyle = '#f3dfb0'; c.font = `bold ${h * 0.34}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Artesanías', w / 2, h * 0.3); c.fillText('Neuquinas', w / 2, h * 0.72);
+  })];
 }
 
 /** Cartel pintado en el momento, mirando a la calle. `x`,`y` son el centro dentro del modelo. */
@@ -343,7 +356,7 @@ function mamusia(): Piezas {
   abertura(p, 'madera', 'vidrio', cx, 3.55, 1.4, 1.35, -0.06, false, true);
   abertura(p, 'madera', 'madera', cx, 0, 1.6, 2.3); p.caja('marron', 0.06, 2.3, 0.14, cx, 0, -0.06); // puerta doble
   for (const s of [-1, 1]) p.caja('vidrio', 0.34, 0.5, 0.14, cx + s * 0.4, 1.5, -0.05);
-  p.caja('piedra', L, 0.55, 0.16, L / 2, -0.3, -0.04); p.caja('piedra', 0.16, 0.55, 9, L + 0.02, -0.3, 4.5);
+  p.caja('piedra', L, 1.05, 0.16, L / 2, -0.3, -0.04); p.caja('piedra', 0.16, 1.05, 9, L + 0.02, -0.3, 4.5);
   for (const u of [10.2, 13.6, 17, 20.4]) abertura(p, 'madera', 'vidrio', L - u, 0.95, 1.2, 1.25, 0, false, true); // el cuerpo bajo
   p.suma('tabla', new T.BoxGeometry(5, 0.14, 1.6).rotateX(-0.3).translate(2.8, 2.75, -0.7)); // alero del fondo
   for (const x of [0.5, 5]) p.caja('madera', 0.14, 2.5, 0.14, x, -0.1, -1.35);
@@ -411,7 +424,7 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
   '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
   '815953971': { modelo: teatro, desde: 3, hasta: 2 },
-  '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
+  '451965883': { modelo: artesanias, rotulos: artesaniasRotulos, desde: 1, hasta: 0 },
   '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 2, hasta: 1 },
   '815953964': { modelo: banco, desde: 4, hasta: 3 },
   'ypf-koessler': { modelo: estacion, rotulos: estacionRotulos, desde: 3, hasta: 2 },

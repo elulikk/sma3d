@@ -19,6 +19,8 @@ export interface Detalle {
   madera?: string; // color de postes, porches y marcos, si no es el marrón de siempre
   pasaje?: [number, number, number]; // lado, centro y ancho: paso abierto en la planta baja
   reloj?: [number, number, number]; // lado, posición y altura sobre el piso: va en el frente de una torre
+  mastil?: number[][]; // [x, y, altura del terreno]: mástil con bandera
+  portico?: number[][]; // los dos pies [x, y, terreno]
   cerco?: number[][][]; // muro bajo de piedra con reja: tramos de [x, y, altura del terreno]
   galeria?: [number, number][]; color_galeria?: string; // lado y cuánto sale sobre la vereda
   hastiales?: number[][]; // lado, centro, ancho, piso desde el que arranca, 1 si es vidriado
@@ -84,7 +86,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
         const hueco = medida(p);
         if (!p && d?.pasaje?.[0] === k) { pasaje(e, a, b, z, colorBajo, bajo, muro, cara); continue; }
         if (!p && !liso && !hueco && e.caras[k] === 2) { vidriera(e, a, b, z, colorBajo, bajo, u, muro, cara); continue; }
-        muro(liso || hueco ? t : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
+        muro(liso || hueco || t === 'chapa' ? t : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
       }
     }
     // Techo: la textura corre a favor de la pendiente, medida en metros
@@ -125,6 +127,12 @@ export function ladoDe(e: Edificio, k: number): Lado {
 }
 
 const MARRON = '#7a5a44', OSCURO = '#5a4334', MIEL = '#c4935c';
+
+/** La chapa acanalada no tiene textura con ventanas: a sus paredes de atrás y de costado se les ponen vanos sueltos. */
+function deChapa(e: Edificio): number[][] {
+  if (e.muro !== 'chapa') return [];
+  return e.caras.flatMap((c, k) => (c && !e.detalle?.vanos?.some((q) => q[0] === k) ? Array.from({ length: e.pisos }, (_, p) => [k, p, 2.6, 1.2, 1.2, 0.8]) : []));
+}
 
 /** Planta baja con un paso hacia adentro: vidrieras a los costados, y el hueco con sus paredes, fondo y techo de madera. */
 function pasaje(e: Edificio, a: number[], b: number[], z: number, color: string, bajo: string, muro: (t: string, color: string, a: number[], b: number[], z0: number, z1: number, u1: number, v1: number) => void, cara: Cara) {
@@ -227,7 +235,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     caja(l, s0, s1, -0.05, o, alero - 0.4 - dz, alero + 0.18 + dz, f.faja[0]);
     if (vd && f.ochava?.[0] !== k) caja(l, s0, s1, -0.05, o, e.piso + e.alto - 0.32 - dz, e.piso + e.alto + 0.06 + dz, f.faja[0]);
   }
-  for (const [k, piso, cada, ancho, alto, antepecho] of f.vanos ?? []) { // marco de madera y vidrio, apenas salidos de la pared
+  for (const [k, piso, cada, ancho, alto, antepecho] of [...(f.vanos ?? []), ...deChapa(e)]) { // marco de madera y vidrio, apenas salidos de la pared
     const l = ladoDe(e, k), n = Math.max(1, Math.round(l.largo / cada)), v = vuela(k), o = v && piso ? v[1] : 0, a = Math.min(ancho, l.largo / n - 0.2), z = e.piso + piso * e.alto + antepecho;
     if (a < 0.3 || piso >= e.pisos) continue;
     for (let i = 0; i < n; i++) {
@@ -301,6 +309,23 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
       cara('revoque', color, [l.p(s, o, z), q(rad, (i * Math.PI) / 6, o), q(rad, ((i + 1) * Math.PI) / 6, o)], [[0, 0], [0.3, 0], [0.3, 0.3]]);
     paño('madera', '#1c1a18', l.p(s - 0.05, 0.42, z), l.p(s + 0.05, 0.42, z), l.p(s + 0.05, 0.42, z + 0.72), l.p(s - 0.05, 0.42, z + 0.72), 0.1, 0.3);
     paño('madera', '#1c1a18', l.p(s, 0.43, z - 0.05), l.p(s + 0.5, 0.43, z - 0.05), l.p(s + 0.5, 0.43, z + 0.06), l.p(s, 0.43, z + 0.06), 0.2, 0.05);
+  }
+  for (const [x, y, z] of f.mastil ?? []) { // mástil y bandera argentina
+    const palo = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string, t: string) => {
+      for (const [a, b] of [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]]) paño(t, c, [a[0], a[1], z0], [b[0], b[1], z0], [b[0], b[1], z1], [a[0], a[1], z1], 0.1, (z1 - z0) / 3);
+    };
+    palo(x - 0.06, x + 0.06, y - 0.06, y + 0.06, z, z + 7, '#d8dadc', 'chapa');
+    for (const [q, c] of [[0, '#75aadb'], [1, '#f4f4f4'], [2, '#75aadb']] as [number, string][]) palo(x + 0.06, x + 1.66, y - 0.015, y + 0.015, z + 6.65 - q * 0.33, z + 6.98 - q * 0.33, c, 'revoque');
+  }
+  if (f.portico) { // pórtico de vigas a la vista
+    const [[x0, y0, z0], [x1, y1, z1]] = f.portico, alto = 5.2, z = Math.max(z0, z1), mx = (x0 + x1) / 2, my = (y0 + y1) / 2, L = Math.hypot(x1 - x0, y1 - y0), nx = (y1 - y0) / L * 0.14, ny = -(x1 - x0) / L * 0.14;
+    const viga = (a: number[], b: number[], g: number) => {
+      for (const s of [-1, 1]) paño('madera', '#9a6038', [a[0] + nx * s, a[1] + ny * s, a[2] - g], [b[0] + nx * s, b[1] + ny * s, b[2] - g], [b[0] + nx * s, b[1] + ny * s, b[2]], [a[0] + nx * s, a[1] + ny * s, a[2]], L / MODULO, 0.1);
+      paño('madera', '#9a6038', [a[0] - nx, a[1] - ny, a[2]], [b[0] - nx, b[1] - ny, b[2]], [b[0] + nx, b[1] + ny, b[2]], [a[0] + nx, a[1] + ny, a[2]], L / MODULO, 0.1);
+    };
+    const A = [x0, y0, z + alto], B = [x1, y1, z + alto], C = [mx, my, z + alto + L * 0.45];
+    for (const [p, zz] of [[A, z0], [B, z1]] as [number[], number][]) { viga([p[0] - 0.01, p[1], p[2]], [p[0] + 0.01, p[1], p[2]], p[2] - zz); paño('madera', '#9a6038', [p[0] - nx, p[1] - ny, zz], [p[0] + nx, p[1] + ny, zz], [p[0] + nx, p[1] + ny, p[2]], [p[0] - nx, p[1] - ny, p[2]], 0.1, 2); paño('madera', '#9a6038', [p[0] - ny, p[1] + nx, zz], [p[0] + ny, p[1] - nx, zz], [p[0] + ny, p[1] - nx, p[2]], [p[0] - ny, p[1] + nx, p[2]], 0.1, 2); }
+    viga(A, B, 0.3); viga(A, C, 0.3); viga(C, B, 0.3); viga([mx - 0.1 * (x1 - x0) / L, my - 0.1 * (y1 - y0) / L, C[2]], [mx + 0.1 * (x1 - x0) / L, my + 0.1 * (y1 - y0) / L, C[2]], C[2] - A[2]);
   }
   for (const tramo of f.cerco ?? []) for (let i = 0; i + 1 < tramo.length; i++) { // muro bajo de piedra y reja negra
     const [x0, y0, z0] = tramo[i], [x1, y1, z1] = tramo[i + 1], largo = Math.hypot(x1 - x0, y1 - y0), x = (x1 - x0) / largo, y = (y1 - y0) / largo, z = (z0 + z1) / 2;

@@ -23,6 +23,7 @@ ABIERTA = 30000, .15                # manzana abierta: más de estos m2, o menos
 # Sendas peatonales por regla: en cada boca de las esquinas de estas calles, hasta tantos metros de la plaza (ver `bocas`)
 CON_SENDAS = {"Avenida San Martín", "Teniente General Roca", "General Villegas"}
 RADIO_SENDAS = 420
+AL_RAS = re.compile(r"san-martin-entre-(adolfo-drury|emilio-frei|belgrano|moreno-y-perez|moreno-y-rivadavia|eduardo-elordi)")
 LARGO_SENDA = 3.0                   # largo de las barras, a lo largo del tránsito; van de 50 cm, una por metro
 
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
@@ -248,9 +249,13 @@ for m in manzanas:
         if borde:               # sobre la tierra no hay baldosas que emparejar: queda pasto
             flaco = flaco.difference(subida.tierra.buffer(BORDE * 3))
         camino = limpio(camino.union(limpio(flaco)))
+    # En la avenida, entre Rivadavia y Sarmiento, la baldosa llega hasta la pared: la vereda se ensancha sobre el lote
+    al_ras = unary_union([r for n, _, _, r in partes if AL_RAS.match(n)])
+    al_ras = limpio(dentro.buffer(-VEREDA + .01).difference(dentro.buffer(-VEREDA - 2.5)).intersection(al_ras).difference(plaza).difference(agua)) if plaza.is_empty else Polygon()
+    fondo = fondo.difference(al_ras)
     capas["cordon"] += tapa(limpio(m.difference(dentro).difference(tierra.buffer(.02))) if borde else m.difference(dentro), subida=subida) + frente(m, subida)
     for nombre, eje, desde, region in partes:
-        vereda(nombre, eje, desde, limpio(dentro.difference(dentro.buffer(-VEREDA)).difference(tierra).intersection(region)), limpio(tierra.intersection(region)), subida)
+        vereda(nombre, eje, desde, limpio(unary_union([dentro.difference(dentro.buffer(-VEREDA)).difference(tierra).intersection(region), al_ras.intersection(region)])), limpio(tierra.intersection(region)), subida)
     vereda("caminos-" + partes[0][0], partes[0][1], partes[0][2], camino)
     vereda("explanada-plaza-san-martin", partes[0][1], partes[0][2], redondel)
     for nombre, g in (("pasto", limpio(plaza.difference(camino.union(limpio(redondel))))), ("lote", limpio(limpio(fondo).difference(plaza)))):

@@ -304,6 +304,10 @@ for id_, t, p in lista:
                     extra["cerco"].append(trozo)
                 trozo.append([round(q.x - ox, 2), round(q.y - oy, 2), round(float(del_juego(q.x, q.y)), 2)])
         extra["cerco"] = [t_ for t_ in extra["cerco"] if len(t_) > 1]
+    if mano.get("mastil"):      # [este, norte]: mástil con la bandera argentina
+        x, y = mano["mastil"]; extra["mastil"] = [[round(x - ox, 2), round(y - oy, 2), round(float(del_juego(x, y)), 2)]]
+    if mano.get("portico"):     # [[este, norte], [este, norte]]: pórtico de vigas a dos aguas sobre la boca de un pasaje
+        extra["portico"] = [[round(x - ox, 2), round(y - oy, 2), round(float(del_juego(x, y)), 2)] for x, y in mano["portico"]]
     local = bajo == "vidriera" or extra.get("galeria") or extra.get("porches")
     frente = [altura(*(u + (v - u) * s)) for k, u, v, _, al in lados if al and k < len(p.exterior.coords) - 1 for s in (0, .5, 1)] if local else []
     piso = ladera.nivel(float(np.mean(z)), float(min(zz)), max(zz), pisos * alto, max(frente) if frente else None)

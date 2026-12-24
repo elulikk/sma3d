@@ -320,7 +320,7 @@ SUELTOS = [(278.5, 97.5, 12.5, 5.5, MAITEN), (548, 292, 21, 4, CONIFERA), (557, 
 
 
 def sueltos_a_mano(a):
-    for x, y, radio in [(-116, -96, 10)]:     # la esquina de San Martín y Rivadavia: vereda sin árboles grandes (estimado por las notas)
+    for x, y, radio in [(-116, -96, 10), (137, 61, 9), (150, 82, 6)]:     # la esquina de San Martín y Rivadavia: vereda sin árboles grandes (estimado por las notas)
         a = a[np.hypot(a[:, 0] - x, a[:, 1] - y) > radio]
     for x, y, alto, radio, tipo in SUELTOS:
         a = np.r_[a[np.hypot(a[:, 0] - x, a[:, 1] - y) > radio], [(x, y, alto, radio, 0, tipo)]]
