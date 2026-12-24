@@ -1,6 +1,6 @@
 import * as T from 'three';
 import type { Bulto } from './casas';
-import { cola } from './cola';
+import { cola, traer } from './cola';
 import { lote } from './lote';
 import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo } from './centro';
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
@@ -193,11 +193,10 @@ function geometria(v: Volumen) {
 
 /** La huella cambia solo si cambió el contenido: lo que sigue igual sale de la memoria del navegador, aun con versión nueva. */
 async function bajarChunk(k: string, huella: string): Promise<DatosChunk> {
-  const r = await fetch(`./datos/chunks/${k}.json?h=${huella}`); if (!r.ok) throw new Error(`${k}: ${r.status}`);
-  return r.json();
+  return JSON.parse(await (await traer(`./datos/chunks/${k}.json?h=${huella}`, { veces: 2 })).text());
 }
 
 export async function cargarLejos(version: string): Promise<Uint8Array> {
-  const r = await fetch(`./datos/chunks/lejos.bin?v=${version}`); if (!r.ok || !r.body) throw new Error(`lejos.bin: ${r.status}`);
-  return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+  const b = await traer(`./datos/chunks/lejos.bin?v=${version}`);
+  return new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 }

@@ -1,3 +1,4 @@
+import { cola } from '../app/src/cola';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -37,7 +38,7 @@ TextureLoader.prototype.load = () => new Texture();
 const PLAZA = { x: 81, y: 650, z: -72 }, OJO = new Vector3(81, 650, -72);
 const nuevoMundo = (pedir = async (k: string) => datosChunk.get(k)!) => new Chunks(indiceChunks, lejos, new MaterialesSuelo(catVeredas, new Texture(), new Texture(), 'x'), new MaterialesEdificios(catEdificios, 'x'), new Texture(), (x, z) => r.altura(x, z), pedir);
 /** Avanza cuadros hasta que esté armado todo lo cercano a un punto. */
-const cargarEn = async (c: Chunks, p = PLAZA) => { for (let i = 0; i < 2000; i++) { c.actualizar(p, OJO.set(p.x, p.y, p.z)); if (c.listo) return; await Promise.resolve(); } throw new Error('no terminó de cargar'); };
+const cargarEn = async (c: Chunks, p = PLAZA) => { for (let i = 0; i < 2000; i++) { c.actualizar(p, OJO.set(p.x, p.y, p.z)); cola.correr(); if (c.listo) return; await Promise.resolve(); } throw new Error('no terminó de cargar'); };
 const nada: Entrada = { adelante: 0, costado: 0, vertical: 0, rapido: false, saltar: false };
 const correr = (j: Jugador, e: Partial<Entrada>, s: number) => { for (let i = 0; i < s * 60; i++) j.paso({ ...nada, ...e }, 1 / 60); };
 
@@ -149,7 +150,7 @@ describe('cuadrados', () => {
     for (let i = 0; i < 40; i++) await cargarEn(c, { ...PLAZA, x: PLAZA.x + (i % 2 ? 40 : -40) });
     expect(pedidos - antes).toBeLessThanOrEqual(6); expect(RADIO.suelta - RADIO.pide).toBeGreaterThan(80);
     const roto = nuevoMundo(async () => { throw new Error('sin red'); }), w = console.warn; console.warn = () => {};
-    for (let i = 0; i < 50; i++) { roto.actualizar(PLAZA, OJO); await Promise.resolve(); } console.warn = w;
+    for (let i = 0; i < 50; i++) { roto.actualizar(PLAZA, OJO); cola.correr(); await Promise.resolve(); } console.warn = w;
     expect(roto.cuenta().lejos).toBe(datosChunk.size);
   });
   it('para la sombra se cuentan solo los árboles hasta donde llega el mapa', () => {

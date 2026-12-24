@@ -18,7 +18,8 @@ const ENTRANDO: Record<Modo, string> = { caminar: 'Entrás caminando', bici: 'En
 export interface Mundo3D {
   render: T.WebGLRenderer; portero: Portero;
   dibujar(ahora: number): void; colocar(m: Modo): void; entrar(): void; adelantar(): void; avisar(t: string): void;
-  faltan(): { programas: number; resto: number };
+  /** Lo que falta para poder entrar. `sombras`: mapas por rehacer; `alTerminar`: ya se puede con ellos. */
+  faltan(): { programas: number; resto: number }; sombras(): number; alTerminar(si: boolean): void;
 }
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const espera = (ms: number) => (document.hidden ? respirar() : new Promise<void>((r) => setTimeout(r, ms)));
@@ -95,13 +96,14 @@ export class Carga {
     m.dibujar(performance.now()); m.portero.recorrer();
     for (;;) {
       await espera(quietos ? 0 : 4); if (yo !== this.vuelta) return false;
-      const ahora = performance.now(), { programas, resto } = m.faltan(), f = programas * 3 + resto + (m.portero.salteados ? 1 : 0);
+      const ahora = performance.now(), { programas, resto } = m.faltan(), antes = programas * 3 + resto + (m.portero.salteados ? 1 : 0), f = antes + m.sombras();
+      m.alTerminar(!antes);
       if (f < menos || m.portero.hechos !== hechos) avance = ahora;
       menos = f; hechos = m.portero.hechos; mas = Math.max(mas, f); alAvanzar(1 - f / mas, programas ? ` · faltan ${programas} materiales` : '');
       if (f) quietos = 0; else if (++quietos > 3) return true;
       if (ahora - avance > TARDA) $('igual').hidden = false;
       if (this.rendirse || ahora - avance > RENDIRSE) { console.warn('se entra sin', m.faltan()); m.avisar('Faltan algunas cosas: van a ir apareciendo'); return true; }
-      if (programas && ahora - ultimo < 80) { cola.empezar(20); m.portero.seguir(); cola.correr(); continue; } // la placa está compilando: no se la distrae
+      if (programas && ahora - ultimo < 120) { cola.empezar(20); m.portero.seguir(); cola.correr(); continue; } // la placa está compilando: no se la distrae
       m.dibujar(ahora); m.portero.recorrer(); ultimo = performance.now();
     }
   }

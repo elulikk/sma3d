@@ -336,7 +336,7 @@ async function iniciar() {
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }
     if (jugando) pajaros.actualizar(dt, camara.position.x, camara.position.y, camara.position.z, [-Math.sin(j.giro), -Math.cos(j.giro)], alto, CLIMA_U.climA.value.y);
-    motor.seguir(j.x, j.suelo(), j.z, alto);
+    motor.apuro = cola.cargando; motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
     arboles?.recortar(camara);
     // Mientras se carga, el pasto y las matas esperan a que estén los cuadrados: sin ellos no saben dónde crecer
@@ -346,7 +346,7 @@ async function iniciar() {
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
     graficos.paso(jugando && !carga.tapado ? ms : 0);
     motor.dibujar(escena, camara, alto);
-    portero.seguir(); cola.correr();
+    cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
     if (carga.tapado) return;
     if (jugando) brujula(aRumbo(j.giro));
     if (jugando && ajustes.valores.nombres) ubicarCarteles();
@@ -370,12 +370,12 @@ async function iniciar() {
   const cerca = () => (jugando && !!chunks.faltan ? chunks.faltan : 0) + (arboles?.faltan ?? 0) + (jugando ? Math.ceil((pasto.cuenta().faltan + (maleza?.cuenta().faltan ?? 0)) / 20) : 0);
   carga.enganchar({
     render, portero, dibujar, colocar,
-    faltan: () => ({ programas: portero.faltan, resto: pedidos.faltan + imagenes.faltan + cola.faltan + cerca() + motor.porHacer }),
+    faltan: () => ({ programas: portero.faltan, resto: pedidos.faltan + imagenes.faltan + cola.faltan + cerca() }), sombras: () => motor.porHacer, alTerminar: (si) => { motor.tranquilo = si; },
     // Con la portada a la vista se va dejando lista la plaza, que es de donde se suele salir
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, bici.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV) Object.assign(window, { sma: { carga, portero, cola, vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { carga, portero, cola, vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }

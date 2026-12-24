@@ -1,3 +1,4 @@
+import { cola } from '../app/src/cola';
 import { readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -76,7 +77,7 @@ describe('casas lejanas', () => {
     }
   });
   it('arma una figura por cuadrado, todas en una malla y sin números rotos', async () => {
-    await casas.armar();
+    const p = casas.armar(); cola.correr(); await p;
     expect(casas.grupo.children.length).toBe(1); expect((casas.grupo.children[0] as BatchedMesh).instanceCount).toBeGreaterThan(50);
     for (const m of casas.grupo.children as Mesh[]) {
       const p = m.geometry.getAttribute('position');

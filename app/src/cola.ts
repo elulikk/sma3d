@@ -48,7 +48,7 @@ class Pedidos {
 export const pedidos = new Pedidos();
 
 /** `fetch` que no se cuelga: si pasan `quieto` ms sin que llegue nada, corta y prueba de nuevo. `alLlegar` recibe los bytes que van; al reintentar vuelve a 0. */
-export async function traer(url: string, { veces = 3, quieto = 15000, alLlegar = (_: number) => {} } = {}): Promise<Blob> {
+export async function traer(url: string, { veces = 3, quieto = 10000, alLlegar = (_: number) => {} } = {}): Promise<Blob> {
   for (let v = 1; ; v++) {
     const corte = new AbortController(); let reloj = setTimeout(() => corte.abort(), quieto); alLlegar(0);
     try {

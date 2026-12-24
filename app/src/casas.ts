@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { cola } from './cola';
+import { cola, traer } from './cola';
 import { lote } from './lote';
 import type { Edificio } from './edificios';
 import { dentroDe } from './relieve';
@@ -245,7 +245,7 @@ export class Casas {
   }
 
   static async cargar(url: string, altura?: Altura): Promise<Casas> {
-    const r = await fetch(url); if (!r.ok || !r.body) throw new Error(`casas.bin: ${r.status}`);
-    return new Casas(new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), altura).armar();
+    const b = await traer(url);
+    return new Casas(new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), altura).armar();
   }
 }
