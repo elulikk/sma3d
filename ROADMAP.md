@@ -144,6 +144,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Suma a `edificios.json`: `pasaje` (paso abierto en la planta baja), torres de varios lados y hastiales con material propio. Los árboles sueltos a mano van en `SUELTOS` (`10_arboles.py`).
 - Falta: senda de la YPF, mástil de la Policía, casita con reloj junto a El Maitén, chapa acanalada celeste en Turismo, y los puestos 21 a 28 de la lista.
 
+### Últimos edificios de la lista (v0.36, hecho)
+- Los 28 puestos de la comparación están hechos o retocados, con formas y colores estimados a ojo.
+- Falta: letrero de Spirit Patagonia (sin confirmar), cruz verde de la farmacia, marcos blancos del Patagonia Plaza, doble techo de Riche y senda de la YPF.
+- De la misma comparación siguen los objetos de la calle: postes con cables, faroles de brazo curvo, cordón amarillo, canteros y tachos.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

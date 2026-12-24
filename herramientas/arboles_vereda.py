@@ -38,6 +38,7 @@ FILAS = [
 ]
 CADA, CASCO = 9, 700            # metros entre lugares, y a cuánto de la plaza se deja de agregar
 CANTERO_MEDIO = .65             # canteros del medio de la calle: parte de ciruelos (púrpuras y verdes mezclados en las fotos)
+PARED = .85                     # de un tronco nuevo a la pared: más cerca, la copa se mete en la casa
 MARGEN = .1                     # del cuadrado al cordón o al borde de la vereda
 
 
@@ -113,7 +114,7 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
                 if not .6 < al_cordon < 1.45 or mejor and costo > mejor[0]:
                     continue
                 c = cuadrado(x, y, d, 1.05)
-                if piso.contains(c.buffer(MARGEN)) and not toca(veda, c) and not toca(lejos_de, Point(x, y).buffer(.3)) and entra(x, y, 5.5):
+                if piso.contains(c.buffer(MARGEN)) and copa_hasta(x, y) > PARED + .7 and not toca(veda, c) and not toca(lejos_de, Point(x, y).buffer(.3)) and entra(x, y, 5.5):
                     mejor = costo, x, y, c
             if mejor:
                 _, x, y, c = mejor; plantar(x, y, ciruelos, copa_hasta(x, y)); cuadros.append((c, x, y, s["eje"], 1.05)); cuenta[cual] = cuenta.get(cual, 0) + 1

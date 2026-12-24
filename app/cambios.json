@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.36.0",
+    "fecha": "2026-12-24",
+    "titulo": "Terminada la lista de edificios del centro",
+    "cambios": [
+      "Ajustados los últimos lugares de la lista: Artesanías Neuquinas, Farmacia Lácar, BBVA, Nevada, la galería del 578 y otros",
+      "Turismo y su anexo, en chapa acanalada celeste; la Policía Federal, con su mástil; y la casita del reloj, junto a El Maitén",
+      "En la avenida, entre Rivadavia y Sarmiento, la vereda llega hasta la pared de los locales, sin pasto en el medio",
+      "Los árboles nuevos de vereda ya no quedan contra las paredes"
+    ]
+  },
+  {
     "version": "0.35.0",
     "fecha": "2026-12-24",
     "titulo": "Diez edificios más",
