@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { SOL } from './ambiente';
+import { SOL_FIJO as SOL } from './atmosfera'; // el dibujo de las copas se hace una sola vez, con la hora fija
 
 // Manto de copas: de lejos, el propio terreno se ve como el techo de un bosque. Tapa el piso donde los árboles de arboles.ts se ralean
 // y sigue solo más allá. No agrega triángulos: es color, sombra y relieve en el sombreador del terreno.

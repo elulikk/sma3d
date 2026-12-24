@@ -2,9 +2,11 @@ import * as T from 'three';
 import { GOTAS_GLSL, definir } from './ambiente';
 import { CLIMA_U } from './clima';
 import { compartir } from './compartido';
-import { ENTORNO_ALTURA, ENTORNO_U, Entorno } from './entorno';
+import { ENTORNO_ALTURA, ENTORNO_GLSL, ENTORNO_U, Entorno } from './entorno';
 import { VIENTO_GLSL, VIENTO_U } from './viento';
-import { AIRE_GLSL, BRUMA, SOL, SOL_GLSL, luzDelCielo, luzGLSL } from './atmosfera';
+import { CAPA_LUCES, prenderFaroles } from './faroles';
+import { AIRE_GLSL, BRUMA, LUZ, LUZ_GLSL } from './atmosfera';
+import { HORA_U, SOL_ALTO, SOL_COLOR, hora } from './hora';
 import { Posproceso } from './posproceso';
 import { usarVidrios } from './vidrios';
 
@@ -90,17 +92,16 @@ const SOMBRAS = `
   }
   vec3 vienSombra(vec3 rayo, vec3 cara){
     if (vienB.w < .5) return vec3(0.);
-    vec3 q = cameraPosition + rayo - entoCentro.xyz; vec2 u = (q.xz - SOL_DIR.xz / SOL_DIR.y * q.y) / entoCentro.w; vec2 b = abs(u); if (max(b.x, b.y) > .98) return vec3(0.);
-    float cede = texture(entoMapa, u * vec2(.5, -.5) + .5).g; if (cede < .002) return vec3(0.);
+    vec3 q = cameraPosition + rayo - entoCentro.xyz; vec2 u = (q.xz - horaLuz.xz / horaLuz.y * q.y) / entoCentro.w; vec2 b = abs(u); if (max(b.x, b.y) > .98) return vec3(0.);
+    float cede = textureLod(entoMapa, entoUv(u), 0.).g; if (cede < .002) return vec3(0.);
     vec2 pie = cameraPosition.xz + rayo.xz; vec2 v = vienVa(pie, 0.) * cede + vienA.z * min(cede, .1) * .28 * vec2(sin(vienA.w * 3.3 + pie.x * 2.1 + pie.y), cos(vienA.w * 2.9 + pie.y * 2.3)); // las hojas, además, tiemblan
-    vec3 d = vec3(v.x, 0., v.y); float a = dot(cara, SOL_DIR);
-    return a < .15 ? vec3(0.) : d - SOL_DIR * dot(d, cara) / a; // sin salirse de la cara que recibe la sombra
+    vec3 d = vec3(v.x, 0., v.y); float a = dot(cara, horaLuz);
+    return a < .15 ? vec3(0.) : d - horaLuz * dot(d, cara) / a; // sin salirse de la cara que recibe la sombra
   }
 #endif`;
-const AL_SOL = 'if (receiveShadow && directLight.color.r > .002 && dot(geometryNormal, directLight.direction) > 0.) {';
+const AL_SOL = 'if (receiveShadow && horaAsoma > .002 && directLight.color.r > .002 && dot(geometryNormal, directLight.direction) > 0.) {';
 /** Las luces de un material de hojas: la sombra corta de arriba, y también en las caras que no miran al sol, que dejan pasar la luz. */
-export const lucesDeHojas = () => T.ShaderChunk.lights_fragment_begin.replace(AL_SOL, 'if (receiveShadow && directLight.color.r > .002) luzSoleado = sombraHoja();\n    if (false) {');
-const SOL_ALTO = 4.1; // fuerza del sol en `media` y `alta`: más contraste entre sol y sombra, como en una tarde clara
+export const lucesDeHojas = () => T.ShaderChunk.lights_fragment_begin.replace(AL_SOL, 'if (receiveShadow && horaAsoma > .002 && directLight.color.r > .002) luzSoleado = sombraHoja();\n    if (false) {');
 const TAPADO = new T.Color().setRGB(0.42, 0.47, 0.52); // horizonte de un día gris, en `baja`
 const JUNTAR = 20; // cuadros
 const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del rayo de sol
@@ -118,9 +119,15 @@ const VIDRIO = `
       vec3 v = transformDirectionByInverseViewMatrix(-normalize(vViewPosition), viewMatrix), n = transformNormalByInverseViewMatrix(normal, viewMatrix);
       vec2 q = fract(sin(floor(vMapUv * vec2(2., 1.)) * mat2(12.99, 78.23, 39.35, 11.14)) * 4375.85) - .5; vec3 e = reflect(v, normalize(n + q.xyx * .05)); // cada paño, apenas torcido: no reflejan todos lo mismo
       float roce = 1. - max(dot(-v, n), 0.), a = atan(e.z, e.x), techos = .13 + .05 * sin(a * 7.) * sin(a * 3.1 + 1.) + .03 * sin(a * 31.);
-      vec3 enfrente = mix(vec3(.1, .095, .085), vec3(.2, .17, .13), smoothstep(-.4, .05, e.y)) * (.8 + .2 * sin(a * 19.));
+      vec3 enfrente = mix(vec3(.1, .095, .085), vec3(.2, .17, .13), smoothstep(-.4, .05, e.y)) * (.8 + .2 * sin(a * 19.)) * horaAmb;
       vec3 r = mix(enfrente, luzFondo(e), smoothstep(techos - .02, techos + .02, e.y));
-      vec3 c = mix(outgoingLight * .45, r, .1 + .85 * pow(roce, 4.)) + vec3(1., .88, .68) * pow(max(dot(e, SOL_DIR), 0.), 900.) * 12. * step(0., dot(n, SOL_DIR)) * luzSoleado * max(0., 1. - climA.x * 1.5);
+      vec3 c = mix(outgoingLight * .45, r, .1 + .85 * pow(roce, 4.)) + vec3(1., .88, .68) * horaDir * pow(max(dot(e, horaLuz), 0.), 900.) * 12. * step(0., dot(n, horaLuz)) * luzSoleado * max(0., 1. - climA.x * 1.5);
+      if (horaCielo.z > 0.) { // de noche, algunas ventanas con luz: siempre las mismas de cada pared
+        vec3 pw = cameraPosition + vLuzRayo, cara = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix); vec2 en = fract(vMapUv); // la cara lisa: con el relieve cambiaría en los bordes
+        float az = fract(sin(dot(vec3(floor(vMapUv), floor(dot(pw, cara) * .31 + dot(floor(cara.xz * 8. + .5), vec2(7., 13.)))), vec3(12.99, 78.23, 37.72))) * 43758.55), cual = fract(az * 131.);
+        float cortina = cual < .55 ? .8 + .2 * sin(en.x * 90.) * smoothstep(60., 15., -vLuzRayo.y + length(vLuzRayo)) : .35 + .75 * smoothstep(.1, .8, en.y); // corrida, o el cuarto alumbrado desde el techo
+        c += mix(vec3(1., .46, .14), vec3(1., .66, .33), fract(az * 57.)) * horaCielo.z * step(az, horaCielo.w) * (.09 + .15 * fract(az * 313.)) * cortina;
+      }
       outgoingLight = mix(outgoingLight, c, vidrio); luzDirecta = mix(luzDirecta, .8, vidrio);
     }
   }
@@ -129,14 +136,13 @@ const VIDRIO = `
 /* ---------- Mojado: vale para todo lo que tiene luz. Los pisos se oscurecen y reflejan el cielo; en lo llano se junta agua; bajo techo, seco. */
 const HOJAS = '( defined( HOJAS ) || defined( FINO ) || ! defined( OPAQUE ) )';
 const MOJADO = `
-  uniform sampler2D entoMapa; uniform vec4 entoCentro;
   ${GOTAS_GLSL}
   float climHondo = 0.; // cuánto se junta el agua acá: lo pone el terreno (la calle sí, el pasto no)
   float climMoja = 0., climCharco = 0.; vec3 climN = vec3(0., 1., 0.); // para el reflejo, que va al final
   float climRuido(vec2 p){ vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec4 h = fract(sin(vec4(0., 1., 57., 58.) + dot(i, vec2(1., 57.))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
   void climMojar(inout vec3 c, inout vec3 normal, vec3 rayo, vec3 cara){
     vec3 p = cameraPosition + rayo, q = p - entoCentro.xyz; float d = length(rayo); climMoja = climA.z;
-    vec2 u = (q.xz + cara.xz * .45) / entoCentro.w; if (climB.y > .5 && max(abs(u.x), abs(u.y)) < .98) climMoja *= 1. - smoothstep(.5, 1.4, texture(entoMapa, u * vec2(.5, -.5) + .5).r - ALTURA. - q.y);
+    vec2 u = (q.xz + cara.xz * .45) / entoCentro.w; if (climB.y > .5 && max(abs(u.x), abs(u.y)) < .98) climMoja *= 1. - smoothstep(.5, 1.4, textureLod(entoMapa, entoUv(u), 0.).r - ALTURA. - q.y);
     float arriba = smoothstep(-.1, .6, cara.y); climMoja *= mix(.45, 1., arriba);
     if (climA.w > 0. && climB.z > .5 && climHondo > -.3 && d < 110. && cara.y > .97) {
       float h = climRuido(p.xz / 3.1) * .6 + climRuido(p.xz / .9 + 5.) * .25 + climRuido(p.xz / .23) * .06 + climHondo, tope = mix(1.05, .64, climA.w);
@@ -156,11 +162,11 @@ const REFLEJA = `
   #endif`;
 
 /** Se cambia una sola vez el sombreador de three, y así vale para todos los materiales sin tocarlos de a uno. */
-function parchar(sol: T.DirectionalLight) {
+function parchar() {
   const C = T.ShaderChunk as Record<string, string>;
   if (C.shadowmap_pars_fragment.includes('luzSombra')) return;
-  C.shadowmap_pars_fragment += VIENTO_GLSL + SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1)).replaceAll('SOL_DIR', SOL_GLSL);
-  compartir({ ...VIENTO_U, ...ENTORNO_U, ...CLIMA_U });
+  C.shadowmap_pars_fragment += VIENTO_GLSL + SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1));
+  compartir({ ...VIENTO_U, ...ENTORNO_U, ...CLIMA_U, ...HORA_U });
   const antes = C.lights_fragment_begin, desde = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
   if (!antes.includes(desde)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
   // Bruma con profundidad: es la que se usa cuando la de la escena es T.Fog; con T.FogExp2 queda la simple de three
@@ -168,7 +174,7 @@ function parchar(sol: T.DirectionalLight) {
   const rayo = `( ${honda} ) || ( defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG ) ) && NUM_HEMI_LIGHTS == 0`; // con luz del cielo, también sin bruma: lo usan el viento y lo mojado
   C.fog_pars_vertex += `\n#if ${rayo}\n varying vec3 vLuzRayo;\n#endif\n`;
   C.fog_vertex += `\n#if ${rayo}\n vLuzRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n`;
-  C.fog_pars_fragment += `\n#if ${rayo}\n varying vec3 vLuzRayo;\n#endif\n${AIRE_GLSL}\n${MOJADO.replace('ALTURA', String(ENTORNO_ALTURA))}\n`;
+  C.fog_pars_fragment += `\n#if ${rayo}\n varying vec3 vLuzRayo;\n#endif\n${AIRE_GLSL}\n${ENTORNO_GLSL}\n${MOJADO.replace('ALTURA', String(ENTORNO_ALTURA))}\n`;
   // Va antes de la curva de color, y así da lo mismo dibujar derecho a la pantalla o pasar por el posproceso
   C.tonemapping_fragment = `#if ${honda}
     gl_FragColor.rgb = luzAire(gl_FragColor.rgb, cameraPosition.y, vLuzRayo);
@@ -187,7 +193,7 @@ function parchar(sol: T.DirectionalLight) {
     { vec3 r = irradiance * RECIPROCAL_PI * .035; reflectedLight.indirectDiffuse += r; outgoingLight += r; }
     #endif
     float luzDirecta = 1. - clamp(dot(reflectedLight.indirectDiffuse, vec3(.33)) / max(dot(outgoingLight, vec3(.33)), 1e-4), 0., 1.);
-    ${VIDRIO.replaceAll('SOL_DIR', SOL_GLSL)}
+    ${VIDRIO}
     ${REFLEJA}
   #endif
   ${C.opaque_fragment}
@@ -211,28 +217,28 @@ function parchar(sol: T.DirectionalLight) {
   ${C.lights_lambert_fragment}`;
   const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
   if (!antes.includes(plana)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
-  C.lights_pars_begin += luzGLSL(luzDelCielo(sol.color.clone().multiplyScalar(sol.intensity)));
+  C.lights_pars_begin += LUZ_GLSL;
   C.lights_fragment_begin = antes.replace(plana, `#if NUM_HEMI_LIGHTS == 0
     vec3 luzHacia = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix );
-    irradiance += climA.x > 0. ? mix(luzCielo(luzHacia), mix(vec3(.62, .62, .6), vec3(1.78, 1.92, 2.08), .5 + .5 * luzHacia.y) * (1. - .3 * climA.y), climA.x) : luzCielo(luzHacia); // tapado: pareja, de todos lados
+    irradiance += climA.x > 0. ? mix(luzCielo(luzHacia), mix(vec3(.62, .62, .6), vec3(1.78, 1.92, 2.08), .5 + .5 * luzHacia.y) * (1. - .3 * climA.y) * horaAmb, climA.x) : luzCielo(luzHacia); // tapado: pareja, de todos lados
   #endif
   ${plana}`).replace(desde, `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( RE_Direct )
     getDirectionalLightInfo( directionalLights[ 0 ], directLight );
-    float luzSoleado = 1.;
+    float luzSoleado = 1., horaAsoma = horaCerro(cameraPosition.xz + vLuzRayo.xz); // lo que está detrás de un cerro no mira los otros mapas
     vec3 luzCara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
     ${AL_SOL}
       if (dot(luzCara, directLight.direction) < 0.) luzCara = -luzCara;
       vec3 vienCara = (vec4(luzCara, 0.) * viewMatrix).xyz;
       luzSoleado = luzSombra(vienCara * sqrt(1. - pow2(dot(luzCara, directLight.direction))), vienSombra(vLuzRayo, vienCara));
     }
-    directLight.color *= luzSoleado;
+    luzSoleado *= horaAsoma; directLight.color *= luzSoleado;
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
     float luzSoleado = 1.;`);
 }
 
 export class Motor {
-  readonly luz = new T.DirectionalLight(0xfff0d8, 3.1);
+  readonly luz = new T.DirectionalLight(SOL_COLOR, 3.1);
   readonly pos: Posproceso; readonly entorno: Entorno;
   private luces = [this.luz, new T.DirectionalLight(0, 0), new T.DirectionalLight(0, 0)];
   private plana = new T.HemisphereLight(0xbcd6ea, 0xc2b69c, 1.85);
@@ -240,7 +246,7 @@ export class Motor {
   private pendientes = new Set<number>(); // mapas que ya no cubren donde está el que mira
   private viejos = new Set<number>(); // los que cubren bien, pero cambió algo de lo que da sombra
   private hechos = [0, 0, 0]; private cuadro = 0; // en qué cuadro se rehízo cada uno
-  private ejes = [new T.Vector3(), new T.Vector3()]; // a los costados del rayo de sol
+  private rumbos = [0, 1, 2].map(() => ({ sol: LUZ.clone(), ex: new T.Vector3(), ey: new T.Vector3() })); private girado = 0; // hacia dónde estaba el sol cuando se hizo cada mapa, y sus costados
   private quiere: { lado?: number; alcance?: number } = {};
 
   /** Dibujos que solo sirven para dar sombra: en la imagen no salen, y se saltean si no hay ningún mapa por rehacer. */
@@ -249,14 +255,16 @@ export class Motor {
   bosque?: T.Object3D;
 
   constructor(private render: T.WebGLRenderer, private escena: T.Scene) {
-    this.luz.intensity = SOL_ALTO; parchar(this.luz); this.pos = new Posproceso(render); this.entorno = new Entorno(render, SOL); motor = this;
+    this.luz.intensity = SOL_ALTO; parchar(); this.pos = new Posproceso(render); this.entorno = new Entorno(render, LUZ); motor = this;
     render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
     render.shadowMap.autoUpdate = false; // nada se mueve: cada mapa se recalcula solo al desplazarse
-    const [x, y] = this.ejes; x.crossVectors(new T.Vector3(0, 1, 0), SOL).normalize(); y.crossVectors(SOL, x);
+    this.rumbos.forEach((_, i) => this.girar(i));
     for (const l of this.luces) { l.shadow.autoUpdate = false; escena.add(l, l.target); }
     escena.add(this.plana);
     this.aplicar();
   }
+
+  private girar(i: number) { const r = this.rumbos[i]; r.sol.copy(LUZ); r.ex.set(r.sol.z, 0, -r.sol.x).normalize(); r.ey.crossVectors(r.sol, r.ex); }
 
   /** Para el panel de ajustes: `lado` del mapa en píxeles (0 = sin sombras) y `alcance` en metros, medido como en `baja` (260 es lo normal). */
   ajustarSombras(quiere: { lado?: number; alcance?: number }) { Object.assign(this.quiere, quiere); this.aplicar(); }
@@ -272,22 +280,27 @@ export class Motor {
       s.mapSize.setScalar(m.lado); s.radius = alto ? 1 / (2 * m.alcance) : 1; // en cascada `radius` lleva cuánto mide un metro en el mapa
       s.normalBias = alto ? 0 : Math.max(0.12, pixel / 2); s.bias = alto ? 0 : -0.0002; // en cascada lo despega el sombreador
       Object.assign(s.camera, { left: -m.alcance, right: m.alcance, top: m.alcance, bottom: -m.alcance, near: 1, far: alto ? LARGO + 1 : 1600 }); s.camera.updateProjectionMatrix();
-      l.target.position.set(1e9, 0, 0); l.position.copy(l.target.position).addScaledVector(SOL, 800); l.target.updateMatrixWorld();
+      l.target.position.set(1e9, 0, 0); l.position.copy(l.target.position).addScaledVector(LUZ, 800); l.target.updateMatrixWorld();
     });
     this.pendientes.clear(); this.viejos.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
     this.nublar();
     this.mapas.forEach((_, i) => this.pendientes.add(i)); this.pos.usar(efectos, nivel); usarVidrios(efectos.reflejos); this.retocar = true;
     this.escena.fog = !efectos.bruma ? null : alto ? this.honda : this.simple;
-    this.render.toneMappingExposure = alto ? 1.17 : 1.05; // sin posproceso, la misma exposición con la curva de three
   }
   private retocar = false; private sol = 1;
-  /** Una vez por cuadro. `sol`: cuánto pasa, de 0 a 1. Lo demás sale de `CLIMA_U`. */
+  /** Una vez por cuadro. `sol`: cuánto dejan pasar las nubes, de 0 a 1. Lo demás sale de `CLIMA_U` y de la hora. */
   nublar(sol = this.sol) {
-    const { x: gris, y: llueve } = CLIMA_U.climA.value; this.sol = sol; this.luz.intensity = (nivel !== 'baja' ? SOL_ALTO : 3.1) * sol; this.pos.claridad = 1 + 0.12 * gris;
-    if (nivel !== 'baja') return;
-    this.plana.intensity = 1.85 + 1.9 * gris - 0.5 * llueve; this.plana.color.set(0xbcd6ea).lerp(TAPADO, gris * 0.7);
+    const { x: gris, y: llueve } = CLIMA_U.climA.value, d = HORA_U.horaDir.value, a = HORA_U.horaAmb.value, fuerza = Math.max(d.x, d.y, d.z), simple = nivel === 'baja'; this.sol = sol;
+    this.luz.color.copy(SOL_COLOR); if (hora.viva && fuerza > 0) { this.luz.color.r *= d.x / fuerza; this.luz.color.g *= d.y / fuerza; this.luz.color.b *= d.z / fuerza; }
+    this.luz.intensity = (simple ? 3.1 : SOL_ALTO) * sol * fuerza * (hora.viva && !this.finos ? hora.aca : 1); // sin el mapa de los cerros, se tapa para todo a la vez
+    this.pos.claridad = (1 + 0.12 * gris) * hora.claridad; this.render.toneMappingExposure = (simple ? 1.05 : 1.17) * hora.claridad; prenderFaroles(!this.pos.hace);
+    if (!simple) return;
+    this.plana.intensity = 1.85 + 1.9 * gris - 0.5 * llueve; this.plana.color.set(0xbcd6ea).lerp(TAPADO, gris * 0.7); this.plana.groundColor.set(0xc2b69c);
     this.simple.color.copy(BRUMA).lerp(TAPADO, gris).multiplyScalar(1 - 0.25 * llueve); this.simple.density = 0.000072 + 0.00004 * gris + 0.0008 * llueve;
+    if (hora.viva) for (const c of [this.plana.color, this.plana.groundColor, this.simple.color]) { c.r *= a.x; c.g *= a.y; c.b *= a.z; }
   }
+  /** Si cada lugar tiene su propia sombra de los cerros. */
+  private get finos() { return nivel !== 'baja' && this.mapas.length > 1 && hora.efectos > 1; }
   private honda = new T.Fog(BRUMA); private simple = new T.FogExp2(BRUMA, 0.000072);
 
   /** Dibuja el cuadro. `alto`: metros sobre el suelo, para que la oclusión abarque más desde el aire. */
@@ -302,6 +315,7 @@ export class Motor {
         if (lago && !efectos.reflejos) m.uniforms.tAlt.value.dispose(); // devuelve la memoria; si se prende se vuelve a subir sola
       });
     }
+    camara.layers.enable(CAPA_LUCES);
     for (const o of this.soloSombra) o.visible = this.render.shadowMap.needsUpdate;
     if (this.pos.hace) this.pos.dibujar(escena, camara, alto); else this.render.render(escena, camara);
   }
@@ -320,23 +334,34 @@ export class Motor {
    */
   seguir(x: number, suelo: number, z: number, alto: number) {
     this.cuadro++; const altoFino = this.mapas.length > 1 && alto > 90; // volando el más fino no se nota
-    this.entorno.conCopas = nivel !== 'baja' && this.mapas.length > 1 && this.sol > 0 && VIENTO_U.vienA.value.z > 0; this.entorno.conTechos = nivel !== 'baja' && CLIMA_U.climB.value.z > 0.5 && CLIMA_U.climA.value.z > 0; this.entorno.seguir(x, suelo, z, alto); VIENTO_U.vienB.value.w = +this.entorno.conCopas; CLIMA_U.climB.value.y = +(this.entorno.conTechos && alto < 60);
-    const p = new T.Vector3(x, suelo, z), [ex, ey] = this.ejes, media = nivel === 'baja' ? 800 : LARGO / 2;
-    const donde = this.mapas.map((m, i) => {
-      const pixel = (2 * m.alcance) / m.lado, q = Math.max(1, Math.round(m.paso / pixel)) * pixel, r = (v: number, k = q) => Math.round(v / k) * k;
-      const c = new T.Vector3().addScaledVector(ex, r(p.dot(ex))).addScaledVector(ey, r(p.dot(ey))).addScaledVector(SOL, r(p.dot(SOL), 100));
+    this.entorno.conCopas = nivel !== 'baja' && this.mapas.length > 1 && this.luz.intensity > 0.01 && LUZ.y > 0.16 && VIENTO_U.vienA.value.z > 0; this.entorno.conCerros = hora.viva && this.finos && this.luz.intensity > 0.01; this.entorno.conTechos = nivel !== 'baja' && CLIMA_U.climB.value.z > 0.5 && CLIMA_U.climA.value.z > 0; this.entorno.seguir(x, suelo, z, alto); VIENTO_U.vienB.value.w = +this.entorno.conCopas; CLIMA_U.climB.value.y = +(this.entorno.conTechos && alto < 60);
+    const p = new T.Vector3(x, suelo, z), media = nivel === 'baja' ? 800 : LARGO / 2;
+    if (hora.viva) this.moverSol(altoFino);
+    const lugar = (m: Mapa, i: number) => {
+      const { sol, ex, ey } = this.rumbos[i], pixel = (2 * m.alcance) / m.lado, q = Math.max(1, Math.round(m.paso / pixel)) * pixel, r = (v: number, k = q) => Math.round(v / k) * k;
+      const c = new T.Vector3().addScaledVector(ex, r(p.dot(ex))).addScaledVector(ey, r(p.dot(ey))).addScaledVector(sol, r(p.dot(sol), 100));
       if (c.distanceToSquared(this.luces[i].target.position) > pixel * pixel * 0.25 && !(i === 0 && altoFino)) this.pendientes.add(i);
       return c;
-    });
+    }, donde = this.mapas.map(lugar);
     if (this.luz.intensity < 0.01) return; // sin sol no hay sombras: cuando vuelva se hacen las que falten
     const lejos = (i: number) => this.luces[i].target.position.distanceTo(p) / this.mapas[i].alcance;
     const maduros = [...this.viejos].filter((i) => this.cuadro - this.hechos[i] >= JUNTAR && !(i === 0 && altoFino && this.luces[0].shadow.map));
     const cual = [...this.pendientes].sort((a, b) => lejos(b) - lejos(a))[0] ?? maduros.sort((a, b) => this.hechos[a] - this.hechos[b])[0];
     if (cual === undefined) return;
     this.pendientes.delete(cual); this.viejos.delete(cual); this.hechos[cual] = this.cuadro;
-    const l = this.luces[cual]; l.target.position.copy(donde[cual]); l.position.copy(donde[cual]).addScaledVector(SOL, media); l.target.updateMatrixWorld(); l.updateMatrixWorld();
+    if (hora.viva) { this.girar(cual); donde[cual] = lugar(this.mapas[cual], cual); this.pendientes.delete(cual); if (!cual) this.entorno.envejecer(); }
+    const l = this.luces[cual]; l.target.position.copy(donde[cual]); l.position.copy(donde[cual]).addScaledVector(LUZ, media); l.target.updateMatrixWorld(); l.updateMatrixWorld();
     if (cual === 2 && this.bosque) sombraBosque(this.bosque, p);
     l.shadow.needsUpdate = this.render.shadowMap.needsUpdate = true;
+  }
+  /**
+   * El sol se movió: la luz gira en cada cuadro, y los mapas se rehacen de a uno, bien separados, cuando lo que se corrió la sombra ya se notaría.
+   * Entre medio, cada mapa se lee con el rumbo con que se hizo.
+   */
+  private moverSol(altoFino: boolean) {
+    const l = this.luz; l.position.copy(l.target.position).addScaledVector(LUZ, nivel === 'baja' ? 800 : LARGO / 2); l.updateMatrixWorld();
+    let cual = -1, mas = 1; this.mapas.forEach((_, i) => { const g = this.rumbos[i].sol.angleTo(LUZ); if (g > 0.05) { if (!(i === 0 && altoFino)) this.pendientes.add(i); } else if (g / [0.0035, 0.006, 0.011][i] > mas && !(i === 0 && altoFino)) { mas = g / [0.0035, 0.006, 0.011][i]; cual = i; } });
+    if (cual >= 0 && !this.pendientes.size && this.cuadro - this.girado >= 10) { this.girado = this.cuadro; this.pendientes.add(cual); }
   }
 }
 

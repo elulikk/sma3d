@@ -14,6 +14,7 @@ import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks }
 import { HITOS } from '../app/src/hitos';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
+import { CAPA_LUCES } from '../app/src/faroles';
 import { MUEBLES, Muebles } from '../app/src/muebles';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, cuantosHasta, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
@@ -407,7 +408,9 @@ it('los muebles tienen modelo y no pisan la calle', () => {
   const vertices = (g: BufferGeometry) => g.attributes.position.count;
   for (const d of datosChunk.values()) { // se dibuja todo lo puesto, ni más ni menos, sea repetido o juntado
     const puesto = Object.entries(d.puestos).flatMap(([tipo, ps]) => ps.flatMap((p) => MUEBLES[tipo].modelo(p[4]).juntas())).reduce((s, [, g]) => s + vertices(g), 0);
-    const dibujado = new Muebles(d, () => 0, new Texture()).grupo.children.reduce((s, m) => s + vertices((m as Mesh).geometry) * ((m as InstancedMesh).count ?? 1), 0);
+    const [luces, muebles] = [true, false].map((si) => new Muebles(d, () => 0, new Texture()).grupo.children.filter((m) => (m.layers.mask === 1 << CAPA_LUCES) === si));
+    expect(luces.reduce((s, m) => s + (m as InstancedMesh).count, 0)).toBe(2 * ((d.puestos.farol?.length ?? 0) + (d.puestos.farola?.length ?? 0))); // mancha y resplandor de cada uno
+    const dibujado = muebles.reduce((s, m) => s + vertices((m as Mesh).geometry) * ((m as InstancedMesh).count ?? 1), 0);
     expect(dibujado).toBe(puesto);
   }
 });

@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { alumbrar, vidrioDe } from './faroles';
 import { Piezas, conColor, materialDe, type Material } from './piezas';
 import { azarDe } from './suelos';
 import { SUELTOS, type Datos } from './sueltos';
@@ -206,9 +207,12 @@ export class Muebles {
         }
       }
     }
-    for (const [tipo, { juntas, lugares }] of repetidos) for (const [material, geometria] of juntas) {
-      const malla = new T.InstancedMesh(geometria, materialDe(material, granito), lugares.length);
-      lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.castShadow = malla.receiveShadow = true; malla.name = tipo; this.grupo.add(malla);
+    for (const [tipo, { juntas, lugares }] of repetidos) {
+      for (const [material, geometria] of juntas) {
+        const malla = new T.InstancedMesh(geometria, vidrioDe(tipo, material) ?? materialDe(material, granito), lugares.length);
+        lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.castShadow = malla.receiveShadow = true; malla.name = tipo; this.grupo.add(malla);
+      }
+      for (const l of alumbrar(tipo, lugares, piso)) this.grupo.add(l);
     }
     for (const [material, partes] of juntos) {
       const malla = new T.Mesh(mergeGeometries(partes), materialDe(material, granito));
