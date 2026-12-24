@@ -359,6 +359,14 @@ for id_, t, p in lista:
         a, b = np.array(mano["senda"], float); L = np.linalg.norm(b - a); d_ = (b - a) / L; u_ = np.array([d_[1], -d_[0]])
         extra["senda"] = [[round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + .1, 2)]
                           for s in np.arange(.5, L - .4, 1.0) for q in (a + d_ * (s - .25) - u_ * 1.5, a + d_ * (s + .25) - u_ * 1.5, a + d_ * (s + .25) + u_ * 1.5, a + d_ * (s - .25) + u_ * 1.5)]
+    if mano.get("playa"):      # playa de estacionamiento delante: cuatro esquinas, las dos primeras junto a la pared; con las rayas de las cocheras
+        a, b, c, d_ = (np.array(q, float) for q in mano["playa"])
+        alto_ = lambda q, z: [round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + z, 2)]
+        en = lambda i, j: (a + (b - a) * i) * (1 - j) + (d_ + (c - d_) * i) * j
+        n_, m_ = math.ceil(np.linalg.norm(b - a) / 3), math.ceil(np.linalg.norm(d_ - a) / 3)
+        extra["playa"] = [alto_(en(i / n_, j / m_), .3) for x in range(n_) for y in range(m_) for i, j in ((x, y + 1), (x + 1, y + 1), (x + 1, y), (x, y))]      # en este orden la cara mira para arriba
+        u_ = (b - a) / np.linalg.norm(b - a); v_ = (d_ - a) / np.linalg.norm(d_ - a); largo = np.linalg.norm(d_ - a)
+        extra.setdefault("senda", []).extend(alto_(a + u_ * (s + k) + v_ * t, .33) for s in np.arange(1, np.linalg.norm(b - a) - 1, 2.7) for k, t in ((0, largo - .3), (.12, largo - .3), (.12, largo - 4.8), (0, largo - 4.8)))
     if mano.get("mastil"):      # [este, norte]: mástil con la bandera argentina
         x, y = mano["mastil"]; extra["mastil"] = [[round(x - ox, 2), round(y - oy, 2), round(float(del_juego(x, y)), 2)]]
     if mano.get("portico"):     # [[este, norte], [este, norte]]: pórtico de vigas a dos aguas sobre la boca de un pasaje

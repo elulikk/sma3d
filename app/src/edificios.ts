@@ -33,6 +33,7 @@ export interface Detalle {
   cruz?: [number, number]; // cruz verde de farmacia: lado y metros desde su comienzo
   frontis?: [number, number, number, number, number, string]; // tablero sobre el alero: lado, centro, ancho, alto, cuánto sale y su cartel
   senda?: number[][]; // senda peatonal suelta: cuatro esquinas [x, y, altura] por barra
+  playa?: number[][]; // playa de estacionamiento: cuatro esquinas [x, y, altura] por paño
   marco?: number; // marcos de ventanas y vidrieras: 1 miel, 2 blanco
   faja?: [string, number[]]; // color y lados: remate de madera
   voladizo?: [number, number, number, number][]; // lado, cuánto sale arriba, y lo que se alarga en cada punta
@@ -233,6 +234,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     for (const s of [-1, 1]) { caja(l, c + s * m - 0.1, c + s * m + 0.1, sale - 0.25, sale - 0.05, e.fondo, z); caja(l, c + s * m - 0.07, c + s * m + 0.07, 0.02, sale, z - 0.18, z); }
     caja(l, c - m, c + m, sale - 0.22, sale - 0.08, z - 0.18, z); caja(l, c - 0.06, c + 0.06, sale - 0.2, sale - 0.1, z, z + alto - 0.15);
   }
+  for (let i = 0; i + 3 < (f.playa?.length ?? 0); i += 4) { const [A, B, C, D] = f.playa!.slice(i, i + 4); paño('revoque', '#55575c', A, B, C, D, 1, 1); }
   for (let i = 0; i + 3 < (f.senda?.length ?? 0); i += 4) { const [A, B, C, D] = f.senda!.slice(i, i + 4); paño('revoque', '#cfcdc4', A, B, C, D, 0.2, 1); }
   if (f.cruz) { // saliente, para que se vea caminando por la vereda
     const l = ladoDe(e, f.cruz[0]), s = f.cruz[1], z = e.piso + 3.5, verde = '#17a34a';
