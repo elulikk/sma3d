@@ -86,7 +86,8 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     for (let i = 0; i < e.cierre.length; i += 9) {
       const p = [0, 3, 6].map((o) => [e.cierre[i + o], e.cierre[i + o + 1], e.cierre[i + o + 2] + alero]);
       const l = Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]);
-      cara('madera', e.muro === 'madera' ? e.color : '#e6cfb4', p, [[0, 0], [l / MODULO, 0], [l / 2 / MODULO, (p[2][2] - alero) / PISO]]);
+      const uv = p.map((q) => [((q[0] - p[0][0]) * (p[1][0] - p[0][0]) + (q[1] - p[0][1]) * (p[1][1] - p[0][1])) / (l || 1) / MODULO, (q[2] - alero) / PISO]);
+      cara('madera', e.muro === 'madera' ? e.color : '#e6cfb4', p, uv);
     }
     for (let i = 0; i < e.filo.length; i += 6) { // cenefa del alero
       const f = e.filo, a = [f[i], f[i + 1], f[i + 2] + alero + 0.06], b = [f[i + 3], f[i + 4], f[i + 5] + alero + 0.06], l = Math.hypot(b[0] - a[0], b[1] - a[1]) / MODULO;

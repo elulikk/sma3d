@@ -275,6 +275,34 @@ describe('edificios', async () => {
     expect(despues.get('vidriera')).toBe(10); // 3 ventanas abajo y 2 arriba
     expect(despues.get('piedra')).toBeGreaterThan(8); // zócalo y chimenea
   });
+  it('los techos partidos en alas cubren toda la planta, sin huecos ni paños encimados', () => {
+    const conAlas = todos.filter((e) => (e as { alas?: number }).alas);
+    expect(conAlas.length).toBeGreaterThan(100);
+    const cuanto = (x: number, y: number, t: number[]) => { // en cuántos triángulos del techo cae el punto
+      let n = 0;
+      for (let i = 0; i < t.length; i += 9) {
+        const l = [0, 3, 6].map((o, k) => { const p = i + o, q = i + [3, 6, 0][k]; return (t[q] - t[p]) * (y - t[p + 1]) - (t[q + 1] - t[p + 1]) * (x - t[p]); });
+        if (l.every((v) => v > 0) || l.every((v) => v < 0)) n++;
+      }
+      return n;
+    };
+    let puntos = 0, huecos = 0, encimados = 0;
+    for (const e of conAlas) {
+      const a = e.anillos[0], xs = a.filter((_, i) => !(i % 2)), ys = a.filter((_, i) => i % 2);
+      for (let x = Math.min(...xs) + 0.137; x < Math.max(...xs); x += 1.31) for (let y = Math.min(...ys) + 0.191; y < Math.max(...ys); y += 1.17) {
+        let dentro = false; // solo lo que cae en la planta (afuera de los patios)
+        for (const r of e.anillos) for (let i = 0; i < r.length; i += 2) {
+          const j = (i + 2) % r.length;
+          if (r[i + 1] > y !== r[j + 1] > y && x < r[i] + ((y - r[i + 1]) / (r[j + 1] - r[i + 1])) * (r[j] - r[i])) dentro = !dentro;
+        }
+        if (!dentro) continue;
+        const n = cuanto(x, y, e.tejado);
+        puntos++; if (!n) huecos++; if (n > 1) encimados++;
+      }
+    }
+    expect(huecos / puntos).toBeLessThan(0.002); // los que caen justo en una arista
+    expect(encimados / puntos).toBeLessThan(0.002);
+  });
   it('el catálogo a mano solo nombra edificios que existen', () => {
     const ids = new Set(todos.map((e) => e.id));
     for (const [id, m] of Object.entries(catalogo.edificios as Record<string, { oculto?: boolean }>)) if (!m.oculto) expect(ids, id).toContain(id);

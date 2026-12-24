@@ -11,6 +11,7 @@ from shapely import STRtree
 from shapely.geometry import Point, Polygon
 from shapely.geometry.polygon import orient
 from lector_osm import *
+import alas
 
 PISO = 2.9
 centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))
@@ -226,6 +227,11 @@ for id_, t, p in lista:
         pend = math.tan(math.radians(48)); pisos = max(pisos, 2)
     pend = mano.get("pendiente", pend); vuelo = mano.get("alero")
     techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend) if forma == "faldones" else None
+    enAlas = None       # plantas grandes o en L, U y T: un techo por ala (estimado). Con foto, solo si el catálogo lo pide
+    if techo and (mano.get("alas") or not mano) and t.get("amenity") != "place_of_worship" and (p.area > 290 or p.area > 150 and p.area < .72 * p.minimum_rotated_rectangle.area):
+        enAlas = alas.techo(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, random.Random(id_ + "a"))
+        if enAlas:
+            techo, forma = enAlas[0], "dos-aguas"
     if techo is None:
         forma = "plano"
         techo = [[[x, y, 0] for x, y in list(k.exterior.coords)[:3]] for k in shapely.constrained_delaunay_triangles(p).geoms], [], [], 0
@@ -262,7 +268,7 @@ for id_, t, p in lista:
             extra["vanos"] = vanos
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(np.mean(z)) + .15, 2), fondo=round(float(min(z)) - .3, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
-                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {})))
+                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {})))
     for k in (forma, f"{pisos} pisos", muro):
         cuenta[k] = cuenta.get(k, 0) + 1
 
