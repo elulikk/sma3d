@@ -58,7 +58,7 @@ def escalonar(q):
 lista = [r for q in lista for r in escalonar(q)]
 arbol = STRtree([p for _, _, p in lista])
 
-MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}
+MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#ffedd2", "#ffd6a6", "#f2bc88", "#dfa877"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}
 VANOS = {      # (abajo, arriba): separación entre ejes, ancho, alto y antepecho
     "chico": [((3, 1.2, 1.1, 1), (3, 1, 1, 1)), ((3.6, 1.8, 1.1, 1), (3, 1.2, 1.1, .9))],
     "casa": [((3.4, 1.9, 1.3, .8), (2.8, 1.1, 1.2, .9)), ((3, 1.2, 1.4, .8), (3, 1.2, 1.2, .9)), ((4, 2.4, 1.3, .8), (3.2, 1.6, 1.2, .9))],

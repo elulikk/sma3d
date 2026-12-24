@@ -4,6 +4,7 @@ import { darVidrio } from './vidrios';
 import { dentroDe } from './relieve';
 import { darRelieve } from './normales';
 import { darFoto, type Foto } from './fotos';
+import { PASO, darVariantes, variante } from './variantes';
 
 /** Lo que arma herramientas/6_edificios.py y reparte 11_chunks.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
 export interface Edificio {
@@ -53,16 +54,21 @@ interface Lote { pos: number[]; uv: number[]; col: number[] }
 /** Junta todas las caras que llevan la misma textura, para dibujar el barrio en pocas pasadas. */
 export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   const lotes = new Map<string, Lote>(), [ox, oy] = d.origen, c = new T.Color();
+  let v = { marco: 0, pilar: 0 }, tienda = false, suelo = 0; // la variante del edificio que se está armando
   const cara = (textura: string, color: string, pts: number[][], uvs: number[][]) => {
+    const vidriera = textura === 'vidriera', corre = vidriera || textura.endsWith('-ventana') // ver variantes.ts
+      ? PASO * (v.marco + 3 * v.pilar + (vidriera && tienda && pts.every((p) => p[2] < suelo + 2.45) ? 9 : 0)) : 0;
     let l = lotes.get(textura);
     if (!l) lotes.set(textura, (l = { pos: [], uv: [], col: [] }));
     c.set(color);
-    pts.forEach((p, i) => { l.pos.push(p[0] + ox, p[2], -p[1] - oy); l.uv.push(...uvs[i]); l.col.push(c.r, c.g, c.b); });
+    pts.forEach((p, i) => { l.pos.push(p[0] + ox, p[2], -p[1] - oy); l.uv.push(uvs[i][0] + corre, uvs[i][1]); l.col.push(c.r, c.g, c.b); });
   };
   const muro = (t: string, color: string, a: number[], b: number[], z0: number, z1: number, u1: number, v1: number) =>
     cara(t, color, [[...a, z0], [...b, z0], [...b, z1], [...a, z0], [...b, z1], [...a, z1]], [[0, 0], [u1, 0], [u1, v1], [0, 0], [u1, v1], [0, v1]]);
 
   for (const e of d.edificios) {
+    // Los armados a mano (con su color de madera, sus ventanas o su modelo) quedan como están
+    v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = e.bajo === 'vidriera' || e.caras.includes(2); suelo = e.piso;
     if (e.detalle) armarFrente(e, e.detalle, cara);
     const alero = e.piso + e.pisos * e.alto, bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo;
     const colorBajo = e.color_bajo ?? (bajo === e.muro ? e.color : '#ffffff');
@@ -336,6 +342,18 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
   }
 }
 
+/** Fondo, letras, filete, tipografía y alto de los carteles: cada comercio toma siempre el mismo, según su nombre. */
+const ESTILOS: [string, string, string, string, number][] = [
+  ['#5b3b22', '#f4dfb4', '#d9b77c', 'bold 38px Georgia, serif', 0.5], ['#1f4a37', '#f2ead2', '#cbb676', 'bold 36px "Trebuchet MS", sans-serif', 0.58],
+  ['#efe6cf', '#4a2c18', '#8a5a34', 'italic bold 40px Georgia, serif', 0.62], ['#223b5e', '#ffffff', '#c9d6e8', 'bold 36px Arial, sans-serif', 0.46],
+  ['#6e2a24', '#f7e7c4', '#e0b870', 'bold 38px "Times New Roman", serif', 0.56], ['#26282a', '#e9c46a', '#8d7a3f', 'bold 34px Verdana, sans-serif', 0.5],
+  ['#c08a4a', '#2c1c0e', '#6b4526', 'bold 40px "Trebuchet MS", sans-serif', 0.66],
+];
+export function estiloCartel(nombre: string) {
+  let h = 0; for (let i = 0; i < nombre.length; i++) h = (h * 31 + nombre.charCodeAt(i)) >>> 0;
+  return ESTILOS[h % ESTILOS.length];
+}
+
 /** Carteles de madera con el nombre del comercio: una sola imagen y una sola pasada por cuadrado. */
 function armarCarteles(d: DatosEdificios): T.Mesh | null {
   const con = d.edificios.flatMap((e) => [
@@ -347,13 +365,14 @@ function armarCarteles(d: DatosEdificios): T.Mesh | null {
   lienzo.width = ancho; lienzo.height = alto * con.length; x.textAlign = 'center'; x.textBaseline = 'middle';
   con.forEach(({ e, k, nombre, centro, fondo }, i) => {
     const l = ladoDe(e, k), y = i * alto;
-    x.fillStyle = fondo || '#5b3b22'; x.fillRect(0, y, ancho, alto); x.font = 'bold 38px Georgia, serif';
+    const [base, letra, filete, fuente, altura] = estiloCartel(nombre);
+    x.fillStyle = fondo || base; x.fillRect(0, y, ancho, alto); x.font = fuente;
     const mide = Math.min(ancho - 40, x.measureText(nombre).width), usa = Math.min(ancho, mide + 40), a = (ancho - usa) / 2;
-    x.strokeStyle = fondo ? '#ffffff' : '#d9b77c'; x.lineWidth = 3; x.strokeRect(a + 4, y + 5, usa - 8, alto - 10); x.fillStyle = fondo ? '#ffffff' : '#f4dfb4'; x.fillText(nombre, ancho / 2, y + alto / 2 + 2, ancho - 40);
+    x.strokeStyle = fondo ? '#ffffff' : filete; x.lineWidth = 3; x.strokeRect(a + 4, y + 5, usa - 8, alto - 10); x.fillStyle = fondo ? '#ffffff' : letra; x.fillText(nombre, ancho / 2, y + alto / 2 + 2, ancho - 40);
     const porche = e.detalle!.porches?.find((q) => q[0] === k), bajo = !!e.detalle!.faja && !!e.detalle!.voladizo?.some((q) => q[0] === k) && e.detalle!.ochava?.[0] !== k, och = e.detalle!.ochava?.[0] === k ? (e.detalle!.voladizo?.find((q) => q[0] === k)?.[1] ?? 0) : 0;
     const sale = porche ? porche[3] + 0.18 : // por delante de las tablas del techito
       (e.detalle!.galeria?.find((q) => q[0] === k)?.[1] ?? 0) + och + (bajo ? 0.22 : 0.14);
-    const h0 = bajo ? 0.4 : 0.5, w = Math.min(l.largo - 0.3, porche ? porche[2] + 0.8 : Infinity, usa / alto * h0), h = porche ? Math.max(0.3, w * alto / usa) : h0, z = e.piso + (bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42), m = Math.min(Math.max(porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2);
+    const h0 = bajo ? 0.4 : altura, w = Math.min(l.largo - 0.3, porche ? porche[2] + 0.8 : Infinity, usa / alto * h0), h = porche ? Math.max(0.3, w * alto / usa) : h0, z = e.piso + (bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42), m = Math.min(Math.max(porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2);
     const A = l.p(m - w / 2, sale, z), B = l.p(m + w / 2, sale, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + alto) / lienzo.height, v1 = 1 - y / lienzo.height;
     for (const [q, u, v] of [[A, u0, v0], [B, u1, v0], [B, u1, v1], [A, u0, v0], [B, u1, v1], [A, u0, v1]] as [number[], number, number][]) { pos.push(q[0] + ox, z + (v === v1 ? h : 0), -q[1] - oy); uv.push(u, v); }
   });
@@ -380,6 +399,7 @@ export class MaterialesEdificios {
         map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
       }
       if (/vidriera|ventana/.test(nombre)) darVidrio(m);
+      darVariantes(m, nombre);
       const n = foto ? foto.relieve && (abre?.relieve ?? foto.relieve) : c.relieves?.[nombre]; if (n) darRelieve(nuevo, url(n));
     }
     return m;

@@ -26,8 +26,8 @@
     "ladrillo-ventana": "ladrillo-ventana-n.jpg"
   },
   "fotos": {
-    "madera": {"archivo": "fotos/madera.webp", "relieve": "fotos/madera-n.jpg", "metros": [2.3, 2.3], "hiladas": 16, "medio": "#87725e"},
-    "tablas": {"archivo": "fotos/tablas.webp", "relieve": "fotos/tablas-n.jpg", "metros": [1.3, 1.3], "medio": "#87725e"},
+    "madera": {"archivo": "fotos/madera.webp", "relieve": "fotos/madera-n.jpg", "metros": [2.3, 2.3], "hiladas": 16, "medio": "#a68260"},
+    "tablas": {"archivo": "fotos/tablas.webp", "relieve": "fotos/tablas-n.jpg", "metros": [1.3, 1.3], "medio": "#a68260"},
     "piedra": {"archivo": "fotos/piedra.webp", "relieve": "fotos/piedra-n.jpg", "metros": [2.4, 2.4], "medio": "#797975"},
     "bola": {"archivo": "fotos/bola.webp", "relieve": "fotos/bola-n.jpg", "metros": [2.4, 2.4], "medio": "#797975"},
     "revoque": {"archivo": "fotos/revoque.webp", "relieve": "fotos/revoque-n.jpg", "metros": [3, 3], "medio": "#dcdcdc"},

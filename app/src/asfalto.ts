@@ -32,7 +32,8 @@ export const ASFALTO = `${GRANO_GLSL}
     vec3 base = vec3(.135, .135, .14) * (1. + (g1.r - .5) * .16 + (g2.g - .5) * .5);
     base *= 1. + pisan * .16 - estaciona * .07; base = mix(base, vec3(.075, .076, .081) * (1. + (g1.g - .5) * .2), parche);
     base *= mix(1., g.z, mix(1.25, .55, liso) * mix(1., .75, parche));
-    base = mix(base, vec3(.04, .04, .043), max(brea * .9, borde * .7)); base *= (1. - aceite * .62) * (1. - fisura * .45);
+    float tramo = smoothstep(.42, .62, g2.b); // selladas y fisuras solo por tramos, y sin negro pleno: que no se note el mosaico
+    base = mix(base, vec3(.11, .108, .106), max(brea * .6, borde * .4) * tramo); base *= (1. - aceite * .5) * (1. - fisura * .2 * (.3 + .7 * tramo));
     c = mix(c, base, k);
     n = normalize(n + vec3(g.x, 0., g.y) * k * cerca * mix(.75, .15, liso));
   }

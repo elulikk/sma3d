@@ -111,6 +111,7 @@ hexa = lambda h: a_lineal(np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)]) / 2
 promedio = lambda f: a_lineal(np.asarray(Image.open(f).convert("RGB"), float) / 255).mean((0, 1))
 casa = {n: promedio(TEXTURAS / "edificios" / f) for n, f in cat_casas["texturas"].items()}
 vereda = {n: promedio(TEXTURAS / "veredas" / t["archivo"]) for n, t in cat_veredas["texturas"].items()}
+vereda["comun"] = vereda["comun"] * np.array((.69, .55, .49))     # de lejos, el promedio de los tonos que le pone centro.ts
 ripio = promedio(TEXTURAS / "suelos/ripio.jpg")
 SUELOS = {"cordon": (.315, .315, .3025), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "umbria": (.0725, .07, .035), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
 

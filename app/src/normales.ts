@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { copiarVidrio } from './vidrios';
+import { copiarParches } from './parches';
 import { NORMAL_FOTO, copiarFoto, usarFotos } from './fotos';
 
 /**
@@ -52,7 +53,7 @@ export function acercar(grupo: T.Object3D, cerca: boolean) {
     const comun = comunes.get(o.material) ?? o.material, g = gemelos.get(comun);
     if (!g) return;
     if (estado && !g.material) {
-      const m = g.material = comun.clone() as T.MeshLambertMaterial, f = copiarFoto(comun, m); conRelieve(m); copiarVidrio(comun, m); comunes.set(m, comun);
+      const m = g.material = comun.clone() as T.MeshLambertMaterial, f = copiarFoto(comun, m); conRelieve(m); copiarVidrio(comun, m); copiarParches(comun, m); comunes.set(m, comun);
       let faltan = f ? 2 : 1; const llego = () => { if (!--faltan) { g.listo = true; sello++; } };
       m.normalMap = normalDe(g.url, llego); if (f) f.poner(normalDe(f.url, llego));
     }

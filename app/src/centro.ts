@@ -1,3 +1,4 @@
+import { parchar } from './parches';
 import * as T from 'three';
 import { dentroDe } from './relieve';
 import { RIPIO } from './ripio';
@@ -26,6 +27,19 @@ export const texturaDe = (c: CatalogoVeredas, id: string) => (c.texturas[c.vered
 
 export const ENCIMA = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
 
+/**
+ * La baldosa común no es la misma en toda la cuadra: de a tramos de unos 12 m, gris rosada, rojiza o marrón, y más oscura que la imagen.
+ * Las elegidas a mano en veredas.json no se tocan. El tramo sale de la textura, que corre a lo largo de la vereda en metros.
+ */
+function tonos(m: T.Material, metros: number) {
+  parchar(m, 'tonos', (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 q = vec2(floor(vMapUv.x * ${metros.toFixed(2)} / 12.), floor(vMapUv.y * ${metros.toFixed(2)} / 40. + .5));
+        float k = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453);
+        diffuseColor.rgb *= k < .4 ? vec3(.72, .62, .60) : k < .72 ? vec3(.70, .50, .43) : vec3(.62, .51, .42); }`);
+  });
+}
+
 /** Materiales del piso, compartidos por todos los cuadrados: cada textura se baja una sola vez. */
 export class MaterialesSuelo {
   readonly capas: Record<'cordon' | 'pasto' | 'lote' | 'cebra' | 'umbria', T.Material>;
@@ -47,6 +61,7 @@ export class MaterialesSuelo {
       const map = this.cargador.load(`./texturas/veredas/${this.catalogo.texturas[nombre].archivo}?v=${this.version}`);
       map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
       this.pisos.set(nombre, (m = new T.MeshLambertMaterial({ map, ...ENCIMA })));
+      if (nombre === 'comun') tonos(m, this.catalogo.texturas[nombre].metros);
       const { relieve } = this.catalogo.texturas[nombre]; if (relieve) darRelieve(m as T.MeshLambertMaterial, `./texturas/veredas/${relieve}?v=${this.version}`);
     }
     return m;
