@@ -27,6 +27,7 @@ from shapely import STRtree
 from shapely.geometry import Point, Polygon, box
 from arboles_urbanos import urbanos
 from arboles_vereda import de_vereda, sin_coniferas
+from copas_paredes import separar
 from lector_osm import *
 from verdes import ARBOLEDAS_POL, CORRIDO, crecio, verdes
 
@@ -420,7 +421,10 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
     a = sin_coniferas(sueltos_a_mano(a), centro, edificios, [pol(q) for q in centro["asfalto"]], espacios, (CONIFERA, PINO), ORNAMENTAL, azar)
     a = de_vereda(a, centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO)
     ciudad = en(urbano, a[:, 0], a[:, 1]); q = np.nonzero(ciudad & (a[:, 5] == PINO))[0]; ciudad[q[np.unique(pinares.query(shapely.points(a[q, :2]), predicate="within")[0])]] = False      # los pinares plantados no se podan
-    a = urbanos(a, centro, ciudad, espacios, [pol(q) for q in mundo["rios"]], edificios + galerias + [p for _, p in faltantes()], range(10), azar); puntos = shapely.points(a[:, 0], a[:, 1])
+    a = urbanos(a, centro, ciudad, espacios, [pol(q) for q in mundo["rios"]], edificios + galerias + [p for _, p in faltantes()], range(10), azar)
+    dibujados = json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]
+    casas_todas = edificios + [p for _, p in faltantes()] + [Polygon(np.array(e["anillos"][0]).reshape(-1, 2) + (ox, oy)).buffer(0) for e in dibujados]
+    a = separar(a, centro, casas_todas, prohibido, puertas, postes_xy, dibujados); puntos = shapely.points(a[:, 0], a[:, 1])
 
     # ---------- teselas: ver el formato en app/src/arboles.ts
     x, y, alto, copa, tipo, podado = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int), a[:, 6].astype(int)
