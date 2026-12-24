@@ -25,12 +25,13 @@ from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import Point, Polygon, box
+from arboles_urbanos import urbanos
 from arboles_vereda import de_vereda, sin_coniferas
 from lector_osm import *
 from verdes import ARBOLEDAS_POL, CORRIDO, crecio, verdes
 
 TIPOS = ["lenga", "coihue", "nire", "pino", "ornamental", "alamo", "conifera", "araucaria", "maiten", "ciruelo"]     # el orden es el número guardado en las teselas
-LENGA, COIHUE, NIRE, PINO, ORNAMENTAL, ALAMO, CONIFERA, ARAUCARIA, MAITEN, CIRUELO = range(10)      # hasta 64: tres bits van con la copa y tres con el este
+LENGA, COIHUE, NIRE, PINO, ORNAMENTAL, ALAMO, CONIFERA, ARAUCARIA, MAITEN, CIRUELO = range(10)      # hasta 32: tres bits van con la copa y dos con el este
 MIN_ALTO = 3                # metros: por debajo son arbustos
 TESELA, CELDA = 1000, 25    # metros
 BLOQUE, AIRE = 2000, 16
@@ -417,14 +418,16 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
     else:
         a = arbolar(); np.save(CRUDO / "arboles_base.npy", a)
     a = sin_coniferas(sueltos_a_mano(a), centro, edificios, [pol(q) for q in centro["asfalto"]], espacios, (CONIFERA, PINO), ORNAMENTAL, azar)
-    a = de_vereda(a, centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO); puntos = shapely.points(a[:, 0], a[:, 1])
+    a = de_vereda(a, centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO)
+    ciudad = en(urbano, a[:, 0], a[:, 1]); q = np.nonzero(ciudad & (a[:, 5] == PINO))[0]; ciudad[q[np.unique(pinares.query(shapely.points(a[q, :2]), predicate="within")[0])]] = False      # los pinares plantados no se podan
+    a = urbanos(a, centro, ciudad, espacios, [pol(q) for q in mundo["rios"]], edificios + galerias + [p for _, p in faltantes()], range(10), azar); puntos = shapely.points(a[:, 0], a[:, 1])
 
     # ---------- teselas: ver el formato en app/src/arboles.ts
-    x, y, alto, copa, tipo = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int)
+    x, y, alto, copa, tipo, podado = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int), a[:, 6].astype(int)
     e, s = (x - X0).astype(int), (Y1 - y).astype(int)      # metros al este y al sur de la esquina noroeste
     C = TESELA // CELDA
     clave = np.lexsort((e % CELDA, s % CELDA, e // CELDA, s // CELDA, e // TESELA, s // TESELA))
-    e, s, alto, copa, tipo = (v[clave] for v in (e, s, alto, copa, tipo))
+    e, s, alto, copa, tipo, podado = (v[clave] for v in (e, s, alto, copa, tipo, podado))
     t = (s // TESELA) * 1000 + e // TESELA
     destino = SALIDA / "arboles"
     if destino.exists():
@@ -436,7 +439,7 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
         q = slice(i0, i1)
         celda = (s[q] % TESELA) // CELDA * C + (e[q] % TESELA) // CELDA
         por_celda = np.bincount(celda, minlength=C * C); assert por_celda.max() < 256
-        crudo = b"".join(v.astype("u1").tobytes() for v in (por_celda, e[q] % CELDA + (tipo[q] >> 3 << 5), s[q] % CELDA, alto[q], copa[q] * 8 + (tipo[q] & 7)))
+        crudo = b"".join(v.astype("u1").tobytes() for v in (por_celda, e[q] % CELDA + (tipo[q] >> 3 << 5) + 128 * podado[q], s[q] % CELDA, alto[q], copa[q] * 8 + (tipo[q] & 7)))
         z = zlib.compress(crudo, 9); peso += len(z)
         nombre = f"{k % 1000}_{k // 1000}"; teselas[nombre] = int(i1 - i0)
         (destino / f"{nombre}.bin").write_bytes(z)

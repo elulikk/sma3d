@@ -22,20 +22,20 @@ export interface TipoArbol {
 }
 export interface CatalogoArboles { tipos: Record<string, TipoArbol> }
 
-/** Árboles de una tesela, en metros desde su esquina noroeste. `relleno`: estimado, no detectado (ver 10_arboles.py). */
-export interface Arbolado { n: number; este: Float32Array; sur: Float32Array; alto: Float32Array; copa: Float32Array; tipo: Uint8Array; relleno: Uint8Array }
+/** Árboles de una tesela, en metros desde su esquina noroeste. `relleno`: estimado, no detectado (ver 10_arboles.py). `podado`: de la ciudad, con el tronco limpio (arboles_urbanos.py). */
+export interface Arbolado { n: number; este: Float32Array; sur: Float32Array; alto: Float32Array; copa: Float32Array; tipo: Uint8Array; relleno: Uint8Array; podado: Uint8Array }
 
 /**
  * Tesela ya descomprimida: un byte por celda de 25 m con cuántos árboles tiene, y después cuatro listas de n bytes:
- * este (y en los tres bits altos, el tipo sin sus tres bits bajos) y sur dentro de la celda (m), altura (medios metros; el bit alto marca relleno) y copa (cuartos de metro × 8 + los tres bits bajos del tipo).
+ * este (y en los tres bits altos: si está podado, y el tipo sin sus tres bits bajos) y sur dentro de la celda (m), altura (medios metros; el bit alto marca relleno) y copa (cuartos de metro × 8 + los tres bits bajos del tipo).
  */
 export function leerTesela(b: Uint8Array, lado: number, celda: number): Arbolado {
   const c = lado / celda, n = (b.length - c * c) / 4, E = c * c, S = E + n, A = S + n, C = A + n;
-  const f = () => new Float32Array(n), r: Arbolado = { n, este: f(), sur: f(), alto: f(), copa: f(), tipo: new Uint8Array(n), relleno: new Uint8Array(n) };
+  const f = () => new Float32Array(n), r: Arbolado = { n, este: f(), sur: f(), alto: f(), copa: f(), tipo: new Uint8Array(n), relleno: new Uint8Array(n), podado: new Uint8Array(n) };
   for (let k = 0, i = 0; k < E; k++) for (let q = b[k]; q > 0; q--, i++) {
     r.este[i] = (k % c) * celda + (b[E + i] & 31) + 0.5; r.sur[i] = Math.floor(k / c) * celda + b[S + i] + 0.5;
     r.alto[i] = (b[A + i] & 127) / 2; r.relleno[i] = b[A + i] >> 7;
-    r.copa[i] = (b[C + i] >> 3) / 4; r.tipo[i] = (b[C + i] & 7) | ((b[E + i] >> 5) << 3);
+    r.copa[i] = (b[C + i] >> 3) / 4; r.tipo[i] = (b[C + i] & 7) | (((b[E + i] >> 5) & 3) << 3); r.podado[i] = b[E + i] >> 7;
   }
   return r;
 }
@@ -49,12 +49,12 @@ const BANDA = [5, 14]; // metros a cada lado del límite cerca-media y media-lej
 const MARGEN = T.MathUtils.degToRad(5), COS_MARGEN = Math.cos(MARGEN / 2); // el giro de un cuaternión va por la mitad del ángulo
 const LLENO = 0.27; // hasta esta parte del alcance lejano se dibujan todos; después cada vez menos y más anchos
 
-/** Árboles de un cuadro de 250 m, en orden sorteado: dibujar los primeros es dibujar una muestra pareja. */
-interface Cuadro { x: number; z: number; y: number; n: number; pos: Float32Array; dat: Float32Array; malla: T.Mesh<T.InstancedBufferGeometry> }
+/** Árboles de un cuadro de 250 m, en orden sorteado: dibujar los primeros es dibujar una muestra pareja. `limpio`: metros de tronco pelado (ver `limpioDe`). */
+interface Cuadro { x: number; z: number; y: number; n: number; pos: Float32Array; dat: Float32Array; limpio: Float32Array; malla: T.Mesh<T.InstancedBufferGeometry> }
 /** `malla` lleva solo los que entran en la imagen (ver `recortar`); `sombra`, todos, y se dibuja solo al rehacer los mapas de sombra. `tonos`: el color de cada uno. */
 interface Pieza { malla: T.InstancedMesh; sombra: T.InstancedMesh; tonos: Float32Array; local: T.Matrix4 }
-/** `bultos`: centro y radio de cada árbol, del más cercano al más lejano. `lejania`: sus distancias al centro del reparto. */
-interface Modelo { piezas: Pieza[]; alto: number; radio: number; n: number; bultos: Float32Array; lejania: Float32Array }
+/** `bultos`: centro y radio de cada árbol, del más cercano al más lejano. `lejania`: sus distancias al centro del reparto. `pie`: dónde empiezan las hojas, en partes del alto. */
+interface Modelo { piezas: Pieza[]; alto: number; radio: number; pie: number; n: number; bultos: Float32Array; lejania: Float32Array }
 type Juego = Record<'cerca' | 'media', Modelo[]>[]; // por tipo de árbol; en cada nivel, sus variantes
 type Tesela = { cuadros: Cuadro[] } | 'bajando' | 'falló';
 
@@ -120,7 +120,7 @@ export class Arboles {
   private preparar(escena: T.Object3D, t: TipoArbol, nivel: 0 | 1, real: boolean, igualA = escena): Modelo {
     escena.updateMatrixWorld(true); igualA.updateMatrixWorld(true);
     const caja = new T.Box3().setFromObject(igualA), piezas: Pieza[] = [], k = t.alto / caja.max.y; // y = 0 es el nivel del suelo
-    const modelo: Modelo = { piezas, alto: t.alto, radio: (radioDeHojas(igualA) ?? Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z)) * k, n: 0, bultos: new Float32Array(0), lejania: new Float32Array(0) };
+    const modelo: Modelo = { piezas, alto: t.alto, pie: pieDeHojas(escena, caja.max.y), radio: (radioDeHojas(igualA) ?? Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z)) * k, n: 0, bultos: new Float32Array(0), lejania: new Float32Array(0) };
     escena.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
       const m = mate(o.material as T.MeshStandardMaterial, nivel, especie(t.cerca.split('-')[0]));
@@ -129,7 +129,7 @@ export class Arboles {
       // A un mapa de sombras chico solo le tocan los árboles cercanos: están en orden, así que alcanza con dibujar los primeros
       sombra.onBeforeShadow = (_r, _o, _c, luz) => { const hasta = (luz as T.OrthographicCamera).right * 2.6 + 30; sombra.count = cuantosHasta(modelo.lejania, modelo.n, hasta); };
       sombra.onAfterShadow = () => { sombra.count = 0; };
-      if (!/corteza|tronco|bark|trunk|wood/i.test(m.name)) m.color.multiply(new T.Color((real && t.colorReal) || t.color)); // el tinte es para el follaje
+      sombra.customDepthMaterial = sombraDe(m); if (!MADERA.test(m.name)) m.color.multiply(new T.Color((real && t.colorReal) || t.color)); // el tinte es para el follaje
       pieza.local.makeScale(k, k, k).multiply(o.matrixWorld); piezas.push(pieza); this.grupo.add(malla); this.sombras.add(sombra);
     });
     return modelo;
@@ -212,18 +212,18 @@ export class Arboles {
       if (!l.length) return [];
       const azar = sorteo(i * 7919 + j * 104729 + q);
       for (let k = l.length - 1; k > 0; k--) { const o = Math.floor(azar() * (k + 1)); [l[k], l[o]] = [l[o], l[k]]; }
-      const pos = new Float32Array(l.length * 4), dat = new Float32Array(l.length * 4), caja = new T.Box3(), v = new T.Vector3();
+      const pos = new Float32Array(l.length * 4), dat = new Float32Array(l.length * 4), limpio = new Float32Array(l.length), caja = new T.Box3(), v = new T.Vector3();
       l.forEach((k, o) => {
         const x = x0 + a.este[k], z = z0 + a.sur[k], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
-        pos.set([x, y, z, a.alto[k]], o * 4); const m = this.modelos[a.tipo[k]].media[0], R = (m.radio * a.alto[k]) / m.alto; // el mismo ancho que va a tener de cerca
-        dat.set([anchoDe(a.copa[k], R) * R, a.tipo[k], azar(), o / l.length], o * 4);
+        pos.set([x, y, z, a.alto[k]], o * 4); const s = azar(), h = a.alto[k], p = (limpio[o] = a.podado[k] ? limpioDe(h, s) : 0), vs = this.modelos[a.tipo[k]].media, m = vs[p ? varianteDe(vs, a.copa[k] / h, s) : 0], R = (m.radio * h) / m.alto; // el mismo ancho que va a tener de cerca
+        dat.set([anchoDe(a.copa[k], R, p ? ANGOSTO : undefined) * R, a.tipo[k], s, o / l.length], o * 4);
         caja.expandByPoint(v.set(x, y, z)); caja.expandByPoint(v.set(x, y + a.alto[k], z));
       });
       const g = new T.InstancedBufferGeometry(); g.index = this.base.index; Object.assign(g.attributes, this.base.attributes);
-      g.setAttribute('aPos', new T.InstancedBufferAttribute(pos, 4)); g.setAttribute('aDat', new T.InstancedBufferAttribute(dat, 4));
+      g.setAttribute('aPos', new T.InstancedBufferAttribute(pos, 4)); g.setAttribute('aDat', new T.InstancedBufferAttribute(dat, 4)); g.setAttribute('aLimpio', new T.InstancedBufferAttribute(limpio, 1));
       g.boundingSphere = caja.getBoundingSphere(new T.Sphere()); g.boundingSphere.radius += 10; g.instanceCount = l.length;
       const malla = new T.Mesh(g, this.material), m = caja.getCenter(new T.Vector3()); malla.matrixAutoUpdate = false; this.grupo.add(malla);
-      return [{ x: m.x, y: m.y, z: m.z, n: l.length, pos, dat, malla }];
+      return [{ x: m.x, y: m.y, z: m.z, n: l.length, pos, dat, limpio, malla }];
     });
   }
 
@@ -244,18 +244,19 @@ export class Arboles {
       if (d < hasta) arboles.push([d, c, i]);
     }
     arboles.sort((a, b) => a[0] - b[0]);
-    for (const [d, { pos, dat }, i] of arboles) {
-      const t = listas[dat[i + 1]], datos = [pos[i], pos[i + 1], pos[i + 2], pos[i + 3], dat[i], dat[i + 2]], v = (n: number) => Math.floor(((dat[i + 2] * 977) % 1) * n);
-      datos.push(d); if (d < cerca) t.cerca[v(t.cerca.length)].push(...datos);
-      if (d > desde) t.media[v(t.media.length)].push(...datos);
+    for (const [d, { pos, dat, limpio }, i] of arboles) {
+      const t = listas[dat[i + 1]], datos = [pos[i], pos[i + 1], pos[i + 2], pos[i + 3], dat[i], dat[i + 2], d, limpio[i / 4]];
+      const cual = limpio[i / 4] ? varianteDe(this.modelos[dat[i + 1]].media, dat[i] / pos[i + 3], dat[i + 2]) : Math.floor(((dat[i + 2] * 977) % 1) * t.media.length); // las variantes son las mismas en los dos niveles
+      if (d < cerca) t.cerca[cual].push(...datos);
+      if (d > desde) t.media[cual].push(...datos);
     }
     const antes = this.hay, m4 = new T.Matrix4(), q = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), e = new T.Vector3(), o = new T.Vector3(); this.hay = arboles.length > 0;
     this.modelos.forEach((par, t) => (['cerca', 'media'] as const).forEach((nivel) => par[nivel].forEach((m, v) => {
-      const l = listas[t][nivel][v]; m.n = l.length / 7;
+      const l = listas[t][nivel][v]; m.n = l.length / 8;
       if (m.lejania.length < m.n) { const cap = Math.ceil(m.n * 1.4) + 32; m.lejania = new Float32Array(cap); m.bultos = new Float32Array(cap * 4); } // crece de a saltos, para no pedir memoria a cada paso
       for (let i = 0; i < m.n; i++) {
-        const k = i * 7, s = l[k + 3] / m.alto; m.lejania[i] = l[k + 6];
-        m.bultos.set([l[k], l[k + 1] + l[k + 3] / 2, l[k + 2], Math.hypot(l[k + 3] / 2, m.radio * anchoDe(l[k + 4], m.radio * s) * s)], i * 4);
+        const k = i * 8, s = l[k + 3] / m.alto; m.lejania[i] = l[k + 6];
+        m.bultos.set([l[k], l[k + 1] + l[k + 3] / 2, l[k + 2], Math.hypot(l[k + 3] / 2, m.radio * anchoDe(l[k + 4], m.radio * s, l[k + 7] ? ANGOSTO : undefined) * s)], i * 4);
       }
       for (const p of m.piezas) {
         const { malla, sombra, local } = p, cap = m.lejania.length;
@@ -265,9 +266,11 @@ export class Arboles {
         }
         sombra.count = 0; sombra.visible = malla.visible = m.n > 0;
         for (let i = 0; i < m.n; i++) {
-          const k = i * 7, copa = l[k + 4], azar = l[k + 5], s = l[k + 3] / m.alto;
-          e.set(anchoDe(copa, m.radio * s) * s, s, 0); e.z = e.x;
-          sombra.setMatrixAt(i, m4.compose(o.set(l[k], l[k + 1], l[k + 2]), q.setFromAxisAngle(arriba, azar * Math.PI * 2), e).multiply(local));
+          const k = i * 8, copa = l[k + 4], azar = l[k + 5], alto = l[k + 3], limpio = l[k + 7], s = alto / m.alto;
+          e.set(anchoDe(copa, m.radio * s, limpio ? ANGOSTO : undefined) * s, s, 0); e.z = e.x;
+          m4.compose(o.set(l[k], l[k + 1], l[k + 2]), q.setFromAxisAngle(arriba, azar * Math.PI * 2), e).multiply(local);
+          if (limpio) { const n = m4.elements; n[3] = m.pie * alto; n[7] = Math.max(limpio, n[3]); n[11] = alto; } // la fila de abajo, que siempre es 0 0 0 1, lleva la poda (ver GLSL_PODA)
+          sombra.setMatrixAt(i, m4);
           p.tonos.set(tono(azar, this.tipos[t].varia), i * 3);
         }
         sombra.instanceMatrix.needsUpdate = true;
@@ -346,7 +349,24 @@ export function chocaTronco({ n, pos, dat }: Pick<Cuadro, 'n' | 'pos' | 'dat'>, 
 /** Parte de los árboles que se dibuja a una distancia (0 a 1 del alcance). Igual que en el sombreador de `materialLejano`. */
 export const muestra = (d: number) => Math.min(1, Math.max(0, (1 - d) / (1 - LLENO)));
 /** Cuánto se ensancha el modelo para dar la copa medida, sin deformarlo de más. */
-export const anchoDe = (copa: number, radioModelo: number) => Math.min(1.5, Math.max(0.7, copa / radioModelo));
+export const anchoDe = (copa: number, radioModelo: number, menos = 0.7) => Math.min(1.5, Math.max(menos, copa / radioModelo));
+/** Los de la ciudad se pueden angostar más: están entre la calle y la pared. */
+const ANGOSTO = 0.55;
+/** Metros de tronco pelado de un árbol podado: de 2,6 a 3, y en los muy chicos hasta donde da. */
+export const limpioDe = (alto: number, azar: number) => Math.min(2.6 + 0.4 * ((azar * 31.7) % 1), alto * 0.5);
+/** De las variantes de un modelo, una de las que dan esa copa (radio / alto) sin deformarse; si no hay, la más parecida. */
+export function varianteDe(v: { radio: number; alto: number }[], copa: number, azar: number): number {
+  const f = v.map((m) => (copa * m.alto) / m.radio), bien = [...f.keys()].filter((i) => f[i] > 0.72 && f[i] < 1.36);
+  if (bien.length) return bien[Math.floor(((azar * 977) % 1) * bien.length)];
+  return f.reduce((mejor, q, i) => (Math.abs(Math.log(q)) < Math.abs(Math.log(f[mejor])) ? i : mejor), 0);
+}
+const MADERA = /corteza|tronco|bark|trunk|wood/i;
+/** Dónde empiezan las hojas de un modelo, en partes de su alto. El 1 % más bajo son puntas sueltas: al podar suben con el resto. */
+function pieDeHojas(o: T.Object3D, alto: number): number {
+  const l: number[] = [], v = new T.Vector3();
+  o.traverse((m) => { if (m instanceof T.Mesh && !MADERA.test(m.material.name)) for (let p = m.geometry.attributes.position, i = 0; i < p.count; i++) l.push(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).y); });
+  return Math.min(0.9, Math.max(0.04, (l.sort((a, b) => a - b)[Math.floor(l.length * 0.01)] ?? 0) / alto));
+}
 /** Radio de copa de un modelo con tarjetas de hojas: hasta donde llega el 95 %. Medido hasta la punta más salida, la copa se vería un cuarto más angosta que lo pedido. */
 function radioDeHojas(o: T.Object3D): number | undefined {
   const l: number[] = [], v = new T.Vector3();
@@ -364,6 +384,29 @@ const GLSL_NIVEL = `
   uniform vec3 ojo, alcance; // alcance = media, lejos, cerca
   float partido(float limite, float banda, float d) { return 1. - smoothstep(limite - banda, limite + banda, d); }`;
 export const GLSL_RUIDO = 'float ruidoPantalla() { vec3 p = fract(floor(gl_FragCoord.xyx) * .1031); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }';
+
+/**
+ * GLSL: un punto del modelo, ya en el mundo y podado. La copa se corre para que empiece a los metros pedidos y el tronco se estira hasta ahí: nada queda
+ * cortado ni colgando. La usan el modelo de cerca, el de media distancia y su sombra; las copas lejanas suben su anillo de abajo a la misma altura.
+ */
+const GLSL_PODA = `
+  vec4 enPie(mat4 m, vec3 p) {
+    vec3 poda = vec3(m[0].w, m[1].w, m[2].w); m[0].w = m[1].w = m[2].w = 0.; // dónde empezaban las hojas, dónde van a empezar, y el alto
+    vec4 q = m * vec4(p, 1.); if (poda.z <= 0.) return q;
+    float h = q.y - m[3].y;
+    #ifdef FOLLAJE
+    h = max(h, poda.x);
+    #endif
+    if (h > poda.x) h = poda.y + (h - poda.x) * (poda.z - poda.y) / (poda.z - poda.x); else if (h > 0.) h *= poda.y / poda.x;
+    q.y = m[3].y + h; return q;
+  }`;
+/** El que escribe el mapa de sombras, con la misma poda. three le pone la textura y el recorte del original. */
+function sombraDe(original: T.Material) {
+  const m = new T.MeshDepthMaterial(); m.defines = MADERA.test(original.name) ? {} : { FOLLAJE: '' };
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${GLSL_PODA}`).replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * enPie(instanceMatrix, transformed); gl_Position = projectionMatrix * mvPosition;'); };
+  m.customProgramCacheKey = () => 'sombra-arbol';
+  return m;
+}
 
 /** Bordes suavizados también en el recorte de las hojas; el alfa del lienzo queda como estaba, o se vería la página por atrás. */
 export function bordeDeHojas(m: T.Material) {
@@ -400,19 +443,21 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3): T.MeshSt
     : new T.MeshLambertMaterial({ map: o.map, color: o.color, vertexColors: o.vertexColors, flatShading: o.flatShading, alphaTest: o.alphaTest, side: o.side, name: o.name });
   if (m.map) m.map.anisotropy = 4;
   if (hojas) bordeDeHojas(m);
-  m.defines = { ...m.defines, NIVEL: nivel, ...(hojas ? { HOJAS: '' } : {}) };
+  m.defines = { ...m.defines, NIVEL: nivel, ...(hojas ? { HOJAS: '' } : {}), ...(MADERA.test(o.name) ? {} : { FOLLAJE: '' }) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { ojo: uOjo, alcance: uAlcance, vienSer: { value: ser } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         varying vec2 vParte; uniform vec3 vienSer; ${VIENTO_GLSL}
-        ${GLSL_NIVEL}`)
+        ${GLSL_NIVEL}
+        ${GLSL_PODA}`)
       .replace('#include <project_vertex>', `
         vec4 mvPosition = vec4(transformed, 1.);
         #ifdef USE_INSTANCING
-        mvPosition = instanceMatrix * mvPosition; vec3 pieArbol = instanceMatrix[3].xyz;
+        mvPosition = enPie(instanceMatrix, transformed); vec3 pieArbol = instanceMatrix[3].xyz;
         #else
         vec3 pieArbol = vec3(0.);
         #endif
+        vec4 quieto = mvPosition;
         ${VIENTO_ARBOL}
         mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;
         float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, min(${BANDA[0]}., alcance.z * .06), dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
@@ -421,7 +466,8 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3): T.MeshSt
         #else
         vParte = vec2(pCerca, pMedia);
         #endif
-        if (vParte.y <= vParte.x) gl_Position = vec4(2., 2., 2., 1.);`);
+        if (vParte.y <= vParte.x) gl_Position = vec4(2., 2., 2., 1.);`)
+      .replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * quieto;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vParte;\n${GLSL_RUIDO}`)
       .replace('#include <map_fragment>', `
         if (vParte.x > 0. || vParte.y < 1.) { float q = ruidoPantalla(); if (q < vParte.x || q >= vParte.y) discard; }
@@ -452,7 +498,7 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, col
       colorTipo: colores, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
     });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aPos, aDat; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia; varying vec4 vMata;
+        attribute vec4 aPos, aDat; attribute float aLimpio; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia; varying vec4 vMata;
         ${GLSL_NIVEL}
         uniform vec3 colorTipo[${tipos.length}]; uniform vec3 formaTipo[${tipos.length}];
         varying vec3 vCopa;
@@ -472,8 +518,8 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, col
         vec2 lado = g * position.xz;
         vec3 objectNormal = normalize(vec3(lado.x, anillo < .5 ? .25 : anillo < 1.5 ? .8 : 2., lado.y));`)
       .replace('#include <begin_vertex>', `
-        float subida = anillo < .5 ? forma.x : anillo < 1.5 ? mix(forma.x, 1., hombro) : 1.;
-        vec3 transformed = aPos.xyz + vec3(lado.x * radio * aDat.x * tam, subida * aPos.w * min(tam, 1.), lado.y * radio * aDat.x * tam);
+        float piso = max(forma.x * aPos.w, aLimpio), subida = anillo < .5 ? piso : anillo < 1.5 ? mix(piso, aPos.w, hombro) : aPos.w;
+        vec3 transformed = aPos.xyz + vec3(lado.x * radio * aDat.x * tam, subida * min(tam, 1.), lado.y * radio * aDat.x * tam);
         if (tam < .01) transformed = vec3(0., -1e5, 0.);
         vMata = vec4(transformed, 1. - smoothstep(.15, .5, lejos));
         // Con la distancia toma el color del satélite, y al final no se nota dónde terminan
