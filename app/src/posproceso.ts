@@ -106,6 +106,8 @@ export class Posproceso {
   private mOclusion: T.ShaderMaterial; private mAlisar: T.ShaderMaterial; private mBajar: T.ShaderMaterial; private mSubir: T.ShaderMaterial; private mFinal: T.ShaderMaterial;
   private hoja = new FullScreenQuad(); private tam = new T.Vector2();
   private usa = { oclusion: false, brillo: false };
+  /** Cuánto se aclara la imagen: los días grises, un poco. */
+  claridad = 1; private exposicion = 1.95;
   /** Si hay algo para hacer; si no, la escena se dibuja derecho a la pantalla. */
   get hace() { return this.usa.oclusion || this.usa.brillo; }
 
@@ -124,7 +126,7 @@ export class Posproceso {
   usar({ oclusion, brillo }: Efectos, n: Nivel) {
     this.usa = { oclusion, brillo };
     const [c, p] = n === 'alta' ? [3, 6] : [2, 4]; Object.assign(this.mOclusion.defines, { CORTES: c, PASOS: p }); this.mOclusion.needsUpdate = true;
-    const f = this.mFinal; f.defines = { ...(oclusion && { OCLUSION: '' }), ...(brillo && { BRILLO: '' }) }; f.needsUpdate = true; f.uniforms.exposicion.value = n === 'baja' ? 1.75 : 1.95;
+    const f = this.mFinal; f.defines = { ...(oclusion && { OCLUSION: '' }), ...(brillo && { BRILLO: '' }) }; f.needsUpdate = true; this.exposicion = n === 'baja' ? 1.75 : 1.95;
     for (const d of [...(this.hace ? [] : [this.escena]), ...(oclusion ? [] : this.ao), ...(brillo ? [] : [...this.halo, ...this.sube])]) d.dispose(); // devuelve la memoria de video; si hace falta se vuelve a pedir sola
   }
 
@@ -153,7 +155,7 @@ export class Posproceso {
       for (let i = 0; i < HALO; i++) { const t = i ? halo[i - 1] : this.escena; b.tC.value = t.texture; b.tope.value = i ? 1e4 : 24; de(this.mBajar, t); this.pasar(this.mBajar, halo[i]); }
       for (let i = HALO - 2; i >= 0; i--) { const t = i === HALO - 2 ? halo[HALO - 1] : sube[i + 1]; s.tC.value = t.texture; s.tA.value = halo[i].texture; de(this.mSubir, t); this.pasar(this.mSubir, sube[i]); }
     }
-    const f = this.mFinal.uniforms; (f.medio.value as T.Vector2).set(1 / ao[1].width, 1 / ao[1].height);
+    const f = this.mFinal.uniforms; f.exposicion.value = this.exposicion * this.claridad; (f.medio.value as T.Vector2).set(1 / ao[1].width, 1 / ao[1].height);
     this.pasar(this.mFinal, null); render.autoClear = limpia;
   }
 }

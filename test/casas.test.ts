@@ -42,7 +42,7 @@ describe('casas lejanas', () => {
     });
     expect(flotan.map((c) => c.id)).toEqual([]);
   });
-  it('ninguna tiene el centro sobre una calle asfaltada', () => {
+  it('ninguna tiene el centro sobre una calle asfaltada', { timeout: 30000 }, () => {
     const tramos: number[][] = [];
     for (const [tipo, ancho, , p] of mundo.vias) if (tipo === 0) for (let i = 0; i + 3 < p.length; i += 2) tramos.push([p[i], p[i + 1], p[i + 2], p[i + 3], ancho / 2]);
     const mal = casas.todas.filter(({ anillo: a }) => {

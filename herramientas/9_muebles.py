@@ -1,12 +1,14 @@
-"""Mobiliario de la Plaza San Martín -> datos/crudo/muebles.json (lo reparte 11_chunks.py).
+"""Mobiliario de la Plaza San Martín y de las esquinas del pueblo -> datos/crudo/muebles.json (lo reparte 11_chunks.py).
 
-Lugar real (OpenStreetMap): monumento y fuentes. A ojo, por capturas de referencia: monolito y parada.
+Lugar real (OpenStreetMap): monumento y fuentes. A ojo, por capturas de referencia: monolito, parada, y el monumento y la feria
+de la esquina de San Martín y Frei.
 Por regla, hasta tener fotos: bancos, faroles, farolas, cestos y arbustos. Se corre después de 5_centro.py y 7_carteles.py.
 """
 import json, math, random
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 from lector_osm import *
+from muebles_pueblo import AMARILLOS, LUGARES, RECORRIDOS
 
 azar = random.Random(1898)
 centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8")); O = np.array(centro["origen"])
@@ -19,9 +21,9 @@ sendas = [local(i) for i in (1336863873, 1336863875, 1336863876)]          # de 
 cruces = [LineString(linea(e["geometry"])) for e in osm.values() if e["type"] == "way" and e.get("tags", {}).get("footway") == "crossing"]
 puestos = {}
 
-def poner(tipo, p, frente, escala=1.0):
+def poner(tipo, p, frente, escala=1.0, datos=None):
     """`frente` es hacia dónde mira (este, norte)."""
-    puestos.setdefault(tipo, []).append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.atan2(-frente[0], frente[1]), 3), round(escala, 2)])
+    puestos.setdefault(tipo, []).append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.atan2(-frente[0], frente[1]), 3), round(escala, 2)] + ([datos] if datos else []))
 
 poner("monumento", jardin, (.4, .9))
 for i in (9455674259, 9455674260):
@@ -69,6 +71,14 @@ a, b = np.array([-72.18, -20.48]), np.array([-63.38, -43.23]); t = (b - a) / np.
 for s in [*np.arange(.8, 8, 1.15), *np.arange(17.8, 24, 1.15)]:
     poner("arbusto", a + t * s + n * 1.3, n, azar.uniform(.6, .85))
 
+# Esquina de San Martín y Frei, a ojo por captura: monumento sobre el césped de Parques, mirando a la esquina
+poner("monumento-esquina", np.array([50.0, 9.0]) - O, (.8, -.6))
+# La feria, sobre Emilio Frei (peatonal, "Zona de feria para artesanos" en OpenStreetMap): una fila del lado de Parques, y queda libre
+# la otra mitad de la calle. Cuántos puestos y dónde empiezan, supuesto. El frente da al este, a la calle.
+a, b = local(296083142)[:2]; t = (b - a) / np.linalg.norm(b - a); n = np.array([-t[1], t[0]])       # n: hacia Parques
+for k in range(5):
+    poner("puesto-feria-2" if k % 2 else "puesto-feria", a + t * (8.4 + 3.8 * k) + n * 1.2, -n)
+
 # Farolas altas en la vereda que rodea la plaza, con el brazo hacia la calle
 n = round(borde.length / 27)
 for k in range(n):
@@ -83,6 +93,25 @@ verde = poligono(osm[SARMIENTO]); vuelta = verde.exterior; punta = vuelta.projec
 for s, adentro, tam in ((-27, 4.4, .8), (-23.5, 4.9, 1), (-19, 4.2, .7), (18, 4.6, .9), (22, 4.1, .7), (25, 5, 1.05), (31, 4.3, .75)):
     a, b = (np.array(vuelta.interpolate((punta + s + k) % vuelta.length).coords[0]) for k in (-.5, .5)); n = np.array([a[1] - b[1], b[0] - a[0]])
     p = (a + b) / 2 + n * adentro * (1 if verde.contains(Point((a + b) / 2 + n)) else -1); poner("arbusto", p - O, (azar.uniform(-1, 1), azar.uniform(-1, 1)), tam)
+# ---------- las esquinas del pueblo (muebles_pueblo.py)
+for lugar in LUGARES.values():
+    for tipo, p, rumbo, datos in lugar:
+        poner(tipo, np.array(p) - O, (math.sin(math.radians(rumbo)), math.cos(math.radians(rumbo))), datos=datos)
+for tipo, puntos, datos, tramo in RECORRIDOS:
+    for a, b in zip(np.array(puntos), np.array(puntos[1:])):
+        t = b - a; n = math.ceil(np.linalg.norm(t) / tramo); largo = round(float(np.linalg.norm(t) / n), 2); t = t / np.linalg.norm(t)
+        for k in range(n):
+            poner(tipo, a + t * (k + .5) * largo - O, (t[1], -t[0]), datos={**(datos or {}), "largo": largo})
+manzanas = [Polygon([(x - O[0], y - O[1]) for x, y in zip(m[::2], m[1::2])]) for m in centro["manzanas"]]
+for punto, radio in AMARILLOS:
+    q = Point(np.array(punto) - O); m = min(manzanas, key=lambda m: m.exterior.distance(q)); l = m.exterior
+    for s in np.arange(.2, l.length, .35):                        # tramos cortos, para que sigan la curva
+        p = l.interpolate(s)
+        if p.distance(q) < radio:
+            a, b = (np.array(l.interpolate((s + k) % l.length).coords[0]) for k in (-.18, .18)); t = (b - a) / np.linalg.norm(b - a); n = np.array([t[1], -t[0]])
+            if m.contains(Point(np.array(p.coords[0]) + n * .3)):
+                n = -n                                                            # n: hacia la calle
+            poner("cordon-amarillo", np.array(p.coords[0]) - n * .066, n)
 
 (CRUDO / "muebles.json").write_text(json.dumps({"origen": O.tolist(), "puestos": puestos}, separators=(",", ":")), encoding="utf-8")
 print({k: len(v) for k, v in puestos.items()}, (CRUDO / "muebles.json").stat().st_size, "bytes")

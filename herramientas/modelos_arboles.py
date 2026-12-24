@@ -26,7 +26,7 @@ TIPOS = {
     # Araucaria adulta: tronco pelado y copa oscura en sombrilla
     "araucaria":  dict(alto=18, copa=4.2, color=(44, 66, 44), cuerpos=[piso(.5, .74, 1), piso(.68, .88, .85), piso(.83, 1, .55)]),
     # Maitén: copa baja y ancha de varios bultos (altura y radio de cada uno, y dónde está su centro)
-    "maiten":     dict(alto=10, copa=4.7, color=(86, 97, 50), tronco=1.9, cuerpos=[domo(.17, .95, .76), domo(.4, 1, .5), domo(.2, .82, .54), domo(.18, .77, .56), domo(.22, .88, .52)],
+    "maiten":     dict(alto=10, copa=4.7, color=(86, 97, 50), tronco=1.9, cuerpos=[domo(.23, .95, .76), domo(.4, 1, .5), domo(.26, .82, .54), domo(.24, .77, .56), domo(.27, .88, .52)],
                        centros=[(0, 0), (.1, -.12), (.48, .16), (-.4, .34), (-.16, -.48)]),
 }
 

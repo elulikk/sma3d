@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { VIENTO_GLSL } from './viento';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GLSL_RECORTE, GLSL_RUIDO, bordeDeHojas, luzDeFollaje } from './arboles';
 import { ROCA_N, suave as suavizar } from './arroyo';
@@ -114,7 +115,7 @@ export class Maleza {
   private ci = NaN; private cj = NaN; private mirado = 0; private cambio = true; private pos = new T.Vector3(1e9, 0, 0); private dir = new T.Vector3(); private cual = new T.Vector2(NaN, 0); // último cuadro armado
   private sx = NaN; private sz = NaN; private sombraVieja = false;
   private cono = new T.Frustum(); private m4 = new T.Matrix4(); private bola = new T.Sphere(); private v = new T.Vector3();
-  private u = { tiempo: { value: 0 } }; private dens = 1;
+  private dens = 1;
 
   private constructor(private suelos: Suelos, private datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, private version: string) {}
   static async cargar(suelos: Suelos, datos: (x0: number, z0: number, x1: number, z1: number) => DatosChunk[] | null, version: string, real: boolean) { const m = new Maleza(suelos, datos, version); await m.realistas(real); return m; }
@@ -133,7 +134,7 @@ export class Maleza {
 
   private async armarSimple(): Promise<Juego> {
     const r = await fetch(`./texturas/maleza.json?v=${this.version}`); if (!r.ok) throw new Error(`maleza.json: ${r.status}`);
-    const formas: DatosMaleza = await r.json(), planta = materialPlanta(this.u), mata = materialPlanta(this.u), piedra = materialPiedra(this.version), negro = new T.MeshBasicMaterial(); mata.defines = { ...mata.defines, FINO: '' }; // ver render.ts
+    const formas: DatosMaleza = await r.json(), planta = materialPlanta(), mata = materialPlanta(), piedra = materialPiedra(this.version), negro = new T.MeshBasicMaterial(); mata.defines = { ...mata.defines, FINO: '' }; // ver render.ts
     return this.juntas(NOMBRES.map((n) => {
       if (n === 'seto') { const vacio = new T.Float32BufferAttribute([], 3), nada = new T.BufferGeometry().setAttribute('position', vacio).setAttribute('normal', vacio); return { cerca: nada, lejos: nada, m: [planta, planta], negro }; } // el simple es la bola sola. Sin normales, three la toma por facetada y el sombreador de las plantas no compila
       const { clase } = MODELOS[n], m = clase === 'piedra' ? piedra : n === 'coiron' ? mata : planta;
@@ -144,7 +145,7 @@ export class Maleza {
   private async armarReal(): Promise<Juego> {
     const { scene } = await new GLTFLoader().loadAsync(`./texturas/maleza-real.glb?v=${this.version}`), nodos = new Map(scene.children.map((o) => [o.name, o as T.Mesh]));
     const { map } = nodos.get('mata-cerca')!.material as T.MeshStandardMaterial; map!.anisotropy = 4;
-    const hojas = [0, 1].map((n) => materialHojas(this.u, map!, n)), piedra = materialPiedra(this.version, true), negro = new T.MeshBasicMaterial(), calado = new T.MeshBasicMaterial({ map, alphaTest: 0.5, side: T.DoubleSide });
+    const hojas = [0, 1].map((n) => materialHojas(map!, n)), piedra = materialPiedra(this.version, true), negro = new T.MeshBasicMaterial(), calado = new T.MeshBasicMaterial({ map, alphaTest: 0.5, side: T.DoubleSide });
     return this.juntas(NOMBRES.map((n, k) => {
       const { clase, ancho } = MODELOS[n]; if (clase === 'piedra') return { cerca: roca(k, ancho, 5), lejos: roca(k, ancho, 2), m: [piedra, piedra], negro };
       return { cerca: aMetros(nodos.get(`${n}-cerca`)!), lejos: aMetros(nodos.get(`${n}-lejos`)!), m: hojas, negro: calado };
@@ -173,7 +174,6 @@ export class Maleza {
     const { x, z } = camara.position, R = NIVEL.alcance, L = LADO, antes = this.grupo.visible; this.armado = 0;
     this.grupo.visible = this.dens > 0 && alto < NIVEL.techo;
     if (!this.grupo.visible) return antes;
-    this.u.tiempo.value = t % 3600;
     const ci = Math.floor(x / L), cj = Math.floor(z / L), lejania = (i: number, j: number) => Math.hypot(Math.max(i * L - x, 0, x - i * L - L), Math.max(j * L - z, 0, z - j * L - L));
     if (ci !== this.ci || cj !== this.cj || t - this.mirado > 0.5) {
       this.ci = ci; this.cj = cj; this.mirado = t; this.faltan = []; const q = Math.ceil(R / L), o = this.obra;
@@ -311,27 +311,32 @@ const ACHICAR = `
   vec3 pie = instanceMatrix[3].xyz; float altura = length(instanceMatrix[1].xyz), alcance = clamp(altura * ${num(POR_METRO)}, ${num(MINIMO)}, ${num(NIVEL.alcance)});
   transformed *= 1. - smoothstep(alcance * .72, alcance * .97, distance(pie, cameraPosition));`;
 
-function materialPlanta(u: Record<string, T.IUniform>) {
+/** Se inclina entera con la ráfaga y las ramitas tiemblan. La planta está girada: el viento viene en ejes del mundo y hay que llevarlo a los suyos. */
+const MECER = `
+  if (vienA.z > 0.) {
+    float mece = position.y * position.y; vec2 va = vienVa(pie.xz, pie.x * .8 + pie.z * .6) * .11 + vienA.z * .03 * (.4 + vienRafaga(pie.xz)) * vec2(sin(vienA.w * 3.1 + position.z * 5. + pie.x), cos(vienA.w * 2.7 + position.x * 5. + pie.z));
+    vec3 ex = normalize(instanceMatrix[0].xyz), ez = normalize(instanceMatrix[2].xyz); transformed.xz += mece * vec2(dot(ex.xz, va), dot(ez.xz, va));
+  }`;
+
+function materialPlanta() {
   const m = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tiempo;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VIENTO_GLSL}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${ACHICAR}
-        float mece = position.y * position.y * .035; transformed.xz += mece * vec2(sin(tiempo * 1.7 + pie.x * .8 + position.z * 3.), cos(tiempo * 1.4 + pie.z * .9 + position.x * 3.));`);
+        ${MECER}`);
     s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'float faceDirection = 1.; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
   };
   return m;
 }
 
 /** Arbustos y yuyos con hojas recortadas, los dos niveles de una misma imagen. `nivel` 0 = cerca, 1 = lejos: en la banda del medio, lo que uno deja de pintar lo pinta el otro. */
-function materialHojas(u: Record<string, T.IUniform>, map: T.Texture, nivel: number) {
+function materialHojas(map: T.Texture, nivel: number) {
   const m = new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: 0.5 }); bordeDeHojas(m); m.defines = { ...m.defines, NIVEL: nivel };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float tiempo; varying float vCerca;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${VIENTO_GLSL} varying float vCerca;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>${ACHICAR}
         vCerca = 1. - smoothstep(${num(NIVEL.cerca - BANDA)}, ${num(NIVEL.cerca + BANDA)}, distance(pie, cameraPosition));
-        float mece = position.y * position.y * .03; transformed.xz += mece * vec2(sin(tiempo * 1.7 + pie.x * .8 + position.z * 3.), cos(tiempo * 1.4 + pie.z * .9 + position.x * 3.));`);
+        ${MECER}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vCerca;\n${GLSL_RUIDO}`)
       .replace('#include <map_fragment>', `
         if (vCerca > 0. && vCerca < 1. && (ruidoPantalla() < vCerca) != (NIVEL == 0)) discard;

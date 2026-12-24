@@ -32,6 +32,11 @@ DETALLE = [(PLAZA, 1000), (ALTOS_DEL_SOL, 500)]
 SARMIENTO = 1339880962          # way de OpenStreetMap
 CANTEROS = [(440.5, 180.5), (452.5, 173.5)]     # hay un maitén en el medio de cada uno
 
+# Arboledas cerradas que el mapa de copas no trae (son de después de sus fotos), por fotos de calle de mayo de 2026. Dónde está cada tronco es supuesto.
+# Parques Nacionales: toda la franja sobre la avenida, desde Mariano Moreno hasta Emilio Frei.
+ARBOLEDAS = [[(1, -21), (57, 5), (46, 33), (30, 26), (-9, 6)]]
+CONIFERA_ESQUINA = (2.5, -14.5)     # la conífera grande de la esquina con Moreno
+
 # Arroyos con cauce hundido, agua y rocas (12_arroyo.py): caminos de OpenStreetMap, aguas abajo
 CAUCES = {"Arroyo Pocahullo": (1352238630, 1351462896), "Arroyo Trabunco": (297983058, 1351746979), "Arroyo Calbuco": (1352238641, 778168958)}
 

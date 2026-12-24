@@ -9,7 +9,9 @@ Se corre al final: después de 8_bajar_copas.py y 9_muebles.py. Qué es medido y
   El tamaño de copa sale de repartir el techo entre los árboles.
 - DE OPENSTREETMAP: árboles sueltos y cortinas (tree, tree_row); en las cortinas la separación es supuesta. La altura, si no la dice, es la del mapa ahí.
 - EN EL PUEBLO, las copas tienen que tapar lo que el mapa mide como copa: ver `cerrar()`. Un árbol suelto se queda con toda su mancha, y donde sobra se agregan.
-- A MANO: la plaza Sarmiento, con una foto de calle. Ver `plaza_sarmiento()`.
+- EN PLAZAS Y PARQUES cuenta como copa todo lo que el mapa mide de 1 m para arriba (en el resto, 3 m), y a la altura se le suma lo que crecieron
+  los árboles desde las fotos del mapa: ver `crecio()` en verdes.py. Donde el mapa da 0 queda claro.
+- A MANO: la plaza Sarmiento y la arboleda de Parques Nacionales, con fotos de calle. Ver `plaza_sarmiento()` y `arboledas()`.
 - SUPUESTO: la especie, salvo donde la dice OSM. Reglas en `especies()`, para corregir con fotos.
 """
 import json, os, shutil, zlib
@@ -23,11 +25,11 @@ from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import Point, Polygon, box
 from lector_osm import *
+from verdes import ARBOLEDAS_POL, CORRIDO, crecio, verdes
 
 TIPOS = ["lenga", "coihue", "nire", "pino", "ornamental", "alamo", "conifera", "araucaria", "maiten"]     # el orden es el número guardado en las teselas
 LENGA, COIHUE, NIRE, PINO, ORNAMENTAL, ALAMO, CONIFERA, ARAUCARIA, MAITEN = range(9)      # hasta 64: tres bits van con la copa y tres con el este
 MIN_ALTO = 3                # metros: por debajo son arbustos
-CORRIDO = (4, 3)            # el mapa de copas está 4 m al oeste y 3 al sur de OSM (medido con calles y casas en 7 zonas)
 TESELA, CELDA = 1000, 25    # metros
 BLOQUE, AIRE = 2000, 16
 SUAVE = 0.9
@@ -62,7 +64,7 @@ lagos = [(pol(a), l["cota"]) for l in mundo["lagos"] for a in l["area"]]
 # Lo que se armó a mano en el centro: senderos, explanada, muebles, carteles y las entradas de la municipalidad y de Parques
 ox, oy = centro["origen"]
 pisos = [Polygon([(v[i + k] + ox, v[i + k + 1] + oy) for k in (0, 3, 6)]) for s in centro["veredas"] if s["id"].startswith(("caminos-", "explanada-")) for v in [s["v"]] for i in range(0, len(v), 9)]
-ANCHO = {"fuente": 3, "monumento": 5, "monolito": 3, "cartel-parque": 2.5, "banco": 1.5}
+ANCHO = {"fuente": 3, "monumento": 5, "monolito": 3, "cartel-parque": 2.5, "banco": 1.5, "monumento-esquina": 4.5, "puesto-feria": 2.6, "puesto-feria-2": 2.6}
 muebles = [Point(q[0] + ox, q[1] + oy).buffer(ANCHO.get(t, .8)) for t, l in json.loads((CRUDO / "muebles.json").read_text(encoding="utf-8"))["puestos"].items() for q in l if t != "cantero"]
 postes = [Point(q[0], q[1]).buffer(1.2) for q in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
 entradas = [Point(31.4 + ox, 64.8 + oy).buffer(3.6), Point(-65 + ox, -30.5 + oy).buffer(4.5)]
@@ -72,8 +74,9 @@ for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edi
     if "galeria" in e.get("detalle", {}):
         lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
         galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in e["detalle"]["galeria"]]
-prohibido = edificios + calles + centro_a_mano + galerias
+prohibido = edificios + calles + centro_a_mano + galerias + [p for _, p in faltantes()]      # los de 5_contornos.py
 indice = STRtree(prohibido)
+espacios = verdes(osm)
 manzanas = shapely.union_all([pol([m]) for m in centro["manzanas"]]).buffer(12)
 
 # Zona urbanizada: donde hay varias casas alrededor (grilla de 10 m, fila 0 al norte)
@@ -170,10 +173,10 @@ def azar(x, y, sal=0):
     return v - np.floor(v)
 
 
-def especies(a):
+def especies(a, tope=10):
     """Reglas simples, a corregir con fotos. OSM no dice especies del monte nativo.
 
-    1. En zona urbanizada: hasta 10 m, caducifolio ornamental. Más alto, sorteado: 60 % conífera ornamental (ciprés, pícea),
+    1. En zona urbanizada: hasta `tope` (10 m), caducifolio ornamental. Más alto, sorteado: 60 % conífera ornamental (ciprés, pícea),
        20 % pino, 15 % coihue que quedó, 5 % araucaria. Las proporciones son a ojo: en la plaza y la parroquia lo más alto son coníferas.
     2. Plantación marcada en OSM (landuse=forest): pino.
     3. Monte: arriba de unos 1.050 m, lenga (el límite va mezclado 100 m para cada lado).
@@ -187,7 +190,7 @@ def especies(a):
     t[k] = PINO
     u = en(urbano, x, y) & ~np.isin(np.arange(len(x)), k)
     q = azar(x, y, 1)[u]
-    t[u] = np.where(alto[u] <= 10, ORNAMENTAL, np.select([q < .6, q < .8, q < .95], [CONIFERA, PINO, COIHUE], ARAUCARIA))
+    t[u] = np.where(alto[u] <= np.broadcast_to(tope, alto.shape)[u], ORNAMENTAL, np.select([q < .6, q < .8, q < .95], [CONIFERA, PINO, COIHUE], ARAUCARIA))
     return t
 
 
@@ -218,7 +221,8 @@ def cerrar(a):
             zona = box(ox, oy - lado, ox + lado, oy); g = [prohibido[k] for k in indice.query(zona)]; casa = [prohibido[k] for k in indice.query(zona) if k < len(edificios)]
             pinta = lambda l: rasterize([(k, 1) for k in l], (lado, lado), transform=tr, all_touched=True).astype(bool) if l else np.zeros((lado, lado), bool)
             veda, muro = pinta(g), pinta(casa); aire = nd.distance_transform_edt(~muro); libre, (lf, lc) = nd.distance_transform_edt(veda, return_indices=True)
-            copa = (h >= MIN_ALTO) & u & ~muro
+            parque = pinta([g for g in espacios if g.intersects(zona)])
+            copa = (h >= np.where(parque, 1, MIN_ALTO)) & (u | parque) & ~muro
             k = np.nonzero((a[:, 0] > ox) & (a[:, 0] < ox + lado) & (a[:, 1] < oy) & (a[:, 1] > oy - lado))[0]
             b = np.c_[(oy - a[k, 1]).astype(int), (a[k, 0] - ox).astype(int), a[k, 2], a[k, 3]]; propios = len(b)
 
@@ -239,15 +243,15 @@ def cerrar(a):
                 b = repartir(b)
             for _ in range(4):
                 falta = copa & ~tapar(b); parte = nd.convolve(falta.astype("float32"), disco, mode="constant") / disco.sum() + ((X * 7.919 + Y * 1.047) % 1).astype("float32") * 1e-3
-                i, j = np.nonzero((parte > .6) & (parte == nd.maximum_filter(parte, 7)) & (libre <= 3)); alto = nd.maximum_filter(h, 3)[i, j]
+                i, j = np.nonzero((parte > .6) & (parte == nd.maximum_filter(parte, 7)) & (libre <= 3)); alto = np.where(parque[i, j], crecio(nd.maximum_filter(h, 3)[i, j]), nd.maximum_filter(h, 3)[i, j])
                 i, j = np.where(veda[i, j], lf[i, j], i), np.where(veda[i, j], lc[i, j], j); nuevos = []; lejos = np.ones((lado + 16, lado + 16), bool)
                 def ocupar(i, j):
-                    lejos[int(i) + 5:int(i) + 12, int(j) + 5:int(j) + 12] &= rr[5:12, 5:12] >= 3      # a menos de 3 m de un tronco no va otro
+                    lejos[int(i) + 3:int(i) + 14, int(j) + 3:int(j) + 14] &= rr[3:14, 3:14] >= (4.8 if parque[int(i), int(j)] else 3)      # a menos de 3 m de un tronco no va otro; en los parques, pocos y anchos
                 for q in b:
                     ocupar(q[0], q[1])
                 for p in np.argsort(-alto, kind="stable"):
                     if lejos[i[p] + 8, j[p] + 8]:
-                        ocupar(i[p], j[p]); nuevos.append((i[p], j[p], alto[p], min(1 + .25 * alto[p], aire[i[p], j[p]] + 1)))
+                        ocupar(i[p], j[p]); nuevos.append((i[p], j[p], alto[p], min((.45 if parque[i[p], j[p]] else .25) * alto[p] + (0 if parque[i[p], j[p]] else 1), aire[i[p], j[p]] + 1)))
                 if not nuevos:
                     break
                 b = np.r_[b, nuevos]
@@ -257,7 +261,7 @@ def cerrar(a):
             m = centro[:propios]; a[k[m], 3] = b[:propios][m, 3]
             n = b[propios:][centro[propios:]]; n = np.c_[ox + n[:, 1] + .5, oy - n[:, 0] - .5, n[:, 2], n[:, 3], np.ones(len(n)), np.zeros(len(n))]
             if len(n):
-                n[:, 5] = especies(n)
+                n[:, 5] = especies(n, np.where(parque[b[propios:][centro[propios:], 0].astype(int), b[propios:][centro[propios:], 1].astype(int)], crecio(10), 10))
             suma.append(n)
     suma = np.concatenate(suma); print("en el pueblo, agregados para tapar lo que el mapa mide como copa:", len(suma), flush=True)
     return np.concatenate([a, suma])
@@ -267,8 +271,8 @@ def plaza_sarmiento(a):
     """Supuesto, por una foto de calle (ver zona.py): maitenes de 9 a 12,5 m en el borde, cada 7 m, y adentro coníferas donde el mapa da lo más alto.
     El mapa es de unos años antes: a las coníferas se les suma lo que crecieron."""
     p = poligono(next(e for e in osm if e["id"] == SARMIENTO)); shapely.prepare(p); xy = shapely.points(a[:, 0], a[:, 1])
-    k = np.nonzero(shapely.contains(p, xy))[0]; fuera = np.delete(a, k, 0); a = a[k]; d = shapely.distance(xy[k], p.exterior); alta = a[:, 2] >= 13
-    a[alta & (d > 3), 5] = np.where(azar(a[:, 0], a[:, 1], 5) < .6, PINO, CONIFERA)[alta & (d > 3)]; con = alta & (d > 3); a[con, 2] = np.clip(a[con, 2] * 1.25, 18, 26); a[con, 3] = np.maximum(a[con, 3], 4.5)
+    k = np.nonzero(shapely.contains(p, xy))[0]; fuera = np.delete(a, k, 0); a = a[k]; d = shapely.distance(xy[k], p.exterior); alta = a[:, 2] >= 14.6
+    a[alta & (d > 3), 5] = np.where(azar(a[:, 0], a[:, 1], 5) < .6, PINO, CONIFERA)[alta & (d > 3)]; con = alta & (d > 3); a[con, 2] = np.clip(a[con, 2] * 1.15, 18, 26); a[con, 3] = np.maximum(a[con, 3], 4.5)
     bajo = ~con; a[bajo, 5] = np.where((d[bajo] < 14) | (azar(a[bajo, 0], a[bajo, 1], 6) < .5), MAITEN, a[bajo, 5])
     a = a[(d > 5.5) | con]; altas = a[a[:, 2] > 12.5]; quedan = [tuple(q) for q in a]; borde = p.exterior; fila = []
     hoja = borde.offset_curve(-2.7) if p.contains(borde.offset_curve(-2.7).interpolate(5)) else borde.offset_curve(2.7)
@@ -285,6 +289,23 @@ def plaza_sarmiento(a):
             juntos.append(q)
     a = np.array(juntos + fila); m = a[:, 5] == MAITEN; a[m, 2] = np.clip(a[m, 2], 8, 12.5); a[m, 3] = np.maximum(a[m, 3], 4.4)
     print("plaza Sarmiento:", len(a), "árboles,", int(m.sum()), "maitenes"); return np.concatenate([fuera, a])
+
+
+def crecidos(a):
+    """A los árboles de plazas y parques, la altura de hoy."""
+    a = a.copy(); k = np.unique(STRtree(espacios).query(shapely.points(a[:, 0], a[:, 1]), predicate="within")[0]); a[k, 2] = crecio(a[k, 2]); return a
+
+
+def arboledas(a):
+    """Supuesto, por fotos de calle (ver zona.py): donde la copa es cerrada y el mapa no la trae, un árbol cada 5 m o más, de 7 a 10 m de alto y copa ancha."""
+    x, y = CONIFERA_ESQUINA; a = np.concatenate([a[np.hypot(a[:, 0] - x, a[:, 1] - y) > 5], [(x, y, 19, 6, 0, CONIFERA)]]); antes = len(a)
+    for g in ARBOLEDAS_POL:
+        x0, y0, x1, y1 = g.bounds; X, Y = (v.ravel() for v in np.meshgrid(np.arange(np.floor(x0), x1) + .5, np.arange(np.floor(y0), y1) + .5))
+        k = shapely.contains(g, shapely.points(X, Y)); X, Y = X[k], Y[k]; hay = a[(np.abs(a[:, 0] - X.mean()) < 90) & (np.abs(a[:, 1] - Y.mean()) < 90)].tolist()
+        for i in np.argsort(azar(X, Y, 8), kind="stable"):
+            if all((X[i] - q[0]) ** 2 + (Y[i] - q[1]) ** 2 > (5 if q[5] != CONIFERA else 6) ** 2 for q in hay) and not len(indice.query(Point(X[i], Y[i]).buffer(.3), predicate="intersects")):
+                alto = 7 + 3 * float(azar(X[i], Y[i], 9)); hay.append([X[i], Y[i], alto, alto * (.46 + .14 * float(azar(X[i], Y[i], 10))), 1, ORNAMENTAL]); a = np.r_[a, [hay[-1]]]
+    print("arboledas a mano:", len(a) - antes); return a
 
 
 def tipo_osm(t, alto):
@@ -367,7 +388,7 @@ if __name__ == "__main__":
         return fuera
     fuera = en_falta(a); a = a[~fuera]
     print("en el agua, encimados o pisando algo:", len(np.unique(peor)) + int(fuera.sum()))
-    a = plaza_sarmiento(cerrar(a)); a = a[~en_falta(a)]; puntos = shapely.points(a[:, 0], a[:, 1])
+    a = arboledas(plaza_sarmiento(cerrar(crecidos(a)))); a = a[~en_falta(a)]; puntos = shapely.points(a[:, 0], a[:, 1])
 
     # ---------- teselas: ver el formato en app/src/arboles.ts
     x, y, alto, copa, tipo = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int)

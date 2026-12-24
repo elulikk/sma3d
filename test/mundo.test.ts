@@ -14,7 +14,7 @@ import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks }
 import { HITOS } from '../app/src/hitos';
 import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
-import { MUEBLES } from '../app/src/muebles';
+import { MUEBLES, Muebles } from '../app/src/muebles';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, cuantosHasta, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
@@ -238,6 +238,14 @@ describe('calles de tierra', async () => {
       expect(indiceChunks.asfalto.some((a) => dentroDe(a, x, y))).toBe(true);
     }
   });
+  it('en San Martín y Mariano Moreno hay sendas en las cuatro bocas, de cordón a cordón', () => {
+    const pintado = [...datosChunk.values()].flatMap((d) => Array.from({ length: d.cebra.length / 9 }, (_, i) => d.cebra.slice(i * 9, i * 9 + 9))
+      .map((t) => [(t[0] + t[3] + t[6]) / 3 + d.origen[0] + 6, (t[1] + t[4] + t[7]) / 3 + d.origen[1] + 32]));   // respecto del medio del cruce
+    for (const [ex, ey] of [[0.92, 0.39], [-0.92, -0.39], [-0.39, 0.92], [0.39, -0.92]]) {
+      const a = pintado.map(([x, y]) => [x * ex + y * ey, y * ex - x * ey]).filter(([s, t]) => s > 6 && s < 11 && Math.abs(t) < 8).map(([, t]) => t);
+      expect(Math.min(...a), `${ex},${ey}`).toBeLessThan(-4.5); expect(Math.max(...a), `${ex},${ey}`).toBeGreaterThan(4.5);
+    }
+  });
   it('las huellas entran en la calle y van de a pares', () => {
     for (const a of [3, 4, 6.4, 6.5, 12]) for (const [afuera, adentro] of huellas(a)) { expect(afuera).toBeLessThan(a); expect(adentro).toBeLessThan(afuera); }
     expect(huellas(1.2)).toEqual([]);
@@ -389,10 +397,45 @@ describe('carteles', () => {
 it('los muebles tienen modelo y no pisan la calle', () => {
   let n = 0;
   for (const d of datosChunk.values()) for (const [tipo, puestos] of Object.entries(d.puestos)) {
-    expect(MUEBLES[tipo], tipo).toBeTruthy(); expect(MUEBLES[tipo].modelo().juntas().length).toBeGreaterThan(0);
-    for (const p of puestos) { n++; expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false); }
+    expect(MUEBLES[tipo], tipo).toBeTruthy();
+    for (const p of puestos) { // la feria ocupa la peatonal y la pintura va sobre el filo del cordón
+      expect(MUEBLES[tipo].modelo(p[4]).juntas().length).toBeGreaterThan(0); n++;
+      if (!tipo.startsWith('puesto-feria') && tipo !== 'cordon-amarillo') expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false);
+    }
   }
   expect(n).toBeGreaterThan(100);
+  const vertices = (g: BufferGeometry) => g.attributes.position.count;
+  for (const d of datosChunk.values()) { // se dibuja todo lo puesto, ni más ni menos, sea repetido o juntado
+    const puesto = Object.entries(d.puestos).flatMap(([tipo, ps]) => ps.flatMap((p) => MUEBLES[tipo].modelo(p[4]).juntas())).reduce((s, [, g]) => s + vertices(g), 0);
+    const dibujado = new Muebles(d, () => 0, new Texture()).grupo.children.reduce((s, m) => s + vertices((m as Mesh).geometry) * ((m as InstancedMesh).count ?? 1), 0);
+    expect(dibujado).toBe(puesto);
+  }
+});
+
+it('la pintura del cordón va sobre el filo: adelante está la calle y atrás la vereda', () => {
+  let n = 0;
+  for (const d of datosChunk.values()) for (const [x, y, g] of d.puestos['cordon-amarillo'] ?? []) {
+    const calle = (m: number) => indiceChunks.asfalto.some((a) => dentroDe(a, x + d.origen[0] - Math.sin(g) * m, y + d.origen[1] + Math.cos(g) * m));
+    n++; expect(calle(0.5)).toBe(true); expect(calle(-0.6)).toBe(false);
+  }
+  expect(n).toBeGreaterThan(10);
+});
+
+it('la feria está en la peatonal Emilio Frei, se camina entre los puestos y queda libre media calle', () => {
+  const ps = [...datosChunk.values()].flatMap((d) => Object.entries(d.puestos).filter(([t]) => t.startsWith('puesto-feria')).flatMap(([t, l]) => l.map((p) => ({ t, x: p[0] + d.origen[0], z: -p[1] - d.origen[1], g: p[2] }))));
+  expect(ps.length).toBe(5);
+  const [ax, ay, bx, by] = mundo.vias.find((v) => v[2] === 'Emilio Frei')![3], largo = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / largo, uy = (by - ay) / largo;
+  const lado = (x: number, z: number) => -uy * (x - ax) + ux * (-z - ay); // metros del eje de la calle, positivo hacia Parques
+  const enPuesto = (p: (typeof ps)[number], x: number, z: number): [number, number] => [p.x + x * Math.cos(p.g) + z * Math.sin(p.g), p.z - x * Math.sin(p.g) + z * Math.cos(p.g)];
+  for (const p of ps) for (const x of [-1.47, 1.47]) for (const z of [-1.18, 1.15]) { const d = lado(...enPuesto(p, x, z)); expect(d).toBeGreaterThan(-0.1); expect(d).toBeLessThan(2.5); }
+  const c = nuevoMundo(); return cargarEn(c).then(() => {
+    const orden = [...ps].sort((a, b) => b.z - a.z);
+    for (let k = 1; k < orden.length; k++) { // el hueco entre un puesto y el siguiente se cruza de lado a lado
+      const x = (orden[k - 1].x + orden[k].x) / 2, z = (orden[k - 1].z + orden[k].z) / 2;
+      for (let d = -2; d <= 2; d += 0.2) expect(c.choca(x - uy * d, z - ux * d), `hueco ${k} a ${d.toFixed(1)}`).toBe(false);
+    }
+    for (const p of ps) { expect(c.choca(...enPuesto(p, 0, -0.6))).toBe(true); expect(c.choca(...enPuesto(p, 0, 0.6))).toBe(false); }
+  });
 });
 
 it('lee puntos de vista: el que copia la app, Street View y coordenadas sueltas', () => {
@@ -431,12 +474,13 @@ describe('árboles', () => {
     }
     expect(peso).toBeLessThan(3.5e6);
   });
-  it('no pisan los muebles de la plaza', () => {
-    const [ox, oy] = [PLAZA.x, -PLAZA.z], ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
-    const i = Math.floor((ox - mundo.x0) / indice.lado), j = Math.floor((mundo.y1 - oy) / indice.lado); let vistos = 0;
-    for (let q = -1; q <= 1; q++) for (let w = -1; w <= 1; w++) {
-      const a = leer(`${i + q}_${j + w}`);
-      a.x.forEach((x, k) => { if (Math.hypot(x - ox, -a.z[k] - oy) > 150) return; vistos++; for (const m of ps) expect(Math.hypot(x - m[0], -a.z[k] - m[1])).toBeGreaterThan(0.6); });
+  it('no pisan los muebles, ni los de la plaza ni los de las esquinas', () => {
+    const ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
+    const teselas = new Set(ps.map(([x, y]) => `${Math.floor((x - mundo.x0) / indice.lado)}_${Math.floor((mundo.y1 - y) / indice.lado)}`)); let vistos = 0;
+    for (const t of teselas) {
+      if (!(t in indice.teselas)) continue;
+      const a = leer(t);
+      a.x.forEach((x, k) => { vistos++; for (const m of ps) if (Math.abs(x - m[0]) < 1) expect(Math.hypot(x - m[0], -a.z[k] - m[1]), `árbol en ${x.toFixed(1)} ${(-a.z[k]).toFixed(1)}`).toBeGreaterThan(0.6); });
     }
     expect(vistos).toBeGreaterThan(50);
   });

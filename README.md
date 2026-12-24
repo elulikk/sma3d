@@ -29,11 +29,12 @@ python -m venv .venv
 .venv\Scripts\python herramientas\2_bajar_satelite.py
 .venv\Scripts\python herramientas\3_bajar_osm.py
 .venv\Scripts\python herramientas\4_hornear.py
+.venv\Scripts\python herramientas\8_bajar_copas.py
 .venv\Scripts\python herramientas\5_centro.py
+.venv\Scripts\python herramientas\5_contornos.py
 .venv\Scripts\python herramientas\6_edificios.py
 .venv\Scripts\python herramientas\7_carteles.py
 .venv\Scripts\python herramientas\9_muebles.py
-.venv\Scripts\python herramientas\8_bajar_copas.py
 .venv\Scripts\python herramientas\10_arboles.py
 .venv\Scripts\python herramientas\arboles_realistas.py
 .venv\Scripts\python herramientas\11_chunks.py

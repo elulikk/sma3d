@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { VIENTO_GLSL } from './viento';
 import { LOTE, MANCHONES, PASTO, UMBRIA, type Terna } from './centro';
 import type { DatosChunk } from './chunks';
 import { CLASE, azarDe, manchon, resto, suave, type Suelos } from './suelos';
@@ -67,7 +68,7 @@ export class Pasto {
   private ci = NaN; private cj = NaN; private antes = 0; private mirado = 0;
   private cono = new T.Frustum(); private m4 = new T.Matrix4();
   private mata = mata();
-  private uniformes = { tiempo: { value: 0 }, densidad: { value: 1 } };
+  private uniformes = { densidad: { value: 1 } };
   private material: T.Material;
 
   /** `datos`: lo que hay en un rectángulo (x0, z0, x1, z1), o null si todavía se está cargando. */
@@ -82,12 +83,12 @@ export class Pasto {
   /** Va sembrando alrededor de un lugar donde todavía no hay nadie: en la pantalla de inicio, para que al entrar ya esté. */
   preparar(x: number, z: number, t: number) { if (this.densidad > 0) { this.buscar(x, z, t); this.armar(); } this.grupo.visible = false; }
 
-  /** Una vez por cuadro, con la cámara ya ubicada. `alto`: metros sobre el piso; `t`: segundos, para el viento. */
+  /** Una vez por cuadro, con la cámara ya ubicada. `alto`: metros sobre el piso; `t`: segundos. */
   actualizar(camara: T.PerspectiveCamera, alto: number, t: number) {
     const { x, y, z } = camara.position, dens = this.densidad; this.armado = 0;
     this.grupo.visible = dens > 0 && alto < NIVEL.techo;
     if (!this.grupo.visible) return;
-    const dt = Math.min(0.1, Math.max(0, t - this.antes)); this.antes = t; this.uniformes.tiempo.value = t % 3600;
+    const dt = Math.min(0.1, Math.max(0, t - this.antes)); this.antes = t;
 
     this.buscar(x, z, t); this.armar();
 
@@ -179,7 +180,7 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, uniformes, { tSat: { value: satelite }, tRui: { value: ruido }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 hoja, aPos, aDat, aNor; uniform float tiempo, densidad; uniform vec3 zona; uniform sampler2D tSat, tRui;
+        attribute vec4 hoja, aPos, aDat, aNor; uniform float densidad; ${VIENTO_GLSL} uniform vec3 zona; uniform sampler2D tSat, tRui;
         varying vec3 vPasto; ${MANCHONES}
         // El color del relieve de cerca (terreno.ts), sin roca ni calles. En a, cuánto pasto aguanta: nada sobre techos y suelo pelado
         vec4 relieve(vec2 pie) {
@@ -205,7 +206,8 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
         float giro = azar * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro)); vec2 sale = g * hoja.xy;
         // Con la distancia hay menos matas: cada hoja se ensancha, y nunca es más fina que un píxel
         float ancho = max(mix(.0065 + aPos.w * .014, .0085, corto) * min(3., inversesqrt(max(parte, .08))), dist * .0007) * min(1., tam * 3.);
-        vec2 viento = vec2(.8, .6) * (texture2D(tRui, pie / 38. - tiempo * vec2(.05, .038)).r - .35) * .9 + .07 * vec2(sin(tiempo * 2.7 + pie.x * 1.9 + giro), cos(tiempo * 2.3 + pie.y * 2.1 + giro));
+        vec2 viento = vienA.z * (vienA.xy * (vienRafaga(pie) * .5 - .06) + (.045 + .06 * vienRafaga(pie)) * vec2(sin(vienA.w * 2.7 + pie.x * 1.9 + giro), cos(vienA.w * 2.3 + pie.y * 2.1 + giro)));
+        viento /= max(1., length(viento) * 1.3); // por más que sople, no se acuesta del todo
         vec2 corre = sale * (mix(.05, .09, corto) + hoja.z * h * h * aPos.w * .55) + vec2(-sale.y, sale.x) * position.x * ancho + viento * h * h * aPos.w * .6;
         vec3 transformed = aPos.xyz + vec3(corre.x, h * alto - (1. - h) * .03 - dot(corre, aNor.xy) / max(.3, objectNormal.y), corre.y);
         if (tam < .02) transformed = vec3(0., -1e5, 0.);
