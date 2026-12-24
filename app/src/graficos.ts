@@ -21,10 +21,10 @@ export function engancharGraficos(render: T.WebGLRenderer, motor: Motor) {
   return {
     /** Parte de la resolución de la pantalla que se está usando. */
     get escala() { return ajustes.preajuste === 'automatica' ? regulador.escala : ajustes.valores.resolucion; },
-    /** Justo antes de dibujar: `ms` desde el cuadro anterior, o 0 si no hay que medir. */
-    paso(ms: number) {
+    /** Justo antes de dibujar: `ms` desde el cuadro anterior, o 0 si no hay que medir. `borrador`: nadie lo ve, alcanza con pocos píxeles. */
+    paso(ms: number, borrador = false) {
       if (ms && ajustes.preajuste === 'automatica') regulador.cuadro(ms);
-      const p = Math.min(devicePixelRatio, 2) * this.escala;
+      const p = Math.min(devicePixelRatio, 2) * (borrador ? 0.2 : this.escala);
       if (p !== pixeles) render.setPixelRatio(pixeles = p);
     },
   };

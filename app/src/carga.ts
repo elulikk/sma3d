@@ -28,6 +28,8 @@ const espera = (ms: number) => (document.hidden ? respirar() : new Promise<void>
 export class Carga {
   /** Hay algo tapando la imagen: no se maneja ni se mide. */
   tapado = true;
+  /** Lo que se dibuja no lo ve nadie: se hace chiquito, para que la placa se dedique a preparar. */
+  borrador = false;
   /** Con la portada a la vista, se pide también lo que solo se ve de cerca. */
   adelanta = false;
   private m!: Mundo3D; private modo: Modo | null = null; private vuelta = 0; private p = 0; private nombre = ''; private revisar = false; private adentro = false;
@@ -93,7 +95,7 @@ export class Carga {
   /** Dibuja con la imagen tapada hasta que no falte nada. Devuelve false si mientras tanto empezó otra preparación (se eligió otro modo). */
   private async preparar(alAvanzar = (p: number, detalle: string) => this.etapa('placa', p, detalle)): Promise<boolean> {
     const yo = ++this.vuelta, { m } = this, inicio = performance.now(); this.rendirse = false;
-    let quietos = 0, menos = Infinity, mas = 1, ultimo = -1e9, avance = inicio, hechos = m.portero.hechos, desde = 0;
+    let quietos = 0, menos = Infinity, mas = 1, ultimo = -1e9, avance = inicio, hechos = m.portero.hechos, desde = 0; this.borrador = true;
     m.dibujar(performance.now()); m.portero.recorrer();
     for (;;) {
       await espera(quietos ? 0 : 4); if (yo !== this.vuelta) return false;
@@ -103,13 +105,20 @@ export class Carga {
       m.alTerminar(!antes || basta);
       if (f < menos || m.portero.hechos !== hechos) avance = ahora;
       menos = f; hechos = m.portero.hechos; mas = Math.max(mas, f); alAvanzar(1 - f / mas, `: ${antes ? que : 'sombras'}`);
-      if (f && !(basta && (!m.sombras() || ahora - desde > GRACIA + 1500))) quietos = 0;
-      else if (++quietos > 3) { if (antes) m.avisar('Lo que está más lejos va a ir apareciendo'); return true; }
+      if (f && !(basta && (!m.sombras() || ahora - desde > GRACIA + 1500))) { quietos = 0; this.borrador = true; } else this.borrador = false; // los últimos, ya como se van a ver
+      if (!this.borrador && ++quietos > 3) { if (antes) m.avisar('Lo que está más lejos va a ir apareciendo'); await this.placa(); return yo === this.vuelta; }
       if (ahora - avance > TARDA) $('igual').hidden = false;
-      if (this.rendirse || ahora - avance > RENDIRSE) { console.warn('se entra sin', m.faltan()); m.avisar('Faltan algunas cosas: van a ir apareciendo'); return true; }
+      if (this.rendirse || ahora - avance > RENDIRSE) { console.warn('se entra sin', m.faltan()); this.borrador = false; m.dibujar(ahora); m.avisar('Faltan algunas cosas: van a ir apareciendo'); return true; }
       if (programas && ahora - ultimo < 120) { cola.empezar(20); m.portero.seguir(); cola.correr(); continue; } // la placa está compilando: no se la distrae
       m.dibujar(ahora); m.portero.recorrer(); ultimo = performance.now();
     }
+  }
+
+  /** Espera a que la placa termine lo que ya se le mandó: si no, el primer cuadro a la vista carga con todo el atraso. */
+  private async placa() {
+    const gl = this.m.render.getContext() as WebGL2RenderingContext, s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), hasta = performance.now() + 1500; if (!s) return;
+    gl.flush(); while (performance.now() < hasta && gl.getSyncParameter(s, gl.SYNC_STATUS) !== gl.SIGNALED) await espera(4);
+    gl.deleteSync(s);
   }
 
   // ---------- cambios de calidad

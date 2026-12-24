@@ -82,6 +82,7 @@ async function iniciar() {
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: ajustes.valores.suavizado, powerPreference: 'high-performance' });
   ajustes.registrar('suavizado', () => {}); // el navegador lo fija al crear el lienzo: vale desde la próxima carga
+  render.capabilities.getMaxAnisotropy(); // preguntarlo frena hasta que la placa termina lo que tenga: mejor ahora, que no tiene nada
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   const escena = new T.Scene();
   const camara = new T.PerspectiveCamera(ajustes.valores.campo, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
@@ -361,7 +362,7 @@ async function iniciar() {
     if (jugando) { if (siembra) pasto.actualizar(camara, alto, t); } else if (plaza) pasto.preparar(salida.x, salida.z, t);
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    graficos.paso(jugando && !carga.tapado ? ms : 0);
+    graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
     if (carga.tapado) return;
