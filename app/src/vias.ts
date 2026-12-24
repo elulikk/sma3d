@@ -50,8 +50,8 @@ class Ventana {
 
 export class Vias {
   readonly lejos: Ventana; readonly medio: Ventana; readonly cerca: Ventana;
-  constructor(m: Mundo, asfalto: number[][][], cauces: number[][][], aniso: number) {
-    const imprenta = new Imprenta({ vias: m.vias, rios: m.rios, asfalto, cauces });
+  constructor(m: Mundo, asfalto: number[][][], hormigon: number[][], cauces: number[][][], aniso: number) {
+    const imprenta = new Imprenta({ vias: m.vias, rios: m.rios, asfalto, hormigon, cauces });
     const lado = (m.n - 1) * m.paso;
     this.lejos = new Ventana(imprenta, lado, 4096, 1, aniso);
     this.lejos.centrar(m.x0 + lado / 2, -m.y1 + lado / 2);

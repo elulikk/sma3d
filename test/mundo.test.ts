@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, abrirAlturas, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { Manzanas, MaterialesSuelo, Suelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
-import { HORMIGON, hormigonado } from '../app/src/calles';
+import { panos } from '../app/src/calles';
 import { huellas, parches } from '../app/src/vias';
 import { cantos } from '../app/src/asfalto';
 import { ubicarTapas } from '../app/src/tapas';
@@ -222,9 +222,14 @@ describe('centro', async () => {
     usarArbolado(true); suelo.soltar(); muebles.soltar();
     expect(calidadDe('papa', false).arboles).toBe(0);
   });
-  it('la avenida es de hormigón desde la peatonal hacia el este', () => {
-    const l = hormigonado(mundo.vias);
-    expect(l.length).toBeGreaterThan(5); expect(Math.min(...l.map((t) => Math.min(t[0], t[2])))).toBeLessThan(-300); expect(Math.min(...l.map((t) => (t[0] + t[2]) / 2))).toBeGreaterThanOrEqual(HORMIGON.desde);
+  it('el hormigón va por las calles que marca el mapa, con la avenida arriba y los paños según cada traza', () => {
+    const l = indiceChunks.hormigon, avenida = mundo.vias.filter((v) => v[2] === 'Avenida San Martín').map((v) => v[3]);
+    expect(l.reduce((n, t) => n + Math.hypot(t[2] - t[0], t[3] - t[1]), 0)).toBeGreaterThan(10000);
+    for (const t of l.slice(-6)) expect(lejania(avenida, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2)).toBeLessThan(0.2);   // lo último que se pinta manda en los cruces
+    expect(panos([0, 0, Math.cos(0.4014), Math.sin(0.4014)])).toEqual([0, expect.closeTo(0, 1)]);    // 23°: la traza
+    expect(panos([0, 0, -Math.sin(0.4014), Math.cos(0.4014)])).toEqual([1, expect.closeTo(0, 1)]);
+    const metros = (q: number[][]) => q.reduce((n, t) => n + Math.hypot(t[2] - t[0], t[3] - t[1]), 0);
+    expect(metros(l.filter((t) => Math.abs(panos(t)[1]) < 3)) / metros(l)).toBeGreaterThan(0.85);   // el centro es una cuadrícula
   });
   it('en la calle no hay escalón y en la vereda sí, con su nombre', () => {
     const s = calleCercana(mundo, 80, -72); expect(centro.escalon(s.x, s.z)).toBe(0); expect(centro.veredaEn(s.x, s.z)).toBeNull();

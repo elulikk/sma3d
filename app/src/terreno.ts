@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Relieve } from './relieve';
 import { CaminosMalla } from './caminosMalla';
+import { HORMIGON } from './calles';
 import { TIERRA, type Vias } from './vias';
 import { RIPIO } from './ripio';
 import { ASFALTO, ASFALTO_U } from './asfalto';
@@ -235,7 +236,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         via = mix(via, texture2D(tV1, u1).rgb, peso(u1));
         via = mix(via, texture2D(tV2, u2).rgb, peso(u2));
         float hueco = min(via.g, via.b); if (hueco > .5) discard; // cauce hundido
-        via.gb -= hueco;
+        if (!(via.r > .5 && via.g > .55)) via.gb -= hueco; // en el hormigón, verde y azul dicen para qué lado van los paños
         vec3 calle = via; via.gb *= 1. - smoothstep(.3, .8, via.r); // sobre el asfalto, verde y azul dicen cómo está gastado
         float rugoso = 1. + grano * .35 * cerca;
         float visible = mix(1., .55, smoothstep(1500., 9000., dist));
@@ -246,11 +247,15 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         tierra = mix(tierra, smoothstep(.4, .6, corte), fina);
         float huella = smoothstep(${(TIERRA + 0.03).toFixed(2)}, .97, via.g) * smoothstep(.2, .5, g1.b * .6 + g2.r * .4) * fina;
         suelo = mix(suelo, ripio(vMundo.xz, dist, g1.g * .5 + g2.b * .5, huella), tierra * mix(.85, 1., fina) * visible);
-        // La avenida es de hormigón (calles.ts): paños de 4 x 3,5 m a lo largo de ella, cada uno con su tono, y las juntas
+        // Calles de hormigón (calles.ts): paños de 4 x 3,5 m a lo largo de cada una, cada uno con su tono, y las juntas
         float hormigon = smoothstep(.55, .7, calle.g) * step(.5, calle.r);
         vec3 liso = vec3(.135, .135, .14);
         if (hormigon > 0.) {
-          vec2 pano = vec2(dot(vMundo.xz, vec2(.9205, -.3907)) / 4., (dot(vMundo.xz, vec2(-.3907, -.9205)) + 27.7) / 3.5);
+          float giro = (calle.b - .25) * 180.; giro = calle.b < .01 || abs(giro) < 3. ? 0. : giro;
+          float rumbo = radians(${HORMIGON.rumbo.toFixed(1)} + giro);
+          vec2 traza = vec2(dot(vMundo.xz, vec2(cos(rumbo), -sin(rumbo))), dot(vMundo.xz, vec2(-sin(rumbo), -cos(rumbo))));
+          traza = calle.g > ${((HORMIGON.verde[0] + HORMIGON.verde[1]) / 2).toFixed(2)} ? traza.yx : traza;
+          vec2 pano = vec2(traza.x / 4., (traza.y + 27.7) / 3.5);
           vec2 pw = fwidth(pano), filo = abs(fract(pano + .5) - .5) * vec2(4., 3.5), px = pw * vec2(4., 3.5);
           vec2 junta = (1. - smoothstep(vec2(.012), vec2(.013) + px, filo)) * clamp(.024 / max(px, vec2(.001)), .0, 1.);
           float tono = fract(sin(dot(floor(pano), vec2(12.9898, 78.233))) * 43758.5453);
@@ -260,7 +265,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         nMundo = torcer(nMundo, vMundo.xz, dist, 3., tierra * (1. - huella * .5) * (1. - via.r));
         asfalto(suelo, nMundo, vMundo.xz, dist, calle, g1, g2);
         climHondo = mix(-1., .1 * step(.3, 1. - huella), tierra * step(.5, tierra)); // charcos: en la tierra pocos, en el asfalto más, y sobre todo en los parches y contra el cordón (ver vias.ts)
-        climHondo = mix(climHondo, .02 + .12 * smoothstep(.12, .28, calle.b) + .06 * smoothstep(.6, .66, calle.b) - .05 * smoothstep(.2, .42, calle.g), step(.6, calle.r));
+        climHondo = mix(climHondo, mix(.02 + .12 * smoothstep(.12, .28, calle.b) + .06 * smoothstep(.6, .66, calle.b) - .05 * smoothstep(.2, .42, calle.g), .04, hormigon), step(.6, calle.r));
         diffuseColor.rgb = suelo;`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(nMundo, 0.)).xyz);');
   };
