@@ -53,7 +53,8 @@ const VENTANA = `${COMUN}
 const VIDRIERA = `${COMUN}
   float varPilar = mod(floor(varN / 3.), 3.);
   if (varM.y < .83) {
-    if (varM.x < .093 || varM.x > .907) { // el pilar va entero: su piedra azulada no es vidrio
+    if (varM.x < .093 || varM.x > .907) { // el pilar va entero: su piedra azulada no es vidrio, ni acá ni para los reflejos (render.ts)
+      varVidrio = 0.; sampledDiffuseColor.b = min(sampledDiffuseColor.b, sampledDiffuseColor.r);
       if (varPilar > 1.5) diffuseColor.rgb = vec3(.47, .41, .32) * clamp(varLuz / .2, .93, 1.07);
       else if (varPilar > .5) { float varT = varM.y * 14.; diffuseColor.rgb = vec3(.30, .14, .045) * (.85 + .3 * fract(sin(floor(varT) * 7.3) * 43.7)) * (fract(varT) < .08 ? .55 : 1.); } // tablas
     } else if (varMarco > .5 && varVidrio < .5) diffuseColor.rgb = varColor * clamp(varLuz / .04, .55, 1.3);

@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.38.0",
+    "fecha": "2026-12-24",
+    "titulo": "Vidrieras con vida y maderas más claras",
+    "cambios": [
+      "Las vidrieras de los locales muestran estantes, percheros o mesas en vez de un paño negro",
+      "Madera más clara, color miel, con marcos de ventana y pilares que cambian de un edificio a otro",
+      "Veredas en tonos gris rosado, rojizo y marrón, y calles con grietas menos marcadas",
+      "Los carteles de los comercios tienen colores, letras y tamaños propios"
+    ]
+  },
+  {
     "version": "0.37.0",
     "fecha": "2026-12-24",
     "titulo": "Postes, cables y faroles en las calles",

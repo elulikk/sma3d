@@ -153,6 +153,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `10_calle.py` ubica todo (estimado, salvo calles y cestos de OSM) y va entre los árboles y `11_chunks.py`; con edificios nuevos hay que volver a correrlo. `calle.ts` dibuja los cables y el ajuste.
 - Falta: 159 de unos 900 tramos de cable pasan por copas, casi todas coníferas grandes de patios.
 
+### Aspecto general de edificios y veredas (v0.38, hecho)
+- `variantes.ts` cambia marcos, pilares e interior de vidrieras en el sombreador, sin dibujos de más; `parches.ts` suma retoques a un material sin pisar los que ya tiene.
+- Los interiores están pintados por código, sin marcas. Los bancos no muestran mercadería.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
