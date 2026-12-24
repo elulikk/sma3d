@@ -73,7 +73,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
 
   for (const e of d.edificios) {
     // Los armados a mano (con su color de madera, sus ventanas o su modelo) quedan como están
-    v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && !/^(banco|bbva)\b/i.test(e.nombre ?? ''); // un banco no tiene mercadería
+    v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && !/^(banco|bbva|farmacia)\b/i.test(e.nombre ?? ''); // un banco o una farmacia no muestran ropa
     suelo = e.piso;
     if (e.detalle?.marco) v = { ...v, marco: e.detalle.marco };
     if (e.detalle) armarFrente(e, e.detalle, cara);
