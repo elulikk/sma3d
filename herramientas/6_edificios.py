@@ -44,6 +44,11 @@ lista = [q for q in lista if not catalogo.get(q[0], {}).get("oculto")]      # re
 arbol = STRtree([p for _, _, p in lista])
 
 MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}
+VANOS = {      # (abajo, arriba): separación entre ejes, ancho, alto y antepecho
+    "chico": [((3, 1.2, 1.1, 1), (3, 1, 1, 1)), ((3.6, 1.8, 1.1, 1), (3, 1.2, 1.1, .9))],
+    "casa": [((3.4, 1.9, 1.3, .8), (2.8, 1.1, 1.2, .9)), ((3, 1.2, 1.4, .8), (3, 1.2, 1.2, .9)), ((4, 2.4, 1.3, .8), (3.2, 1.6, 1.2, .9))],
+    "grande": [((3.6, 2.4, 1.6, .6), (2.8, 1.5, 1.3, .8)), ((3, 1.4, 1.8, .4), (3, 1.4, 1.5, .6))],
+}
 TECHOS = [("chapa", "#484e56", 8), ("chapa", "#58735f", 3), ("chapa", "#96594a", 2), ("chapa", "#b4b9bd", 2), ("tejuela", "#ffffff", 3)]
 
 def ochava(p):
@@ -248,6 +253,13 @@ for id_, t, p in lista:
             u, w = w, u
         c, n_ = np.array(p.centroid.coords[0]), mano["chimeneas"]
         extra["chimeneas"] = [[round(float(v_), 2) for v_ in (*(c + u * ((i + .5) / n_ - .5) * .7 + w * .12 - (ox, oy)), techo[3] + .7)] for i in range(n_)]
+    if not mano and centrico and 1 in caras and alto >= PISO:      # genéricos del centro (afuera sumaría más de la mitad de triángulos): la ventana según el tamaño y el uso, y no siempre la misma grilla
+        g = random.Random(id_ + "v")        # aparte, para no correr los demás sorteos; siempre la misma para cada edificio
+        abajo, arriba = g.choice(VANOS["chico" if p.area < 90 else "grande" if p.area > 300 or comercio else "casa"])
+        vanos = [[k, z, *(arriba if z else abajo)] for k, u, v, _, al in lados if al and caras[k] == 1 and k < len(p.exterior.coords) - 1 and np.linalg.norm(v - u) > 2.5 for z in range(pisos)]
+        vanos += [[k, z, *arriba] for k, u, v, _, al in lados if al and caras[k] == 2 and k < len(p.exterior.coords) - 1 for z in range(1, pisos)]      # sobre los locales
+        if vanos:
+            extra["vanos"] = vanos
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(np.mean(z)) + .15, 2), fondo=round(float(min(z)) - .3, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
                     anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {})))
