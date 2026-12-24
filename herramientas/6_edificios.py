@@ -48,6 +48,8 @@ def numero(v, d=None):
     except (ValueError, IndexError):
         return d
 
+PEGADO = .12     # metros que vuela el techo junto a un vecino: con 0, la cenefa queda en el mismo plano que la pared y parpadea
+
 def techo_dos_aguas(p, alero, pend):
     r = orient(p.minimum_rotated_rectangle, 1)
     c = np.array(r.exterior.coords)[:4]
@@ -175,7 +177,7 @@ for id_, t, p in lista:
     if t.get("amenity") == "place_of_worship":
         pend = math.tan(math.radians(48)); pisos = max(pisos, 2)
     pend = mano.get("pendiente", pend); vuelo = mano.get("alero")
-    techo = techo_dos_aguas(p, vuelo if vuelo is not None else 0 if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else 0 if vecinos else .45, pend) if forma == "faldones" else None
+    techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend) if forma == "faldones" else None
     if techo is None:
         forma = "plano"
         techo = [[[x, y, 0] for x, y in list(k.exterior.coords)[:3]] for k in shapely.constrained_delaunay_triangles(p).geoms], [], [], 0

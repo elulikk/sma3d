@@ -215,7 +215,7 @@ export class Motor {
       Object.assign(s.camera, { left: -m.alcance, right: m.alcance, top: m.alcance, bottom: -m.alcance, near: 1, far: alto ? LARGO + 1 : 1600 }); s.camera.updateProjectionMatrix();
       l.target.position.set(1e9, 0, 0); l.position.copy(l.target.position).addScaledVector(SOL, 800); l.target.updateMatrixWorld();
     });
-    this.pendientes.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
+    this.pendientes.clear(); this.viejos.clear(); this.plana.visible = !alto; // sin ella, el sombreador usa la del cielo
     this.luz.intensity = alto ? SOL_ALTO : 3.1;
     this.mapas.forEach((_, i) => this.pendientes.add(i)); this.pos.usar(efectos, nivel); usarVidrios(efectos.reflejos); this.retocar = true;
     this.escena.fog = !efectos.bruma ? null : alto ? this.honda : this.simple;

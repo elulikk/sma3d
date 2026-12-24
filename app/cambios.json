@@ -1,5 +1,19 @@
 [
   {
+    "version": "0.19.0",
+    "fecha": "2026-12-23",
+    "titulo": "Edificios que faltaban, Centro Cívico y vida en las esquinas",
+    "cambios": [
+      "2.925 edificios nuevos que no estaban en el mapa: unos 540 en el pueblo con detalle y el resto alrededor. Sus alturas son estimadas",
+      "Centro Cívico: la Cooperativa Telefónica, el Teatro San José y Artesanías Neuquinas, hechos uno por uno",
+      "Calle Moreno: diez edificios según fotos",
+      "Pasos peatonales en las esquinas del centro, de cordón a cordón. Muchos son supuestos",
+      "Monumento y puestos de feria con banderines en San Martín y Emilio Frei",
+      "Carteles, tachos de basura, macetones y cordones amarillos en cinco esquinas",
+      "Los bordes de los techos ya no parpadean contra las paredes"
+    ]
+  },
+  {
     "version": "0.18.0",
     "fecha": "2026-12-23",
     "titulo": "Muros y techos con foto",

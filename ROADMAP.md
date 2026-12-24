@@ -72,6 +72,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `bola` (piedra irregular) está puesta en un solo edificio. `tablas` (entablonado parado) está lista, sin asignar: falta saber qué edificios la llevan.
 - Falta una foto de pared de troncos.
 
+### Edificios que faltaban y esquinas con vida (v0.19, hecho)
+- Contornos de Microsoft (ODbL) para lo que no está en OpenStreetMap: `5_contornos.py`, antes de `6_edificios.py`, `10_arboles.py` y `13_edificios_lejos.py`.
+- Muebles de esquina: una línea por pieza en `muebles_pueblo.py`. Ubicaciones a ojo. Falta saber a quién representa el monumento de San Martín y Emilio Frei.
+- Sendas peatonales por regla en San Martín, Roca y Villegas (`5_centro.py`), supuestas salvo las de OpenStreetMap. Falta la rampa en las esquinas.
+- La avenida San Martín es de hormigón en placas; la app la dibuja de asfalto.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
