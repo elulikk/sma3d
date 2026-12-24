@@ -480,6 +480,7 @@ it('los muebles tienen modelo y no pisan la calle', () => {
 it('los postes van en la vereda, los cables no atraviesan casas, y apagados no frenan ni se ven', () => {
   const manzanas = new Manzanas(indiceChunks.manzanas, 0.15), mal: string[] = []; let postes = 0, cables = 0, uno: [number, number] | undefined;
   const casas = [...datosChunk.values()].flatMap((d) => d.edificios.map((e) => e.anillos[0].map((v, i) => v + d.origen[i % 2])));
+  const cajas = casas.map((casa) => { const xs = casa.filter((_, i) => i % 2 === 0), ys = casa.filter((_, i) => i % 2); return { casa, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }; });
   for (const d of datosChunk.values()) {
     const [ox, oy] = d.origen, cebra = d.cebra;
     for (const p of d.calle?.puestos.poste ?? []) {
@@ -490,7 +491,8 @@ it('los postes van en la vereda, los cables no atraviesan casas, y apagados no f
     }
     for (const [e1, n1, e2, n2] of d.calle?.cables ?? []) {
       cables++;
-      for (let f = 0.05; f < 0.95; f += 0.025) { const x = ox + e1 + (e2 - e1) * f, y = oy + n1 + (n2 - n1) * f; if (casas.some((c) => dentroDe([c], x, y))) { mal.push(`cable por una casa ${x.toFixed(1)} ${y.toFixed(1)}`); break; } }
+      const [x0, x1] = [ox + Math.min(e1, e2), ox + Math.max(e1, e2)], [y0, y1] = [oy + Math.min(n1, n2), oy + Math.max(n1, n2)], cerca = cajas.filter((c) => c.x0 <= x1 && c.x1 >= x0 && c.y0 <= y1 && c.y1 >= y0); // las demás no lo pueden tocar
+      for (let f = 0.05; f < 0.95; f += 0.025) { const x = ox + e1 + (e2 - e1) * f, y = oy + n1 + (n2 - n1) * f; if (cerca.some((c) => dentroDe([c.casa], x, y))) { mal.push(`cable por una casa ${x.toFixed(1)} ${y.toFixed(1)}`); break; } }
     }
   }
   expect(mal).toEqual([]); expect(postes).toBeGreaterThan(400); expect(cables).toBeGreaterThan(postes);
