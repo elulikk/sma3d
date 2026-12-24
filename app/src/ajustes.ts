@@ -17,6 +17,7 @@ export interface Valores {
   /** Copas de los cerros, más allá de los modelos. */ bosqueLejano: boolean;
   /** Cantidad de arbustos, 0 a 1. */ arbustos: number;
   /** Cantidad de pasto, 0 a 1. */ pasto: number;
+  /** Fuerza del viento: 0 = nada se mueve, 1 = lo normal. */ viento: number;
   /** Relieve en paredes y pisos (mapas de normales), y muros y techos con foto. */ relieve: boolean;
   /** Agua del lago y los arroyos. */ agua: 'baja' | 'alta';
   /** Reflejos en vidrios y agua. */ reflejos: boolean;
@@ -35,25 +36,28 @@ type Calidad = Omit<Valores, 'campo' | 'nombres' | 'cuadros'>;
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
     resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
-    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0,
+    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, viento: 0,
   },
   baja: {
     resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
-    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0,
+    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, viento: 0.7,
   },
   media: {
     resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5,
+    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, viento: 1,
   },
   alta: {
     resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1,
+    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1,
   },
 };
 const PERSONALES = { campo: 68, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
-export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean): Calidad =>
+export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
+  const c = base(p, tactil); return calma ? { ...c, viento: Math.min(c.viento, 0.2) } : c; // el sistema pide menos movimiento
+};
+const base = (p: Exclude<Preajuste, 'propia'>, tactil: boolean): Calidad =>
   p !== 'automatica' ? { ...PREAJUSTES[p] }
     : tactil ? { ...PREAJUSTES.media, resolucion: 1, calidadRender: 'baja', reflejos: false, oclusion: false, brillo: false } // en el teléfono, la luz liviana
       : { ...PREAJUSTES.alta, resolucion: 1, calidadRender: 'media' };
@@ -84,6 +88,7 @@ export const CONTROLES: Control[] = [
   { clave: 'bosqueLejano', grupo: 'Paisaje', nombre: 'Bosque lejano', ayuda: 'El monte tupido de los cerros', tipo: 'si' },
   { clave: 'arbustos', grupo: 'Paisaje', nombre: 'Arbustos, yuyos y piedras', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
   { clave: 'pasto', grupo: 'Paisaje', nombre: 'Pasto', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
+  { clave: 'viento', grupo: 'Ambiente', nombre: 'Viento', ayuda: 'En árboles, arbustos, pasto y lago', tipo: 'rango', min: 0, max: 2, paso: 0.1, decir: porciento },
   { clave: 'campo', grupo: 'Pantalla', nombre: 'Campo visual', tipo: 'rango', min: 50, max: 95, paso: 1, decir: (v) => `${v}°` },
   { clave: 'nombres', grupo: 'Pantalla', nombre: 'Nombres de cerros y barrios', tipo: 'si' },
   { clave: 'cuadros', grupo: 'Pantalla', nombre: 'Contador de cuadros', tipo: 'si' },
@@ -108,8 +113,8 @@ export class Ajustes {
   alRegistrar: () => void = () => {};
 
   /** `almacen` puede faltar o fallar (navegación privada, cuota): se sigue igual, sin guardar. */
-  constructor(private almacen: Almacen | undefined, private tactil: boolean) {
-    this.v = { ...calidadDe('automatica', tactil), ...PERSONALES };
+  constructor(private almacen: Almacen | undefined, private tactil: boolean, private calma = false) {
+    this.v = { ...calidadDe('automatica', tactil, calma), ...PERSONALES };
     try {
       const g = JSON.parse(almacen?.getItem(GUARDADO) ?? 'null');
       if (!g || typeof g !== 'object') return;
@@ -117,7 +122,7 @@ export class Ajustes {
       if (g.preajuste === 'propia') this.preajuste = 'propia';
       else { // un preajuste vale por su nombre: si en otra versión cambian sus números, se toman los nuevos
         const p = (['papa', 'baja', 'media', 'alta'] as const).find((n) => n === g.preajuste) ?? 'automatica';
-        this.preajuste = p; Object.assign(this.v, calidadDe(p, tactil));
+        this.preajuste = p; Object.assign(this.v, calidadDe(p, tactil, calma));
       }
     } catch { /* guardado roto o sin permiso: quedan los de fábrica */ }
   }
@@ -132,7 +137,7 @@ export class Ajustes {
     this.v = { ...this.v, [clave]: v }; this.avisar([clave]);
   }
   elegir(p: Exclude<Preajuste, 'propia'>) {
-    const antes = this.v; this.preajuste = p; this.v = { ...antes, ...calidadDe(p, this.tactil) };
+    const antes = this.v; this.preajuste = p; this.v = { ...antes, ...calidadDe(p, this.tactil, this.calma) };
     this.avisar((Object.keys(this.v) as Clave[]).filter((k) => antes[k] !== this.v[k]));
   }
 
@@ -200,4 +205,4 @@ export class Regulador {
 const enNavegador = typeof window !== 'undefined';
 const almacen = () => { try { return enNavegador ? window.localStorage : undefined; } catch { return undefined; } };
 /** Los ajustes de la app, compartidos por todos los módulos. */
-export const ajustes = new Ajustes(almacen(), enNavegador && matchMedia('(pointer:coarse)').matches);
+export const ajustes = new Ajustes(almacen(), enNavegador && matchMedia('(pointer:coarse)').matches, enNavegador && matchMedia('(prefers-reduced-motion: reduce)').matches);

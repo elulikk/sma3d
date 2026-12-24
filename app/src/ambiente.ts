@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Lago, Relieve } from './relieve';
+import { VIENTO_GLSL, VIENTO_U } from './viento';
 import { BRUMA, CIELO_GLSL, NUBES_GLSL, SOL } from './atmosfera';
 
 export { BRUMA, SOL };
@@ -63,7 +64,7 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
       void main(){ w = position; vec4 mvPosition = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
       }`,
-    fragmentShader: `varying vec3 w; uniform vec3 sol, bruma; uniform float t; uniform sampler2D r;
+    fragmentShader: `varying vec3 w; uniform vec3 sol, bruma; uniform float t; uniform sampler2D r; ${VIENTO_GLSL}
       #ifdef REFLEJO
       uniform sampler2D tAlt, tSat, tRui; uniform vec4 zona; uniform int pasos;
       #endif
@@ -102,12 +103,13 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         #else
         vec2 o = (texture2D(r, w.xz / 9. + vec2(t * .05, t * .03)).rg - .5) + (texture2D(r, w.zx / 31. - vec2(t * .02, t * .025)).gb - .5)
                + (texture2D(r, w.xz / 210. + t * .004).br - .5) * .8;
+        float riza = .72 + .28 * vienA.z + (vienRafaga(w.xz * .35) - .42) * .5 * min(vienA.z, 1.5); o *= riza; // con más viento, más ondas; y las ráfagas se ven pasar
         #endif
         vec3 n = normalize(vec3(o.x, 5. + d * .004, o.y));
         float f = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.);
         vec3 e = reflect(-v, n);
         #ifdef REFLEJO
-          e = reflect(-v, normalize(n + vec3(0., 1.1, 0.))); e.y = max(e.y, .004); e = normalize(e); // más calma que baja: el espejo exagera las ondas
+          e = reflect(-v, normalize(n + vec3(0., 1.1 / max(1., vienA.z), 0.))); e.y = max(e.y, .004); e = normalize(e); // más calma que baja: el espejo exagera las ondas
           vec3 fondo = vec3(.008, .046, .072) * (.8 + .2 * max(dot(v, sol), 0.));
           gl_FragColor = vec4(mix(fondo, espejo(e), min(f, 1.) * .92) + vec3(1., .88, .68) * pow(max(dot(e, sol), 0.), 420.) * 9., 1.);
         #else
@@ -123,7 +125,7 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
   });
   const { h, n, x0, z0, lado } = relieve, alturas = new T.DataTexture(Uint16Array.from(h, (v) => T.DataUtils.toHalfFloat(v - 640)), n, n, T.RedFormat, T.HalfFloatType); // desde 640 m: cerca del lago es donde hace falta precisión
   alturas.minFilter = alturas.magFilter = T.LinearFilter; alturas.needsUpdate = true;
-  Object.assign(m.uniforms, { r: { value: ruido }, tRui: { value: ruido }, sol: { value: SOL }, tAlt: { value: alturas }, tSat: { value: satelite }, zona: { value: new T.Vector4(x0, z0, lado, n) }, pasos: { value: 6 } });
+  Object.assign(m.uniforms, VIENTO_U, { r: { value: ruido }, tRui: { value: ruido }, sol: { value: SOL }, tAlt: { value: alturas }, tSat: { value: satelite }, zona: { value: new T.Vector4(x0, z0, lado, n) }, pasos: { value: 6 } });
   const grupo = new T.Group();
   for (const l of lagos) for (const [fuera, ...islas] of l.area) {
     const pts = (a: number[]) => Array.from({ length: a.length / 2 }, (_, i) => new T.Vector2(a[i * 2], a[i * 2 + 1]));

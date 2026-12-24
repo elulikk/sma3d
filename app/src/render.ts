@@ -1,5 +1,8 @@
 import * as T from 'three';
 import { definir } from './ambiente';
+import { compartir } from './compartido';
+import { ENTORNO_U, Entorno } from './entorno';
+import { VIENTO_GLSL, VIENTO_U } from './viento';
 import { AIRE_GLSL, BRUMA, SOL, SOL_GLSL, luzDelCielo, luzGLSL } from './atmosfera';
 import { Posproceso } from './posproceso';
 import { usarVidrios } from './vidrios';
@@ -56,12 +59,13 @@ const SOMBRAS = `
     for (int k = 0; k < 3; k++) s += texture(m, vec3(q.xy + vogelDiskSample(k, 7, giro) * r, q.z));
     return s / 7.;
   }
-  float luzSombra(vec3 cara){
+  // \`corre\`: cuánto se movió con el viento la copa que da esta sombra. Se lee el mapa donde estaba antes de moverse
+  float luzSombra(vec3 cara, vec3 corre){
     float s = 0., falta = 1., giro = interleavedGradientNoise(gl_FragCoord.xy) * PI2;
     #pragma unroll_loop_start
     for ( int i = 0; i < NUM_DIR_LIGHT_SHADOWS; i ++ ) {
       if (falta > .001) {
-        vec3 p = vDirectionalShadowCoord[ i ].xyz; vec2 b = abs(p.xy - .5); float f = 1. - smoothstep(.43, .495, max(b.x, b.y));
+        vec3 p = vDirectionalShadowCoord[ i ].xyz - mat3(directionalShadowMatrix[ i ]) * corre; vec2 b = abs(p.xy - .5); float f = 1. - smoothstep(.43, .495, max(b.x, b.y));
         if (f > 0. && p.z < 1.) {
           s += falta * f * luzTapa(directionalShadowMap[ i ], p, mat3(directionalShadowMatrix[ i ]) * cara, 1. / directionalLightShadows[ i ].shadowMapSize.x, directionalLightShadows[ i ].shadowRadius, giro); falta *= 1. - f;
         }
@@ -82,6 +86,15 @@ const SOMBRAS = `
     }
     #pragma unroll_loop_end
     return s + falta;
+  }
+  uniform sampler2D entoMapa; uniform vec4 entoCentro;
+  vec3 vienSombra(vec3 rayo, vec3 cara){
+    if (vienB.w < .5) return vec3(0.);
+    vec3 q = cameraPosition + rayo - entoCentro.xyz; vec2 u = (q.xz - SOL_DIR.xz / SOL_DIR.y * q.y) / entoCentro.w; vec2 b = abs(u); if (max(b.x, b.y) > .98) return vec3(0.);
+    float cede = texture(entoMapa, u * .5 + .5).g; if (cede < .002) return vec3(0.);
+    vec2 pie = cameraPosition.xz + rayo.xz; vec2 v = vienVa(pie, 0.) * cede + vienA.z * min(cede, .1) * .28 * vec2(sin(vienA.w * 3.3 + pie.x * 2.1 + pie.y), cos(vienA.w * 2.9 + pie.y * 2.3)); // las hojas, además, tiemblan
+    vec3 d = vec3(v.x, 0., v.y); float a = dot(cara, SOL_DIR);
+    return a < .15 ? vec3(0.) : d - SOL_DIR * dot(d, cara) / a; // sin salirse de la cara que recibe la sombra
   }
 #endif`;
 const AL_SOL = 'if (receiveShadow && dot(geometryNormal, directLight.direction) > 0.) {';
@@ -116,14 +129,16 @@ const VIDRIO = `
 function parchar(sol: T.DirectionalLight) {
   const C = T.ShaderChunk as Record<string, string>;
   if (C.shadowmap_pars_fragment.includes('luzSombra')) return;
-  C.shadowmap_pars_fragment += SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1));
+  C.shadowmap_pars_fragment += VIENTO_GLSL + SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1)).replaceAll('SOL_DIR', SOL_GLSL);
+  compartir({ ...VIENTO_U, ...ENTORNO_U });
   const antes = C.lights_fragment_begin, desde = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
   if (!antes.includes(desde)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
   // Bruma con profundidad: es la que se usa cuando la de la escena es T.Fog; con T.FogExp2 queda la simple de three
   const honda = 'defined( USE_FOG ) && ! defined( FOG_EXP2 )';
-  C.fog_pars_vertex += `\n#if ${honda}\n varying vec3 vLuzRayo;\n#endif\n`;
-  C.fog_vertex += `\n#if ${honda}\n vLuzRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n`;
-  C.fog_pars_fragment += `\n#if ${honda}\n varying vec3 vLuzRayo;\n#endif\n${AIRE_GLSL}\n`;
+  const rayo = `( ${honda} ) || ( defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG ) ) && NUM_HEMI_LIGHTS == 0`; // con luz del cielo, también sin bruma: lo usan el viento y lo mojado
+  C.fog_pars_vertex += `\n#if ${rayo}\n varying vec3 vLuzRayo;\n#endif\n`;
+  C.fog_vertex += `\n#if ${rayo}\n vLuzRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n`;
+  C.fog_pars_fragment += `\n#if ${rayo}\n varying vec3 vLuzRayo;\n#endif\n${AIRE_GLSL}\n`;
   // Va antes de la curva de color, y así da lo mismo dibujar derecho a la pantalla o pasar por el posproceso
   C.tonemapping_fragment = `#if ${honda}
     gl_FragColor.rgb = luzAire(gl_FragColor.rgb, cameraPosition.y, vLuzRayo);
@@ -164,7 +179,8 @@ function parchar(sol: T.DirectionalLight) {
     vec3 luzCara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
     ${AL_SOL}
       if (dot(luzCara, directLight.direction) < 0.) luzCara = -luzCara;
-      luzSoleado = luzSombra((vec4(luzCara, 0.) * viewMatrix).xyz * sqrt(1. - pow2(dot(luzCara, directLight.direction))));
+      vec3 vienCara = (vec4(luzCara, 0.) * viewMatrix).xyz;
+      luzSoleado = luzSombra(vienCara * sqrt(1. - pow2(dot(luzCara, directLight.direction))), vienSombra(vLuzRayo, vienCara));
     }
     directLight.color *= luzSoleado;
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
@@ -174,7 +190,7 @@ function parchar(sol: T.DirectionalLight) {
 
 export class Motor {
   readonly luz = new T.DirectionalLight(0xfff0d8, 3.1);
-  readonly pos: Posproceso;
+  readonly pos: Posproceso; readonly entorno: Entorno;
   private luces = [this.luz, new T.DirectionalLight(0, 0), new T.DirectionalLight(0, 0)];
   private plana = new T.HemisphereLight(0xbcd6ea, 0xc2b69c, 1.85);
   private mapas: Mapa[] = [];
@@ -190,7 +206,7 @@ export class Motor {
   bosque?: T.Object3D;
 
   constructor(private render: T.WebGLRenderer, private escena: T.Scene) {
-    this.luz.intensity = SOL_ALTO; parchar(this.luz); this.pos = new Posproceso(render); motor = this;
+    this.luz.intensity = SOL_ALTO; parchar(this.luz); this.pos = new Posproceso(render); this.entorno = new Entorno(render, SOL); motor = this;
     render.shadowMap.enabled = true; render.shadowMap.type = T.PCFShadowMap;
     render.shadowMap.autoUpdate = false; // nada se mueve: cada mapa se recalcula solo al desplazarse
     const [x, y] = this.ejes; x.crossVectors(new T.Vector3(0, 1, 0), SOL).normalize(); y.crossVectors(SOL, x);
@@ -244,7 +260,9 @@ export class Motor {
    * Cambió algo que da sombra (llegó un cuadrado, se reacomodaron los árboles): se rehacen los `cuantos` mapas más finos, de a uno por cuadro. Los
    * cambios seguidos se juntan: por esto, cada mapa se rehace a lo sumo una vez cada `JUNTAR` cuadros.
    */
-  sombrasViejas(cuantos = 3) { this.mapas.forEach((_, i) => { if (i < cuantos) this.viejos.add(i); }); }
+  sombrasViejas(cuantos = 3) {
+    this.entorno.envejecer();
+    this.mapas.forEach((_, i) => { if (i < cuantos) this.viejos.add(i); }); }
 
   /**
    * Una vez por cuadro. Cada mapa acompaña al que mira a saltos de un número entero de píxeles, medidos de costado al sol: los bordes caen
@@ -252,6 +270,7 @@ export class Motor {
    */
   seguir(x: number, suelo: number, z: number, alto: number) {
     this.cuadro++; const altoFino = this.mapas.length > 1 && alto > 90; // volando el más fino no se nota
+    this.entorno.conCopas = nivel !== 'baja' && this.mapas.length > 1 && VIENTO_U.vienA.value.z > 0; this.entorno.seguir(x, suelo, z, alto); VIENTO_U.vienB.value.w = +this.entorno.conCopas;
     const p = new T.Vector3(x, suelo, z), [ex, ey] = this.ejes, media = nivel === 'baja' ? 800 : LARGO / 2;
     const donde = this.mapas.map((m, i) => {
       const pixel = (2 * m.alcance) / m.lado, q = Math.max(1, Math.round(m.paso / pixel)) * pixel, r = (v: number, k = q) => Math.round(v / k) * k;
