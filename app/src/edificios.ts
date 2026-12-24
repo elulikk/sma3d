@@ -22,6 +22,13 @@ export interface Detalle {
   balcon?: [number, number][]; entramado?: number[]; // lado y piso
   torres?: number[][]; // lado, posición, ancho, pisos, alto de la punta
   cartel?: [number, string];
+  carteles?: [number, number, string, string][]; // lado, centro, texto, color de fondo
+  faja?: [string, number[]]; // color y lados: remate de madera
+  voladizo?: [number, number, number, number][]; // lado, cuánto sale arriba, y lo que se alarga en cada punta
+  cruces?: number[]; celosia?: [number, number, number][]; // listones en X; paño calado: lado, centro, ancho
+  pilares?: [string, number[]];
+  lados?: [number, string, string][]; // lado, material y color propios, sin aberturas
+  ochava?: [number, string, string];
 }
 export interface DatosEdificios { origen: [number, number]; edificios: Edificio[] }
 /** `relieves`: el mapa de normales de cada textura; la que no figura va lisa. `fotos` y `aberturas`: con qué se pintan muros y techos si el relieve está prendido (fotos.ts). */
@@ -53,10 +60,14 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     for (const r of e.anillos) for (let i = 0; i < r.length; i += 2, k++) {
       const a = [r[i], r[i + 1]], j = (i + 2) % r.length, b = [r[j], r[j + 1]], largo = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const liso = !e.caras[k] || largo < 1.8 || e.alto < PISO, u = liso ? largo / MODULO : Math.max(1, Math.round(largo / MODULO));
+      const d = e.detalle, vd = d?.voladizo?.find((q) => q[0] === k), otro = d?.ochava?.[0] === k ? d.ochava : d?.lados?.find((q) => q[0] === k);
+      let A = a, B = b; // arriba, corrido hacia la calle si vuela
+      if (vd) { const l = ladoDe(e, k); A = l.p(-vd[2], vd[1], 0).slice(0, 2); B = l.p(l.largo + vd[3], vd[1], 0).slice(0, 2); }
+      if (otro) { muro(otro[1], otro[2], A, B, e.fondo, alero, largo / MODULO, (alero - e.fondo) / PISO); continue; }
       muro(bajo, colorBajo, a, b, e.fondo, e.piso, largo / MODULO, (e.piso - e.fondo) / PISO);
       for (let p = 0; p < e.pisos; p++) {
         const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;
-        muro(liso ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : !liso && e.caras[k] === 2 ? '#ffffff' : colorBajo, a, b, z, z + e.alto, u, e.alto / PISO);
+        muro(liso ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : !liso && e.caras[k] === 2 ? '#ffffff' : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
       }
     }
     // Techo: la textura corre a favor de la pendiente, medida en metros
@@ -156,12 +167,49 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     for (const y of [0.25, 0.55, 0.9]) caja(l, 0.1, L - 0.1, sale - 0.1, sale - 0.03, z + y, z + y + 0.1, OSCURO);
     const n = Math.max(1, Math.round(L / 1.8)); for (let q = 0; q <= n; q++) { const s = 0.14 + (L - 0.28) * q / n; caja(l, s - 0.05, s + 0.05, sale - 0.12, sale - 0.02, z, z + 1, OSCURO); }
   }
+  const vuela = (k: number) => f.voladizo?.find((q) => q[0] === k);
+  /** Listón oscuro entre dos puntos del plano del muro, a `o` metros hacia la calle. */
+  const listonDe = (l: Lado, o: number) => (s0: number, z0: number, s1: number, z1: number) => {
+    const v = Math.hypot(s1 - s0, z1 - z0), x = (-(z1 - z0) / v) * 0.09, y = ((s1 - s0) / v) * 0.09;
+    paño('madera', OSCURO, l.p(s0 - x, o, z0 - y), l.p(s1 - x, o, z1 - y), l.p(s1 + x, o, z1 + y), l.p(s0 + x, o, z0 + y), v / MODULO, 0.06);
+  };
+  const equis = (liston: ReturnType<typeof listonDe>, c: number, m: number, z0: number, z1: number) => {
+    liston(c - m, z0, c + m, z1); liston(c - m, z1, c + m, z0); liston(c - m, z0, c - m, z1); liston(c + m, z0, c + m, z1); liston(c - m, z0, c + m, z0);
+  };
+
+  if (f.faja) for (const k of f.faja[1]) { // remate de madera y, si vuela, la de abajo del piso alto
+    const l = ladoDe(e, k), vd = vuela(k), o = (vd?.[1] ?? 0) + 0.14, s0 = -(vd?.[2] ?? 0) - 0.02, s1 = l.largo + (vd?.[3] ?? 0) + 0.02;
+    caja(l, s0, s1, -0.05, o, alero - 0.4, alero + 0.18, f.faja[0]);
+    if (vd && f.ochava?.[0] !== k) caja(l, s0, s1, -0.05, o, e.piso + e.alto - 0.32, e.piso + e.alto + 0.06, f.faja[0]);
+  }
+  for (const k of f.cruces ?? []) { // listones en X entre ventana y ventana, en los pisos altos
+    const l = ladoDe(e, k), n = Math.max(1, Math.round(l.largo / MODULO)), liston = listonDe(l, (vuela(k)?.[1] ?? 0) + 0.05);
+    for (let q = 1; q < e.pisos; q++) for (let i = 0; i <= n; i++) equis(liston, Math.min(Math.max(l.largo * i / n, 0.45), l.largo - 0.45), 0.4, e.piso + q * e.alto + 0.1, e.piso + (q + 1) * e.alto - 0.45);
+  }
+  for (const [k, c, ancho] of f.celosia ?? []) { // paño calado que tapa una galería
+    const l = ladoDe(e, k), o = (vuela(k)?.[1] ?? 0) + 0.08, z0 = e.piso + e.alto + 0.1, z1 = alero - 0.45;
+    caja(l, c - ancho / 2, c + ancho / 2, o - 0.1, o, z0, z1, '#e8e4da', 'revoque');
+    for (let s = c - ancho / 2 + 0.25; s < c + ancho / 2 - 0.1; s += 0.35) for (let z = z0 + 0.2; z < z1 - 0.15; z += 0.35) caja(l, s - 0.09, s + 0.09, o, o + 0.02, z, z + 0.18, OSCURO);
+  }
+  if (f.pilares) for (const k of f.pilares[1]) {
+    const l = ladoDe(e, k), n = Math.max(1, Math.round(l.largo / MODULO));
+    for (let i = 0; i <= n; i++) { const s = 0.16 + (l.largo - 0.32) * i / n; caja(l, s - 0.14, s + 0.14, -0.05, 0.14, e.fondo, e.piso + e.alto - 0.2, f.pilares[0], 'revoque'); }
+  }
+  if (f.ochava) { // ventana arriba entre dos paños en X y vidriera abajo
+    const [k, muro, color] = f.ochava, l = ladoDe(e, k), o = vuela(k)?.[1] ?? 0, c = l.largo / 2, liston = listonDe(l, o + 0.05);
+    const z = e.piso + e.alto + 0.7, m = Math.min(1, l.largo / 2 - 1.5);
+    caja(l, c - m - 0.12, c + m + 0.12, o - 0.05, o + 0.08, z - 0.12, z + 1.42, OSCURO);
+    paño('vidriera', '#ffffff', l.p(c - m, o + 0.1, z), l.p(c + m, o + 0.1, z), l.p(c + m, o + 0.1, z + 1.3), l.p(c - m, o + 0.1, z + 1.3), 1, 1);
+    for (const s of [-1, 1]) equis(liston, c + s * (m + 0.75), 0.5, z - 0.1, z + 1.4);
+    const v = Math.min(2.2, c - 0.6);
+    caja(l, c - v - 0.1, c + v + 0.1, o - 0.05, o + 0.06, e.piso, e.piso + 2.3, OSCURO);
+    paño('vidriera', '#ffffff', l.p(c - v, o + 0.08, e.piso + 0.1), l.p(c + v, o + 0.08, e.piso + 0.1), l.p(c + v, o + 0.08, e.piso + 2.2), l.p(c - v, o + 0.08, e.piso + 2.2), Math.round(2 * v / MODULO) || 1, 0.75);
+    const vd = vuela(k)!; // cierra los costados de abajo, donde sale de la línea de los frentes
+    if (vd) for (const [s, t] of [[0, -vd[2]], [l.largo, l.largo + vd[3]]]) paño(muro, color, l.p(s, 0, e.fondo), l.p(t, o, e.fondo), l.p(t, o, e.piso + e.alto), l.p(s, 0, e.piso + e.alto), 0.2, 1);
+  }
+
   for (const k of f.entramado ?? []) { // listones oscuros sobre el revoque, en el plano del muro
-    const l = ladoDe(e, k), { p, largo } = l, n = Math.max(1, Math.round(largo / MODULO)), o = 0.05;
-    const liston = (s0: number, z0: number, s1: number, z1: number) => {
-      const v = Math.hypot(s1 - s0, z1 - z0), x = (-(z1 - z0) / v) * 0.09, y = ((s1 - s0) / v) * 0.09;
-      paño('madera', OSCURO, p(s0 - x, o, z0 - y), p(s1 - x, o, z1 - y), p(s1 + x, o, z1 + y), p(s0 + x, o, z0 + y), v / MODULO, 0.06);
-    };
+    const l = ladoDe(e, k), { largo } = l, n = Math.max(1, Math.round(largo / MODULO)), liston = listonDe(l, (vuela(k)?.[1] ?? 0) + 0.05);
     for (let q = 1; q <= e.pisos; q++) {
       const z = e.piso + q * e.alto; liston(0, z - 0.1, largo, z - 0.1);
       if (q < e.pisos) for (let i = 0; i <= n; i++) { const s = 0.1 + (largo - 0.2) * i / n; liston(s, z, s, z + e.alto - 0.1); if (i < n) { liston(s, z + 0.05, s + 0.65, z + e.alto * 0.27); liston(s + (largo - 0.2) / n, z + 0.05, s + (largo - 0.2) / n - 0.65, z + e.alto * 0.27); } }
@@ -183,17 +231,21 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
 
 /** Carteles de madera con el nombre del comercio: una sola imagen y una sola pasada por cuadrado. */
 function armarCarteles(d: DatosEdificios): T.Mesh | null {
-  const con = d.edificios.filter((e) => e.detalle?.cartel);
+  const con = d.edificios.flatMap((e) => [
+    ...(e.detalle?.cartel ? [{ e, k: e.detalle.cartel[0], nombre: e.detalle.cartel[1], centro: undefined as number | undefined, fondo: '' }] : []),
+    ...(e.detalle?.carteles ?? []).map(([k, centro, nombre, fondo]) => ({ e, k, nombre, centro: centro as number | undefined, fondo })),
+  ]);
   if (!con.length || typeof document === 'undefined') return null;
   const ancho = 512, alto = 64, lienzo = document.createElement('canvas'), x = lienzo.getContext('2d')!, pos: number[] = [], uv: number[] = [], [ox, oy] = d.origen;
   lienzo.width = ancho; lienzo.height = alto * con.length; x.textAlign = 'center'; x.textBaseline = 'middle';
-  con.forEach((e, i) => {
-    const [k, nombre] = e.detalle!.cartel!, l = ladoDe(e, k), y = i * alto;
-    x.fillStyle = '#5b3b22'; x.fillRect(0, y, ancho, alto); x.font = 'bold 38px Georgia, serif';
+  con.forEach(({ e, k, nombre, centro, fondo }, i) => {
+    const l = ladoDe(e, k), y = i * alto;
+    x.fillStyle = fondo || '#5b3b22'; x.fillRect(0, y, ancho, alto); x.font = 'bold 38px Georgia, serif';
     const mide = Math.min(ancho - 40, x.measureText(nombre).width), usa = Math.min(ancho, mide + 40), a = (ancho - usa) / 2;
-    x.strokeStyle = '#d9b77c'; x.lineWidth = 3; x.strokeRect(a + 4, y + 5, usa - 8, alto - 10); x.fillStyle = '#f4dfb4'; x.fillText(nombre, ancho / 2, y + alto / 2 + 2, ancho - 40);
-    const porche = e.detalle!.porches?.find((q) => q[0] === k), sale = porche ? porche[3] + 0.02 : (e.detalle!.galeria?.find((q) => q[0] === k)?.[1] ?? 0) + 0.1;
-    const h = 0.5, w = Math.min(l.largo - 0.3, usa / alto * h), z = e.piso + (sale > 0.2 ? 2.12 : 2.42), m = Math.min(Math.max(porche ? porche[1] : l.largo / 2, w / 2), l.largo - w / 2);
+    x.strokeStyle = fondo ? '#ffffff' : '#d9b77c'; x.lineWidth = 3; x.strokeRect(a + 4, y + 5, usa - 8, alto - 10); x.fillStyle = fondo ? '#ffffff' : '#f4dfb4'; x.fillText(nombre, ancho / 2, y + alto / 2 + 2, ancho - 40);
+    const porche = e.detalle!.porches?.find((q) => q[0] === k), bajo = !!e.detalle!.faja && !!e.detalle!.voladizo?.some((q) => q[0] === k) && e.detalle!.ochava?.[0] !== k, och = e.detalle!.ochava?.[0] === k ? (e.detalle!.voladizo?.find((q) => q[0] === k)?.[1] ?? 0) : 0;
+    const sale = porche ? porche[3] + 0.02 : (e.detalle!.galeria?.find((q) => q[0] === k)?.[1] ?? 0) + och + (bajo ? 0.22 : 0.14);
+    const h = bajo ? 0.4 : 0.5, w = Math.min(l.largo - 0.3, usa / alto * h), z = e.piso + (bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42), m = Math.min(Math.max(porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2);
     const A = l.p(m - w / 2, sale, z), B = l.p(m + w / 2, sale, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + alto) / lienzo.height, v1 = 1 - y / lienzo.height;
     for (const [q, u, v] of [[A, u0, v0], [B, u1, v0], [B, u1, v1], [A, u0, v0], [B, u1, v1], [A, u0, v1]] as [number[], number, number][]) { pos.push(q[0] + ox, z + (v === v1 ? h : 0), -q[1] - oy); uv.push(u, v); }
   });

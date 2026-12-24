@@ -36,10 +36,20 @@ for e in leer():
             p = p.simplify(0.15)
             if p.area > 6 and (en_detalle(p.centroid.x, p.centroid.y) or manzanas.contains(p.representative_point())):
                 lista.append((f"{e['id']}" + (f"-{k}" if k else ""), t, orient(p, 1)))
+for id_, m in catalogo.items():       # los que no están en el mapa: contorno estimado, en metros (este, norte) como los muestra la app
+    if "anillo" in m:
+        lista.append((id_, {"building": "yes"}, orient(Polygon(m["anillo"]), 1)))
 arbol = STRtree([p for _, _, p in lista])
 
 MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}
 TECHOS = [("chapa", "#484e56", 8), ("chapa", "#58735f", 3), ("chapa", "#96594a", 2), ("chapa", "#b4b9bd", 2), ("tejuela", "#ffffff", 3)]
+
+def ochava(p):
+    """Un lado corto que corta la esquina entre dos largos, girando unos 45° con cada uno."""
+    c = np.array(p.exterior.coords)[:-1]; l = np.roll(c, -1, axis=0) - c; m = np.linalg.norm(l, axis=1)
+    giro = lambda i, j: math.degrees(math.acos(float(np.clip(l[i] @ l[j] / (m[i] * m[j] or 1), -1, 1))))
+    n = len(c)
+    return n > 4 and any(1.8 < m[k] < 9 and m[k - 1] > m[k] and m[(k + 1) % n] > m[k] and 30 < giro((k - 1) % n, k) < 60 and 30 < giro(k, (k + 1) % n) < 60 for k in range(n))
 
 def numero(v, d=None):
     try:
@@ -139,6 +149,32 @@ def detalle(via, mano, t, p, lados):
         k = frente[int(np.argmax(largos))][0]; d["cartel"] = [k, nombre]
     return d
 
+def rasgos(mano, p, lados):
+    """Remates, voladizos y paños que van en todos los lados a la calle (no sólo en el frente principal)."""
+    calle = {k: (a, b) for k, a, b, _, al_frente in lados if al_frente and np.linalg.norm(b - a) > 1.5}
+    n = len(p.exterior.coords) - 1
+    oc = mano.get("ochava"); frentes = [k for k in calle if not oc or k != oc["lado"]]
+    d = {}
+    if oc:
+        d["ochava"] = [oc["lado"], oc.get("muro", "piedra"), oc["color"]]
+    if mano.get("faja"):
+        d["faja"] = [mano["faja"], list(calle)]
+    if mano.get("voladizo"):
+        v, dirs = mano["voladizo"], {k: (b - a) / np.linalg.norm(b - a) for k, a, b, *_ in lados}
+        def punta(i, j):                                       # lo que hay que alargar para que dos lados que vuelan se junten
+            return round(v * math.tan(math.acos(float(np.clip(dirs[i] @ dirs[j], -1, 1))) / 2), 2) if i in calle and j in calle else 0
+        d["voladizo"] = [[k, v, punta((k - 1) % n, k), punta(k, (k + 1) % n)] for k in calle]
+    for q in ("cruces", "pilares"):
+        if mano.get(q):
+            d[q] = frentes if q == "cruces" else [mano[q], frentes]
+    if mano.get("celosia"):
+        d["celosia"] = [[int(k), round(f * float(np.linalg.norm(calle[int(k)][1] - calle[int(k)][0])), 2), 2.6] for k, f in mano["celosia"].items()]
+    if mano.get("lados"):
+        d["lados"] = [[int(k), *v] for k, v in mano["lados"].items()]
+    if mano.get("carteles"):
+        d["carteles"] = [[c["lado"], round(c.get("en", .5) * float(np.linalg.norm(calle[c["lado"]][1] - calle[c["lado"]][0])), 2), c["texto"], c.get("color", "")] for c in mano["carteles"]]
+    return d
+
 por_nombre = {}
 for e in elementos:
     if e["type"] == "way" and "highway" in e.get("tags", {}) and e["tags"].get("name"):
@@ -166,8 +202,9 @@ for id_, t, p in lista:
     bajo = mano.get("planta_baja") or ("vidriera" if comercio or mano.get("vidriera") else "piedra" if muro == "madera" and pisos > 1 and r.random() < .6 else muro)
     color = mano.get("color") or (t.get("building:colour") if str(t.get("building:colour", "")).startswith("#") else None) or r.choice(MUROS[muro])
 
-    forma = mano.get("forma") or {"gabled": "dos-aguas", "hipped": "faldones", "half-hipped": "faldones", "flat": "plano", "skillion": "plano"}.get(t.get("roof:shape")) \
-        or ("dos-aguas" if recto > .93 and W < 16 else "plano" if p.area > 900 and r.random() < .5 or p.area < 25 else "faldones")
+    esquina = comercio and pisos == 2 and ochava(p)
+    forma = mano.get("forma") or ("plano" if esquina else None) or {"gabled": "dos-aguas", "hipped": "faldones", "half-hipped": "faldones", "flat": "plano", "skillion": "plano"}.get(t.get("roof:shape")) \
+        or ("dos-aguas" if recto > .93 and W < 16 and p.area < 250 else "plano" if p.area > 900 and r.random() < .5 or p.area < 25 else "faldones")
     mat, tinte = r.choices([x[:2] for x in TECHOS], [x[2] for x in TECHOS])[0]
     mat = mano.get("techo", mat); tinte = mano.get("color_techo") or (t.get("roof:colour") if str(t.get("roof:colour", "")).startswith("#") else None) or ("#ffffff" if mat == "tejuela" else tinte)
     pend = min(math.tan(math.radians(r.choice([33, 38, 42]))), 5.5 / (W / 2))
@@ -192,7 +229,9 @@ for id_, t, p in lista:
     z = [altura(x, y) for x, y in p.exterior.coords]
     red = lambda tris: [round(float(v), 2) for k in tris for q in k for v in (q[0] - ox, q[1] - oy, q[2])]
     via = avenida if avenida.distance(p) < 24 or not mano else min(calles, key=lambda g: g.distance(p))
-    nombre = t.get("name", ""); extra = detalle(via, mano, t, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1]) if via.distance(p) < 24 and not mano.get("hito") else {}
+    nombre = t.get("name", ""); remate = {"faja": ["#5a3a28", [k for k, u, v, _, al in lados if al]]} if esquina and not mano else {}
+    extra = detalle(via, mano, t, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1]) if via.distance(p) < 24 and not mano.get("hito") else {}
+    extra = {**remate, **extra, **rasgos(mano, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1])}
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(np.mean(z)) + .15, 2), fondo=round(float(min(z)) - .3, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
                     anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {})))

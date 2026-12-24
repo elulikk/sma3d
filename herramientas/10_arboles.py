@@ -54,6 +54,8 @@ def pol(anillos):
 
 # ---------- dónde no puede haber un tronco
 edificios = [g for g in (poligono(e) for e in osm if e["type"] != "node" and "building" in e.get("tags", {})) if not g.is_empty]
+# más los dibujados a mano, que no están en OSM
+edificios += [Polygon(m["anillo"]) for m in json.loads((RAIZ / "app/public/texturas/edificios.json").read_text(encoding="utf-8"))["edificios"].values() if "anillo" in m]
 calles = [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2) for t, a, _, p in mundo["vias"]] + [pol(a) for a in centro["asfalto"]]
 calles += [pol(a) for a in mundo["rios"]]
 lagos = [(pol(a), l["cota"]) for l in mundo["lagos"] for a in l["area"]]
