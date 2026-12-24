@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.29.0",
+    "fecha": "2026-12-24",
+    "titulo": "Ex hotel Sol y casas en ladera",
+    "cambios": [
+      "El ex hotel Sol de los Andes, con su esqueleto de hormigón de cinco niveles, se ve desde el pueblo",
+      "Los edificios en ladera ya no quedan enterrados: asoman de la loma sobre un basamento de piedra"
+    ]
+  },
+  {
     "version": "0.28.0",
     "fecha": "2026-12-24",
     "titulo": "Techos por alas",

@@ -119,6 +119,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `herramientas/alas.py`: parte la planta en alas a dos aguas sin cambiar el contorno. Es estimado; con foto, `alas` en el catálogo lo pide.
 - Falta: edificios en ladera. El piso va a la altura media del terreno y el lado de arriba queda enterrado; se nota en el ex hotel Sol de los Andes.
 
+### Ex hotel Sol y edificios en ladera (v0.29, hecho)
+- `herramientas/ladera.py`: el piso sube cuando la loma lo pasa por más de 80 cm; la misma regla para las casas lejanas.
+- El hotel sale de una foto de Wikimedia Commons, que puede ser vieja. Falta el remate en zigzag del techo y el vallado.
+- Falta: en las laderas más empinadas el basamento queda demasiado alto, como una torre.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
