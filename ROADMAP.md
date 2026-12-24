@@ -168,6 +168,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Falta: playa de estacionamiento y cartel de troncos de La Anónima; piso alto del costado izquierdo y ladrillo a la vista en la Cooperativa Obrera.
 - Los cables entre las copas quedan así: es como se ve el pueblo.
 
+### Avenida San Martín, primera tanda (v0.41, hecho)
+- Tres cuadras comparadas con fotos libres; La Anónima con `playa` (`6_edificios.py`) y la Cooperativa Obrera con su cuerpo alto.
+- Falta: entrada de autos a la playa de La Anónima; cuadra Pérez–Rosas; hotel de ladrillo de cuatro pisos y edificio de piedra moderno entre Rosas y Drury; motas blancas bajo los vidrios del Caupolicán.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

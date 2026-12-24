@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.41.0",
+    "fecha": "2026-12-24",
+    "titulo": "Avenida San Martín, La Anónima y la Cooperativa",
+    "cambios": [
+      "La Anónima tiene playa de estacionamiento con cocheras pintadas y un frente con tres cuerpos de piedra",
+      "La Cooperativa Obrera suma el cuerpo de dos pisos a la izquierda y ladrillo a la vista",
+      "El Hotel Caupolicán y La Vieja Aldea tienen otras ventanas y balcones, y hay retoques en cuatro edificios más de la avenida"
+    ]
+  },
+  {
     "version": "0.40.0",
     "fecha": "2026-12-24",
     "titulo": "La Anónima, la Escuela 134 y tres comercios con su cartel",
