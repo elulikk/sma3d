@@ -36,6 +36,7 @@ for e in leer():
             p = p.simplify(0.15)
             if p.area > 6 and (en_detalle(p.centroid.x, p.centroid.y) or manzanas.contains(p.representative_point())):
                 lista.append((f"{e['id']}" + (f"-{k}" if k else ""), t, orient(p, 1)))
+lista += [(str(i), {"building": "yes"}, orient(p, 1)) for i, p in faltantes() if en_detalle(p.centroid.x, p.centroid.y) or manzanas.contains(p.representative_point())]      # los de 5_contornos.py
 arbol = STRtree([p for _, _, p in lista])
 
 MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}

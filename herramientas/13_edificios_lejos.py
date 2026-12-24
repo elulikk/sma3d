@@ -1,6 +1,6 @@
 """Todos los edificios que no están en los cuadrados con detalle, como volúmenes simples -> app/public/datos/casas.bin (lo dibuja casas.ts).
 
-Se corre después de 11_chunks.py; no toca nada de lo anterior. Lee datos/crudo/osm.json (se puede pasar otra ruta como argumento).
+Se corre después de 5_contornos.py y 11_chunks.py; no toca nada de lo anterior. Lee datos/crudo/osm.json (se puede pasar otra ruta como argumento).
 Altura, techo y colores con las reglas de 6_edificios.py; los comercios no, que afuera de las manzanas no hay.
 
 casas.bin, comprimido con zlib: largo del encabezado (uint32), encabezado JSON y, por cada cuadrado de 1 km, columnas:
@@ -70,56 +70,63 @@ def numero(v):
         return None
 
 
+def edificios():
+    """(identificador de OSM o de 5_contornos.py, parte, etiquetas, polígono) de todos."""
+    for e in lector_osm.leer():
+        t = e.get("tags", {})
+        if e["type"] != "node" and "building" in t and t["building"] not in ("roof", "construction"):
+            for k, p in enumerate(partes(poligono(e))):
+                yield e["id"], k, t, p
+    for i, p in faltantes():
+        yield i, 0, {}, p
+
+
 cuadrados, cuenta = defaultdict(list), Counter()
-for e in lector_osm.leer():
-    t = e.get("tags", {})
-    if e["type"] == "node" or "building" not in t or t["building"] in ("roof", "construction"):
-        continue
-    for k, p in enumerate(partes(poligono(e))):
-        p = p.simplify(0.15); id_ = f"{e['id']}" + (f"-{k}" if k else "")
-        if id_ in ya:
-            cuenta["ya estaban"] += 1; continue
-        c = p.centroid
-        if p.area <= 6 or not (X0 < c.x < X1 and Y0 < c.y < Y1):
-            cuenta["muy chicos o afuera"] += 1; continue
-        if en_calle(c):
-            cuenta["sobre asfalto"] += 1; continue
-        a = np.array(orient(p, 1).exterior.coords)[:-1]       # sin los patios interiores
-        for tol in (.5, 1, 2, 4):
-            if len(a) <= 40:
-                break
-            a = np.array(orient(p.simplify(tol), 1).exterior.coords)[:-1]
-        r = random.Random(id_)
-        rect = p.minimum_rotated_rectangle; W = min(LineString(s).length for s in zip(rect.exterior.coords, rect.exterior.coords[1:]))
-        recto = p.area / rect.area
+for osm_id, k, t, p in edificios():
+    p = p.simplify(0.15); id_ = f"{osm_id}" + (f"-{k}" if k else "")
+    if id_ in ya:
+        cuenta["ya estaban"] += 1; continue
+    c = p.centroid
+    if p.area <= 6 or not (X0 < c.x < X1 and Y0 < c.y < Y1):
+        cuenta["muy chicos o afuera"] += 1; continue
+    if en_calle(c):
+        cuenta["sobre asfalto"] += 1; continue
+    a = np.array(orient(p, 1).exterior.coords)[:-1]       # sin los patios interiores
+    for tol in (.5, 1, 2, 4):
+        if len(a) <= 40:
+            break
+        a = np.array(orient(p.simplify(tol), 1).exterior.coords)[:-1]
+    r = random.Random(id_)
+    rect = p.minimum_rotated_rectangle; W = min(LineString(s).length for s in zip(rect.exterior.coords, rect.exterior.coords[1:]))
+    recto = p.area / rect.area
 
-        pisos = numero(t.get("building:levels")) or (numero(t.get("height")) and max(1, round(numero(t["height"]) / PISO - .6)))
-        if not pisos:
-            pisos = 1 if p.area < 60 else r.choice([1, 1, 2]) if p.area < 140 else r.choice([1, 2, 2])
-        pisos = int(min(6, max(1, pisos)))
-        muro = {"wood": "madera", "stone": "piedra", "plaster": "revoque", "cement_block": "revoque", "brick": "revoque"}.get(t.get("building:material")) or r.choices(["madera", "revoque", "piedra"], [4, 4, 1])[0]
-        tinte = t.get("building:colour", "") if str(t.get("building:colour", "")).startswith("#") and len(t["building:colour"]) == 7 else r.choice(MUROS[muro])
-        mat, techo = r.choices([x[:2] for x in TECHOS], [x[2] for x in TECHOS])[0]
-        if str(t.get("roof:colour", "")).startswith("#") and len(t["roof:colour"]) == 7:
-            techo = t["roof:colour"]
-        forma = t.get("roof:shape")
-        dos = forma == "gabled" or (forma not in ("flat", "skillion") and recto > .9 and W < 16 and len(a) <= 10)
-        pend = r.randrange(3)
-        if t.get("amenity") == "place_of_worship":
-            pend, pisos = 3, max(pisos, 2)
+    pisos = numero(t.get("building:levels")) or (numero(t.get("height")) and max(1, round(numero(t["height"]) / PISO - .6)))
+    if not pisos:
+        pisos = 1 if p.area < 60 else r.choice([1, 1, 2]) if p.area < 140 else r.choice([1, 2, 2])
+    pisos = int(min(6, max(1, pisos)))
+    muro = {"wood": "madera", "stone": "piedra", "plaster": "revoque", "cement_block": "revoque", "brick": "revoque"}.get(t.get("building:material")) or r.choices(["madera", "revoque", "piedra"], [4, 4, 1])[0]
+    tinte = t.get("building:colour", "") if str(t.get("building:colour", "")).startswith("#") and len(t["building:colour"]) == 7 else r.choice(MUROS[muro])
+    mat, techo = r.choices([x[:2] for x in TECHOS], [x[2] for x in TECHOS])[0]
+    if str(t.get("roof:colour", "")).startswith("#") and len(t["roof:colour"]) == 7:
+        techo = t["roof:colour"]
+    forma = t.get("roof:shape")
+    dos = forma == "gabled" or (forma not in ("flat", "skillion") and recto > .9 and W < 16 and len(a) <= 10)
+    pend = r.randrange(3)
+    if t.get("amenity") == "place_of_worship":
+        pend, pisos = 3, max(pisos, 2)
 
-        # el piso a la altura media del terreno, y los muros hundidos hasta más abajo que el punto más bajo de la planta
-        borde = np.array([u + (v - u) * s for u, v in zip(a, np.roll(a, -1, 0)) for s in np.linspace(0, 1, int(np.linalg.norm(v - u) / 2) + 2)])
-        x0, y0, x1, y1 = p.bounds
-        gx, gy = np.meshgrid(np.arange(x0, x1 + 3, 3), np.arange(y0, y1 + 3, 3)); adentro = shapely.contains_xy(p, gx, gy)
-        piso = float(alturas(a[:, 0], a[:, 1]).mean()) + .15
-        minimo = float(min(alturas(borde[:, 0], borde[:, 1]).min(), alturas(gx[adentro], gy[adentro]).min() if adentro.any() else 1e9))
+    # el piso a la altura media del terreno, y los muros hundidos hasta más abajo que el punto más bajo de la planta
+    borde = np.array([u + (v - u) * s for u, v in zip(a, np.roll(a, -1, 0)) for s in np.linspace(0, 1, int(np.linalg.norm(v - u) / 2) + 2)])
+    x0, y0, x1, y1 = p.bounds
+    gx, gy = np.meshgrid(np.arange(x0, x1 + 3, 3), np.arange(y0, y1 + 3, 3)); adentro = shapely.contains_xy(p, gx, gy)
+    piso = float(alturas(a[:, 0], a[:, 1]).mean()) + .15
+    minimo = float(min(alturas(borde[:, 0], borde[:, 1]).min(), alturas(gx[adentro], gy[adentro]).min() if adentro.any() else 1e9))
 
-        celda = (int((c.x - X0) // LADO), int((c.y - Y0) // LADO))
-        q = np.round((a - (X0 + celda[0] * LADO, Y0 + celda[1] * LADO)) * 10).astype(int)
-        cuadrados[celda].append(dict(id=e["id"], parte=k, q=q, forma=int(dos) | pend << 1, muro=color(muro if muro == "piedra" else muro + "-ventana", tinte), techo=color(mat, "#ffffff" if mat == "tejuela" and not t.get("roof:colour") else techo),
-                                     alto=round(pisos * (2.3 if p.area < 25 else PISO) * 10), piso=round(piso * 10), hondo=min(255, math.ceil((piso - minimo + .6) * 10))))
-        cuenta["sumados"] += 1; cuenta["a dos aguas" if dos else "techo plano"] += 1
+    celda = (int((c.x - X0) // LADO), int((c.y - Y0) // LADO))
+    q = np.round((a - (X0 + celda[0] * LADO, Y0 + celda[1] * LADO)) * 10).astype(int)
+    cuadrados[celda].append(dict(id=osm_id, parte=k, q=q, forma=int(dos) | pend << 1, muro=color(muro if muro == "piedra" else muro + "-ventana", tinte), techo=color(mat, "#ffffff" if mat == "tejuela" and not t.get("roof:colour") else techo),
+                                 alto=round(pisos * (2.3 if p.area < 25 else PISO) * 10), piso=round(piso * 10), hondo=min(255, math.ceil((piso - minimo + .6) * 10))))
+    cuenta["sumados"] += 1; cuenta["a dos aguas" if dos else "techo plano"] += 1
 
 cuerpo, orden = bytearray(), []
 for celda in sorted(cuadrados):

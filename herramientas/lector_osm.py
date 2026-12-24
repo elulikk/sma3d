@@ -9,6 +9,14 @@ def leer():
     return json.loads((CRUDO / "osm.json").read_text(encoding="utf-8"))["elements"]
 
 
+FALTANTES = CRUDO / "faltantes.json"
+
+
+def faltantes():
+    """Los edificios que no están en OSM, de 5_contornos.py: (identificador, polígono)."""
+    return [(i, Polygon(list(zip(v[::2], v[1::2])))) for i, v in json.loads(FALTANTES.read_text(encoding="utf-8"))]
+
+
 def linea(g):
     g = [p for p in g if p]
     return list(zip(*A_LOCAL.transform([p["lon"] for p in g], [p["lat"] for p in g])))
