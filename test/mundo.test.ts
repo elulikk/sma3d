@@ -478,7 +478,7 @@ describe('árboles', () => {
     expect(peso).toBeLessThan(3.5e6);
   });
   it('no pisan los muebles, ni los de la plaza ni los de las esquinas', () => {
-    const ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
+    const ps = [...datosChunk.values()].flatMap((d) => Object.entries(d.puestos).filter(([t]) => t !== 'cantero').flatMap(([, l]) => l).map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
     const teselas = new Set(ps.map(([x, y]) => `${Math.floor((x - mundo.x0) / indice.lado)}_${Math.floor((mundo.y1 - y) / indice.lado)}`)); let vistos = 0;
     for (const t of teselas) {
       if (!(t in indice.teselas)) continue;

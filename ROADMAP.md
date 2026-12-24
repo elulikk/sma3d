@@ -92,6 +92,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Caminos que cortan la ladera (en marcha)
 - Calzada plana a lo ancho, talud arriba y relleno abajo, en vez de seguir la pendiente del cerro.
 
+### Plazas y frentes (v0.22, hecho)
+- MAG y sus dos vecinos tienen contorno estimado. Falta el resto de esa manzana, la calle Moreno por los extremos y los árboles de las veredas.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
