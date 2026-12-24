@@ -283,14 +283,18 @@ for id_, t, p in lista:
             extra["vanos"] = vanos
     local = bajo == "vidriera" or extra.get("galeria") or extra.get("porches")
     frente = [altura(*(u + (v - u) * s)) for k, u, v, _, al in lados if al and k < len(p.exterior.coords) - 1 for s in (0, .5, 1)] if local else []
-    piso = ladera.nivel(float(np.mean(z)), max(zz), pisos * alto, max(frente) if frente else None)
+    piso = ladera.nivel(float(np.mean(z)), float(min(zz)), max(zz), pisos * alto, max(frente) if frente else None)
     if mano.get("nivel") == "bajo":       # metido en la loma: se ve entero del lado de abajo
         piso = max(float(np.mean(z)) + .15, max(zz) + 1 - pisos * alto)
     if piso - min(zz) > 1.6 and piso - float(np.mean(z)) > .3:      # quedó un basamento a la vista: de piedra y, si da la altura, con aberturas
-        extra["base"] = 1
+        extra["base"] = []      # por lado, hasta dónde sube el zócalo de piedra; arriba sigue la pared del edificio
         for k, u, v, _, al in lados:
-            if k < len(p.exterior.coords) - 1 and caras[k] and np.linalg.norm(v - u) > 2.5:
-                suelo = max(altura(*(u + (v - u) * s)) for s in (0, .25, .5, .75, 1))
+            if k >= len(p.exterior.coords) - 1:
+                continue
+            pie = min(del_juego(*(u + (v - u) * s)) for s in (0, .25, .5, .75, 1))
+            extra["base"].append([k, round(float(min(pie + 1.1, piso)), 2)])
+            if caras[k] and np.linalg.norm(v - u) > 2.5:
+                suelo = altura(*((u + v) / 2))
                 extra.setdefault("vanos", []).extend([k, -n, 3.2, 1.2, 1.2, .9] for n in (1, 2, 3) if suelo < piso - n * PISO + .7)
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(piso), 2), fondo=round(float(min(zz)) - .6, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,

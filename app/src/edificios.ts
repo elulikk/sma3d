@@ -29,7 +29,7 @@ export interface Detalle {
   pilares?: [string, number[]];
   lados?: [number, string, string][]; // lado, material y color propios, sin aberturas
   ochava?: [number, string, string];
-  base?: number; // en ladera: lo que asoma bajo la planta baja es un basamento de piedra
+  base?: number[][]; // en ladera: lado y hasta qué altura llega el zócalo de piedra; arriba sigue la pared
   vanos?: number[][]; // ventanas a medida: lado, piso, separación entre ejes, ancho, alto, antepecho (metros); reemplazan a las de la textura
   zocalo?: [number, number[]]; // altura de piedra sobre el piso y lados
   chimeneas?: number[][]; // x, y, altura sobre el alero
@@ -68,7 +68,12 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
       let A = a, B = b; // arriba, corrido hacia la calle si vuela
       if (vd) { const l = ladoDe(e, k); A = l.p(-vd[2], vd[1], 0).slice(0, 2); B = l.p(l.largo + vd[3], vd[1], 0).slice(0, 2); }
       if (otro) { muro(otro[1], otro[2], A, B, e.fondo, alero, largo / MODULO, (alero - e.fondo) / PISO); continue; }
-      muro(d?.base ? 'piedra' : bajo, d?.base ? '#ffffff' : colorBajo, a, b, e.fondo, e.piso, largo / MODULO, (e.piso - e.fondo) / PISO);
+      const zocalo = d?.base?.find((q) => q[0] === k)?.[1];
+      if (zocalo === undefined) muro(bajo, colorBajo, a, b, e.fondo, e.piso, largo / MODULO, (e.piso - e.fondo) / PISO);
+      else {
+        muro('piedra', '#ffffff', a, b, e.fondo, zocalo, largo / MODULO, (zocalo - e.fondo) / PISO);
+        if (zocalo < e.piso) muro(e.muro, e.color, a, b, zocalo, e.piso, largo / MODULO, (e.piso - zocalo) / PISO);
+      }
       const medida = (p: number) => !liso && d?.vanos?.some((q) => q[0] === k && q[1] === p); // ahí la pared va sola
       for (let p = 0; p < e.pisos; p++) {
         const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;

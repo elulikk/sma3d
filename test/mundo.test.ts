@@ -139,7 +139,9 @@ describe('cuadrados', () => {
           alto = Math.max(alto, h); bajo = Math.min(bajo, h);
         }
       }
-      if (e.piso + e.pisos * e.alto < alto + 0.5 || e.fondo > bajo) mal.push(e.id);
+      const alero = e.piso + e.pisos * e.alto;
+      if (alero < alto + 0.5 || e.fondo > bajo) mal.push(e.id);
+      else if (e.detalle?.base && e.piso - bajo > 5 && alero - alto > 1.6 && e.id !== '1336898899') mal.push(`${e.id} basamento`); // más de 4 m solo si lo pide el alero
     }
     expect(mal).toEqual([]);
   });
