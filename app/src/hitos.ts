@@ -377,6 +377,32 @@ function mamusiaRotulos(): T.Object3D[] {
   ];
 }
 
+/** Estación YPF de Koessler y Curruhuinca: playa, alero blanco con filete azul, columnas y surtidores. El origen es la esquina
+    delantera del quiosco (lo dibuja edificios.ts); x corre hacia el este y -z sale a la calle. */
+function estacion(): Piezas {
+  const p = new Piezas(), azul = 0x1650a8, cx = -9.5, cz = 1.5;
+  p.caja('piedra', 19, 0.7, 10, cx, -0.66, cz);
+  p.caja('blanco', 17, 0.75, 8, cx, 4.6, cz);
+  for (const s of [-1, 1]) {
+    p.caja('azul', 17.06, 0.22, 0.06, cx, 4.72, cz + s * 4.02);
+    p.caja('azul', 0.06, 0.22, 8.06, cx + s * 8.52, 4.72, cz);
+  }
+  for (const x of [-15.5, -9.5, -3.5]) {
+    p.caja('piedra', 1.1, 0.2, 4.4, x, 0, cz);
+    for (const z of [-1.3, 4.3]) p.caja('blanco', 0.26, 4.6, 0.26, x, 0, z);
+    for (const z of [0.5, 2.5]) { p.caja('blanco', 0.75, 1.5, 0.5, x, 0.2, z); p.caja('pintado', 0.77, 0.45, 0.52, x, 1.7, z, azul); p.caja('vidrio', 0.55, 0.35, 0.54, x, 1.2, z); }
+  }
+  p.caja('pintado', 0.3, 5.2, 0.3, -18.6, 0, -2.6, 0xd8d8d8); p.caja('pintado', 1.7, 2.6, 0.35, -18.6, 3.4, -2.6, azul);
+  return p;
+}
+
+function estacionRotulos(): T.Object3D[] {
+  const marca = (c: CanvasRenderingContext2D, w: number, h: number) => {
+    c.fillStyle = '#1650a8'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.font = `bold italic ${h * 0.7}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('YPF', w / 2, h / 2);
+  };
+  return [rotulo(-9.5, 4.97, -2.56, 2.6, 0.62, marca), rotulo(-18.6, 4.7, -2.79, 1.5, 0.8, marca)];
+}
+
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
 export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Object3D[]; desde: number; hasta: number }> = {
   '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
@@ -387,6 +413,7 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
   '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 2, hasta: 1 },
   '815953964': { modelo: banco, desde: 4, hasta: 3 },
+  'ypf-koessler': { modelo: estacion, rotulos: estacionRotulos, desde: 3, hasta: 2 },
   'mag-elordi-670': { modelo: mag, rotulos: magRotulos, desde: 0, hasta: 3 },
 };
 

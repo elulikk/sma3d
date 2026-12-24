@@ -16,11 +16,14 @@ export interface Edificio {
 }
 /** Rasgos del frente. Los lados se nombran por su número en `caras`; las posiciones son metros desde el comienzo del lado. */
 export interface Detalle {
+  madera?: string; // color de postes, porches y marcos, si no es el marrón de siempre
+  reloj?: [number, number, number]; // lado, posición y altura sobre el piso: va en el frente de una torre
+  cerco?: number[][][]; // muro bajo de piedra con reja: tramos de [x, y, altura del terreno]
   galeria?: [number, number][]; color_galeria?: string; // lado y cuánto sale sobre la vereda
   hastiales?: number[][]; // lado, centro, ancho, piso desde el que arranca, 1 si es vidriado
   porches?: number[][]; // lado, centro, ancho, cuánto sale
   balcon?: [number, number][]; entramado?: number[]; // lado y piso
-  torres?: number[][]; // lado, posición, ancho, pisos, alto de la punta
+  torres?: (number | string)[][]; // lado, posición, ancho, pisos, alto de la punta y material propio
   cartel?: [number, string];
   carteles?: [number, number, string, string][]; // lado, centro, texto, color de fondo
   faja?: [string, number[]]; // color y lados: remate de madera
@@ -78,7 +81,8 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
       for (let p = 0; p < e.pisos; p++) {
         const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;
         const hueco = medida(p);
-        muro(liso || hueco ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : !liso && !hueco && e.caras[k] === 2 ? '#ffffff' : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
+        if (!p && !liso && !hueco && e.caras[k] === 2) { vidriera(e, a, b, z, colorBajo, bajo, u, muro, cara); continue; }
+        muro(liso || hueco ? t : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
       }
     }
     // Techo: la textura corre a favor de la pendiente, medida en metros
@@ -118,14 +122,29 @@ export function ladoDe(e: Edificio, k: number): Lado {
   throw new Error(`${e.id}: no tiene el lado ${k}`);
 }
 
-const MARRON = '#7a5a44', OSCURO = '#5a4334';
+const MARRON = '#7a5a44', OSCURO = '#5a4334', MIEL = '#c4935c';
+
+/** Planta baja de comercio a escala de persona: antepecho, vidriera, faja de madera para el cartel y una puerta de 2,25 m. */
+function vidriera(e: Edificio, a: number[], b: number[], z: number, color: string, bajo: string, u: number, muro: (t: string, color: string, a: number[], b: number[], z0: number, z1: number, u1: number, v1: number) => void, cara: Cara) {
+  const largo = Math.hypot(b[0] - a[0], b[1] - a[1]), miel = e.detalle?.madera ?? MIEL;
+  muro(bajo, color, a, b, z, z + 0.45, largo / MODULO, 0.45 / PISO);
+  muro('vidriera', '#ffffff', a, b, z + 0.45, z + 2.35, u, 1);
+  muro('madera', miel, a, b, z + 2.35, z + e.alto, largo / MODULO, (e.alto - 2.35) / PISO);
+  if (largo < 3) return;
+  const x = (b[0] - a[0]) / largo, y = (b[1] - a[1]) / largo, p = (s: number, o: number, h: number) => [a[0] + x * s + y * o, a[1] + y * s - x * o, z + h];
+  const paño = (t: string, c: string, s0: number, s1: number, o: number, z0: number, z1: number) =>
+    cara(t, c, [p(s0, o, z0), p(s1, o, z0), p(s1, o, z1), p(s0, o, z0), p(s1, o, z1), p(s0, o, z1)], [[0, 0], [0.35, 0], [0.35, 0.8], [0, 0], [0.35, 0.8], [0, 0.8]]);
+  const c = largo / 2;
+  paño('madera', miel, c - 0.65, c + 0.65, 0.04, 0, 2.35);
+  paño('vidriera', '#ffffff', c - 0.5, c + 0.5, 0.06, 0.1, 2.22);
+}
 
 /** Galería, hastiales, porches, balcones, entramado y torres. Usa las mismas texturas que los muros: no suma pasadas de dibujo. */
 function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
-  const alero = e.piso + e.pisos * e.alto, cielo = e.piso + PISO - 0.05;
+  const alero = e.piso + e.pisos * e.alto, cielo = e.piso + PISO - 0.05, marron = f.madera ?? MARRON, marco = f.madera ?? MIEL;
   const paño = (t: string, color: string, A: number[], B: number[], C: number[], D: number[], u: number, v: number) => cara(t, color, [A, B, C, A, C, D], [[0, 0], [u, 0], [u, v], [0, 0], [u, v], [0, v]]);
   /** Caja de madera entre s0..s1, o0..o1 y z0..z1. */
-  const caja = (l: Lado, s0: number, s1: number, o0: number, o1: number, z0: number, z1: number, color = MARRON, t = 'madera') => {
+  const caja = (l: Lado, s0: number, s1: number, o0: number, o1: number, z0: number, z1: number, color = marron, t = 'madera') => {
     const { p } = l, a = (s1 - s0) / MODULO, h = (z1 - z0) / PISO, g = (o1 - o0) / MODULO;
     paño(t, color, p(s0, o1, z0), p(s1, o1, z0), p(s1, o1, z1), p(s0, o1, z1), a, h);
     paño(t, color, p(s1, o1, z0), p(s1, o0, z0), p(s1, o0, z1), p(s1, o1, z1), g, h);
@@ -146,12 +165,12 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
   g.forEach(([k, sale], i) => {
     const l = ladoDe(e, k), { p, largo } = l, z0 = cielo + 0.15, z1 = cielo - 0.4;
     paño('chapa', tinte, p(0, sale, z1), p(largo, sale, z1), p(largo, 0.02, z0), p(0, 0.02, z0), largo / MODULO, sale / MODULO);
-    paño('madera', MARRON, p(0, sale, z1 - 0.2), p(largo, sale, z1 - 0.2), p(largo, sale, z1), p(0, sale, z1), largo / MODULO, 0.07);
+    paño('madera', marron, p(0, sale, z1 - 0.2), p(largo, sale, z1 - 0.2), p(largo, sale, z1), p(0, sale, z1), largo / MODULO, 0.07);
     if (sale > 1.3) { const n = Math.max(1, Math.round(largo / 3.6)); for (let q = 0; q <= n; q++) { const s = 0.12 + (largo - 0.24) * q / n; caja(l, s - 0.09, s + 0.09, sale - 0.3, sale - 0.12, e.fondo, z1 + 0.05); } }
     const sig = g[i + 1] ?? g[0], b = ladoDe(e, sig[0]); // esquina: une las dos galerías
     if (g.length > 1 && Math.hypot(b.a[0] - p(largo, 0, 0)[0], b.a[1] - p(largo, 0, 0)[1]) < 0.05) {
       const A = p(largo, sale, z1), B = b.p(0, sig[1], z1), C = p(largo, 0.02, z0), v = Math.hypot(A[0] - B[0], A[1] - B[1]);
-      if (v > 0.1 && v < 5) { cara('chapa', tinte, [A, B, C], [[0, 0], [v / MODULO, 0], [v / 2 / MODULO, sale / MODULO]]); paño('madera', MARRON, [A[0], A[1], z1 - 0.2], [B[0], B[1], z1 - 0.2], B, A, v / MODULO, 0.07); }
+      if (v > 0.1 && v < 5) { cara('chapa', tinte, [A, B, C], [[0, 0], [v / MODULO, 0], [v / 2 / MODULO, sale / MODULO]]); paño('madera', marron, [A[0], A[1], z1 - 0.2], [B[0], B[1], z1 - 0.2], B, A, v / MODULO, 0.07); }
     }
   });
 
@@ -200,7 +219,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     if (a < 0.3 || piso >= e.pisos) continue;
     for (let i = 0; i < n; i++) {
       const c = (i + 0.5) * (l.largo / n), m = a / 2 + 0.09;
-      paño('madera', OSCURO, l.p(c - m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z + alto + 0.09), l.p(c - m, o + 0.03, z + alto + 0.09), (2 * m) / MODULO, (alto + 0.18) / PISO);
+      paño('madera', marco, l.p(c - m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z + alto + 0.09), l.p(c - m, o + 0.03, z + alto + 0.09), (2 * m) / MODULO, (alto + 0.18) / PISO);
       paño('vidriera', '#ffffff', l.p(c - a / 2, o + 0.06, z), l.p(c + a / 2, o + 0.06, z), l.p(c + a / 2, o + 0.06, z + alto), l.p(c - a / 2, o + 0.06, z + alto), Math.max(1, Math.round(a / MODULO)), alto / PISO);
     }
   }
@@ -248,17 +267,32 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
       if (q < e.pisos) for (let i = 0; i <= n; i++) { const s = 0.1 + (largo - 0.2) * i / n; liston(s, z, s, z + e.alto - 0.1); if (i < n) { liston(s, z + 0.05, s + 0.65, z + e.alto * 0.27); liston(s + (largo - 0.2) / n, z + 0.05, s + (largo - 0.2) / n - 0.65, z + e.alto * 0.27); } }
     }
   }
-  for (const [k, c, ancho, pisos, punta] of f.torres ?? []) {
-    const l = ladoDe(e, k), { p } = l, m = ancho / 2, s = Math.min(Math.max(c, m - 0.3), l.largo - m + 0.3), o1 = 0.35, o0 = o1 - ancho, tope = e.piso + pisos * PISO, t = e.ultimo ?? e.muro, color = e.color_ultimo ?? e.color;
+  for (const [k, c, ancho, pisos, punta, propio] of (f.torres ?? []) as [number, number, number, number, number, string?][]) {
+    const l = ladoDe(e, k), { p } = l, m = ancho / 2, s = Math.min(Math.max(c, m - 0.3), l.largo - m + 0.3), o1 = 0.35, o0 = o1 - ancho, tope = e.piso + pisos * PISO, t = propio ?? e.ultimo ?? e.muro, color = propio ? '#ffffff' : e.color_ultimo ?? e.color;
     const q = [[s - m, o1], [s + m, o1], [s + m, o0], [s - m, o0]];
     for (let i = 0; i < 4; i++) {
       const [a, b] = q[i], [x, y] = q[(i + 1) % 4], n = Math.max(1, Math.round(ancho / MODULO));
-      for (let z = 1; z < pisos; z++) paño(`${t}-ventana`, color, p(a, b, e.piso + z * PISO), p(x, y, e.piso + z * PISO), p(x, y, e.piso + (z + 1) * PISO), p(a, b, e.piso + (z + 1) * PISO), n, 1);
+      for (let z = propio ? 0 : 1; z < pisos; z++) paño(`${t}-ventana`, color, p(a, b, e.piso + z * PISO), p(x, y, e.piso + z * PISO), p(x, y, e.piso + (z + 1) * PISO), p(a, b, e.piso + (z + 1) * PISO), n, 1);
       const v = 0.45, A = p(s + Math.sign(a - s) * (m + v), (o0 + o1) / 2 + Math.sign(b - (o0 + o1) / 2) * (m + v), tope - 0.15), B = p(s + Math.sign(x - s) * (m + v), (o0 + o1) / 2 + Math.sign(y - (o0 + o1) / 2) * (m + v), tope - 0.15);
       cara(e.techo, e.tinte, [A, B, p(s, (o0 + o1) / 2, tope + punta)], [[0, 0], [(ancho + 2 * v) / MODULO, 0], [(m + v) / MODULO, Math.hypot(m + v, punta) / MODULO]]);
-      paño('madera', MARRON, [A[0], A[1], A[2] - 0.22], [B[0], B[1], B[2] - 0.22], B, A, ancho / MODULO, 0.08);
+      paño('madera', marron, [A[0], A[1], A[2] - 0.22], [B[0], B[1], B[2] - 0.22], B, A, ancho / MODULO, 0.08);
     }
-    paño('madera', MARRON, p(s - m, o1, e.piso + PISO), p(s + m, o1, e.piso + PISO), p(s + m, 0, e.piso + PISO), p(s - m, 0, e.piso + PISO), ancho / MODULO, 0.12);
+    paño('madera', marron, p(s - m, o1, e.piso + PISO), p(s + m, o1, e.piso + PISO), p(s + m, 0, e.piso + PISO), p(s - m, 0, e.piso + PISO), ancho / MODULO, 0.12);
+  }
+  if (f.reloj) { // esfera blanca de doce lados con dos agujas, apenas salida de la torre
+    const [k, s, h] = f.reloj, l = ladoDe(e, k), z = e.piso + h, r = 0.85;
+    const q = (rad: number, ang: number, o: number) => l.p(s + Math.cos(ang) * rad, o, z + Math.sin(ang) * rad);
+    for (let i = 0; i < 12; i++) for (const [rad, o, color] of [[r + 0.12, 0.39, '#3a302a'], [r, 0.4, '#ffffff']] as const)
+      cara('revoque', color, [l.p(s, o, z), q(rad, (i * Math.PI) / 6, o), q(rad, ((i + 1) * Math.PI) / 6, o)], [[0, 0], [0.3, 0], [0.3, 0.3]]);
+    paño('madera', '#1c1a18', l.p(s - 0.05, 0.42, z), l.p(s + 0.05, 0.42, z), l.p(s + 0.05, 0.42, z + 0.72), l.p(s - 0.05, 0.42, z + 0.72), 0.1, 0.3);
+    paño('madera', '#1c1a18', l.p(s, 0.43, z - 0.05), l.p(s + 0.5, 0.43, z - 0.05), l.p(s + 0.5, 0.43, z + 0.06), l.p(s, 0.43, z + 0.06), 0.2, 0.05);
+  }
+  for (const tramo of f.cerco ?? []) for (let i = 0; i + 1 < tramo.length; i++) { // muro bajo de piedra y reja negra
+    const [x0, y0, z0] = tramo[i], [x1, y1, z1] = tramo[i + 1], largo = Math.hypot(x1 - x0, y1 - y0), x = (x1 - x0) / largo, y = (y1 - y0) / largo, z = (z0 + z1) / 2;
+    const l: Lado = { a: [x0, y0], largo, p: (s, o, h) => [x0 + x * s + y * o, y0 + y * s - x * o, h] };
+    caja(l, 0, largo, -0.17, 0.17, Math.min(z0, z1) - 0.3, z + 0.6, '#ffffff', 'piedra');
+    for (const h of [0.72, 1.45]) caja(l, 0, largo, -0.025, 0.025, z + h, z + h + 0.06, '#26282b');
+    for (let s = 0.2; s < largo; s += 0.4) caja(l, s - 0.02, s + 0.02, -0.02, 0.02, z + 0.6, z + 1.6, '#26282b');
   }
 }
 

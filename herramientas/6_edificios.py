@@ -166,7 +166,9 @@ def detalle(via, mano, t, p, lados):
     if mano.get("entramado"):
         d["entramado"] = [f[0] for f in frente]
     if mano.get("torres"):
-        d["torres"] = [[*lugar(g["en"]), g.get("ancho", 4), g["pisos"], g.get("punta", 2)] for g in mano["torres"]]
+        d["torres"] = [[*lugar(g["en"]), g.get("ancho", 4), g["pisos"], g.get("punta", 2), *([g["muro"]] if g.get("muro") else [])] for g in mano["torres"]]
+    if mano.get("reloj"):
+        d["reloj"] = [*lugar(mano["reloj"]["en"]), mano["reloj"]["alto"]]
     propio = t.get("name") if any(k in t for k in ("shop", "amenity", "tourism", "office")) else None
     nombre = mano.get("cartel", propio or next((n for q, n in comercios if q.distance(p) < 2 and q.distance(via) < 40), None))
     if nombre:
@@ -264,6 +266,10 @@ for id_, t, p in lista:
     zz = [del_juego(x, y) for x, y in p.exterior.segmentize(1).coords]
     red = lambda tris: [round(float(v), 2) for k in tris for q in k for v in (q[0] - ox, q[1] - oy, q[2])]
     via = avenida if avenida.distance(p) < 24 or not mano else min(calles, key=lambda g: g.distance(p))
+    if mano.get("mira") is not None:      # el frente que manda, dicho a mano: rumbo hacia donde mira (grados desde el norte)
+        g_ = np.radians(mano["mira"]); d_ = np.array([np.sin(g_), np.cos(g_)]); c_ = np.array(p.centroid.coords[0])
+        c_ = c_ + d_ * (max(float((np.array(q) - c_) @ d_) for q in p.exterior.coords) + 6)
+        via = LineString([c_ - d_[::-1] * [1, -1] * 100, c_ + d_[::-1] * [1, -1] * 100])
     nombre = t.get("name", ""); remate = {"faja": ["#5a3a28", [k for k, u, v, _, al in lados if al]]} if esquina and not mano else {}
     extra = detalle(via, mano, t, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1]) if via.distance(p) < 24 and not mano.get("hito") else {}
     extra = {**remate, **extra, **rasgos(mano, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1])}
@@ -281,6 +287,21 @@ for id_, t, p in lista:
         vanos += [[k, z, *arriba] for k, u, v, _, al in lados if al and caras[k] == 2 and k < len(p.exterior.coords) - 1 for z in range(1, pisos)]      # sobre los locales
         if vanos:
             extra["vanos"] = vanos
+    if mano.get("madera"):
+        extra["madera"] = mano["madera"]
+    if mano.get("cerco"):       # muro con reja por el borde de la vereda (puntos en metros este, norte), cortado donde hay casa
+        extra["cerco"] = []
+        for tramo in mano["cerco"]:
+            linea_ = LineString(tramo); trozo = []
+            for s in np.arange(0, linea_.length + .1, 2.0):
+                q = linea_.interpolate(min(s, linea_.length))
+                if any(lista[k][2].distance(q) < .2 for k in arbol.query(q.buffer(.3))):
+                    trozo = []
+                    continue
+                if not trozo:
+                    extra["cerco"].append(trozo)
+                trozo.append([round(q.x - ox, 2), round(q.y - oy, 2), round(float(del_juego(q.x, q.y)), 2)])
+        extra["cerco"] = [t_ for t_ in extra["cerco"] if len(t_) > 1]
     local = bajo == "vidriera" or extra.get("galeria") or extra.get("porches")
     frente = [altura(*(u + (v - u) * s)) for k, u, v, _, al in lados if al and k < len(p.exterior.coords) - 1 for s in (0, .5, 1)] if local else []
     piso = ladera.nivel(float(np.mean(z)), float(min(zz)), max(zz), pisos * alto, max(frente) if frente else None)
