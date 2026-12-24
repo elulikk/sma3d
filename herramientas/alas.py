@@ -68,7 +68,7 @@ def alas(p):
                 sal += partes(trozo)
     return sal
 
-def techo(p, alero, pend, azar):
+def techo(p, alero, pend, azar, mas=ALTO):
     """Como los otros techos: (triángulos, cierres, filo, altura) y cuántas alas. None si sale una sola."""
     trozos = alas(p)
     if len(trozos) < 2:
@@ -78,7 +78,7 @@ def techo(p, alero, pend, azar):
     paños = []                      # [polígono, (a, b, k)]: z = a·x + b·y + k
     for q in trozos:
         c, u, w, L, W = ejes(q)
-        m = min(pend * azar.uniform(.8, 1.15), ALTO / (W / 2))
+        m = min(pend * azar.uniform(.8, 1.15), mas / (W / 2))
         alto = max(alto, W / 2 * m)
         for s in (1, -1):
             medio = q.intersection(banda(c, u, w, *sorted((0, s * LEJOS))))

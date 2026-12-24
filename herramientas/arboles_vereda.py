@@ -36,6 +36,7 @@ FILAS = [
     ("roca-entre-", .3, .2),                                             # supuesto: sin ver
     ("", .15, .07),                                                      # supuesto: en el resto del casco, alguno suelto
 ]
+CASCO_CONIFERAS = 500
 CADA, CASCO = 9, 700            # metros entre lugares, y a cuánto de la plaza se deja de agregar
 CANTERO_MEDIO = .65             # canteros del medio de la calle: parte de ciruelos (púrpuras y verdes mezclados en las fotos)
 PARED = .85                     # de un tronco nuevo a la pared: más cerca, la copa se mete en la casa
@@ -139,3 +140,23 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
     con = lambda x, y: (lambda s: "yuyo" if s < .4 else "piedra" if s < .55 else "")(float(azar(x, y, 27)))
     (CRUDO / "alcorques.json").write_text(json.dumps({"cuadrados": [[round(float(x), 2), round(float(y), 2), *[float(v) for v in e], round(l, 2), "pasto" if azar(x, y, 28) < .3 else "umbria", con(x, y)] for _, x, y, e, l in cuadros], "muebles": extra}, separators=(",", ":")), encoding="utf-8")
     print("cuadrados de tierra:", len(cuadros)); return np.concatenate([a, np.array(nuevos, float)]) if nuevos else a
+
+
+def sin_coniferas(a, centro, casas, calles, espacios, coniferas, ORNAMENTAL, azar):
+    """Las coníferas con ramas hasta el piso tapaban frentes enteros: en las veredas del centro, y contra los frentes que dan a la calle,
+    pasan a ser árboles de vereda (copa alta, 6 a 9 m). No toca plazas ni parques (`espacios`), patios de atrás, arroyo ni montaña. Estimado."""
+    ox, oy = centro["origen"]
+    v = [p for s in centro["veredas"] if not s["id"].startswith(("caminos-", "explanada-")) for p in shapely.polygons(np.array(s["v"]).reshape(-1, 3, 3)[:, :, :2] + (ox, oy)) if p.area > 1e-3]
+    puntos = shapely.points(a[:, :2]); K = np.nonzero(np.isin(a[:, 5], coniferas) & (a[:, 2] > 6) & (np.hypot(*(a[:, :2] - PLAZA).T) < CASCO_CONIFERAS))[0]
+    vereda, calle, casa, verde = STRtree(v), STRtree(calles), STRtree(casas), STRtree(espacios)
+    a = a.copy(); cambiados = []
+    for i in K:
+        p = puntos[i]
+        if len(verde.query(p, predicate="intersects")):
+            continue
+        en_vereda = len(vereda.query(p, predicate="dwithin", distance=1.5))
+        al_frente = len(calle.query(p, predicate="dwithin", distance=9)) and len(casa.query(p, predicate="dwithin", distance=float(a[i, 3]) + 1))
+        if en_vereda or al_frente:
+            alto = 6 + 3 * float(azar(*a[i, :2], 31)); a[i, 2] = alto; a[i, 3] = min(a[i, 3], .42 * alto); a[i, 5] = ORNAMENTAL; cambiados.append(a[i, :2])
+    print("coníferas de vereda o contra un frente cambiadas:", len(cambiados), "de", len(K), "en el centro |", [tuple(int(v) for v in c) for c in cambiados[:12]])
+    return a

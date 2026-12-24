@@ -11,7 +11,7 @@ from shapely import STRtree
 from shapely.geometry import Point, Polygon
 from shapely.geometry.polygon import orient
 from lector_osm import *
-import alas, ladera
+import alas, ladera, hastiales
 
 PISO = 2.9
 centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))
@@ -101,9 +101,9 @@ def techo_dos_aguas(p, alero, pend):
         cierre.append([[*x, 0], [*y, 0], [*((x + y) / 2), H]])
     return tri, cierre, [[A, B], [B, Q], [Q, C], [C, D], [D, P], [P, A]], H
 
-def techo_faldones(p, alero, pend):
+def techo_faldones(p, alero, pend, hondos=()):
     """Faldones hacia adentro con la parte de arriba plana: sirve para cualquier forma de planta."""
-    for d in (4, 3.2, 2.5, 1.9, 1.4, 1, .7):
+    for d in (*hondos, 4, 3.2, 2.5, 1.9, 1.4, 1, .7):
         dentro = p.buffer(-d, join_style="mitre", mitre_limit=2)
         if dentro.area > 1:
             break
@@ -243,11 +243,18 @@ for id_, t, p in lista:
     pend = min(math.tan(math.radians(r.choice([33, 38, 42]))), 5.5 / (W / 2))
     if t.get("amenity") == "place_of_worship":
         pend = math.tan(math.radians(48)); pisos = max(pisos, 2)
+    # la zona comercial: en los genéricos, techos empinados sin la parte de arriba chata, y colores apagados (hastiales.py les suma los del frente)
+    zona = not mano and centrico and p.area > 50 and not publico and "roof:shape" not in t and forma != "plano"
+    g = random.Random(id_ + "t")        # aparte, para no correr los demás sorteos
+    if zona:
+        pend = min(math.tan(math.radians(g.choice([42, 45, 48, 50]))), 6 / (W / 2))
+        if "roof:colour" not in t:
+            mat, tinte = "chapa", g.choice(hastiales.TONOS)
     pend = mano.get("pendiente", pend); vuelo = mano.get("alero")
-    techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend) if forma == "faldones" else None
+    techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, [min(W / 2 - .25, 5.2 / pend)] if zona and W / 2 - .25 > 4 else ()) if forma == "faldones" else None
     enAlas = None       # plantas grandes o en L, U y T: un techo por ala (estimado). Con foto, solo si el catálogo lo pide
     if techo and (mano.get("alas") or not mano) and t.get("amenity") != "place_of_worship" and (p.area > 290 or p.area > 150 and p.area < .72 * p.minimum_rotated_rectangle.area):
-        enAlas = alas.techo(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, random.Random(id_ + "a"))
+        enAlas = alas.techo(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, random.Random(id_ + "a"), *([5.2] if zona else []))
         if enAlas:
             techo, forma = enAlas[0], "dos-aguas"
     if techo is None:
@@ -264,6 +271,13 @@ for id_, t, p in lista:
             al_frente = not manzanas.contains(Point(m + n * 7))
             lados.append((len(caras), u, v, n, al_frente and not tapada))
             caras.append(0 if tapada or mano.get("liso") else 2 if (comercio or mano.get("vidriera")) and al_frente else 1)   # 0 medianera, 1 ventanas, 2 vidriera
+    if zona and forma != "plano" and g.random() < .85:
+        libre = lambda q: not any(lista[k][2].distance(q) < .05 for k in arbol.query(q.buffer(.1)) if lista[k][0] != id_)
+        antes = len(techo[1])
+        techo = hastiales.sumar(techo, [(u, v, n) for k, u, v, n, al in lados if k < len(p.exterior.coords) - 1 and (al or asfalto.distance(Point((u + v) / 2 + n)) < 16)], libre, g)
+        n_h = len(techo[1]) - antes
+        if n_h:
+            cuenta["con hastiales"] = cuenta.get("con hastiales", 0) + 1; cuenta["hastiales"] = cuenta.get("hastiales", 0) + n_h
     z = [altura(x, y) for x, y in p.exterior.coords]
     zz = [del_juego(x, y) for x, y in p.exterior.segmentize(1).coords]
     red = lambda tris: [round(float(v), 2) for k in tris for q in k for v in (q[0] - ox, q[1] - oy, q[2])]

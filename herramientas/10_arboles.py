@@ -25,7 +25,7 @@ from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import Point, Polygon, box
-from arboles_vereda import de_vereda
+from arboles_vereda import de_vereda, sin_coniferas
 from lector_osm import *
 from verdes import ARBOLEDAS_POL, CORRIDO, crecio, verdes
 
@@ -416,7 +416,8 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
         a = np.load(CRUDO / "arboles_base.npy")
     else:
         a = arbolar(); np.save(CRUDO / "arboles_base.npy", a)
-    a = de_vereda(sueltos_a_mano(a), centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO); puntos = shapely.points(a[:, 0], a[:, 1])
+    a = sin_coniferas(sueltos_a_mano(a), centro, edificios, [pol(q) for q in centro["asfalto"]], espacios, (CONIFERA, PINO), ORNAMENTAL, azar)
+    a = de_vereda(a, centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO); puntos = shapely.points(a[:, 0], a[:, 1])
 
     # ---------- teselas: ver el formato en app/src/arboles.ts
     x, y, alto, copa, tipo = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int)
