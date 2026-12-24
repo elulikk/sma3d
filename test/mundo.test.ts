@@ -641,6 +641,22 @@ describe('árboles', () => {
     const monte = leer('3_15'); expect(monte.n).toBeGreaterThan(1000); expect(monte.podado.some((v) => v)).toBe(false);
     for (let q = 0; q < 1; q += 0.01) for (const alto of [5.5, 8, 20]) { const l = limpioDe(alto, q); expect(l).toBeGreaterThanOrEqual(2.5); expect(l).toBeLessThanOrEqual(3); }
   });
+  it('en la ciudad ninguna copa se mete más de medio metro en una casa', () => {
+    const casas = [...datosChunk.values()].flatMap((d) => d.edificios.map((e) => { const q: number[] = e.anillos[0].map((v: number, i: number) => v + d.origen[i % 2]); return q; })), por = new Map<string, number[][]>();
+    for (const q of casas) for (let i = 0; i < q.length; i += 2) {
+      const j = (i + 2) % q.length, l = [q[i], q[i + 1], q[j], q[j + 1]], [x0, x1] = [Math.min(l[0], l[2]), Math.max(l[0], l[2])], [y0, y1] = [Math.min(l[1], l[3]), Math.max(l[1], l[3])];
+      for (let u = Math.floor((x0 - 8) / 16); u <= (x1 + 8) / 16; u++) for (let v = Math.floor((y0 - 8) / 16); v <= (y1 + 8) / 16; v++) { const k = `${u} ${v}`; por.get(k)?.push(l) ?? por.set(k, [l]); }
+    }
+    let vistos = 0; const mal: string[] = [];
+    for (const k of ['10_8', '11_8', '10_9', '11_9', '11_7', '12_8']) { const a = leer(k); a.x.forEach((x, i) => {
+      if (!a.podado[i]) return; vistos++; const y = -a.z[i];
+      for (const [ax, ay, bx, by] of por.get(`${Math.floor(x / 16)} ${Math.floor(y / 16)}`) ?? []) {
+        const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / ((bx - ax) ** 2 + (by - ay) ** 2 || 1))), d = Math.hypot(ax + (bx - ax) * t - x, ay + (by - ay) * t - y);
+        if (a.copa[i] - d > 0.65) { mal.push(`${x} ${y} ${(a.copa[i] - d).toFixed(2)}`); break; } // 50 cm, más lo que redondea la tesela
+      }
+    }); }
+    expect(vistos).toBeGreaterThan(5000); expect(mal).toEqual([]);
+  });
   it('un árbol podado toma la variante que da su copa sin deformarse', () => {
     const v = [{ radio: 4, alto: 8 }, { radio: 2.5, alto: 8 }, { radio: 5, alto: 8 }];
     for (let q = 0; q < 1; q += 0.03) { expect(varianteDe(v, 0.2, q)).toBe(1); expect(varianteDe(v, 0.75, q)).toBe(2); expect([0, 2]).toContain(varianteDe(v, 0.5, q)); }

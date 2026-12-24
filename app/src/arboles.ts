@@ -351,7 +351,7 @@ export const muestra = (d: number) => Math.min(1, Math.max(0, (1 - d) / (1 - LLE
 /** Cuánto se ensancha el modelo para dar la copa medida, sin deformarlo de más. */
 export const anchoDe = (copa: number, radioModelo: number, menos = 0.7) => Math.min(1.5, Math.max(menos, copa / radioModelo));
 /** Los de la ciudad se pueden angostar más: están entre la calle y la pared. */
-const ANGOSTO = 0.55;
+const ANGOSTO = 0.35; // con esto llegan a la copa más fina de copas_paredes.py
 /** Metros de tronco pelado de un árbol podado: de 2,6 a 3, y en los muy chicos hasta donde da. */
 export const limpioDe = (alto: number, azar: number) => Math.min(2.6 + 0.4 * ((azar * 31.7) % 1), alto * 0.5);
 /** De las variantes de un modelo, una de las que dan esa copa (radio / alto) sin deformarse; si no hay, la más parecida. */
