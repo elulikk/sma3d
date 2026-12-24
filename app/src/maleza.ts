@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { cola } from './cola';
 import { VIENTO_GLSL } from './viento';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GLSL_RECORTE, GLSL_RUIDO, bordeDeHojas, luzDeFollaje } from './arboles';
@@ -195,7 +196,7 @@ export class Maleza {
   }
 
   private armar() {
-    const t0 = performance.now(), tope = this.faltan.length > 25 ? 1 : 0.4;
+    const t0 = performance.now(), tope = cola.resto(this.faltan.length > 25 ? 1 : 0.4);
     do {
       if (!this.obra) {
         const f = this.faltan.pop(); if (!f) break;

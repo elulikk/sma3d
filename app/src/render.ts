@@ -269,6 +269,13 @@ export class Motor {
   /** Para el panel de ajustes: `lado` del mapa en píxeles (0 = sin sombras) y `alcance` en metros, medido como en `baja` (260 es lo normal). */
   ajustarSombras(quiere: { lado?: number; alcance?: number }) { Object.assign(this.quiere, quiere); this.aplicar(); }
 
+  /** De qué dependen todos los sombreadores a la vez: si cambia, hay que preparar todo de nuevo (ver portero.ts). */
+  get sello() { return `${this.luces.map((l) => +l.visible + +l.castShadow)}${this.plana.visible}${this.escena.fog === this.honda}${!this.escena.fog}${this.pos.hace}`; }
+  /** Dónde se dibuja la escena. */
+  get destino() { return this.pos.destino; }
+  /** Mapas de sombra que falta hacer. */
+  get porHacer() { return this.luz.intensity < 0.01 ? 0 : this.pendientes.size + this.viejos.size; }
+
   aplicar() {
     const { lado, alcance } = this.quiere, tope = this.render.capabilities.maxTextureSize, alto = nivel !== 'baja';
     this.mapas = lado === 0 || !efectos.sombras ? [] : MAPAS[nivel].map((m, i) => ({ ...m, lado: Math.min(lado ?? m.lado, tope, nivel === 'media' && i ? 2048 : tope), alcance: m.alcance * (alcance ?? 260) / 260 }));

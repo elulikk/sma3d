@@ -76,7 +76,7 @@ describe('casas lejanas', () => {
     }
   });
   it('arma una figura por cuadrado, todas en una malla y sin números rotos', async () => {
-    await casas.armar(async () => {});
+    await casas.armar();
     expect(casas.grupo.children.length).toBe(1); expect((casas.grupo.children[0] as BatchedMesh).instanceCount).toBeGreaterThan(50);
     for (const m of casas.grupo.children as Mesh[]) {
       const p = m.geometry.getAttribute('position');

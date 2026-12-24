@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Bulto } from './casas';
+import { cola } from './cola';
 import { lote } from './lote';
 import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo } from './centro';
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
@@ -53,7 +54,7 @@ export const esquina = (d: Pick<IndiceChunks, 'lado' | 'esquina'>, k: string): [
 interface Completo { suelo: Suelo; edificios: Edificios; muebles: Muebles }
 interface Cuadrado {
   k: string; x: number; z: number; base: number; n: number; d: number;
-  estado: 'lejos' | 'bajando' | 'armando' | 'completo'; pasos: (() => void)[]; partes: Partial<Completo>; espera: number; datos?: DatosChunk;
+  estado: 'lejos' | 'bajando' | 'armando' | 'completo'; armado: boolean; partes: Partial<Completo>; espera: number; datos?: DatosChunk;
 }
 
 /** El mundo por cuadrados de 250 m: completos los cercanos, volúmenes los demás. */
@@ -66,6 +67,8 @@ export class Chunks {
   verLejanos = true;
   /** Avisa que hay un cuadrado nuevo completo (para sacar al jugador si quedó adentro de una casa). */
   alCompletar: () => void = () => {};
+  /** Deja lista en la placa una parte ya armada. Mientras no lo esté, se sigue viendo el volumen (portero.ts). */
+  alistar: (g: T.Object3D[]) => boolean = () => true;
   /** Los edificios sin detalle (casas.ts), que llegan después del arranque. */
   lejanas?: { en(x: number, z: number, margen?: number): Bulto | null };
 
@@ -75,7 +78,7 @@ export class Chunks {
     this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde);
     this.cuadrados = Object.keys(d.chunks).map((k, n) => {
       const [x, y] = esquina(d, k);
-      return { k, n, x, z: -y, base: d.chunks[k].base, d: Infinity, estado: 'lejos', pasos: [], partes: {}, espera: 0 };
+      return { k, n, x, z: -y, base: d.chunks[k].base, d: Infinity, estado: 'lejos', armado: false, partes: {}, espera: 0 };
     });
     if (lejos) this.ponerLejos(lejos);
   }
@@ -95,7 +98,7 @@ export class Chunks {
 
   /**
    * Una vez por cuadro. `centro`: alrededor de qué punto se cargan; `rumbo`: hacia dónde se va, para pedir primero lo de adelante.
-   * Arma a lo sumo una parte por cuadro, para que no haya tirones. Devuelve true si cambió algo que da sombra.
+   * Las partes se arman en la cola común (cola.ts). Devuelve true si cambió algo que da sombra.
    */
   actualizar(centro: { x: number; y: number; z: number }, camara: T.Vector3, rumbo = { x: 0, z: 0 }): boolean {
     let cambio = false; const { lado } = this.d, ahora = performance.now();
@@ -112,10 +115,8 @@ export class Chunks {
       if (bajando >= A_LA_VEZ) break;
       bajando++; void this.bajar(c);
     }
-    const armando = this.cuadrados.filter((c) => c.estado === 'armando').sort((a, b) => a.d - b.d)[0];
-    if (armando) {
-      armando.pasos.shift()?.();
-      if (!armando.pasos.length) { this.completar(armando); cambio = true; }
+    for (const c of this.cuadrados.filter((c) => c.estado === 'armando' && c.armado).sort((a, b) => a.d - b.d)) if (this.alistar(Object.values(c.partes).map((p) => p.grupo))) {
+      this.completar(c); cambio = true; if (!cola.cargando) break; // aparecen de a uno
     }
     return cambio;
   }
@@ -125,13 +126,14 @@ export class Chunks {
     try {
       const d = await this.pedir(c.k, this.d.chunks[c.k].huella);
       if (c.d > RADIO.suelta) { c.estado = 'lejos'; return; } // se fue mientras bajaba
-      c.estado = 'armando'; c.datos = d;
-      c.pasos = [
-        () => { c.partes.suelo = new Suelo(d, this.ms); },
-        () => { c.partes.edificios = new Edificios(d, this.me); },
-        () => { c.partes.muebles = new Muebles(d, (x, z) => this.altura(x, z) + this.escalon(x, z), this.granito); },
-      ];
-    } catch (e) { console.warn('cuadrado', c.k, e); c.estado = 'lejos'; c.espera = performance.now() + 15000; }
+      c.estado = 'armando'; c.datos = d; c.armado = false;
+      const paso = (fn: () => void) => cola.hacer(() => c.d, () => { if (c.datos === d) fn(); }); // si se fue mientras esperaba, nada
+      await Promise.all([
+        paso(() => { c.partes.suelo = new Suelo(d, this.ms); }),
+        paso(() => { c.partes.edificios = new Edificios(d, this.me); }),
+        paso(() => { c.partes.muebles = new Muebles(d, (x, z) => this.altura(x, z) + this.escalon(x, z), this.granito); c.armado = true; }),
+      ]);
+    } catch (e) { console.warn('cuadrado', c.k, e); if (c.estado === 'armando') this.soltar(c); c.estado = 'lejos'; c.espera = performance.now() + 15000; }
   }
   private completar(c: Cuadrado) {
     c.estado = 'completo'; this.lejos?.casas.setVisibleAt(c.n, false); this.lejos?.suelo.setVisibleAt(c.n, false);
@@ -140,7 +142,7 @@ export class Chunks {
   }
   private soltar(c: Cuadrado) {
     for (const p of Object.values(c.partes)) { this.grupo.remove(p.grupo); p.soltar(); }
-    c.partes = {}; c.pasos = []; c.datos = undefined; c.estado = 'lejos'; this.lejos?.casas.setVisibleAt(c.n, true);
+    c.partes = {}; c.armado = false; c.datos = undefined; c.estado = 'lejos'; this.lejos?.casas.setVisibleAt(c.n, true);
   }
 
   private *completos() { for (const c of this.cuadrados) if (c.estado === 'completo') yield c.partes as Completo; }
@@ -148,6 +150,9 @@ export class Chunks {
   cuenta() { const n = { lejos: 0, bajando: 0, armando: 0, completo: 0 }; for (const c of this.cuadrados) n[c.estado]++; return n; }
   /** Si ya está completo todo lo que tiene que estarlo. */
   get listo() { return this.cuadrados.every((c) => c.estado === 'completo' || (c.estado === 'lejos' && c.d >= RADIO.pide)); }
+
+  /** Cuántos faltan para estarlo. */
+  get faltan() { return this.cuadrados.filter((c) => c.d < RADIO.pide && c.estado !== 'completo' && c.espera < performance.now()).length; }
 
   /** Datos de los cuadrados que tocan un rectángulo, o null si alguno todavía no está completo. */
   datosEn(x0: number, z0: number, x1: number, z1: number): DatosChunk[] | null {

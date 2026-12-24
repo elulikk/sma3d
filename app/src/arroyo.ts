@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { llenar } from './portero';
 import { ENCIMA, cajaDe } from './centro';
 import { dentroDe } from './relieve';
 import { definir } from './ambiente';
@@ -154,7 +155,7 @@ export class Arroyos {
   actualizar(cam: T.Vector3, t: number, version: string) {
     this.uT.value = t; let cerca = false, pronto = false;
     for (const r of this.tramos) { const d = Math.hypot(r.x - cam.x, r.z - cam.z, 0); r.todo.visible = d < 420; pronto ||= d < 700; cerca ||= d < 200; for (const p of r.piedras) p.visible = d < 260; } // de más lejos el terreno tapa el cauce: ahí va pintado
-    if (pronto) for (const [x, url] of this.faltan.splice(0)) new T.ImageLoader().load(url, (i) => { x.image = i; x.needsUpdate = true; }, undefined, () => console.warn('arroyo', url));
+    if (pronto) for (const [x, url] of this.faltan.splice(0)) llenar(x, url).catch(() => console.warn('arroyo', url));
     if (cerca) { LECHO_N.pedir(version); ROCA_N.pedir(version); }
   }
 

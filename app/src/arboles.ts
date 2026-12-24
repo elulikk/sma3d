@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { cola } from './cola';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
 import { definir } from './ambiente';
@@ -61,6 +62,8 @@ export class Arboles {
   readonly sombras = new T.Group();
   private teselas = new Map<string, Tesela>();
   private bajando = 0;
+  /** Teselas que faltan alrededor. */
+  faltan = 0;
   private modelos: Juego = [];
   private juegos = new Map<boolean, Promise<Juego>>(); private quiere = false; private margen = 20; private hay = false;
   private tipos: TipoArbol[];
@@ -147,7 +150,7 @@ export class Arboles {
       if (!this.indice.teselas[k] || this.teselas.has(k)) continue;
       const d = this.lejania(i, j, cam); if (d < L) faltan.push([d, k, i, j]);
     }
-    faltan.sort((a, b) => a[0] - b[0]);
+    faltan.sort((a, b) => a[0] - b[0]); this.faltan = faltan.length + this.bajando;
     for (const [, k, i, j] of faltan) { if (this.bajando >= 4) break; void this.bajar(k, i, j); }
     for (const [k, t] of this.teselas) {
       if (typeof t === 'string') continue;
@@ -182,7 +185,7 @@ export class Arboles {
       const a = await fetch(`./datos/arboles/${k}.bin?v=${this.version}`);
       if (!a.ok || !a.body) throw new Error(`${k}: ${a.status}`);
       const b = new Uint8Array(await new Response(a.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-      this.teselas.set(k, { cuadros: this.plantar(leerTesela(b, this.indice.lado, this.indice.celda), i, j) }); this.cambio = true;
+      this.teselas.set(k, { cuadros: await cola.hacer(() => this.lejania(i, j, uOjo.value), () => this.plantar(leerTesela(b, this.indice.lado, this.indice.celda), i, j)) }); this.cambio = true;
     } catch (e) {
       console.warn('árboles', e); this.teselas.set(k, 'falló'); setTimeout(() => this.teselas.delete(k), 15000);
     } finally { this.bajando--; }

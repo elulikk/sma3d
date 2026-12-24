@@ -1,4 +1,7 @@
 import * as T from 'three';
+import { cola, pedidos, respirar, traer } from './cola';
+import { abrirAparte, imagenes, ponerPortero } from './portero';
+import { Carga } from './carga';
 import { viento } from './viento';
 import { HORA_U, hora } from './hora';
 import { enHoras } from './sol';
@@ -55,41 +58,36 @@ function avisar(t: string) {
   clearTimeout(reloj); reloj = window.setTimeout(() => { a.classList.remove('ver'); a.hidePopover?.(); }, 3500);
 }
 
+type Extra = [IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos];
+/** Todo lo que hace falta para armar el mundo. Lo que falla se reintenta solo (ver `traer`). */
 async function bajar(alAvanzar: (p: number) => void) {
-  const leidos = [0, 0, 0], pesos = [1.16e6, CHICA ? 1.24e6 : 4.06e6, 0.76e6], total = pesos.reduce((a, b) => a + b);
-  const uno = async (n: string, i: number) => {
-    const r = await fetch(dato(n));
-    if (!r.ok || !r.body) throw new Error(`${n}: ${r.status}`);
-    const partes: BlobPart[] = [], l = r.body.getReader();
-    for (;;) {
-      const { done, value } = await l.read();
-      if (done) return new Blob(partes, { type: n.endsWith('jpg') ? 'image/jpeg' : n.endsWith('webp') ? 'image/webp' : '' });
-      partes.push(value); leidos[i] += value.length;
-      alAvanzar(leidos.reduce((s, v, k) => s + Math.min(v, pesos[k]), 0) / total);
-    }
-  };
-  const [t, s, m] = await Promise.all(['terreno.z', FOTO, 'mundo.json'].map(uno));
-  const mundo: Mundo = JSON.parse(await m.text());
+  const lista: [string, number][] = [[dato('terreno.z'), 1.16e6], [dato(FOTO), CHICA ? 1.24e6 : 4.06e6], [dato('mundo.json'), 0.76e6], [dato('chunks/indice.json'), 0.3e6],
+    [`./texturas/veredas.json?v=${__VERSION__}`, 5e3], [`./texturas/edificios.json?v=${__VERSION__}`, 2e4], [dato('carteles.json'), 7e4], [dato('arroyos.json'), 2.3e5]];
+  const leidos = lista.map(() => 0), total = lista.reduce((n, [, p]) => n + p, 0);
+  const [t, s, ...json] = await Promise.all(lista.map(([u, peso], i) => traer(u, { alLlegar: (n) => { leidos[i] = Math.min(n, peso); alAvanzar(leidos.reduce((a, b) => a + b) / total); } })));
+  const [mundo, ...extra] = await Promise.all(json.map(async (b) => JSON.parse(await b.text()))) as [Mundo, ...Extra];
   const alturas = abrirAlturas(new Uint8Array(await new Response(t.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), mundo.n);
-  return { mundo, alturas, foto: s, imagen: await createImageBitmap(s) };
+  const foto = new Blob([s], { type: CHICA ? 'image/webp' : 'image/jpeg' });
+  return { mundo, extra, alturas, foto, imagen: await createImageBitmap(foto) };
 }
 
 async function iniciar() {
-  const barra = $('barraCarga').firstElementChild as HTMLElement;
-  const extra = Promise.all([dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('arroyos.json')].map(async (u) => {
-    const r = await fetch(u); if (!r.ok) throw new Error(`${u}: ${r.status}`); return r.json();
-  })) as Promise<[IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos]>;
-  extra.catch(() => {}); // si falla, se avisa abajo al esperarlo
-  const { mundo, alturas, foto, imagen } = await bajar((p) => (barra.style.width = `${Math.min(100, p * 100)}%`));
-
-  const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = await extra;
+  abrirAparte();
+  const carga = new Carga();
+  const { mundo, extra, alturas, foto, imagen } = await carga.insistir(() => bajar((p) => carga.etapa('bajar', p)));
+  const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = extra;
+  carga.etapa('armar', 0); await respirar();
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: ajustes.valores.suavizado, powerPreference: 'high-performance' });
   ajustes.registrar('suavizado', () => {}); // el navegador lo fija al crear el lienzo: vale desde la próxima carga
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   const escena = new T.Scene();
   const camara = new T.PerspectiveCamera(ajustes.valores.campo, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
-  const motor = new Motor(render, escena); // luces, sombras, cielo y posproceso: ver render.ts
+  let motor: Motor;
+  const portero = ponerPortero(render, escena, camara, () => motor.destino);
+  motor = new Motor(render, escena); // luces, sombras, cielo y posproceso: ver render.ts
+  portero.alSombrear = () => motor.sombrasViejas();
+  ajustes.alCambiar((_, c) => carga.cambio(c)); // antes que todos los demás: necesita la última imagen de como estaba
   const graficos = engancharGraficos(render, motor);
 
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
@@ -97,11 +95,15 @@ async function iniciar() {
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
   const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, datosArroyos.huecos, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
+  carga.etapa('armar', 0.4); await respirar();
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
+  chunks.alistar = (g) => portero.preparar(g);
+  carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, LUZ, __VERSION__);
   const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
+  carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, hitos, ...(casas ? [casas.grupo] : [])];
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, camara);
@@ -115,21 +117,21 @@ async function iniciar() {
     if (maleza) maleza.densidad = v;
     if (maleza || !v || pidiendoMaleza) return;
     pidiendoMaleza = true;
-    Maleza.cargar(suelos, datosEn, __VERSION__, ajustes.valores.arbolesRealistas).then((m) => { maleza = m; void m.realistas(ajustes.valores.arbolesRealistas); m.densidad = ajustes.valores.arbustos; escena.add(m.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { maleza }); },
+    pedidos.seguir(Maleza.cargar(suelos, datosEn, __VERSION__, ajustes.valores.arbolesRealistas)).then((m) => { maleza = m; void m.realistas(ajustes.valores.arbolesRealistas); m.densidad = ajustes.valores.arbustos; escena.add(m.grupo); if (import.meta.env.DEV) Object.assign((window as any).sma, { maleza }); },
       (e) => { pidiendoMaleza = false; console.warn('maleza', e); });
   });
   let arboles: Arboles | undefined; // llegan después: no demoran el arranque
   let pidiendo = false;
   const traerArboles = () => {
     pidiendo = true;
-    Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas).then((a) => {
+    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas)).then((a) => {
       arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
   ajustes.registrar('arboles', (k) => { if (arboles) arboles.alcanzar(k); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
   ajustes.registrar('bosqueLejano', (si) => arboles?.verLejanos(si));
-  ajustes.registrar('arbolesRealistas', (si) => arboles?.realistas(si).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
-  ajustes.registrar('arbolesRealistas', (si) => maleza?.realistas(si).catch((e) => console.warn('maleza', e)));
+  ajustes.registrar('arbolesRealistas', (si) => arboles && pedidos.seguir(arboles.realistas(si)).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
+  ajustes.registrar('arbolesRealistas', (si) => maleza && pedidos.seguir(maleza.realistas(si)).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
   const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const pajaros = new Pajaros({
@@ -150,7 +152,7 @@ async function iniciar() {
   const traerLejos = () => { // los volúmenes no demoran la portada: aparecen cuando llegan
     if (pidiendoLejos) return;
     pidiendoLejos = true;
-    cargarLejos(__VERSION__).then((b) => { chunks.ponerLejos(b); motor.sombrasViejas(); }).catch((e) => { pidiendoLejos = false; console.warn(e); avisar('No se pudieron cargar los edificios lejanos'); });
+    pedidos.seguir(cargarLejos(__VERSION__).then((b) => cola.hacer(0, () => chunks.ponerLejos(b)))).then(() => { motor.sombrasViejas(); }).catch((e) => { pidiendoLejos = false; console.warn(e); avisar('No se pudieron cargar los edificios lejanos'); });
   };
   const verCasas = (si: boolean) => { // escondidas tampoco frenan el paso
     if (si) traerLejos();
@@ -159,7 +161,7 @@ async function iniciar() {
     if (!si && !pidiendoCasas) hayCasas = true; // no van a llegar: el pasto no las espera
     if (!si || pidiendoCasas) return;
     pidiendoCasas = true;
-    Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z)).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+    pedidos.seguir(Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z))).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
       (e) => { pidiendoCasas = false; hayCasas = true; console.warn(e); avisar('No se pudieron cargar las casas'); });
   };
   ajustes.registrar('edificiosLejanos', verCasas);
@@ -171,8 +173,9 @@ async function iniciar() {
     document.querySelectorAll('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.modo === m)));
     document.body.dataset.modo = m;
   };
-  const empezar = (m: Modo) => {
-    jugando = control.activo = true; document.body.classList.remove('inicio');
+  /** Pone al que mira donde arranca cada modo. Todavía no se ve ni se maneja nada: falta preparar ese lugar. */
+  const colocar = (m: Modo) => {
+    jugando = true;
     if (m === 'volar') { j.modo = m; j.ir(-2600, 700); j.y = 1080; j.giro = -1.25; j.cabeceo = -0.16; }
     else { j.x = salida.x; j.z = salida.z; j.giro = salida.giro; j.cabeceo = 0.02; }
     elegir(m);
@@ -237,7 +240,7 @@ async function iniciar() {
     else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres);
   });
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => {
-    jugando ? elegir(b.dataset.modo as Modo) : empezar(b.dataset.modo as Modo); b.blur();
+    document.body.classList.contains('inicio') ? carga.elegir(b.dataset.modo as Modo) : elegir(b.dataset.modo as Modo); b.blur();
   }));
   $('bMapa').onclick = abrirMapa; $('bAjustes').onclick = $('bAjustes0').onclick = () => abrir('dAjustes'); $('bAyuda').onclick = () => abrir('dAyuda'); $('bAcerca').onclick = () => abrir('dAcerca'); $('bCopiar').onclick = copiar;
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
@@ -302,8 +305,9 @@ async function iniciar() {
   let antes = performance.now(), t = 0, cuadro = 0, contados = 0, desde = antes;
   const dibujar = (ahora: number) => {
     const dt = Math.min(0.05, Math.max(0.001, (ahora - antes) / 1000)), ms = ahora - antes; antes = ahora; t += dt; cuadro++;
+    portero.empezar(motor.sello); cola.empezar(cola.cargando ? 30 : jugando ? 4 : 8);
     if (jugando) {
-      const e = control.leer(), quieto = !!document.querySelector('dialog[open]');
+      const e = control.leer(), quieto = carga.tapado || !!document.querySelector('dialog[open]');
       if (!quieto) j.paso(e, dt);
       if (j.vel > 0.5) abrirCampo(ajustes.valores.campo);
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
@@ -326,20 +330,24 @@ async function iniciar() {
     camara.updateMatrixWorld();
     vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
-    const centro = jugando ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
+    const plaza = !jugando && !carga.tapado, centro = jugando || !plaza ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas();
-    if (jugando && alto < 60) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
+    if ((jugando && alto < 60) || carga.adelanta) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }
     if (jugando) pajaros.actualizar(dt, camara.position.x, camara.position.y, camara.position.z, [-Math.sin(j.giro), -Math.cos(j.giro)], alto, CLIMA_U.climA.value.y);
     motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
     arboles?.recortar(camara);
-    if (jugando) pasto.actualizar(camara, alto, t); else pasto.preparar(salida.x, salida.z, t);
-    if (maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
+    // Mientras se carga, el pasto y las matas esperan a que estén los cuadrados: sin ellos no saben dónde crecer
+    const siembra = !carga.tapado || !chunks.faltan;
+    if (jugando) { if (siembra) pasto.actualizar(camara, alto, t); } else if (plaza) pasto.preparar(salida.x, salida.z, t);
+    if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    graficos.paso(jugando ? ms : 0);
+    graficos.paso(jugando && !carga.tapado ? ms : 0);
     motor.dibujar(escena, camara, alto);
+    portero.seguir(); cola.correr();
+    if (carga.tapado) return;
     if (jugando) brujula(aRumbo(j.giro));
     if (jugando && ajustes.valores.nombres) ubicarCarteles();
     contados++;
@@ -359,11 +367,17 @@ async function iniciar() {
       $('dCamara').textContent = `${cardinal(c.rumbo)} ${c.rumbo.toFixed(0)}° · incl. ${c.inclinacion.toFixed(0)}° · ojo ${c.ojo.toFixed(1)} m · campo ${c.campo.toFixed(0)}° · E ${j.x.toFixed(0)} N ${(-j.z).toFixed(0)}`;
     }
   };
-  render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  const cerca = () => (jugando && !!chunks.faltan ? chunks.faltan : 0) + (arboles?.faltan ?? 0) + (jugando ? Math.ceil((pasto.cuenta().faltan + (maleza?.cuenta().faltan ?? 0)) / 20) : 0);
+  carga.enganchar({
+    render, portero, dibujar, colocar,
+    faltan: () => ({ programas: portero.faltan, resto: pedidos.faltan + imagenes.faltan + cola.faltan + cerca() + motor.porHacer }),
+    // Con la portada a la vista se va dejando lista la plaza, que es de donde se suele salir
+    adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, bici.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
+    entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
+  });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { carga, portero, cola, vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
-  $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
-  $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
+  await carga.portada();
 }
 
 $('version').textContent = `versión ${__VERSION__}`;
@@ -375,6 +389,6 @@ for (const c of cambios) {
 }
 if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar, (f) => !f.includes(LA_OTRA));
 iniciar().catch((e) => {
-  console.error(e); $('barraCarga').hidden = true;
-  $('estado').textContent = /webgl/i.test(String(e)) ? 'Este navegador no puede mostrar 3D: activá la aceleración por hardware y recargá.' : 'No se pudo cargar el terreno. Revisá la conexión y recargá la página.';
+  console.error(e); $('barraCarga').hidden = $('elegir').hidden = true;
+  $('estado').textContent = /webgl/i.test(String(e)) ? 'Este navegador no puede mostrar 3D: activá la aceleración por hardware y recargá.' : 'Algo falló al armar el mapa. Recargá la página para probar de nuevo.';
 });

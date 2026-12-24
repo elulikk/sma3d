@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { cola } from './cola';
 import { lote } from './lote';
 import type { Edificio } from './edificios';
 import { dentroDe } from './relieve';
@@ -220,13 +221,9 @@ export class Casas {
     }
   }
 
-  /** Arma las figuras de a un cuadrado, con pausas para no trabar la imagen. */
-  async armar(pausa: () => Promise<unknown> = () => new Promise((r) => setTimeout(r))) {
-    let desde = performance.now(); const figuras: T.BufferGeometry[] = [];
-    for (const c of this.cuadrados) {
-      figuras.push(geometria(c.casas, this.colores, this.altura));
-      if (performance.now() - desde > 6) { await pausa(); desde = performance.now(); }
-    }
+  /** Arma las figuras de a un cuadrado, cuando les toque en la cola común. */
+  async armar() {
+    const figuras = await Promise.all(this.cuadrados.map((c, i) => cola.hacer(1000 + i, () => geometria(c.casas, this.colores, this.altura))));
     if (figuras.length) { const o = lote(figuras, conDetalle ? this.m.detallado : this.m.liso); o.castShadow = o.receiveShadow = true; this.grupo.add(o); } // todas en una llamada
     return this;
   }
