@@ -315,6 +315,18 @@ def arboledas(a):
     print("arboledas a mano:", len(a) - antes); return a
 
 
+# (este, norte, alto, radio de copa, tipo). Estimados por las notas de la calle: el maitén grande de El Maitén y las coníferas detrás de la Escuela N° 5.
+SUELTOS = [(278.5, 97.5, 12.5, 5.5, MAITEN), (548, 292, 21, 4, CONIFERA), (557, 297, 23, 4.2, CONIFERA), (567, 300, 20, 3.8, CONIFERA), (577, 304, 22, 4, CONIFERA)]
+
+
+def sueltos_a_mano(a):
+    for x, y, radio in [(-116, -96, 10)]:     # la esquina de San Martín y Rivadavia: vereda sin árboles grandes (estimado por las notas)
+        a = a[np.hypot(a[:, 0] - x, a[:, 1] - y) > radio]
+    for x, y, alto, radio, tipo in SUELTOS:
+        a = np.r_[a[np.hypot(a[:, 0] - x, a[:, 1] - y) > radio], [(x, y, alto, radio, 0, tipo)]]
+    return a
+
+
 def tipo_osm(t, alto):
     s = " ".join(str(v) for k, v in t.items() if "species" in k or k in ("genus", "taxon")).lower()
     if "populus" in s:
@@ -404,7 +416,7 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
         a = np.load(CRUDO / "arboles_base.npy")
     else:
         a = arbolar(); np.save(CRUDO / "arboles_base.npy", a)
-    a = de_vereda(a, centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO); puntos = shapely.points(a[:, 0], a[:, 1])
+    a = de_vereda(sueltos_a_mano(a), centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO); puntos = shapely.points(a[:, 0], a[:, 1])
 
     # ---------- teselas: ver el formato en app/src/arboles.ts
     x, y, alto, copa, tipo = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int)

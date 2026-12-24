@@ -392,6 +392,7 @@ function estacion(): Piezas {
     for (const z of [-1.3, 4.3]) p.caja('blanco', 0.26, 4.6, 0.26, x, 0, z);
     for (const z of [0.5, 2.5]) { p.caja('blanco', 0.75, 1.5, 0.5, x, 0.2, z); p.caja('pintado', 0.77, 0.45, 0.52, x, 1.7, z, azul); p.caja('vidrio', 0.55, 0.35, 0.54, x, 1.2, z); }
   }
+  for (let x = -17.5; x <= -1.5; x += 2) p.caja('pintado', 0.18, 0.8, 0.18, x, 0, -3.4, 0xe8b81c); // bolardos amarillos
   p.caja('pintado', 0.3, 5.2, 0.3, -18.6, 0, -2.6, 0xd8d8d8); p.caja('pintado', 1.7, 2.6, 0.35, -18.6, 3.4, -2.6, azul);
   return p;
 }

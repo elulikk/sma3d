@@ -159,14 +159,16 @@ def detalle(via, mano, t, p, lados):
             for g in v:
                 k, s = lugar(g["en"]); ancho = g.get("ancho", min(4, total / len(v) * .8)); l = largos[[f[0] for f in frente].index(k)]
                 ancho = round(min(ancho, l), 2)
-                d[q].append([k, round(min(max(s, ancho / 2), l - ancho / 2), 2), ancho, int(g.get("desde", 1)), 1 if g.get("cristal") else 0] if q == "hastiales" else
+                d[q].append([k, round(min(max(s, ancho / 2), l - ancho / 2), 2), ancho, int(g.get("desde", 1)), 1 if g.get("cristal") else 0, *([g["muro"]] if g.get("muro") else [])] if q == "hastiales" else
                             [k, round(min(max(s, ancho / 2), l - ancho / 2), 2), ancho, max(.6, next(vereda(a, b) for j, a, b in frente if j == k))])
     if mano.get("balcon"):
         d["balcon"] = [[k, z] for z in mano["balcon"] for (k, _, _), l in zip(frente, largos) if l > 3]
     if mano.get("entramado"):
         d["entramado"] = [f[0] for f in frente]
     if mano.get("torres"):
-        d["torres"] = [[*lugar(g["en"]), g.get("ancho", 4), g["pisos"], g.get("punta", 2), *([g["muro"]] if g.get("muro") else [])] for g in mano["torres"]]
+        d["torres"] = [[*lugar(g["en"]), g.get("ancho", 4), g["pisos"], g.get("punta", 2), g.get("muro", ""), g.get("lados", 4)] for g in mano["torres"]]
+    if mano.get("pasaje"):
+        d["pasaje"] = [*lugar(mano["pasaje"]["en"]), mano["pasaje"]["ancho"]]
     if mano.get("reloj"):
         d["reloj"] = [*lugar(mano["reloj"]["en"]), mano["reloj"]["alto"]]
     propio = t.get("name") if any(k in t for k in ("shop", "amenity", "tourism", "office")) else None

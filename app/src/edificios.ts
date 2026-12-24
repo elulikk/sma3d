@@ -17,6 +17,7 @@ export interface Edificio {
 /** Rasgos del frente. Los lados se nombran por su número en `caras`; las posiciones son metros desde el comienzo del lado. */
 export interface Detalle {
   madera?: string; // color de postes, porches y marcos, si no es el marrón de siempre
+  pasaje?: [number, number, number]; // lado, centro y ancho: paso abierto en la planta baja
   reloj?: [number, number, number]; // lado, posición y altura sobre el piso: va en el frente de una torre
   cerco?: number[][][]; // muro bajo de piedra con reja: tramos de [x, y, altura del terreno]
   galeria?: [number, number][]; color_galeria?: string; // lado y cuánto sale sobre la vereda
@@ -81,6 +82,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
       for (let p = 0; p < e.pisos; p++) {
         const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;
         const hueco = medida(p);
+        if (!p && d?.pasaje?.[0] === k) { pasaje(e, a, b, z, colorBajo, bajo, muro, cara); continue; }
         if (!p && !liso && !hueco && e.caras[k] === 2) { vidriera(e, a, b, z, colorBajo, bajo, u, muro, cara); continue; }
         muro(liso || hueco ? t : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
       }
@@ -123,6 +125,17 @@ export function ladoDe(e: Edificio, k: number): Lado {
 }
 
 const MARRON = '#7a5a44', OSCURO = '#5a4334', MIEL = '#c4935c';
+
+/** Planta baja con un paso hacia adentro: vidrieras a los costados, y el hueco con sus paredes, fondo y techo de madera. */
+function pasaje(e: Edificio, a: number[], b: number[], z: number, color: string, bajo: string, muro: (t: string, color: string, a: number[], b: number[], z0: number, z1: number, u1: number, v1: number) => void, cara: Cara) {
+  const [, s, ancho] = e.detalle!.pasaje!, largo = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / largo, y = (b[1] - a[1]) / largo, hondo = -4;
+  const q = (u: number, o: number) => [a[0] + x * u + y * o, a[1] + y * u - x * o], s0 = Math.max(0.2, s - ancho / 2), s1 = Math.min(largo - 0.2, s + ancho / 2), alto = z + e.alto - 0.45;
+  for (const [u0, u1] of [[0, s0], [s1, largo]]) if (u1 - u0 > 0.3) vidriera(e, q(u0, 0), q(u1, 0), z, color, bajo, Math.max(1, Math.round((u1 - u0) / MODULO)), muro, cara);
+  muro('madera', e.detalle!.madera ?? MIEL, q(s0, 0), q(s1, 0), alto, z + e.alto, (s1 - s0) / MODULO, 0.16);
+  for (const [A, B] of [[q(s0, 0), q(s0, hondo)], [q(s1, hondo), q(s1, 0)]]) muro('madera', '#b98a5c', A, B, z, alto, -hondo / MODULO, (alto - z) / PISO);
+  muro('vidriera', '#c9d2d8', q(s0, hondo), q(s1, hondo), z, alto, 1, 1);
+  cara('madera', '#8a6a4a', [[...q(s0, 0), alto], [...q(s0, hondo), alto], [...q(s1, hondo), alto], [...q(s0, 0), alto], [...q(s1, hondo), alto], [...q(s1, 0), alto]], [[0, 0], [1.3, 0], [1.3, 1], [0, 0], [1.3, 1], [0, 1]]);
+}
 
 /** Planta baja de comercio a escala de persona: antepecho, vidriera, faja de madera para el cartel y una puerta de 2,25 m. */
 function vidriera(e: Edificio, a: number[], b: number[], z: number, color: string, bajo: string, u: number, muro: (t: string, color: string, a: number[], b: number[], z0: number, z1: number, u1: number, v1: number) => void, cara: Cara) {
@@ -174,9 +187,9 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     }
   });
 
-  for (const [k, c, ancho, desde, cristal] of f.hastiales ?? []) { // cuerpo que sobresale apenas y termina en punta
-    const l = ladoDe(e, k), { p } = l, m = ancho / 2, o = 0.4, alto = m * 0.95, hondo = -(ancho * 0.7 + 0.6), t = e.ultimo ?? (e.muro === 'revoque' ? 'madera' : e.muro);
-    const color = e.color_ultimo ?? (t === e.muro ? e.color : '#e0b48c'), z0 = e.piso + Math.min(desde, e.pisos) * e.alto, n = Math.max(1, Math.round(ancho / MODULO));
+  for (const [k, c, ancho, desde, cristal, propio] of (f.hastiales ?? []) as [number, number, number, number, number, string?][]) { // cuerpo que sobresale apenas y termina en punta
+    const l = ladoDe(e, k), { p } = l, m = ancho / 2, o = 0.4, alto = m * 0.95, hondo = -(ancho * 0.7 + 0.6), t = propio || (e.ultimo ?? (e.muro === 'revoque' ? 'madera' : e.muro));
+    const color = propio ? '#ffffff' : e.color_ultimo ?? (t === e.muro ? e.color : '#e0b48c'), z0 = e.piso + Math.min(desde, e.pisos) * e.alto, n = Math.max(1, Math.round(ancho / MODULO));
     for (let z = z0; z < alero - 0.1; z += e.alto) {
       paño(cristal ? 'vidriera' : `${t}-ventana`, cristal ? '#ffffff' : color, p(c - m, o, z), p(c + m, o, z), p(c + m, o, z + e.alto), p(c - m, o, z + e.alto), n, 1);
       for (const s of [-m, m]) paño(t, color, p(c + s, 0, z), p(c + s, o, z), p(c + s, o, z + e.alto), p(c + s, 0, z + e.alto), 0.13, 1);
@@ -267,15 +280,17 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
       if (q < e.pisos) for (let i = 0; i <= n; i++) { const s = 0.1 + (largo - 0.2) * i / n; liston(s, z, s, z + e.alto - 0.1); if (i < n) { liston(s, z + 0.05, s + 0.65, z + e.alto * 0.27); liston(s + (largo - 0.2) / n, z + 0.05, s + (largo - 0.2) / n - 0.65, z + e.alto * 0.27); } }
     }
   }
-  for (const [k, c, ancho, pisos, punta, propio] of (f.torres ?? []) as [number, number, number, number, number, string?][]) {
-    const l = ladoDe(e, k), { p } = l, m = ancho / 2, s = Math.min(Math.max(c, m - 0.3), l.largo - m + 0.3), o1 = 0.35, o0 = o1 - ancho, tope = e.piso + pisos * PISO, t = propio ?? e.ultimo ?? e.muro, color = propio ? '#ffffff' : e.color_ultimo ?? e.color;
-    const q = [[s - m, o1], [s + m, o1], [s + m, o0], [s - m, o0]];
-    for (let i = 0; i < 4; i++) {
-      const [a, b] = q[i], [x, y] = q[(i + 1) % 4], n = Math.max(1, Math.round(ancho / MODULO));
-      for (let z = propio ? 0 : 1; z < pisos; z++) paño(`${t}-ventana`, color, p(a, b, e.piso + z * PISO), p(x, y, e.piso + z * PISO), p(x, y, e.piso + (z + 1) * PISO), p(a, b, e.piso + (z + 1) * PISO), n, 1);
-      const v = 0.45, A = p(s + Math.sign(a - s) * (m + v), (o0 + o1) / 2 + Math.sign(b - (o0 + o1) / 2) * (m + v), tope - 0.15), B = p(s + Math.sign(x - s) * (m + v), (o0 + o1) / 2 + Math.sign(y - (o0 + o1) / 2) * (m + v), tope - 0.15);
-      cara(e.techo, e.tinte, [A, B, p(s, (o0 + o1) / 2, tope + punta)], [[0, 0], [(ancho + 2 * v) / MODULO, 0], [(m + v) / MODULO, Math.hypot(m + v, punta) / MODULO]]);
-      paño('madera', marron, [A[0], A[1], A[2] - 0.22], [B[0], B[1], B[2] - 0.22], B, A, ancho / MODULO, 0.08);
+  for (const [k, c, ancho, pisos, punta, propio, lados] of (f.torres ?? []) as [number, number, number, number, number, string?, number?][]) {
+    const l = ladoDe(e, k), { p } = l, m = ancho / 2, n = lados ?? 4, s = Math.min(Math.max(c, m - 0.3), l.largo - m + 0.3), o1 = 0.35, oc = o1 - m, tope = e.piso + pisos * PISO;
+    const t = propio || (e.ultimo ?? e.muro), color = propio ? '#ffffff' : e.color_ultimo ?? e.color;
+    const vert = (radio: number, i: number) => { const g = Math.PI / 2 + Math.PI / n - (i * 2 * Math.PI) / n; return [s + radio * Math.cos(g), oc + radio * Math.sin(g)]; };
+    const radio = m / Math.cos(Math.PI / n), largo = 2 * radio * Math.sin(Math.PI / n), alero = (m + 0.45) / Math.cos(Math.PI / n), u = Math.max(1, Math.round(largo / MODULO));
+    for (let i = 0; i < n; i++) {
+      const [a, b] = vert(radio, i), [x, y] = vert(radio, i + 1);
+      for (let z = propio ? 0 : 1; z < pisos; z++) paño(t === 'vidriera' ? t : `${t}-ventana`, color, p(a, b, e.piso + z * PISO), p(x, y, e.piso + z * PISO), p(x, y, e.piso + (z + 1) * PISO), p(a, b, e.piso + (z + 1) * PISO), u, 1);
+      const [a1, b1] = vert(alero, i), [x1, y1] = vert(alero, i + 1), A = p(a1, b1, tope - 0.15), B = p(x1, y1, tope - 0.15), falda = Math.hypot(m + 0.45, punta) / MODULO;
+      cara(e.techo, e.tinte, [A, B, p(s, oc, tope + punta)], [[0, 0], [largo / MODULO, 0], [largo / 2 / MODULO, falda]]);
+      paño('madera', marron, [A[0], A[1], A[2] - 0.22], [B[0], B[1], B[2] - 0.22], B, A, largo / MODULO, 0.08);
     }
     paño('madera', marron, p(s - m, o1, e.piso + PISO), p(s + m, o1, e.piso + PISO), p(s + m, 0, e.piso + PISO), p(s - m, 0, e.piso + PISO), ancho / MODULO, 0.12);
   }
