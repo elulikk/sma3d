@@ -97,6 +97,11 @@ async function iniciar() {
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
   const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, datosArroyos.huecos, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
+  let primerCorte = true;
+  ajustes.registrar('caminos', (activo) => {
+    if (primerCorte) { primerCorte = false; relieve.cortarCaminos(mundo, activo); terreno.rehacer(activo); }
+    else window.location.reload(); // al cambiar, reinicia todo lo que ya estaba apoyado en el suelo
+  });
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);

@@ -121,7 +121,8 @@ for e in osm:
     l = LineString(linea(e["geometry"])).simplify(0.4).intersection(AREA)
     for s in getattr(l, "geoms", [l]):
         if s.geom_type == "LineString" and s.length > 1:
-            vias.append([tipo, ancho, t.get("name", ""), [round(v, 1) for xy in s.coords for v in xy]])
+            puente = t.get("bridge") not in (None, "", "no", "false")
+            vias.append([tipo, ancho, t.get("name", ""), [round(v, 1) for xy in s.coords for v in xy], k, puente])
 
 lugares = []
 for e in osm:

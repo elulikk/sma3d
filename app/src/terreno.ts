@@ -19,9 +19,12 @@ export class Terreno {
   private bloques: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; x: number; z: number; y: number; nivel: number }[] = [];
   private juntas: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; bloques: Terreno['bloques']; nivel: number }[] = [];
   private indices = new Map<number, T.BufferAttribute>();
+  private fina: MallaCaminos;
 
   constructor(private r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
     this.material = crearMaterial(r, satelite, vias, ripio);
+    this.fina = new MallaCaminos(r, vias, this.material);
+    this.grupo.add(this.fina.malla);
     const q = (r.n - 1) / CELDAS, km = CELDAS * r.paso;
     for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) {
       const malla = new T.Mesh(undefined, this.material); malla.receiveShadow = true;
@@ -38,6 +41,7 @@ export class Terreno {
   }
 
   actualizar(cam: T.Vector3) {
+    this.fina.actualizar(cam.x, cam.z);
     for (const g of this.juntas) {
       const d = Math.min(...g.bloques.map((b) => Math.hypot(cam.x - b.x, cam.y - b.y, cam.z - b.z))), pasa = (k: number) => d > DISTANCIAS[k] * (g.nivel > k ? 1 : 1.08);
       const k = pasa(2) ? 3 : pasa(1) ? 2 : -1; // el detalle que le toca al bloque más cercano de los que junta
@@ -56,13 +60,20 @@ export class Terreno {
     }
   }
 
+  /** Rehace solo la geometría de los niveles ya visibles al cambiar el corte de caminos. */
+  rehacer(caminos = false) {
+    this.fina.rehacer(caminos);
+    for (const b of this.bloques) { for (const g of b.geos) g?.dispose(); b.geos = []; b.nivel = -1; }
+    for (const j of this.juntas) { for (const g of j.geos) g?.dispose(); j.geos = []; j.nivel = -1; }
+  }
+
   private geometria(i0: number, j0: number, nivel: number, celdas = CELDAS) {
     const { r } = this, p = PASOS[nivel], c = celdas / p, n = c + 1;
     const pos = new Float32Array((n * n + 4 * n) * 3);
     let o = 0;
     const poner = (i: number, j: number, baja: number) => {
       const gi = i0 + i * p, gj = j0 + j * p;
-      pos[o++] = r.x0 + gi * r.paso; pos[o++] = r.h[gj * r.n + gi] - baja; pos[o++] = r.z0 + gj * r.paso;
+      pos[o++] = r.x0 + gi * r.paso; pos[o++] = r.altura(r.x0 + gi * r.paso, r.z0 + gj * r.paso) - baja; pos[o++] = r.z0 + gj * r.paso;
     };
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) poner(i, j, 0);
     const pollera = 12 * p; // tapa las rendijas entre bloques de distinto detalle
@@ -87,7 +98,7 @@ export class Terreno {
     for (let k = m; k > 0; k -= 10) borde.push([k, m]);
     for (let k = m; k > 0; k -= 10) borde.push([0, k]);
     for (const [i, j] of borde) {
-      const x = r.x0 + i * r.paso, z = r.z0 + j * r.paso, y = r.h[j * r.n + i], f = 1 + lejos / r.lado * 2;
+      const x = r.x0 + i * r.paso, z = r.z0 + j * r.paso, y = r.altura(x, z), f = 1 + lejos / r.lado * 2;
       pos.push(x, y, z, cx + (x - cx) * f, 900 + (y - 900) * 0.4, cz + (z - cz) * f);
     }
     const t = borde.length;
@@ -97,6 +108,52 @@ export class Terreno {
     const malla = new T.Mesh(g, new T.MeshLambertMaterial({ color: 0x7f9088, side: T.DoubleSide }));
     malla.matrixAutoUpdate = false; malla.renderOrder = ORDEN;
     return malla;
+  }
+}
+
+/** Malla de 1 m de paso transversal y 2 m longitudinal, solo en un radio móvil de 320 m. */
+class MallaCaminos {
+  readonly malla: T.Mesh;
+  private activa = false;
+  private x = Infinity; private z = Infinity;
+  constructor(private r: Relieve, private vias: Vias, material: T.Material) {
+    this.malla = new T.Mesh(new T.BufferGeometry(), material); this.malla.visible = false; this.malla.receiveShadow = true; this.malla.renderOrder = ORDEN;
+  }
+  rehacer(activa: boolean) { this.activa = activa; this.x = this.z = Infinity; this.malla.geometry.dispose(); this.malla.geometry = new T.BufferGeometry(); this.malla.visible = false; }
+  actualizar(x: number, z: number) {
+    if (!this.activa) { this.malla.visible = false; return; }
+    if (Math.hypot(x - this.x, z - this.z) < 90) return;
+    this.x = x; this.z = z;
+    const alcance = 320, pos: number[] = [], idx: number[] = [];
+    const clases = new Set(['track', 'unclassified', 'tertiary', 'tertiary_link', 'secondary', 'secondary_link', 'primary', 'primary_link', 'path']);
+    for (const via of this.vias.datos) {
+      const [, ancho, , p, clase, puente] = via;
+      if (!clase || !clases.has(clase) || puente || p.length < 4) continue;
+      const medio = clase === 'path' ? Math.max(0.6, ancho / 2) : Math.max(1.5, ancho / 2), borde = medio + 12;
+      for (let i = 0; i + 3 < p.length; i += 2) {
+        const ax = p[i], az = -p[i + 1], bx = p[i + 2], bz = -p[i + 3];
+        const dx = bx - ax, dz = bz - az, largo = Math.hypot(dx, dz), radio = alcance + borde;
+        const tc = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (largo * largo || 1))), cx = ax + dx * tc, cz = az + dz * tc, d = Math.hypot(cx - x, cz - z);
+        if (d > radio) continue;
+        const mitad = Math.sqrt(radio * radio - d * d) / (largo || 1), t0 = Math.max(0, tc - mitad), t1 = Math.min(1, tc + mitad);
+        const pasos = Math.max(1, Math.ceil(largo * (t1 - t0) / 2)), filas = Math.ceil(borde * 2);
+        const inicio = pos.length / 3;
+        for (let j = 0; j <= pasos; j++) {
+          const t = t0 + (t1 - t0) * j / pasos, px0 = ax + dx * t, pz0 = az + dz * t;
+          for (let k = 0; k <= filas; k++) {
+            const lateral = -borde + (2 * borde * k) / filas, px = px0 - (dz / (largo || 1)) * lateral, pz = pz0 + (dx / (largo || 1)) * lateral;
+            pos.push(px, this.r.altura(px, pz) + 0.035, pz);
+          }
+        }
+        for (let j = 0; j < pasos; j++) for (let k = 0; k < filas; k++) {
+          const a = inicio + j * (filas + 1) + k, b = a + filas + 1;
+          idx.push(a, a + 1, b, a + 1, b + 1, b);
+        }
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere();
+    this.malla.geometry.dispose(); this.malla.geometry = g; this.malla.visible = pos.length > 0;
   }
 }
 
