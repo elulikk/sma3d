@@ -22,6 +22,7 @@ export interface Valores {
   /** Luz según la hora: 0 = siempre la fija, 1 = los cerros tapan el sol para todo a la vez, 2 = cada lugar con su sombra y ventanas prendidas. */ efectosHora: number;
   /** Alguna bandada de vez en cuando. */ pajaros: boolean;
   /** Relieve en paredes y pisos (mapas de normales), y muros y techos con foto. */ relieve: boolean;
+  /** Personaje y cámara exterior al volar. */ vueloTerceraPersona: boolean;
   /** Banderines de colores de los puestos de feria. */ banderines: boolean;
   /** Agua del lago y los arroyos. */ agua: 'baja' | 'alta';
   /** Reflejos en vidrios y agua. */ reflejos: boolean;
@@ -44,19 +45,19 @@ type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'dura
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
-    resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
+    resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, vueloTerceraPersona: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
     edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false,
   },
   baja: {
-    resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
+    resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, vueloTerceraPersona: true, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
     edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true,
   },
   media: {
-    resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, vueloTerceraPersona: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
     edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true,
   },
   alta: {
-    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, vueloTerceraPersona: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
     edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true,
   },
 };
@@ -85,6 +86,7 @@ export const CONTROLES: Control[] = [
   { clave: 'alcanceSombras', grupo: 'Efectos', nombre: 'Alcance de las sombras', ayuda: 'Más lejos, menos nítidas', tipo: 'rango', min: 80, max: 400, paso: 20, decir: metros },
   { clave: 'agua', grupo: 'Efectos', nombre: 'Agua', tipo: 'opciones', opciones: [['baja', 'Simple'], ['alta', 'Con ondas']] },
   { clave: 'relieve', grupo: 'Efectos', nombre: 'Relieve en paredes y pisos', ayuda: 'Y muros y techos con foto', tipo: 'si' },
+  { clave: 'vueloTerceraPersona', grupo: 'Vuelo', nombre: 'Personaje y cámara exterior', ayuda: 'Seguí al traje de vuelo desde atrás', tipo: 'si' },
   { clave: 'reflejos', grupo: 'Efectos', nombre: 'Reflejos', tipo: 'si' },
   { clave: 'oclusion', grupo: 'Efectos', nombre: 'Sombra en los rincones', tipo: 'si' },
   { clave: 'brillo', grupo: 'Efectos', nombre: 'Resplandor', tipo: 'si' },

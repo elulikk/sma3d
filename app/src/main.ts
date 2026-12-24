@@ -32,6 +32,7 @@ import { Suelos } from './suelos';
 import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
+import { crearTrajeVuelo } from './vuelo';
 import { Motor, calidadRender, efectosRender } from './render';
 import { vigilarVersiones } from './actualizar';
 import { ajustes } from './ajustes';
@@ -88,7 +89,7 @@ async function iniciar() {
   ajustes.registrar('suavizado', () => {}); // el navegador lo fija al crear el lienzo: vale desde la próxima carga
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   const escena = new T.Scene();
-  const camara = new T.PerspectiveCamera(ajustes.valores.campo, 1, 0.2, 60000); camara.rotation.order = 'YXZ';
+  const camara = new T.PerspectiveCamera(ajustes.valores.campo, 1, 0.2, 60000), objetivoVuelo = new T.Vector3(); camara.rotation.order = 'YXZ';
   const motor = new Motor(render, escena); // luces, sombras, cielo y posproceso: ver render.ts
   const graficos = engancharGraficos(render, motor);
 
@@ -101,10 +102,12 @@ async function iniciar() {
   const chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, LUZ, __VERSION__);
-  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), hitos = crearHitos(indice.hitos, granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
+  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), trajeVuelo = crearTrajeVuelo(), hitos = crearHitos(indice.hitos, granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, hitos, ...(casas ? [casas.grupo] : [])];
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, camara);
+  let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
+  ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; });
 
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   let hayCasas = false; // hasta saber dónde están, no se siembra
@@ -307,8 +310,19 @@ async function iniciar() {
       if (!quieto) j.paso(e, dt);
       if (j.vel > 0.5) abrirCampo(ajustes.valores.campo);
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
-      camara.position.set(j.x, j.y + pie, j.z);
-      camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
+      const tres = j.modo === 'volar' && vueloTerceraPersona;
+      trajeVuelo.grupo.visible = tres;
+      if (tres) {
+        trajeVuelo.actualizar(j.x, j.y, j.z, j.giro, j.cabeceo, j.inclinacion, j.vel);
+        const distancia = 11, suavidad = 1 - Math.exp(-dt * 4.5);
+        objetivoVuelo.set(j.x + Math.sin(j.giro) * distancia, j.y + 3.1, j.z + Math.cos(j.giro) * distancia);
+        camara.position.lerp(objetivoVuelo, suavidad);
+        camara.position.y = Math.max(camara.position.y, relieve.altura(camara.position.x, camara.position.z) + 1.2);
+        camara.lookAt(j.x, j.y - 0.55, j.z);
+      } else {
+        camara.position.set(j.x, j.y + pie, j.z);
+        camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
+      }
       if (j.modo === 'bici') {
         bici.grupo.position.set(0, -0.5, -0.86); bici.grupo.rotation.x = -j.cabeceo; bici.grupo.position.applyAxisAngle(new T.Vector3(1, 0, 0), -j.cabeceo);
         bici.direccion.rotation.y = T.MathUtils.lerp(bici.direccion.rotation.y, quieto ? 0 : -e.costado * 0.22, 0.12);

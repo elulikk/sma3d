@@ -17,6 +17,10 @@ describe('ajustes gráficos', () => {
       expect(limpio(CONTROLES.find((c) => c.clave === k)!, v), `${p}.${k}`).toBe(v);
     expect(CONTROLES.map((c) => c.clave).sort()).toEqual(Object.keys(new Ajustes(undefined, false).valores).sort());
   });
+  it('apaga el traje y la cámara exterior en Papa', () => {
+    expect(calidadDe('papa', false).vueloTerceraPersona).toBe(false);
+    for (const p of ['baja', 'media', 'alta', 'automatica'] as const) expect(calidadDe(p, false).vueloTerceraPersona).toBe(true);
+  });
   it('un cambio a mano pasa a "propia"; los de pantalla no tocan el preajuste', () => {
     const a = new Ajustes(memoria(), false);
     a.poner('nombres', false); a.poner('campo', 80); expect(a.preajuste).toBe('automatica');
