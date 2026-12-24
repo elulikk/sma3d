@@ -344,6 +344,7 @@
     "1432743799": {"muro": "revoque", "color": "#f5f2ea", "techo": "chapa", "color_techo": "#4a4f55", "pisos": 2, "forma": "dos-aguas", "pendiente": 0.85, "hastiales": 1},
     "4000006162": {"muro": "revoque", "color": "#f2efe6", "techo": "chapa", "color_techo": "#484e56", "pisos": 1, "forma": "plano", "ventanas": {"*": [[0, 3, 1.8, 1.5, 0.6]]}},
     "4000013311": {"muro": "madera", "color": "#4a3a30", "techo": "chapa", "color_techo": "#3f4750", "pisos": 2, "forma": "dos-aguas", "pendiente": 0.7, "ventanas": {"*": [[0, 3, 1.4, 1.3, 0.9], [1, 3, 1.2, 1.2, 0.9]]}},
-    "1271290609": {"muro": "revoque", "color": "#e8e2d6", "techo": "chapa", "color_techo": "#484e56", "pisos": 2, "forma": "faldones", "pendiente": 0.45, "vidriera": true, "alas": true}
+    "1271290609": {"muro": "revoque", "color": "#e8e2d6", "techo": "chapa", "color_techo": "#484e56", "pisos": 2, "forma": "faldones", "pendiente": 0.45, "vidriera": true, "alas": true},
+    "1336898899": {"entero": true, "nivel": "bajo", "pisos": 5, "forma": "plano", "muro": "revoque", "planta_baja": "revoque", "color": "#c4c0b4", "techo": "chapa", "color_techo": "#6a675f", "ventanas": {"*": [[0, 3.4, 2.9, 2.1, 0.35], [1, 3.4, 2.9, 2.1, 0.35], [2, 3.4, 2.9, 2.1, 0.35], [3, 3.4, 2.9, 2.1, 0.35], [4, 3.4, 2.9, 2.1, 0.35]]}}
   }
 }

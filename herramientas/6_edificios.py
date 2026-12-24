@@ -50,7 +50,7 @@ for id_, m in catalogo.items():       # los que no están en el mapa: contorno e
 lista = [q for q in lista if not catalogo.get(q[0], {}).get("oculto")]      # reemplazados por contornos del catálogo
 def escalonar(q):
     id_, t, p = q
-    if p.area < 600 or catalogo.get(id_, {}).get("hito") or catalogo.get(id_, {}).get("anillo"):
+    if p.area < 600 or any(catalogo.get(id_, {}).get(k) for k in ("hito", "entero", "anillo")):
         return [q]
     z = [altura(x, y) for x, y in p.exterior.segmentize(3).coords]
     trozos = sorted(alas.alas(p), key=lambda g: -g.area) if max(z) - min(z) > 4 else []
@@ -284,6 +284,8 @@ for id_, t, p in lista:
     local = bajo == "vidriera" or extra.get("galeria") or extra.get("porches")
     frente = [altura(*(u + (v - u) * s)) for k, u, v, _, al in lados if al and k < len(p.exterior.coords) - 1 for s in (0, .5, 1)] if local else []
     piso = ladera.nivel(float(np.mean(z)), max(zz), pisos * alto, max(frente) if frente else None)
+    if mano.get("nivel") == "bajo":       # metido en la loma: se ve entero del lado de abajo
+        piso = max(float(np.mean(z)) + .15, max(zz) + 1 - pisos * alto)
     if piso - min(zz) > 1.6 and piso - float(np.mean(z)) > .3:      # quedó un basamento a la vista: de piedra y, si da la altura, con aberturas
         extra["base"] = 1
         for k, u, v, _, al in lados:
