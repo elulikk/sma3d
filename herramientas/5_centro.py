@@ -19,6 +19,10 @@ CORDON, ALTO, VEREDA = 0.15, 0.15, 3.0
 ESQUINA = 5.0                       # radio de giro del cordón en las esquinas
 BORDE = CORDON + VEREDA             # ancho en que el borde de tierra llega a la altura del lote
 ABIERTA = 30000, .15                # manzana abierta: más de estos m2, o menos de esta parte construida
+# Sendas peatonales por regla: en cada boca de las esquinas de estas calles, hasta tantos metros de la plaza (ver `bocas`)
+CON_SENDAS = {"Avenida San Martín", "Teniente General Roca", "General Villegas"}
+RADIO_SENDAS = 420
+LARGO_SENDA = 3.0                   # largo de las barras, a lo largo del tránsito; van de 50 cm, una por metro
 
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
 N, PASO = mundo["n"], mundo["paso"]
@@ -36,11 +40,11 @@ def abierta(m):
         return False
     return m.area > ABIERTA[0] or sum(casas[k].intersection(m).area for k in arbol_casas.query(m, "intersects")) < ABIERTA[1] * m.area
 
-calles, nombres, asfaltadas, de_tierra = [], [], [], []
+calles, nombres, tipos, asfaltadas, de_tierra = [], [], [], [], []
 for tipo, ancho, nombre, p in mundo["vias"]:
     l = LineString(list(zip(p[::2], p[1::2])))
     if tipo in (0, 1) and ancho >= 5 and l.intersects(grande):      # las de tierra también separan manzanas
-        calles.append((l, ancho)); nombres.append(nombre)
+        calles.append((l, ancho)); nombres.append(nombre); tipos.append(tipo)
         if tipo == 0:
             asfaltadas.append(l.buffer(ancho / 2))
         else:
@@ -73,7 +77,8 @@ for e in osm:
     if t.get("leisure") == "park" and len(c) > 3 or t.get("landuse") == "grass" and len(c) > 3:
         verdes.append(Polygon(c).buffer(0))
     elif t.get("footway") == "crossing":
-        cruces.append(LineString(c))
+        if t.get("crossing:markings") != "no" and t.get("crossing") != "unmarked":        # los sin pintar no van
+            cruces.append(LineString(c))
     elif t.get("highway") in ("footway", "path", "pedestrian", "steps"):
         sendas.append(LineString(c).buffer(2.3 if e["id"] == 815964788 else 1.25, cap_style="flat"))     # la entrada de Parques es ancha
 verdes, sendas = unary_union(verdes), unary_union(sendas)
@@ -206,7 +211,7 @@ def limpio(g):
 def lineas_de(g):
     return [l for l in getattr(g, "geoms", [g]) if l.geom_type == "LineString" and l.length > .01]
 
-usados, contornos = {}, []       # contornos: por manzana, las líneas que dan a la tierra
+usados, contornos, orillas = {}, [], []       # contornos: por manzana, las líneas que dan a la tierra; orillas: donde hay vereda
 manzanas.sort(key=lambda m: (not casco.contains(m.centroid), m.centroid.distance(Point(CENTRO))))       # las del centro se quedan con el nombre sin número
 for m in manzanas:
     dentro = m.buffer(-CORDON)
@@ -230,6 +235,7 @@ for m in manzanas:
     subida = Subida(unary_union(borde)) if borde else PAREJA
     tierra = limpio(tierra.intersection(unary_union(borde).buffer(BORDE * 1.5))) if borde else Polygon()
     contornos.append([[round(v, 2) for p in l.coords for v in p] for l in borde])
+    orillas.append(dentro.difference(dentro.buffer(-VEREDA)).difference(tierra))
     plaza = limpio(plaza)
     redondel = plaza.intersection(explanada)
     camino = limpio(plaza.intersection(sendas).difference(explanada))
@@ -258,24 +264,82 @@ zona = unary_union(manzanas).buffer(14)
 # Asfalto: la calle, más las esquinas redondeadas, metido 30 cm por debajo de las veredas para que no quede luz
 bordes = unary_union([m.boundary.buffer(.3) for m in solidos] + esquinas).intersection(asfaltada.buffer(3))
 asfalto = limpio(zona.intersection(asfaltada.union(bordes)).difference(unary_union([m.buffer(-.3) for m in solidos])))
-# Sendas peatonales donde OpenStreetMap marca el cruce: franjas de 50 cm a lo largo del tránsito
+
+def bocas():
+    """Las bocas de calle que llevan senda: (nodo, eje hacia afuera, perpendicular, medio ancho, metros del nodo a donde empieza).
+
+    Es un supuesto: en fotos de Mapillary (Kaart_Local, 17/2/2025) la avenida y Villegas las tienen en sus esquinas del centro,
+    y Perito Moreno no, ni la avenida a 490 m de la plaza. Van solo sobre pavimento y donde hay vereda a los dos lados.
+    """
+    veredas_hay = unary_union(orillas); shapely.prepare(veredas_hay)
+    nudos = []                                  # [punto, [(eje, calle, largo)]]
+    for tramo in unary_union([l for l, _ in calles]).geoms:          # las calles, cortadas en cada cruce
+        if tramo.length < 3:
+            continue
+        for pts in (list(tramo.coords), list(tramo.coords)[::-1]):
+            p = np.array(pts[0])
+            if np.linalg.norm(p - CENTRO) > RADIO_SENDAS:
+                continue
+            v = np.array(LineString(pts).interpolate(min(8, tramo.length)).coords[0]) - p
+            medio = LineString(pts).interpolate(min(6, tramo.length / 2))
+            k = min(range(len(calles)), key=lambda k: calles[k][0].distance(medio))
+            nudo = next((n for n in nudos if np.linalg.norm(n[0] - p) < 1.5), None)
+            if nudo is None:
+                nudos.append(nudo := [p, []])
+            u = v / np.linalg.norm(v)
+            if all(u @ w < .94 for w, _, _ in nudo[1]):
+                nudo[1].append((u, k, tramo.length))
+    for p, brazos in nudos:
+        if len(brazos) < 3 or not CON_SENDAS & {nombres[k] for _, k, _ in brazos}:
+            continue
+        for u, k, largo in brazos:
+            n, a = np.array([-u[1], u[0]]), calles[k][1] / 2
+            # donde termina la calzada que cruza, y 1,2 m más: así la senda sigue derecho desde su vereda
+            cruzan = [(calles[q][1] / 2 + a * abs(u @ w)) / abs(n @ w) for w, q, _ in brazos if abs(n @ w) > .5]
+            if tipos[k] != 0 or not cruzan:
+                continue
+            s0 = max(cruzan) + 1.2
+            puntas = [Point(p + u * (s0 + LARGO_SENDA / 2) + n * lado * (a + 2)) for lado in (1, -1)]
+            if largo >= s0 + LARGO_SENDA and all(veredas_hay.contains(q) for q in puntas):
+                yield p, u, n, a, s0
+
+def barra(p, u, n, s0, t):
+    return Polygon([p + u * s + n * c for s, c in ((s0, t - .25), (s0 + LARGO_SENDA, t - .25), (s0 + LARGO_SENDA, t + .25), (s0, t + .25))])
+
 libre = asfalto.difference(unary_union([m.buffer(.35) for m in solidos]))
 pintado = Polygon()
+def pintar(franja, minimo=.5):
+    global pintado
+    franja = franja.intersection(libre)
+    if franja.area <= minimo or franja.distance(pintado) < .3:       # ni retazos, ni encimadas en los quiebres
+        return
+    pintado = pintado.union(franja)
+    capas["cebra"] += tapa(franja, .015)
+
+por_regla = list(bocas())
+for p, u, n, a, s0 in por_regla:
+    for t in np.arange(-int(a + 2), int(a + 2) + 1):
+        pintar(barra(p, u, n, s0, t), .75)
+# Donde OpenStreetMap marca un cruce en una de esas bocas queda la de la regla (suele estar corrido o llegar a la mitad);
+# en el resto se pinta tal cual: franjas de 50 cm a lo largo del tránsito.
+zonas = [Polygon([p + u * s + n * c for s, c in ((s0, -a), (s0 + LARGO_SENDA, -a), (s0 + LARGO_SENDA, a), (s0, a))]) for p, u, n, a, s0 in por_regla]
+en_osm = set()
 for l in cruces:
-    tramos = [LineString(t) for t in zip(l.coords, l.coords[1:])]
-    for t, s in [(t, s) for t in tramos for s in np.arange(.5, t.length - .25, 1.0)]:
-        franja = LineString([t.interpolate(s - .25), t.interpolate(s + .25)]).buffer(1.5, cap_style="flat").intersection(libre)
-        if franja.distance(pintado) < .3:       # en los quiebres no se enciman
+    for t in (LineString(t) for t in zip(l.coords, l.coords[1:])):
+        d = np.subtract(t.coords[1], t.coords[0]); d /= np.linalg.norm(d) or 1
+        suyas = [k for k, (z, (_, u, *_)) in enumerate(zip(zonas, por_regla)) if t.distance(z) < 8 and abs(d @ u) < .6]
+        if suyas:
+            en_osm.add(min(suyas, key=lambda k: t.distance(zonas[k])))
             continue
-        pintado = pintado.union(franja)
-        if franja.area > .5:
-            capas["cebra"] += tapa(franja, .015)
+        for s in np.arange(.5, t.length - .25, 1.0):
+            pintar(LineString([t.interpolate(s - .25), t.interpolate(s + .25)]).buffer(1.5, cap_style="flat"))
 anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
 sal = {"origen": [ox, oy], "alto": ALTO, "borde": BORDE, "tierra": {k: l for k, l in enumerate(contornos) if l}, "manzanas": [anillo(m.exterior) for m in solidos],
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
        "veredas": veredas, **{k: plano(t) for k, t in capas.items()}}
 (CRUDO / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
 
+print("sendas por regla", len(por_regla), "| con cruce en OSM", len(en_osm), "| supuestas", len(por_regla) - len(en_osm))
 print("manzanas", len(manzanas), [round(m.area) for m in manzanas])
 print("canteros", len(canteros), "veredas", len(veredas), "| con borde de tierra", sum("borde" in v for v in veredas), "| solo tierra", sum(not v["v"] for v in veredas), "| manzanas con tierra", len(sal["tierra"]))
 print(round((CRUDO / "centro.json").stat().st_size / 1e6, 2), "MB")
