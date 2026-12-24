@@ -365,6 +365,9 @@ for id_, t, p in lista:
         en = lambda i, j: (a + (b - a) * i) * (1 - j) + (d_ + (c - d_) * i) * j
         n_, m_ = math.ceil(np.linalg.norm(b - a) / 3), math.ceil(np.linalg.norm(d_ - a) / 3)
         extra["playa"] = [alto_(en(i / n_, j / m_), .3) for x in range(n_) for y in range(m_) for i, j in ((x, y + 1), (x + 1, y + 1), (x + 1, y), (x, y))]      # en este orden la cara mira para arriba
+        if "acceso" in mano:      # asfalto de entrada hasta el cordón: mismas cuatro esquinas, las dos primeras en el borde de la playa
+            p_, q_, r_, s_ = (np.array(t, float) for t in mano["acceso"]); k_ = math.ceil(np.linalg.norm(s_ - p_) / 2)
+            extra["playa"] += [alto_((p_ + (q_ - p_) * i) * (1 - j / k_) + (s_ + (r_ - s_) * i) * (j / k_), .3 - .1 * j / k_) for y in range(k_) for i, j in ((0, y + 1), (1, y + 1), (1, y), (0, y))]
         u_ = (b - a) / np.linalg.norm(b - a); v_ = (d_ - a) / np.linalg.norm(d_ - a); largo = np.linalg.norm(d_ - a)
         extra.setdefault("senda", []).extend(alto_(a + u_ * (s + k) + v_ * t, .33) for s in np.arange(1, np.linalg.norm(b - a) - 1, 2.7) for k, t in ((0, largo - .3), (.12, largo - .3), (.12, largo - 4.8), (0, largo - 4.8)))
     if mano.get("mastil"):      # [este, norte]: mástil con la bandera argentina
