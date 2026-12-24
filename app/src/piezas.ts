@@ -2,8 +2,8 @@ import * as T from 'three';
 import { darRelieve } from './normales';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-export type Material = 'blanco' | 'techo' | 'vidrio' | 'madera' | 'piedra' | 'azul' | 'granito' | 'metal' | 'agua' | 'bronce' | 'verde' | 'tronco' | 'teja' | 'postigo' | 'amarillo' | 'pintado' | 'banderin';
-const COLORES: Record<Material, number> = { blanco: 0xf3f2ec, techo: 0x3b4148, vidrio: 0x1d2a33, madera: 0x8a4f2c, piedra: 0x9a978c, azul: 0x4a7396, granito: 0xffffff, metal: 0x8d9498, agua: 0x5d8c9c, bronce: 0x4f4a3a, verde: 0x41592c, tronco: 0xd9ad78, teja: 0x6e655a, postigo: 0x2c6a48, amarillo: 0xc9a43c, pintado: 0xffffff, banderin: 0xffffff };
+export type Material = 'blanco' | 'techo' | 'vidrio' | 'madera' | 'piedra' | 'azul' | 'granito' | 'metal' | 'agua' | 'bronce' | 'verde' | 'tronco' | 'teja' | 'postigo' | 'amarillo' | 'menta' | 'barniz' | 'tabla' | 'laja' | 'pintado' | 'banderin';
+const COLORES: Record<Material, number> = { blanco: 0xf3f2ec, techo: 0x3b4148, vidrio: 0x1d2a33, madera: 0x8a4f2c, piedra: 0x9a978c, azul: 0x4a7396, granito: 0xffffff, metal: 0x8d9498, agua: 0x5d8c9c, bronce: 0x4f4a3a, verde: 0x41592c, tronco: 0xd9ad78, teja: 0x6e655a, postigo: 0x2c6a48, amarillo: 0xc9a43c, menta: 0x86bf9c, barniz: 0xc07a34, tabla: 0x9a5a36, laja: 0xc6b795, pintado: 0xffffff, banderin: 0xffffff };
 /** `pintado` y `banderin` llevan el color en cada vértice: muchos colores en un solo dibujo. */
 export const conColor = (m: Material) => m === 'pintado' || m === 'banderin';
 /** Aparte para poder apagarlos (ajuste "Banderines de la feria"); de dos caras, porque son un solo triángulo. */

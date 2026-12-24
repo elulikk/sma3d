@@ -120,11 +120,112 @@ function parques(): Piezas {
   return p;
 }
 
+/** Techo a dos aguas con la cumbrera a lo largo de z: pared del hastial (opcional), dos faldones y tablas de borde al frente. `cx` es el eje e `y` el arranque. */
+function dosAguas(p: Piezas, techo: Material, pared: Material | null, borde: Material | null, cx: number, y: number, ancho: number, alto: number, z: number, fondo: number, vuelo: number, sale: number, girar = false) {
+  const a = ancho / 2, v = a + vuelo, baja = -vuelo * alto / a, forma = (q: number[][]) => new T.Shape(q.map(([i, j]) => new T.Vector2(i, j)));
+  const suma = (m: Material, q: number[][], z0: number, z1: number) => {
+    const g = new T.ExtrudeGeometry(forma(q), { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0);
+    if (girar) g.rotateY(-Math.PI / 2).translate(z + fondo, y, cx); else g.translate(cx, y, z);
+    p.suma(m, g);
+  };
+  if (pared) suma(pared, [[-a, 0], [a, 0], [0, alto]], 0, fondo);
+  const agua = (m: Material, abajo: number, arriba: number, z0: number, z1: number) =>
+    suma(m, [[-v, baja + abajo], [0, alto + abajo], [v, baja + abajo], [v, baja + arriba], [0, alto + arriba], [-v, baja + arriba]], z0, z1);
+  agua(techo, 0.02, 0.2, -sale, fondo + sale);
+  if (borde) agua(borde, -0.2, 0.14, -sale - 0.06, -sale);
+}
+
+/** Barra entre dos puntos del frente (plano xy), apoyada en `z`. */
+function barra(p: Piezas, m: Material, x0: number, y0: number, x1: number, y1: number, z: number, grueso = 0.22) {
+  p.suma(m, new T.BoxGeometry(Math.hypot(x1 - x0, y1 - y0), grueso, 0.14).rotateZ(Math.atan2(y1 - y0, x1 - x0)).translate((x0 + x1) / 2, (y0 + y1) / 2, z));
+}
+
+/** Abertura con marco sobre una pared que mira a -z, o a -x si `lado`. `u` corre por la pared; `fuera` es dónde está la pared. */
+function abertura(p: Piezas, marco: Material, relleno: Material, u: number, y: number, ancho: number, alto: number, fuera = 0, lado = false, cruz = false) {
+  const caja = (m: Material, a: number, h: number, du: number, dy: number, sale: number) =>
+    lado ? p.caja(m, 0.12, h, a, fuera - sale, y + dy, u + du) : p.caja(m, a, h, 0.12, u + du, y + dy, fuera - sale);
+  caja(marco, ancho + 0.24, alto + 0.24, 0, -0.12, 0); caja(relleno, ancho, alto, 0, 0, 0.03);
+  if (cruz) { caja(marco, 0.07, alto, 0, 0, 0.05); caja(marco, ancho, 0.07, 0, alto / 2, 0.05); }
+}
+
+/** Cooperativa Telefónica: hastial ancho verde con armadura de madera, vidrieras abajo, ala de dos pisos al norte y antena. -z sale a la calle Drury. */
+function cooperativa(): Piezas {
+  const p = new Piezas(), F = 23.6, cx = 15.9, A = 17, ala = 7.4;
+  dosAguas(p, 'techo', 'menta', 'barniz', cx, 3.2, A, 3.8, 0, F, 0.9, 1.1);
+  for (const [x, y] of [[0, 3.55], [-4, 1.75], [4, 1.75], [-7.6, 0.2], [7.6, 0.2]]) p.caja('barniz', 0.26, 0.26, 1.1, cx + x, 3.1 + y - 0.35, -0.55); // cabezas de las correas
+  // armadura a la vista
+  p.caja('barniz', A + 0.3, 0.34, 0.16, cx, 3.05, -0.08); p.caja('barniz', 0.24, 3.4, 0.16, cx, 3.3, -0.08);
+  for (const s of [-1, 1]) {
+    barra(p, 'barniz', cx + s * 0.1, 3.45, cx + s * 3.6, 5.2, -0.08, 0.2);
+    abertura(p, 'barniz', 'vidrio', cx + s * 0.95, 4.75, 1.05, 1.15); p.caja('blanco', 0.9, 0.5, 0.06, cx + s * 0.95, 5.3, -0.08);
+  }
+  // planta baja: laja a la izquierda y tres paños vidriados con la puerta al medio
+  p.caja('laja', 5.4, 3.05, 0.14, 21.7, 0, -0.05); p.caja('laja', 13.5, 0.65, 0.18, 12.2, 0, -0.07);
+  for (const x of [18.8, 15, 12.6, 8.6, 7.5]) p.caja('barniz', 0.36, 3.1, 0.3, x, 0, -0.14);
+  for (const [x, a] of [[16.9, 3.4], [10.6, 3.6]]) { p.caja('vidrio', a, 2.1, 0.1, x, 0.75, -0.04); p.caja('blanco', a, 0.5, 0.06, x, 2.25, -0.08); p.caja('barniz', a, 0.12, 0.2, x, 0.68, -0.1); }
+  p.caja('vidrio', 2, 2.75, 0.1, 13.8, 0.05, -0.1); p.caja('blanco', 0.07, 2.7, 0.14, 13.8, 0.05, -0.1); p.caja('piedra', 3, 0.14, 1.2, 13.8, -0.12, -0.7);
+  // ala norte, con la cumbrera a lo largo de la calle
+  p.caja('menta', ala, 2.5, 13, ala / 2, 3.2, 7.1);
+  dosAguas(p, 'techo', 'menta', 'barniz', 7.1, 5.7, 13, 1.9, 0, ala, 0.8, 0.5, true);
+  p.suma('techo', new T.BoxGeometry(ala + 1, 0.16, 2).rotateX(-0.32).translate(ala / 2 - 0.2, 3.65, -0.3));
+  p.caja('barniz', 5.8, 1, 0.14, 3.6, 4.55, 0.56); for (let x = 1.3; x < 6.4; x += 1.15) p.caja('vidrio', 0.95, 0.78, 0.16, x, 4.66, 0.54);
+  abertura(p, 'barniz', 'vidrio', 4.6, 0.9, 2, 1.5); p.caja('barniz', 0.3, 3.2, 0.3, 0.1, 0, -0.1); barra(p, 'barniz', 0.3, 2.2, 1.6, 3.2, -0.3, 0.16);
+  abertura(p, 'barniz', 'vidrio', 7.1, 4.9, 1.7, 1.5, 0, true, true);
+  for (const z of [3, 6, 9.2, 12]) abertura(p, 'barniz', 'vidrio', z, 1, 1.1, 1.3, 0, true);
+  for (const z of [16, 19, 22]) abertura(p, 'barniz', 'vidrio', z, 1, 1, 1.2, 0, true);
+  // antena de telefonía, atrás
+  const ax = 12, az = 19;
+  for (let i = 0; i < 3; i++) {
+    const g = i * Math.PI * 2 / 3, x = ax + Math.sin(g) * 0.45, z = az + Math.cos(g) * 0.45;
+    p.caja('metal', 0.1, 14, 0.1, x, 5, z);
+    for (const y of [14.4, 17]) p.caja('blanco', 0.3, 1.8, 0.2, ax + Math.sin(g) * 0.95, y, az + Math.cos(g) * 0.95);
+  }
+  for (let y = 5.5; y < 19; y += 1.1) p.suma('metal', new T.CylinderGeometry(0.5, 0.5, 0.07, 3).translate(ax, y, az));
+  return p;
+}
+
+/** Teatro San José: galpón de madera barnizada con aberturas blancas. Al frente, la casita octogonal de informes. -z sale a la calle Drury. */
+function teatro(): Piezas {
+  const p = new Piezas(), A = 15.2, F = 29.8;
+  for (const x of [0, A]) for (const z of [0, F]) p.caja('blanco', 0.26, 3.4, 0.26, x, 0, z);
+  for (const s of [-1, 1]) barra(p, 'barniz', A / 2, 7.05, A / 2 + s * 8.1, 3, -0.56, 0.24); // tablas del borde del techo
+  abertura(p, 'blanco', 'barniz', 7.6, 0.05, 2.3, 2.5); p.caja('blanco', 0.08, 2.5, 0.14, 7.6, 0.05, -0.06); abertura(p, 'blanco', 'vidrio', 7.6, 2.95, 2.3, 0.75, 0, false, true);
+  abertura(p, 'blanco', 'vidrio', 13, 0.05, 1, 2.2); abertura(p, 'blanco', 'vidrio', 2.4, 0.05, 1, 2.2); abertura(p, 'blanco', 'vidrio', 7.6, 5, 0.8, 0.9);
+  p.caja('madera', 0.9, 0.6, 0.08, 11.2, 1.4, -0.05); p.caja('piedra', 4, 0.14, 1.6, 7.6, -0.12, -0.8);
+  for (let z = 3.2; z < F - 1; z += 4.7) abertura(p, 'blanco', 'vidrio', z, 0.85, 1, 1.5, 0, true);
+  for (const x of [3.6, 11.6]) p.caja('blanco', 1.24, 1.74, 0.12, x, 0.73, F), p.caja('vidrio', 1, 1.5, 0.18, x, 0.85, F);
+  // casita de informes: ocho lados, ventanas repartidas y techo de tejuela
+  const x = -1.8, z = -4.6, r = 1.9, cara = 2 * r * Math.tan(Math.PI / 8);
+  p.suma('barniz', new T.CylinderGeometry(r / Math.cos(Math.PI / 8), r / Math.cos(Math.PI / 8), 3, 8).rotateY(Math.PI / 8).translate(x, 0.9, z));
+  for (let i = 0; i < 8; i++) {
+    const giro = (m: Material, g: T.BufferGeometry) => p.suma(m, g.rotateY(i * Math.PI / 4).translate(x, 0, z));
+    giro('blanco', new T.BoxGeometry(cara * 0.78, 1.1, 0.08).translate(0, 1.6, r)); giro('vidrio', new T.BoxGeometry(cara * 0.68, 0.98, 0.1).translate(0, 1.6, r + 0.01));
+    for (const u of [-0.17, 0.17]) giro('blanco', new T.BoxGeometry(0.05, 1, 0.12).translate(u * cara, 1.6, r + 0.01)); giro('blanco', new T.BoxGeometry(cara * 0.7, 0.05, 0.12).translate(0, 1.6, r + 0.01));
+  }
+  p.suma('teja', new T.CylinderGeometry(0.95, 2.85, 0.85, 8).rotateY(Math.PI / 8).translate(x, 2.8, z));
+  p.suma('barniz', new T.CylinderGeometry(0.85, 0.85, 0.7, 8).rotateY(Math.PI / 8).translate(x, 3.5, z)); p.suma('teja', new T.ConeGeometry(1.3, 0.8, 8).rotateY(Math.PI / 8).translate(x, 4.2, z));
+  return p;
+}
+
+/** Artesanías Neuquinas: sobre el techo bajo asoma una lucerna corrida de tablas claras. -z sale a Rosas y a la plaza. */
+function artesanias(): Piezas {
+  const p = new Piezas(), A = 9.9, F = 21.7, a = 5, f = 15.5, cx = A / 2, cz = F / 2, y = 3;
+  p.caja('madera', a, 2.7, f, cx, y, cz);
+  for (let z = cz - f / 2 + 0.2; z < cz + f / 2; z += 0.42) for (const s of [-1, 1]) p.caja('tronco', 0.08, 1.15, 0.17, cx + s * a / 2, y + 1.45, z);
+  for (let x = cx - a / 2 + 0.2; x < cx + a / 2; x += 0.42) for (const s of [-1, 1]) p.caja('tronco', 0.17, 1.15, 0.08, x, y + 1.45, cz + s * f / 2);
+  p.suma('techo', new T.BoxGeometry(a + 1.8, 0.24, f + 1.8).rotateZ(0.07).translate(cx, y + 2.9, cz));
+  for (const x of [0.2, 3.4, 6.5, 9.7]) p.caja('barniz', 0.22, 3, 0.22, x, -0.1, -0.85); // postes bajo el alero
+  return p;
+}
+
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
 export const HITOS: Record<string, { modelo: () => Piezas; desde: number; hasta: number }> = {
   '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
   '451972974': { modelo: parques, desde: 1, hasta: 0 },
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
+  '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
+  '815953971': { modelo: teatro, desde: 3, hasta: 2 },
+  '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
 };
 
 /** Son pocos y se ven de lejos: van siempre. Los ids también llevan `"hito": true` en texturas/edificios.json. */
