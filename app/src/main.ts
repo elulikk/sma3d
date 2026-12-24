@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { viento } from './viento';
+import { Pajaros } from './pajaros';
+import { CLASE } from './suelos';
 import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
 import cambios from '../cambios.json';
@@ -127,6 +129,15 @@ async function iniciar() {
   ajustes.registrar('arbolesRealistas', (si) => maleza?.realistas(si).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
   const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
+  const pajaros = new Pajaros({
+    suelo: (x, z) => j.suelo(x, z), copas: (...c) => arboles?.copas(...c),
+    cesped: (x, z) => {
+      const d = datosEn(x - 25, z - 25, x + 25, z + 25); if (!d || chunks.choca(x, z) || arboles?.choca(x, z, j.x, j.z)) return false;
+      const g = suelos.mirar({ x0: x - 1, y0: -z - 1, x1: x + 1, y1: -z + 1 }, d); let r = g.next(); while (!r.done) r = g.next();
+      return r.value.en(x, z) && r.value.clase === CLASE.pasto && r.value.casa > 5;
+    },
+  });
+  escena.add(pajaros.grupo); ajustes.registrar('pajaros', (si) => { pajaros.activos = si; });
   const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
@@ -310,6 +321,7 @@ async function iniciar() {
     if (jugando && alto < 60) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }
+    if (jugando) pajaros.actualizar(dt, camara.position.x, camara.position.y, camara.position.z, [-Math.sin(j.giro), -Math.cos(j.giro)], alto, CLIMA_U.climA.value.y);
     motor.seguir(j.x, j.suelo(), j.z, alto);
     if (arboles?.actualizar(camara.position)) motor.sombrasViejas();
     arboles?.recortar(camara);
@@ -336,7 +348,7 @@ async function iniciar() {
     }
   };
   render.setAnimationLoop(dibujar);
-  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV) Object.assign(window, { sma: { vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, CLIMA_U, calidadRender, efectosRender } });
 
   $('barraCarga').classList.add('lista'); $('elegir').hidden = false;
   $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
