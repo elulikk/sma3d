@@ -1,6 +1,6 @@
 """Reparte el centro en cuadrados de 250 m -> datos/chunks/<columna>_<fila>.json, indice.json y lejos.bin.
 
-Se corre después de 5_centro.py, 6_edificios.py, 9_muebles.py y 10_arboles.py. Lo único que cambia de lo que ellos arman: corta la vereda al pie de cada árbol.
+Se corre después de 5_centro.py, 6_edificios.py, 9_muebles.py, 10_arboles.py y 10_calle.py. Lo único que cambia de lo que ellos arman: corta la vereda al pie de cada árbol.
 - Cada cuadrado trae completo lo suyo: piso, edificios y muebles. Lo que cruza un borde va entero al cuadrado de su centro.
 - indice.json: qué cuadrados hay, con la huella de su contenido (así solo se vuelve a bajar lo que cambió), y lo que hace falta en todos lados.
 - lejos.bin: volúmenes y pisos de todo, con el color promedio de cada textura. Está siempre cargado y se ve donde no hay cuadrado completo.
@@ -29,7 +29,7 @@ def cual(x, y):
 
 
 esquina = lambda k: (X0 + k[0] * LADO, Y1 - k[1] * LADO)      # la del noroeste
-nuevo = lambda: dict(veredas=[], cordon=[], pasto=[], lote=[], cebra=[], edificios=[], puestos=defaultdict(list), enteras=[], al_pie=[])
+nuevo = lambda: dict(veredas=[], cordon=[], pasto=[], lote=[], cebra=[], edificios=[], puestos=defaultdict(list), calle=dict(puestos=defaultdict(list), cables=[]), enteras=[], al_pie=[])
 chunks = defaultdict(nuevo)
 
 
@@ -95,6 +95,14 @@ for tipo, l in muebles["puestos"].items():
     for q in l:
         k = cual(q[0] + ox, q[1] + oy); ex, ey = esquina(k)
         chunks[k]["puestos"][tipo].append([round(q[0] + ox - ex, 2), round(q[1] + oy - ey, 2), *q[2:]])
+calle = leer("calle"); assert calle["origen"] == [ox, oy]           # postes, cables y demás (10_calle.py): aparte, para poder apagarlos
+for tipo, l in calle["puestos"].items():
+    for q in l:
+        k = cual(q[0] + ox, q[1] + oy); ex, ey = esquina(k)
+        chunks[k]["calle"]["puestos"][tipo].append([round(q[0] + ox - ex, 2), round(q[1] + oy - ey, 2), *q[2:]])
+for x1, y1, x2, y2, t in calle["cables"]:                           # cada tendido va al cuadrado de su medio
+    k = cual((x1 + x2) / 2 + ox, (y1 + y2) / 2 + oy); ex, ey = esquina(k); dx, dy = ox - ex, oy - ey
+    chunks[k]["calle"]["cables"].append([round(x1 + dx, 2), round(y1 + dy, 2), round(x2 + dx, 2), round(y2 + dy, 2), t])
 
 # ---------- lo lejano: mismas formas, sin texturas
 a_lineal = lambda c: np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
@@ -104,7 +112,7 @@ promedio = lambda f: a_lineal(np.asarray(Image.open(f).convert("RGB"), float) / 
 casa = {n: promedio(TEXTURAS / "edificios" / f) for n, f in cat_casas["texturas"].items()}
 vereda = {n: promedio(TEXTURAS / "veredas" / t["archivo"]) for n, t in cat_veredas["texturas"].items()}
 ripio = promedio(TEXTURAS / "suelos/ripio.jpg")
-SUELOS = {"cordon": (.43, .4225, .4), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "umbria": (.0725, .07, .035), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
+SUELOS = {"cordon": (.315, .315, .3025), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "umbria": (.0725, .07, .035), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
 
 
 class Malla:
@@ -159,6 +167,8 @@ destino.mkdir()
 indice, lejos = {}, b""
 for k in sorted(chunks):
     c = chunks[k]; ex, ey = esquina(k); enteras_k, al_pie_k = c.pop("enteras"), c.pop("al_pie")
+    if not (c["calle"]["puestos"] or c["calle"]["cables"]):
+        del c["calle"]
     alturas = [v for s in c["veredas"] for v in s["v"][2::3] + s.get("borde", [])[2::4]] + c["cordon"][2::3] + c["lote"][2::3] + [e["piso"] for e in c["edificios"]]
     base = round(float(np.median(alturas))) if alturas else 0      # un cuadrado puede tener solo muebles
     lejanas, suelo = Malla(), Malla()

@@ -22,6 +22,7 @@ import { CERCA, RIPIO_N, acercar, usarRelieve } from './normales';
 import { BRUMA, LUZ, crearAgua, crearCielo, definir } from './ambiente';
 import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
+import { usarCalle } from './calle';
 import { Chunks, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
@@ -217,6 +218,7 @@ async function iniciar() {
   ajustes.registrar('campo', abrirCampo);
   ajustes.registrar('relieve', usarRelieve);
   ajustes.registrar('banderines', usarBanderines);
+  ajustes.registrar('calle', (si) => { usarCalle(si); motor.sombrasViejas(); });
   ajustes.registrar('efectosClima', (v) => { clima.efectos = v; });
   ajustes.registrar('clima', (v) => { clima.elegir(v); if (!jugando) clima.saltar(); });
   ajustes.registrar('efectosHora', (v) => { hora.efectos = v; hora.saltar(); });

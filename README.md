@@ -37,12 +37,13 @@ python -m venv .venv
 .venv\Scripts\python herramientas\9_muebles.py
 .venv\Scripts\python herramientas\10_arboles.py
 .venv\Scripts\python herramientas\arboles_realistas.py
+.venv\Scripts\python herramientas\10_calle.py
 .venv\Scripts\python herramientas\11_chunks.py
 .venv\Scripts\python herramientas\13_edificios_lejos.py
 .venv\Scripts\python herramientas\14_caminos.py
 ```
 
-Los árboles de vereda están en `arboles_vereda.py`. Para rehacer solo esos, `10_arboles.py veredas` (segundos en vez de minutos) y después `11_chunks.py`,
+Los árboles de vereda están en `arboles_vereda.py`. Para rehacer solo esos, `10_arboles.py veredas` (segundos en vez de minutos) y después `10_calle.py` y `11_chunks.py`,
 que corta el cuadrado de tierra al pie de cada uno.
 
 Las zonas con edificios y veredas están en `DETALLE` (`zona.py`). Qué calles son de tierra lo decide `superficies.py`.

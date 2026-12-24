@@ -1,0 +1,65 @@
+import * as T from 'three';
+
+/*
+ * Cables de la calle y el ajuste que los apaga junto con los postes y lo demás que ubica herramientas/10_calle.py.
+ * Cada cable es una cinta que mira siempre a la cámara y nunca es más angosta que un píxel: de lejos no titila, se va borrando.
+ */
+
+/** Un tendido entre dos puntos (este y norte relativos al cuadrado): `tipo` 0 a lo largo de la calle, 1 cruce de esquina, 2 bajada a una casa. */
+export type Tendido = [e1: number, n1: number, e2: number, n2: number, tipo: number];
+
+/** Cada cable del tendido: cuánto se aparta del eje, altura en cada punta, grosor y cuánto cuelga (parte del largo). Las alturas son las del poste (sueltos.ts). */
+const CABLES: [costado: number, alto: number, fin: number, grosor: number, panza: number][][] = [
+  [[-0.45, 7.98, 7.98, 0.016, 0.012], [0, 8.12, 8.12, 0.016, 0.01], [0.45, 7.98, 7.98, 0.016, 0.014], [-0.13, 7.15, 7.15, 0.036, 0.017], [0.13, 6.72, 6.72, 0.028, 0.02]],
+  [[-0.1, 7.6, 7.6, 0.018, 0.014], [0.12, 6.9, 6.9, 0.03, 0.02]],
+  [[0, 6.72, 3.6, 0.02, 0.025]],
+];
+const TROZOS = 10;
+
+/** Los cables de un cuadrado en una sola malla. `piso`: altura del suelo en (x, z) del mundo. */
+export function mallaCables(tendidos: Tendido[], origen: [number, number], piso: (x: number, z: number) => number): T.Mesh {
+  const [ox, oy] = origen, pos: number[] = [], tangente: number[] = [], lado: number[] = [], indice: number[] = [];
+  for (const [e1, n1, e2, n2, tipo] of tendidos) {
+    const x1 = e1 + ox, z1 = -n1 - oy, x2 = e2 + ox, z2 = -n2 - oy, largo = Math.hypot(x2 - x1, z2 - z1), y1 = piso(x1, z1), y2 = piso(x2, z2);
+    const cx = -(z2 - z1) / largo, cz = (x2 - x1) / largo; // de costado
+    for (const [costado, alto, fin, grosor, panza] of CABLES[tipo] ?? []) {
+      const n = largo > 14 ? TROZOS : TROZOS / 2, primero = lado.length;
+      const punto = (f: number) => [x1 + (x2 - x1) * f + cx * costado, y1 + alto + (y2 + fin - y1 - alto) * f - panza * largo * 4 * f * (1 - f), z1 + (z2 - z1) * f + cz * costado];
+      for (let i = 0; i <= n; i++) {
+        const p = punto(i / n), a = punto(Math.max(0, i - 1) / n), b = punto(Math.min(n, i + 1) / n);
+        for (const s of [-1, 1]) { pos.push(...p); tangente.push(b[0] - a[0], b[1] - a[1], b[2] - a[2]); lado.push(s * grosor / 2); }
+        if (i < n) { const q = primero + i * 2; indice.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); }
+      }
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('tangente', new T.Float32BufferAttribute(tangente, 3)); g.setAttribute('medio', new T.Float32BufferAttribute(lado, 1));
+  g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(indice); g.computeBoundingSphere();
+  const m = new T.Mesh(g, material); m.name = 'cables';
+  m.onBeforeRender = (render) => { alto.value = render.getRenderTarget()?.height ?? render.domElement.height; };
+  return m;
+}
+
+/** Píxeles de alto de donde se está dibujando: de ahí sale cuánto mide un píxel a cada distancia. */
+const alto = { value: 1080 };
+const material = new T.MeshLambertMaterial({ color: 0x232427, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
+material.onBeforeCompile = (s) => {
+  s.uniforms.altoPx = alto;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 tangente; attribute float medio; uniform float altoPx; varying float vCubre;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+      float px = max(.01, -mvPosition.z) * 2. / (projectionMatrix[1][1] * altoPx), mitad = max(abs(medio), px * .55);
+      vCubre = abs(medio) / mitad;
+      mvPosition.xyz += normalize(cross((modelViewMatrix * vec4(tangente, 0.)).xyz, mvPosition.xyz)) * sign(medio) * mitad;
+      gl_Position = projectionMatrix * mvPosition;`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCubre;')
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= pow(vCubre, .55);');
+};
+material.customProgramCacheKey = () => 'cables';
+
+// ---------- el ajuste "Postes, cables y cosas de la calle"
+const grupos = new Set<T.Object3D>();
+let ver = true;
+export const usarCalle = (si: boolean) => { ver = si; for (const g of grupos) g.visible = si; };
+export const hayCalle = () => ver;
+/** Anota el grupo de un cuadrado para prenderlo y apagarlo; devuelve cómo olvidarlo. */
+export function seguirCalle(g: T.Object3D): () => void { g.visible = ver; grupos.add(g); return () => { grupos.delete(g); }; }

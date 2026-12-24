@@ -69,7 +69,7 @@ lagos = [(pol(a), l["cota"]) for l in mundo["lagos"] for a in l["area"]]
 ox, oy = centro["origen"]
 pisos = [Polygon([(v[i + k] + ox, v[i + k + 1] + oy) for k in (0, 3, 6)]) for s in centro["veredas"] if s["id"].startswith(("caminos-", "explanada-")) for v in [s["v"]] for i in range(0, len(v), 9)]
 ANCHO = {"fuente": 3, "monumento": 5, "monolito": 3, "cartel-parque": 2.5, "banco": 1.5, "monumento-esquina": 4.5, "puesto-feria": 2.6, "puesto-feria-2": 2.6}
-muebles = [Point(q[0] + ox, q[1] + oy).buffer(ANCHO.get(t, .8)) for t, l in json.loads((CRUDO / "muebles.json").read_text(encoding="utf-8"))["puestos"].items() for q in l if t != "cantero"]
+muebles = [Point(q[0] + ox, q[1] + oy).buffer(ANCHO.get(t, .8)) for t, l in json.loads((CRUDO / "muebles.json").read_text(encoding="utf-8"))["puestos"].items() for q in l if t not in ("cantero", "cordon-amarillo")]      # la pintura del cordón no le quita lugar a nadie
 postes_xy = [q[:2] for q in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
 postes = [Point(q).buffer(1.2) for q in postes_xy]
 entradas = [Point(31.4 + ox, 64.8 + oy).buffer(3.6), Point(-65 + ox, -30.5 + oy).buffer(4.5)]

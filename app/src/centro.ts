@@ -35,7 +35,7 @@ export class MaterialesSuelo {
   constructor(readonly catalogo: CatalogoVeredas, ruido: T.Texture, ripio: T.Texture, private version: string) {
     this.borde = bordeDeTierra(ruido, ripio);
     this.capas = {
-      cordon: granulado(ruido, [0.5, 0.49, 0.46], [0.36, 0.355, 0.34], 1.3, 'cordon'),
+      cordon: granulado(ruido, [0.37, 0.37, 0.355], [0.26, 0.26, 0.25], 1.3, 'cordon'),       // hormigón gris gastado
       pasto: granulado(ruido, ...PASTO, 'cesped'),
       lote: granulado(ruido, ...LOTE, 'cesped'),
       cebra: pintura(ruido), umbria: granulado(ruido, ...UMBRIA, 'cesped'),

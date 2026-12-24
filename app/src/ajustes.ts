@@ -25,6 +25,7 @@ export interface Valores {
   /** Caminos que cortan la ladera, con calzada plana y talud (caminos.ts). */ caminos: boolean;
   /** Personaje y cámara exterior al volar. */ vueloTerceraPersona: boolean;
   /** Banderines de colores de los puestos de feria. */ banderines: boolean;
+  /** Postes con cables, faroles, canteros, tachos y paradas de herramientas/10_calle.py (calle.ts). */ calle: boolean;
   /** Agua del lago y los arroyos. */ agua: 'baja' | 'alta';
   /** Reflejos en vidrios y agua. */ reflejos: boolean;
   /** Sombra suave en rincones y encuentros. */ oclusion: boolean;
@@ -47,19 +48,19 @@ type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'dura
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
     resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, caminos: false, vueloTerceraPersona: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
-    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false,
+    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false, calle: false,
   },
   baja: {
     resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, caminos: true, vueloTerceraPersona: true, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
-    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true,
+    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true, calle: true,
   },
   media: {
     resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, caminos: true, vueloTerceraPersona: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true,
+    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true,
   },
   alta: {
     resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true,
+    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true,
   },
 };
 const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, campo: 68, nombres: true, cuadros: false };
@@ -103,6 +104,7 @@ export const CONTROLES: Control[] = [
   { clave: 'arbustos', grupo: 'Paisaje', nombre: 'Arbustos, yuyos y piedras', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
   { clave: 'pasto', grupo: 'Paisaje', nombre: 'Pasto', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
   { clave: 'banderines', grupo: 'Paisaje', nombre: 'Banderines de la feria', tipo: 'si' },
+  { clave: 'calle', grupo: 'Paisaje', nombre: 'Postes, cables y cosas de la calle', ayuda: 'También faroles, canteros, tachos y paradas', tipo: 'si' },
   { clave: 'clima', grupo: 'Ambiente', nombre: 'Clima', ayuda: 'Cambiante pasa de uno a otro cada varios minutos', tipo: 'opciones', opciones: [['despejado', 'Despejado'], ['nublado', 'Nublado'], ['lluvia', 'Lluvia'], ['cambiante', 'Cambiante']] },
   { clave: 'efectosClima', grupo: 'Ambiente', nombre: 'Efectos del clima', ayuda: 'Completos: piso que refleja y charcos. En «No» queda siempre despejado', tipo: 'opciones', opciones: [[0, 'No'], [1, 'Simples'], [2, 'Completos']] },
   { clave: 'viento', grupo: 'Ambiente', nombre: 'Viento', ayuda: 'En árboles, arbustos, pasto y lago', tipo: 'rango', min: 0, max: 2, paso: 0.1, decir: porciento },

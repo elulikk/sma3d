@@ -78,8 +78,8 @@ export const CORDON = `${GRANO_GLSL}
     vec3 t = granoDe(u, dx, dy); float pieza = fract(sin(floor(s) * 12.9898) * 43758.5453), j = abs(fract(s) - .5), d = vCanto.y;
     float junta = smoothstep(.494 - as, .497, j) * (1. - smoothstep(.02, .3, as)), roto = smoothstep(.004, .03, d + (g.r - .5) * .05 + (t.z - 1.) * .02 + (.5 - pieza) * .012 - smoothstep(.44, .5, j) * .014);
     float goma = frente ? smoothstep(.02, .1, d) * smoothstep(.45, .7, g.g) : 0.;
-    vec3 b = c * (.9 + pieza * .16) * mix(1., t.z, .45);
-    b = mix(b * vec3(.8, .79, .77), b, roto); b *= (1. - junta * .72) * (1. - goma * .3) * (frente ? 1. - smoothstep(.09, .17, d) * .35 : 1.); // y mugre abajo
+    vec3 b = c * (.94 + pieza * .09) * mix(1., t.z, .45);
+    b = mix(b * vec3(.8, .79, .77), b, roto); b *= (1. - junta * .35) * (1. - goma * .3) * (frente ? 1. - smoothstep(.09, .17, d) * .35 : 1.); // y mugre abajo
     c = mix(c, b, k);
     desvioN = k * ((frente ? vec3(0., 1., 0.) : vec3(vCanto.z, 0., vCanto.w)) * (1. - smoothstep(0., .03, d)) * .8 + vec3(t.x, 0., t.y) * .3);
   }

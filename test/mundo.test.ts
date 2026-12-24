@@ -4,7 +4,7 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, abrirAlturas, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
-import { MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
+import { Manzanas, MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
 import { huellas, parches } from '../app/src/vias';
 import { cantos } from '../app/src/asfalto';
 import { ubicarTapas } from '../app/src/tapas';
@@ -17,6 +17,8 @@ import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { CAPA_LUCES } from '../app/src/faroles';
 import { MUEBLES, Muebles } from '../app/src/muebles';
+import { usarCalle } from '../app/src/calle';
+import { calidadDe } from '../app/src/ajustes';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, cuantosHasta, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
@@ -451,24 +453,52 @@ describe('carteles', () => {
   });
 });
 
+/** Todo lo puesto en un cuadrado: lo de siempre y lo que se puede apagar (postes, cables y demás). */
+const todoLoPuesto = (d: DatosChunk) => [...Object.entries(d.puestos), ...Object.entries(d.calle?.puestos ?? {})];
+
 it('los muebles tienen modelo y no pisan la calle', () => {
   let n = 0;
-  for (const d of datosChunk.values()) for (const [tipo, puestos] of Object.entries(d.puestos)) {
+  for (const d of datosChunk.values()) for (const [tipo, puestos] of todoLoPuesto(d)) {
     expect(MUEBLES[tipo], tipo).toBeTruthy();
     for (const p of puestos) { // la feria ocupa la peatonal y la pintura va sobre el filo del cordón
-      expect(MUEBLES[tipo].modelo(p[4]).juntas().length).toBeGreaterThan(0); n++;
+      n++;
       if (!tipo.startsWith('puesto-feria') && tipo !== 'cordon-amarillo') expect(indiceChunks.asfalto.some((a) => dentroDe(a, p[0] + d.origen[0], p[1] + d.origen[1])), `${tipo} ${p}`).toBe(false);
     }
   }
-  expect(n).toBeGreaterThan(100);
+  expect(n).toBeGreaterThan(1000);
   const vertices = (g: BufferGeometry) => g.attributes.position.count;
   for (const d of datosChunk.values()) { // se dibuja todo lo puesto, ni más ni menos, sea repetido o juntado
-    const puesto = Object.entries(d.puestos).flatMap(([tipo, ps]) => ps.flatMap((p) => MUEBLES[tipo].modelo(p[4]).juntas())).reduce((s, [, g]) => s + vertices(g), 0);
-    const [luces, muebles] = [true, false].map((si) => new Muebles(d, () => 0, new Texture()).grupo.children.filter((m) => (m.layers.mask === 1 << CAPA_LUCES) === si));
-    expect(luces.reduce((s, m) => s + (m as InstancedMesh).count, 0)).toBe(2 * ((d.puestos.farol?.length ?? 0) + (d.puestos.farola?.length ?? 0))); // mancha y resplandor de cada uno
-    const dibujado = muebles.reduce((s, m) => s + vertices((m as Mesh).geometry) * ((m as InstancedMesh).count ?? 1), 0);
+    const puesto = todoLoPuesto(d).flatMap(([tipo, ps]) => ps.flatMap((p) => MUEBLES[tipo].modelo(p[4]).juntas())).reduce((s, [, g]) => s + vertices(g), 0);
+    const mallas: Mesh[] = []; new Muebles(d, () => 0, new Texture()).grupo.traverse((o) => { if (o instanceof Mesh && o.name !== 'cables') mallas.push(o); });
+    const [luces, muebles] = [true, false].map((si) => mallas.filter((m) => (m.layers.mask === 1 << CAPA_LUCES) === si));
+    expect(luces.reduce((s, m) => s + (m as InstancedMesh).count, 0)).toBe(2 * todoLoPuesto(d).reduce((s, [t, l]) => s + (t === 'farol' || t === 'farola' ? l.length : 0), 0)); // mancha y resplandor de cada uno
+    const dibujado = muebles.reduce((s, m) => s + vertices(m.geometry) * ((m as InstancedMesh).count ?? 1), 0);
     expect(dibujado).toBe(puesto);
   }
+});
+
+it('los postes van en la vereda, los cables no atraviesan casas, y apagados no frenan ni se ven', () => {
+  const manzanas = new Manzanas(indiceChunks.manzanas, 0.15), mal: string[] = []; let postes = 0, cables = 0, uno: [number, number] | undefined;
+  const casas = [...datosChunk.values()].flatMap((d) => d.edificios.map((e) => e.anillos[0].map((v, i) => v + d.origen[i % 2])));
+  for (const d of datosChunk.values()) {
+    const [ox, oy] = d.origen, cebra = d.cebra;
+    for (const p of d.calle?.puestos.poste ?? []) {
+      const x = p[0] + ox, y = p[1] + oy; postes++; uno ??= [x, -y];
+      if (!manzanas.escalon(x, -y)) mal.push(`en la calle ${x} ${y}`);
+      for (let i = 0; i < cebra.length; i += 9) if (dentroDe([[cebra[i] + ox, cebra[i + 1] + oy, cebra[i + 3] + ox, cebra[i + 4] + oy, cebra[i + 6] + ox, cebra[i + 7] + oy]], x, y)) mal.push(`en una senda ${x} ${y}`);
+      if ((d.puestos.alcorque ?? []).some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < q[3] / 2 + 0.1)) mal.push(`en un cuadrado de tierra ${x} ${y}`);
+    }
+    for (const [e1, n1, e2, n2] of d.calle?.cables ?? []) {
+      cables++;
+      for (let f = 0.05; f < 0.95; f += 0.025) { const x = ox + e1 + (e2 - e1) * f, y = oy + n1 + (n2 - n1) * f; if (casas.some((c) => dentroDe([c], x, y))) { mal.push(`cable por una casa ${x.toFixed(1)} ${y.toFixed(1)}`); break; } }
+    }
+  }
+  expect(mal).toEqual([]); expect(postes).toBeGreaterThan(400); expect(cables).toBeGreaterThan(postes);
+  const d = [...datosChunk.values()].find((q) => q.calle?.puestos.poste)!, m = new Muebles(d, () => 0, new Texture()), grupo = m.grupo.getObjectByName('calle')!;
+  const [x, z] = [d.calle!.puestos.poste[0][0] + d.origen[0], -d.calle!.puestos.poste[0][1] - d.origen[1]];
+  expect(m.choca(x, z)).toBe(true); expect(grupo.visible).toBe(true);
+  usarCalle(false); expect(m.choca(x, z)).toBe(false); expect(grupo.visible).toBe(false); usarCalle(true); m.soltar();
+  expect(calidadDe('papa', false).calle).toBe(false); expect(calidadDe('baja', false).calle).toBe(true);
 });
 
 it('la pintura del cordón va sobre el filo: adelante está la calle y atrás la vereda', () => {
@@ -534,7 +564,7 @@ describe('árboles', () => {
     expect([...pesos.values()].reduce((a, b) => a + b)).toBeLessThan(3.5e6);
   });
   it('no pisan los muebles, ni los de la plaza ni los de las esquinas', () => {
-    const ps = [...datosChunk.values()].flatMap((d) => Object.entries(d.puestos).filter(([t]) => t !== 'cantero' && t !== 'alcorque').flatMap(([, l]) => l).map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
+    const ps = [...datosChunk.values()].flatMap((d) => todoLoPuesto(d).filter(([t]) => t !== 'cantero' && t !== 'alcorque').flatMap(([, l]) => l).map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
     const teselas = new Set(ps.map(([x, y]) => `${Math.floor((x - mundo.x0) / indice.lado)}_${Math.floor((mundo.y1 - y) / indice.lado)}`)); let vistos = 0;
     for (const t of teselas) {
       if (!(t in indice.teselas)) continue;

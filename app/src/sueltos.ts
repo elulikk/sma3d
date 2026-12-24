@@ -12,7 +12,7 @@ import { azarDe } from './suelos';
 /** Lo que puede cambiar de un puesto a otro. Cada tipo toma lo que le sirve. */
 export interface Datos {
   color?: string; marco?: string; fondo?: string; banda?: string; letra?: string; texto?: string;
-  ancho?: number; alto?: number; largo?: number; hondo?: number; base?: number; tablas?: boolean; con?: string;
+  ancho?: number; alto?: number; largo?: number; hondo?: number; base?: number; tablas?: boolean; con?: string; madera?: boolean; caja?: boolean;
 }
 
 /** Letras de palo para tallar: líneas de puntos "xy" en una grilla de 2 x 4. */
@@ -149,6 +149,31 @@ export const SUELTOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
       if (x1 - x0 > 0.05) p.caja('pintado', x1 - x0 - 0.014, y1 - y0 - 0.012, 0.22 + 0.025 * azarDe(i, fila), (x0 + x1) / 2, y0, 0, tono(color, 0.8 + 0.4 * azarDe(i + 2, fila + 1)));
     }
     p.caja('pintado', largo, 0.07, 0.3, 0, alto - 0.07, 0, tono(color, 1.15));
+    return p;
+  } },
+
+  /** Poste de luz de madera u hormigón, con su cruceta atravesada a los cables (que van en x; ver calle.ts). `caja`: una caja de empalme. */
+  poste: { radio: 0.14, modelo: ({ madera = true, caja = false }: Datos = {}) => {
+    const p = new Piezas(), color = madera ? '#6f5a46' : '#a5a49d';
+    p.suma('pintado', new T.CylinderGeometry(madera ? 0.09 : 0.1, madera ? 0.14 : 0.17, 8.45, 7, 1, true).translate(0, 8.05 / 2, 0), color);
+    p.suma('pintado', new T.CircleGeometry(0.1, 7).rotateX(-Math.PI / 2).translate(0, 8.25, 0), tono(color, 0.8));
+    p.caja('pintado', 0.09, 0.1, 1.1, 0, 7.82, 0, madera ? '#5a4735' : '#8f8e88');
+    for (const z of [-0.45, 0, 0.45]) p.suma('pintado', barra(0.028, z ? 7.9 : 8.04, z ? 8.01 : 8.15, 5).translate(0, 0, z), '#d9dcd8');
+    for (const y of [6.72, 7.15]) p.caja('pintado', 0.14, 0.07, 0.3, 0, y - 0.035, 0, '#3a3d40');
+    if (caja) { p.caja('pintado', 0.34, 0.52, 0.22, 0, 5.5, -0.2, '#9ea3a4'); p.caja('pintado', 0.02, 1.3, 0.02, 0.05, 6.0, -0.14, '#222426'); }
+    return p;
+  } },
+
+  /** Cantero a lo largo del cordón, con borde de hormigón: `con` arbustos recortados o solo pasto. */
+  'cantero-calle': { radio: 0.3, bultos: () => enFila(1.8, 0.3), modelo: ({ con = 'arbustos', largo = 1.8, ancho = 0.55 }: Datos = {}) => {
+    const p = new Piezas(), borde = '#9b978d';
+    for (const s of [-1, 1]) { p.caja('pintado', largo, 0.24, 0.08, 0, -0.08, s * (ancho / 2), borde); p.caja('pintado', 0.08, 0.24, ancho - 0.08, s * (largo / 2 - 0.04), -0.08, 0, borde); }
+    p.caja('pintado', largo - 0.14, 0.18, ancho - 0.06, 0, -0.08, 0, con === 'pasto' ? '#5b7033' : '#3f2f21');
+    if (con === 'pasto') for (let i = 0; i < 26; i++) p.suma('pintado', new T.ConeGeometry(0.025, 0.09 + 0.07 * azarDe(i, 7), 3, 1, true).translate((azarDe(i, 1) - 0.5) * (largo - 0.22), 0.13, (azarDe(1, i) - 0.5) * (ancho - 0.16)), i % 2 ? '#6f8a3c' : '#567030');
+    else for (let i = 0; i < 4; i++) {
+      const x = (i - 1.5) * largo * 0.22, r = 0.2 + 0.05 * azarDe(i, 13);
+      p.suma('pintado', new T.IcosahedronGeometry(r, 1).scale(1.05, 0.85, 0.85).translate(x, 0.12 + r * 0.6, (azarDe(i, 17) - 0.5) * 0.06), ['#3f5c2c', '#4c6b31', '#355228', '#5a6e33'][i]);
+    }
     return p;
   } },
 

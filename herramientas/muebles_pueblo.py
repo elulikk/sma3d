@@ -54,4 +54,12 @@ RECORRIDOS = [
 ]
 
 # Cordón pintado de amarillo: la parte del contorno de la manzana a menos de tantos metros de un punto (E, N)
-AMARILLOS = [((55.5, 5.5), 6.0)]
+AMARILLOS = [
+    ((55.5, 5.5), 6.0),                                             # San Martín y Emilio Frei
+    ((330.2, 118.4), 6.5), ((336.2, 105.3), 6.5), ((316.7, 113.0), 6.5), ((322.4, 98.8), 6.5),      # las cuatro esquinas de Belgrano
+    ((362.4, 117.4), 9.0),                                          # frente a la Policía
+    ((203.8, 64.8), 6.5), ((209.6, 51.1), 6.5), ((217.5, 70.7), 6.5), ((223.4, 56.9), 6.5),         # Drury (Registro Civil, Tío Paco)
+    ((153.9, 42.1), 6.5), ((158.5, 31.0), 6.5),                     # Rosas (Turismo)
+    ((99.7, 4.9), 7.0),                                             # Coronel Pérez
+    ((-99.9, -65.5), 8.0),                                          # el hotel de Rivadavia
+]
