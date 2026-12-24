@@ -106,6 +106,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Pérez, Drury y el Museo Primeros Pobladores (v0.25, hecho)
 - Estimados con pocas fotos de Mapillary por tramo. Del Museo no apareció ninguna: hace falta una foto.
 
+### Ocho manzanas alrededor de la plaza (v0.26, hecho)
+- Catálogo: `ventanas` (por lado y piso), `zocalo` y `chimeneas`.
+- Sin foto útil: escuela CPEM 13, Belgrano y Villegas, Mariano Moreno junto a la avenida, avenida y Villegas, Mariano Moreno y Roca, y los interiores de manzana de Rivadavia.
+- Sigue: la manzana al norte de Perito Moreno entre Mariano Moreno y Pérez, y el resto del centro.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

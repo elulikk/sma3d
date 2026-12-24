@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.26.0",
+    "fecha": "2026-12-24",
+    "titulo": "Ocho manzanas alrededor de la plaza",
+    "cambios": [
+      "54 edificios de las 8 manzanas más cercanas a la plaza, con frentes propios en lugar de los genéricos",
+      "Ventanas de distinto tamaño según el piso y el frente, zócalos de piedra y chimeneas",
+      "Muchos son estimados: faltan fotos de varias cuadras"
+    ]
+  },
+  {
     "version": "0.25.0",
     "fecha": "2026-12-24",
     "titulo": "Pérez, Drury y el Museo",
