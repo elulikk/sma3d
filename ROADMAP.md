@@ -136,6 +136,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Sin fila donde la galería llega casi al cordón, como San Martín entre Belgrano y Elordi, vereda sur.
 - Falta: en Papa quedan los cuadrados sin árbol; los rosales del Banco Nación pisan algún borde; un modelo de ciruelo de copa redonda; mirar los barrios de cerca.
 
+### Diez edificios según la calle (v0.34, hecho)
+- Formas y colores estimados a ojo. `edificios.json` suma `mira` (rumbo del frente), `madera`, `reloj`, `cerco`, `nombre` y torres con material propio.
+- Falta: bolardos y senda de la YPF, coníferas y hastial de piedra de la escuela, y el resto de la lista de la comparación (puestos 11 a 28).
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

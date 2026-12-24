@@ -270,7 +270,7 @@ for id_, t, p in lista:
         g_ = np.radians(mano["mira"]); d_ = np.array([np.sin(g_), np.cos(g_)]); c_ = np.array(p.centroid.coords[0])
         c_ = c_ + d_ * (max(float((np.array(q) - c_) @ d_) for q in p.exterior.coords) + 6)
         via = LineString([c_ - d_[::-1] * [1, -1] * 100, c_ + d_[::-1] * [1, -1] * 100])
-    nombre = t.get("name", ""); remate = {"faja": ["#5a3a28", [k for k, u, v, _, al in lados if al]]} if esquina and not mano else {}
+    nombre = mano.get("nombre", t.get("name", "")); remate = {"faja": ["#5a3a28", [k for k, u, v, _, al in lados if al]]} if esquina and not mano else {}
     extra = detalle(via, mano, t, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1]) if via.distance(p) < 24 and not mano.get("hito") else {}
     extra = {**remate, **extra, **rasgos(mano, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1])}
     if mano.get("chimeneas"):      # repartidas a lo largo, un poco corridas de la cumbrera; suben hasta pasarla

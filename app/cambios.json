@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.34.0",
+    "fecha": "2026-12-24",
+    "titulo": "Edificios más parecidos a la calle",
+    "cambios": [
+      "Nueva: la estación YPF de Koessler y Curruhuinca",
+      "Rehechos nueve lugares del centro, entre ellos La Vieja Aldea, Tío Paco, la torre con reloj y la Escuela N° 5 con su torre y su reja",
+      "Las plantas bajas de los comercios quedan a escala de persona: antepecho, marcos de madera clara y puerta de 2,25 m",
+      "Las chimeneas aparecen en su casa"
+    ]
+  },
+  {
     "version": "0.33.0",
     "fecha": "2026-12-24",
     "titulo": "Árboles de vereda",
