@@ -185,6 +185,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `copas_paredes.py`: 4.567 copas pasaban más de 50 cm una pared, ahora 0 (2.260 corridas, 4.488 angostadas, 10 sacadas).
 - Falta: Roca de Rohde a Moreno y de Elordi a Sarmiento, Jumbo Express, Rohde, Rivadavia y Sarmiento, la obra junto a Don Queso y la casa verde con torre cerca de Belgrano, sin ubicar.
 
+### Roca y Sarmiento (v0.45, hecho)
+- 16 fichas en Roca y Villegas y 7 en Sarmiento, con fotos libres; Roca 796, 797, 806 y Remises son aproximados.
+- Falta: las paralelas y transversales por fuera de Roca y Villegas, Rohde a fondo y la obra junto a Don Queso.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

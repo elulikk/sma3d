@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.45.0",
+    "fecha": "2026-12-24",
+    "titulo": "General Roca completa y la calle Sarmiento",
+    "cambios": [
+      "General Roca quedó repasada de punta a punta: la casona blanca con torre de Rivadavia, los edificios de tres pisos con galería y la esquina de ladrillo, entre otros",
+      "La calle Sarmiento, entre la avenida y Villegas: locales con balcón de un lado y casas de madera y piedra del otro",
+      "El edificio verde de Villegas y Belgrano tiene sus dos torres, y hay frentes nuevos para Fausto, Posta Criolla y sus vecinos"
+    ]
+  },
+  {
     "version": "0.44.0",
     "fecha": "2026-12-24",
     "titulo": "Villegas y Roca, hormigón en el centro y copas fuera de las casas",
