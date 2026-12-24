@@ -86,9 +86,6 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `hora.ts`, `sol.ts` y `faroles.ts`. La sombra de los cerros sale del relieve; falta comparar los horarios con lo que se ve en el pueblo.
 - En Baja el sol se tapa para toda la imagen a la vez; en Papa la hora queda fija. La luna está siempre llena.
 
-### Carga en etapas (en marcha)
-- Bajar, armar y preparar la placa antes de entrar; lo que llega después, por una cola con presupuesto por cuadro.
-
 ### Caminos que cortan la ladera (en marcha)
 - Calzada plana a lo ancho, talud arriba y relleno abajo, en vez de seguir la pendiente del cerro.
 
@@ -127,6 +124,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Basamentos en ladera (v0.30, hecho)
 - Zócalo de piedra de 1 m y basamento a la vista de hasta unos 4 m; más solo si el alero lo pide.
 - El centro queda a la espera de fotos propias: en Mapillary los árboles tapan casi todo lo que falta.
+
+### Carga en etapas (v0.31, hecho)
+- `carga.ts` (etapas), `cola.ts` (una sola cola, con unos ms por cuadro), `portero.ts` (nada se dibuja hasta tener su sombreador) y `calles.worker.ts`.
+- Queda algún cuadro de 54 a 99 ms al entrar por primera vez. Falta medir en un celular real y con internet lenta.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

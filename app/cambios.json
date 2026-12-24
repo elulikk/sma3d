@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.31.0",
+    "fecha": "2026-12-24",
+    "titulo": "Entrada sin trabas",
+    "cambios": [
+      "Al entrar ya no se traba varios segundos: se espera un poco más en la portada, y se entra con lo de alrededor listo",
+      "Se puede elegir cómo recorrer desde el primer momento, y la portada dice qué está preparando",
+      "Menos tirones en bici y volando: las calles se pintan aparte",
+      "Si se corta la conexión, reintenta solo o con un botón"
+    ]
+  },
+  {
     "version": "0.30.0",
     "fecha": "2026-12-24",
     "titulo": "Casas mejor metidas en la loma",
