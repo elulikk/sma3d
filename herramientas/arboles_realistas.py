@@ -24,8 +24,13 @@ uno = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 # alto, copa (radio) y tronco (radio) en metros; tronco / alto como en arboles.json, que es contra lo que se choca. nubes: bultos de la copa (centro x, y, z; radios xz, y), en partes de copa y alto.
 # Coníferas: perfil = radio de la copa según la altura; pisos = cuántas coronas de ramas; ramas = cuántas por corona; levanta = ángulo de la rama al nacer y en la punta.
 ESPECIES = {
-    "ornamental": dict(semilla=11, variantes=3, alto=8, copa=3.9, tronco=.24, cruz=.24, guia=.5, nubes=[(0, .62, 0, .8, .37)], lobulos=(9, .42, .15), puntos=1500,
+    # Ornamental: de un tronco; de cuatro troncos finos desde abajo; y de tronco corto y copa más ancha que alta
+    "ornamental": dict(semilla=11, variantes=3, alto=8, copa=3.9, tronco=.24, cruz=.3, guia=.52, piso=.3, nubes=[(0, .65, 0, .8, .34)], lobulos=(9, .42, .15), puntos=1500,
+                       otras={2: dict(pies=4, abre=.36, torcido=.05, tronco=.19, cruz=.32, guia=.6, copa=4.2), 3: dict(copa=5.4, tronco=.32, pies=2, abre=.5, cruz=.24, guia=.34, plano=.25, nubes=[(0, .66, 0, .84, .29)], lobulos=(11, .4, .13), tarjeta=1.32)},
                        tarjeta=1.15, tarjetas=830, media=(134, 2.05), hoja=dict(forma="ovada", largo=.085, ancho=.72, n=300, color=(90, 108, 52)), corteza=dict(color=(112, 102, 88), tipo="grietas")),
+    # Maitén: tronco grueso y corto, a veces abierto en varios; copa ancha y cerrada casi hasta el piso, de hoja chica y puntas que cuelgan
+    "maiten": dict(semilla=91, variantes=2, alto=10, copa=4.7, tronco=.34, pies=2, abre=.34, torcido=.07, cruz=.17, guia=.4, piso=.24, sube=.02, nubes=[(0, .59, 0, .84, .37)], lobulos=(11, .42, .16), puntos=1700, fina=.055,
+                   caida=-.6, tarjeta=1.62, tarjetas=760, calidad=62, media=(134, 1.95), hoja=dict(forma="lanza", largo=.05, ancho=.46, ramas=2, n=720, color=(83, 97, 49)), corteza=dict(color=(98, 90, 80), tipo="grietas")),
     # Coihue: tronco alto, ramas gruesas y el follaje en pisos chatos
     "coihue": dict(semilla=21, variantes=3, alto=14, copa=5.2, tronco=.35, cruz=.34, guia=.72, sube=.02, plano=.55, puntos=1700, fina=.06,
                    nubes=[(.05, .93, 0, .42, .06), (-.3, .82, .2, .55, .06), (.4, .76, -.2, .55, .06), (0, .66, .45, .55, .06), (-.42, .6, -.3, .52, .06), (.45, .52, .25, .5, .055), (-.2, .45, .45, .4, .05)],
@@ -377,7 +382,9 @@ def webp(im, **k):
 def armar(tipo):
     e = ESPECIES[tipo]; r = np.random.default_rng(e["semilla"]); print(tipo); H = e["alto"]
     T = [webp(corteza(e, r), quality=80), webp(atlas(e, r), quality=e.get("calidad", 70), alpha_quality=e.get("calidad", 70), exact=True)]; mallas = {}
+    comun = e
     for k in range(1, e["variantes"] + 1):
+        e = comun | comun.get("otras", {}).get(k, {})
         P, padre = (crecer_conifera if "perfil" in e else crecer)(e, r); radio, hijos = grosores(P, padre, e["tronco"]); cuenta = []
         for nivel in ("cerca", "media"):
             c = nivel == "cerca"; w = madera(P, padre, radio, 840 if c else 72, 7 if c else 4, .014 if c else .05, .55)

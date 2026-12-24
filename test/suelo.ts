@@ -17,7 +17,7 @@ export const cerca = (x: number, y: number) => todos.filter((d) => x > d.origen[
 export const arroyos = new Arroyos(json('arroyos.json')), suelos = new Suelos(r, mundo, indice, escalon, arroyos.d.huecos);
 const casas = new Casas(new Uint8Array(inflateSync(readFileSync(ruta('casas.bin'))))); suelos.sumarCasas(casas.todas.map((c) => c.anillo));
 
-export const LUGARES = { plaza: [81, -72, 200], avenida: [-150, 60, 120], altos: [1077, -904, 260], arroyo: [-60, -560, 200], casas: [4980, -2700, 160] } as const;
+export const LUGARES = { plaza: [81, -72, 200], avenida: [-150, 60, 120], altos: [1077, -904, 260], arroyo: [-60, -560, 200], casas: [4980, -2700, 160], sarmiento: [472, -238, 90] } as const;
 /** Triángulos y tramos de calle repartidos en celdas de 10 m, para no recorrerlos todos con cada mata. */
 class Grilla<E> {
   private m = new Map<string, E[]>();

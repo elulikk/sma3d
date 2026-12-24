@@ -171,6 +171,11 @@ export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
   arbusto: { radio: 0.45, modelo: () => { const p = new Piezas(); p.suma('verde', new T.IcosahedronGeometry(0.75, 1).scale(1, 0.72, 1).translate(0, 0.42, 0)); return p; } },
+  cantero: { radio: 1.35, modelo: () => { // redondo y bajo, de piedra, con tierra adentro: en el medio va un árbol
+    const p = new Piezas(), perfil = [[1.02, 0.3], [1.02, 0.42], [1.35, 0.42], [1.4, -0.3]].map(([x, y]) => new T.Vector2(x, y)).reverse();
+    p.suma('piedra', new T.LatheGeometry(perfil, 18)); p.suma('tronco', new T.CylinderGeometry(1.04, 1.04, 0.1, 18).translate(0, 0.28, 0));
+    return p;
+  } },
   piedra: { radio: 0.3, modelo: () => { const p = new Piezas(); p.suma('piedra', new T.IcosahedronGeometry(0.4, 0).scale(1, 0.6, 0.8).translate(0, 0.12, 0)); return p; } },
   'monumento-esquina': { radio: 1.25, modelo: monumentoEsquina },
   'puesto-feria': { radio: 0.4, bultos: BULTOS_PUESTO, modelo: () => puestoFeria(0x7e3b32, 0) }, // dos surtidos, para que la fila no se vea repetida

@@ -475,10 +475,10 @@ describe('árboles', () => {
         expect(Math.abs(media.alto / cerca.alto - 1), `${t} ${k}`).toBeLessThan(0.06); // si no, al acercarse pega un salto
       }
     }
-    expect(peso).toBeLessThan(3e6);
+    expect(peso).toBeLessThan(3.5e6);
   });
   it('no pisan los muebles, ni los de la plaza ni los de las esquinas', () => {
-    const ps = [...datosChunk.values()].flatMap((d) => Object.values(d.puestos).flat().map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
+    const ps = [...datosChunk.values()].flatMap((d) => Object.entries(d.puestos).filter(([t]) => t !== 'cantero').flatMap(([, l]) => l).map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
     const teselas = new Set(ps.map(([x, y]) => `${Math.floor((x - mundo.x0) / indice.lado)}_${Math.floor((mundo.y1 - y) / indice.lado)}`)); let vistos = 0;
     for (const t of teselas) {
       if (!(t in indice.teselas)) continue;
@@ -502,6 +502,11 @@ describe('árboles', () => {
       for (let i = 0; i < a.n; i++) if (indiceChunks.asfalto.some((p) => dentroDe(p, a.x[i], -a.z[i])) || enCasa(a.x[i], a.z[i]) || cotaAgua(mundo.lagos, a.x[i], a.z[i]) > r.altura(a.x[i], a.z[i])) mal++;
       expect(mal, k).toBe(0);
     }
+  });
+  it('la plaza Sarmiento está rodeada de maitenes grandes, con coníferas más altas adentro', () => {
+    const a = leer('11_8'), en = [...a.x.keys()].filter((i) => a.x[i] > 400 && a.x[i] < 543 && -a.z[i] > 167 && -a.z[i] < 312), de = (t: string) => en.filter((i) => indice.tipos[a.tipo[i]] === t).map((i) => a.alto[i]);
+    const m = de('maiten'), c = [...de('pino'), ...de('conifera')].filter((h) => h >= 17); expect(m.length).toBeGreaterThan(70); expect(Math.min(...m)).toBeGreaterThanOrEqual(8); expect(Math.max(...m)).toBeLessThanOrEqual(12.5);
+    expect(c.length).toBeGreaterThan(6);
   });
   it('un tronco frena al que va hacia él, pero deja salir al que quedó adentro', () => {
     const c = { n: 1, pos: new Float32Array([10, 0, 10, 15]), dat: new Float32Array([3, 0, 0, 0]) }, tipos = indice.tipos.map((t) => catalogo.tipos[t]);

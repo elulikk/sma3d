@@ -218,14 +218,176 @@ function artesanias(): Piezas {
   return p;
 }
 
+/** Cartel pintado en el momento, mirando a la calle. `x`,`y` son el centro dentro del modelo. */
+function rotulo(x: number, y: number, z: number, ancho: number, alto: number, dibuja: (c: CanvasRenderingContext2D, w: number, h: number) => void): T.Mesh {
+  const lienzo = document.createElement('canvas'), w = Math.round(ancho * 160), h = Math.round(alto * 160);
+  lienzo.width = w; lienzo.height = h; dibuja(lienzo.getContext('2d')!, w, h);
+  const map = new T.CanvasTexture(lienzo); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
+  const m = new T.Mesh(new T.PlaneGeometry(ancho, alto).rotateY(Math.PI), new T.MeshLambertMaterial({ map, transparent: true }));
+  m.position.set(x, y, z); return m;
+}
+
+const MAG = 10; // ancho del local; en el modelo x = 0 es la derecha del que mira desde la calle
+
+/** MAG Tecnología (Elordi 670): cartel de chapa con ondas, faja con los rubros y frente de vidrio. -z sale a Elordi. */
+function mag(): Piezas {
+  const p = new Piezas(), W = MAG;
+  const chapa = (x0: number, x1: number, y0: number, y1: number) => {
+    p.caja('gris', x1 - x0, y1 - y0, 0.36, (x0 + x1) / 2, y0, -0.18);
+    for (let y = y0 + 0.04; y < y1 - 0.07; y += 0.14) p.caja('grisoscuro', x1 - x0 + 0.02, 0.06, 0.4, (x0 + x1) / 2, y, -0.19);
+  };
+  chapa(0, W, 3, 4.35); chapa(0, 0.7, 0, 3); // y baja como columna a la derecha
+  // letras con volumen: u corre de izquierda a derecha visto desde la calle
+  const trazo = (u0: number, y0: number, u1: number, y1: number) => barra(p, 'blanco', W - u0, y0, W - u1, y1, -0.46, 0.17);
+  trazo(0.7, 3.3, 0.7, 4.05); trazo(0.7, 4, 1.35, 3.5); trazo(1.35, 3.5, 2, 4); trazo(2, 4.05, 2, 3.3);
+  trazo(2.45, 3.3, 3.1, 4.02); trazo(3.1, 4.02, 3.75, 3.3); trazo(2.8, 3.52, 3.4, 3.52);
+  trazo(5.3, 3.97, 4.3, 3.97); trazo(4.35, 4.02, 4.35, 3.31); trazo(4.3, 3.37, 5.3, 3.37); trazo(5.24, 3.32, 5.24, 3.7); trazo(5.28, 3.66, 4.8, 3.66);
+  p.caja('grisoscuro', W - 0.7, 0.36, 0.2, (W + 0.7) / 2, 2.64, -0.1); // faja de los rubros
+  // frente: seis paños, puertas en los dos del medio
+  const paño = (W - 0.7) / 6;
+  p.caja('vidrio', W - 0.7, 2.64, 0.04, (W + 0.7) / 2, 0, -0.02);
+  for (const y of [1, 1.65]) p.caja('metal', W - 0.9, 0.05, 0.05, (W + 0.7) / 2, y, -0.055);
+  const cosas: Material[] = ['blanco', 'azul', 'metal', 'amarillo', 'gris'];
+  for (let i = 0; i < 46; i++) p.caja(cosas[(i * 7) % 5], 0.1 + (i % 3) * 0.05, 0.14 + (i % 4) * 0.05, 0.03, 0.9 + ((i * 0.83) % 8.9), i % 2 ? 1.05 : 1.7, -0.06);
+  for (let i = 0; i <= 6; i++) p.caja('grisoscuro', 0.16, 2.64, 0.2, 0.7 + i * paño - (i === 6 ? 0.08 : 0), 0, -0.1);
+  for (let i = 0; i < 6; i++) {
+    const c = 0.7 + (i + 0.5) * paño;
+    if (i === 2 || i === 3) { // puerta con zócalo del mismo color
+      for (const s of [-1, 1]) p.caja('gris', 0.09, 2.3, 0.1, c + s * (paño / 2 - 0.14), 0, -0.09);
+      p.caja('gris', paño - 0.2, 0.55, 0.1, c, 0, -0.09); p.caja('gris', paño - 0.2, 0.12, 0.1, c, 2.24, -0.09); p.caja('metal', 0.04, 0.4, 0.14, c + (i === 2 ? -1 : 1) * (paño / 2 - 0.28), 0.95, -0.1);
+    } else { p.caja('grisoscuro', paño - 0.1, 0.45, 0.18, c, 0, -0.1); p.caja('gris', paño - 0.1, 0.07, 0.14, c, 2.3, -0.09); }
+  }
+  p.caja('piedra', W, 0.5, 0.3, W / 2, -0.5, -0.1);
+  // dos ventanas chicas en la medianera lisa de la esquina, por encima del techo
+  for (const z of [3, 6.5]) { p.caja('blanco', 0.1, 0.86, 0.76, 0.02, 4.7, z); p.caja('vidrio', 0.14, 0.7, 0.6, 0.02, 4.78, z); }
+  return p;
+}
+
+/** Lo escrito en la fachada de MAG. */
+function magRotulos(): T.Object3D[] {
+  const W = MAG, rubros = ['Insumos accesorios', 'Servicio técnico PC - Notebook', 'Elordi 670', 'Impresoras audio - video', 'Video vigilancia alarmas'];
+  return [
+    rotulo(W - 7.4, 3.58, -0.47, 3.2, 0.42, (c, w, h) => {
+      c.fillStyle = '#f3f2ec'; c.font = `bold ${h * 0.6}px Arial, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center';
+      [...'TECNOLOGIA'].forEach((l, i) => c.fillText(l, w * (i + 0.5) / 10, h * 0.42)); c.fillRect(w * 0.01, h * 0.84, w * 0.98, h * 0.08);
+    }),
+    rotulo((W + 0.7) / 2, 2.82, -0.22, W - 0.8, 0.3, (c, w, h) => {
+      c.fillStyle = '#f3f2ec'; c.font = `${h * 0.42}px Arial, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center';
+      rubros.forEach((t, i) => c.fillText(t, w * (i + 0.5) / 5, h / 2, w / 5 - 14));
+      for (let i = 1; i < 5; i++) c.fillRect(w * i / 5 - 1, h * 0.2, 2, h * 0.6);
+    }),
+  ];
+}
+
+/** Banco Nación: volumen alto de doble altura, losa blanca que sube y vuela sobre la avenida, pilares finos y piedra;
+ *  anexo de ladrillo retirado a la derecha. x = 0 es la derecha del que mira desde la calle; -z sale a San Martín. */
+function banco(): Piezas {
+  const p = new Piezas(), W = 24.5, F = 20, H = 7, paño = W / 7;
+  // losa inclinada: más alta hacia la calle, con borde grueso y filete verde
+  const losa = (m: Material, grueso: number, y: number, z0: number, z1: number) =>
+    p.suma(m, new T.BoxGeometry(W + 1, grueso, z1 - z0).rotateX(0.065).translate(W / 2, y + (F / 2 - 1.5 - (z0 + z1) / 2) * 0.065, (z0 + z1) / 2));
+  losa('blanco', 0.5, H + 0.2, -1.7, F + 0.3); losa('verde', 0.07, H + 0.5, -1.72, F + 0.32);
+  // costados y fondo de piedra
+  p.caja('sillar', 0.3, H, F, 0.1, -0.3, F / 2 - 0.05); p.caja('sillar', 0.3, H, F, W - 0.1, -0.3, F / 2 - 0.05); p.caja('sillar', W, H, 0.3, W / 2, -0.3, F - 0.15);
+  p.caja('blanco', W, H - 4.6, 0.14, W / 2, 4.6, -0.04);
+  for (let i = 0; i < 7; i++) {
+    const c = (i + 0.5) * paño, entrada = i === 6, tira = i !== 0 && i !== 3 && !entrada;
+    p.caja('grisoscuro', paño, 1.55, 0.18, c, 4.6, -0.08); p.caja('vidrio', paño - 0.2, 1.35, 0.22, c, 4.7, -0.09); // banda de ventanas
+    for (const s of [-0.25, 0.25]) p.caja('grisoscuro', 0.07, 1.4, 0.24, c + s * paño, 4.68, -0.1);
+    if (entrada) { // hacia la esquina (izquierda del que mira)
+      p.caja('grisoscuro', paño, 4.6, 0.1, c, 0, -0.04); p.caja('vidrio', 2.2, 2.8, 0.14, c, 0.15, -0.07); p.caja('metal', 0.07, 2.8, 0.18, c, 0.15, -0.08);
+      p.caja('vidrio', paño - 0.4, 1.3, 0.14, c, 3.15, -0.07);
+      p.suma('piedra', new T.BoxGeometry(4.2, 0.12, 1.4).rotateZ(-0.05).translate(c - 1.6, 0, -0.85)); // rampa y baranda
+      p.suma('metal', new T.BoxGeometry(4.2, 0.06, 0.06).rotateZ(-0.05).translate(c - 1.6, 0.95, -1.5));
+      for (let x = c - 3.6; x <= c + 0.4; x += 1) p.caja('metal', 0.05, 0.95, 0.05, x, 0, -1.5);
+    } else {
+      p.caja('sillar', paño - (tira ? 0.7 : 0.1), 4.6, 0.22, c + (tira ? 0.3 : 0), -0.3, -0.06);
+      if (tira) p.caja('vidrio', 0.55, 4.9, 0.2, c - paño / 2 + 0.45, -0.3, -0.07);
+      for (let y = 0.45; y < 4.3; y += 0.42) p.caja('gris', paño - (tira ? 0.7 : 0.1), 0.025, 0.02, c + (tira ? 0.3 : 0), y, -0.172); // hiladas
+      const ancho = paño - (tira ? 0.7 : 0.1), x0 = c + (tira ? 0.3 : 0) - ancho / 2;
+      for (let f = 0; f < 10; f++) for (let x = 0.3 + (f % 3) * 0.27; x < ancho - 0.1; x += 0.85) p.caja('gris', 0.025, 0.4, 0.02, x0 + x, 0.05 + f * 0.42, -0.172); // juntas trabadas
+    }
+  }
+  for (let i = 0; i <= 7; i++) p.caja('blanco', 0.28, H + 1.1, 0.34, Math.min(Math.max(i * paño, 0.14), W - 0.14), -0.3, -0.55);
+  for (const i of [1, 3, 5]) { // banderas argentinas en mástiles cortos
+    const bandera = (m: Material, y: number) => p.suma(m, new T.BoxGeometry(0.05, 0.28, 0.9).translate(0, y, -0.45).rotateX(0.6).translate(i * paño, 4.7, -0.75));
+    bandera('celeste', 0.28); bandera('blanco', 0); bandera('celeste', -0.28);
+    p.suma('metal', new T.BoxGeometry(0.06, 0.06, 1.2).rotateX(0.6).translate(i * paño, 4.68, -1.2));
+  }
+  // anexo bajo de ladrillo, retirado, con techo de chapa verde, ventana con reja y portón de madera
+  const z = 12;
+  p.caja('ladrillo', 7, 3.2, 0.2, -3.5, -0.3, z - 0.08);
+  p.suma('verde', new T.BoxGeometry(7.6, 0.16, 2.2).rotateX(-0.3).translate(-3.5, 3.15, z - 0.5));
+  p.caja('vidrio', 1.6, 1.2, 0.1, -2, 0.9, z - 0.2); for (let x = -2.7; x < -1.2; x += 0.23) p.caja('grisoscuro', 0.04, 1.3, 0.06, x, 0.85, z - 0.28);
+  p.caja('madera', 1.8, 2.4, 0.12, -5.2, -0.1, z - 0.2); p.caja('tronco', 0.04, 2.3, 0.14, -5.2, -0.1, z - 0.22);
+  // césped con rosales adelante del anexo, franja verde entre la vereda y el cordón, y cordón amarillo
+  p.caja('hoja', 6.6, 0.1, 9, -3.6, -0.14, z - 5.2);
+  p.caja('hoja', W + 6, 0.1, 0.8, W / 2 - 3, -0.17, -2.4); p.caja('amarillo', W + 8, 0.22, 0.16, W / 2 - 3, -0.3, -2.95);
+  const rosal = (x: number, zr: number, i: number) => {
+    p.suma('hoja', new T.IcosahedronGeometry(0.3, 0).translate(x, 0.12, zr));
+    for (let k = 0; k < 3; k++) p.suma(i % 2 ? 'rosa' : 'blanco', new T.IcosahedronGeometry(0.075, 0).translate(x + Math.cos(k * 2.1) * 0.2, 0.34 + 0.05 * k, zr + Math.sin(k * 2.1) * 0.2));
+  };
+  for (let i = 0; i < 17; i++) rosal(0.8 + i * 1.4, -2.4, i);
+  for (let i = 0; i < 9; i++) rosal(-6.3 + (i % 3) * 2.6, z - 8 + Math.floor(i / 3) * 2.4, i);
+  return p;
+}
+
+const MAMUSIA = 28; // largo sobre Moreno; en el modelo x = MAMUSIA es la izquierda (la esquina con la avenida)
+
+/** Mamusia: casa blanca de una planta y altillo, con un hastial de techo quebrado hacia la esquina. -z sale a Moreno. */
+function mamusia(): Piezas {
+  const p = new Piezas(), L = MAMUSIA, cx = L - 4.1, y = 3.2;
+  const forma = (m: Material, q: number[][], z0: number, z1: number) => p.suma(m, new T.ExtrudeGeometry(new T.Shape(q.map(([i, j]) => new T.Vector2(i, j))), { depth: z1 - z0, bevelEnabled: false }).translate(cx, y, z0));
+  forma('blanco', [[-4, 0], [4, 0], [2.9, 2.2], [0, 3.35], [-2.9, 2.2]], -0.06, 9);
+  forma('marron', [[-4.45, -0.25], [-3.05, 2.35], [0, 3.62], [3.05, 2.35], [4.45, -0.25], [4.2, -0.35], [2.88, 2.15], [0, 3.36], [-2.88, 2.15], [-4.2, -0.35]], -0.5, 9.3);
+  abertura(p, 'madera', 'vidrio', cx, 3.55, 1.4, 1.35, -0.06, false, true);
+  abertura(p, 'madera', 'madera', cx, 0, 1.6, 2.3); p.caja('marron', 0.06, 2.3, 0.14, cx, 0, -0.06); // puerta doble
+  for (const s of [-1, 1]) p.caja('vidrio', 0.34, 0.5, 0.14, cx + s * 0.4, 1.5, -0.05);
+  p.caja('piedra', L, 0.55, 0.16, L / 2, -0.3, -0.04); p.caja('piedra', 0.16, 0.55, 9, L + 0.02, -0.3, 4.5);
+  for (const u of [10.2, 13.6, 17, 20.4]) abertura(p, 'madera', 'vidrio', L - u, 0.95, 1.2, 1.25, 0, false, true); // el cuerpo bajo
+  p.suma('tabla', new T.BoxGeometry(5, 0.14, 1.6).rotateX(-0.3).translate(2.8, 2.75, -0.7)); // alero del fondo
+  for (const x of [0.5, 5]) p.caja('madera', 0.14, 2.5, 0.14, x, -0.1, -1.35);
+  for (const z of [2.5, 6.5]) { p.caja('madera', 0.12, 1.44, 1.34, L + 0.03, 0.86, z); p.caja('vidrio', 0.16, 1.2, 1.1, L + 0.03, 0.98, z); p.caja('madera', 0.2, 1.2, 0.07, L + 0.03, 0.98, z); }
+  return p;
+}
+
+/** Ramillete popular en azul y rojo, con hojas. */
+function ramo(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  const punto = (color: string, i: number, j: number, a: number) => { c.fillStyle = color; c.beginPath(); c.arc(x + i * r, y + j * r, a * r, 0, Math.PI * 2); c.fill(); };
+  for (const [i, j] of [[-0.7, 0.2], [0.7, 0.2], [-0.45, 0.65], [0.45, 0.65], [0, 0.9], [0, -0.85]]) punto('#2f6b3a', i, j, 0.24);
+  for (const [i, j, color] of [[0, 0, '#c42f2f'], [-0.55, -0.4, '#2a57a8'], [0.55, -0.4, '#2a57a8'], [0, 0.55, '#2a57a8'], [-0.6, 0.55, '#c42f2f'], [0.6, 0.55, '#c42f2f']] as [number, number, string][]) {
+    for (let k = 0; k < 6; k++) punto(color, i + Math.cos(k) * 0.17, j + Math.sin(k) * 0.17, 0.13);
+    punto('#f2c43d', i, j, 0.09);
+  }
+}
+
+/** Cartel de borde calado, ramos a los lados de la puerta y guardas bajo el alero. */
+function mamusiaRotulos(): T.Object3D[] {
+  const cx = MAMUSIA - 4.1;
+  const guarda = (x: number, ancho: number) => rotulo(x, 2.7, -0.09, ancho, 0.26, (c, w, h) => { for (let i = h / 2; i < w; i += h * 1.5) ramo(c, i, h / 2, h * 0.42); });
+  return [
+    rotulo(cx, 2.65, -0.22, 2.7, 0.6, (c, w, h) => {
+      c.fillStyle = '#b57a3c'; c.fillRect(h * 0.12, h * 0.12, w - h * 0.24, h * 0.76);
+      for (let i = h * 0.2; i < w - h * 0.1; i += h * 0.22) for (const j of [h * 0.13, h * 0.87]) { c.beginPath(); c.arc(i, j, h * 0.11, 0, Math.PI * 2); c.fill(); }
+      c.strokeStyle = '#5a3418'; c.lineWidth = 4; c.strokeRect(h * 0.2, h * 0.22, w - h * 0.4, h * 0.56);
+      c.fillStyle = '#a81f1f'; c.font = `bold italic ${h * 0.5}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Mamusia', w / 2, h * 0.52);
+    }),
+    ...[-1.55, 1.55].map((d) => rotulo(cx + d, 1.35, -0.09, 0.95, 1.4, (c, w, h) => { ramo(c, w / 2, h * 0.3, w * 0.4); ramo(c, w / 2, h * 0.72, w * 0.3); })),
+    guarda(cx, 7.4), guarda((MAMUSIA - 8.4) / 2, MAMUSIA - 9),
+  ];
+}
+
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
-export const HITOS: Record<string, { modelo: () => Piezas; desde: number; hasta: number }> = {
+export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Object3D[]; desde: number; hasta: number }> = {
   '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
   '451972974': { modelo: parques, desde: 1, hasta: 0 },
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
   '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
   '815953971': { modelo: teatro, desde: 3, hasta: 2 },
   '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
+  '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 2, hasta: 1 },
+  '815953964': { modelo: banco, desde: 4, hasta: 3 },
+  'mag-elordi-670': { modelo: mag, rotulos: magRotulos, desde: 0, hasta: 3 },
 };
 
 /** Son pocos y se ven de lejos: van siempre. Los ids también llevan `"hito": true` en texturas/edificios.json. */
@@ -234,6 +396,7 @@ export function crearHitos(d: IndiceChunks['hitos'], granito: T.Texture): T.Grou
   for (const e of d.edificios) {
     const h = HITOS[e.id]; if (!h) continue;
     const a = e.anillos[0], [x, y] = [a[h.desde * 2], a[h.desde * 2 + 1]], g = h.modelo().grupo(granito);
+    if (h.rotulos && typeof document !== 'undefined') g.add(...h.rotulos());
     g.position.set(x + ox, e.piso, -y - oy); g.rotation.y = Math.atan2(a[h.hasta * 2 + 1] - y, a[h.hasta * 2] - x);
     todos.add(g);
   }

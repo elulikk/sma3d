@@ -16,6 +16,7 @@ export interface TipoArbol {
   realLejos?: string; // color de la copa lejana cuando se usa el realista; si falta, el de `lejos`
   real?: string; // versión realista (herramientas/arboles_realistas.py): un .glb con variantes, cada una en un nodo cerca-1, media-1, cerca-2...
   alto: number; tronco: number; // metros reales del modelo, y radio del tronco a esa altura
+  varia?: number; // cuánto cambia el verde de un árbol a otro (1 = lo normal)
   color: string; lejos: { color: string; base: number; abajo: number; arriba: number };
 }
 export interface CatalogoArboles { tipos: Record<string, TipoArbol> }
@@ -25,15 +26,15 @@ export interface Arbolado { n: number; este: Float32Array; sur: Float32Array; al
 
 /**
  * Tesela ya descomprimida: un byte por celda de 25 m con cuántos árboles tiene, y después cuatro listas de n bytes:
- * este y sur dentro de la celda (m), altura (medios metros; el bit alto marca relleno) y copa (cuartos de metro × 8 + tipo).
+ * este (y en los tres bits altos, el tipo sin sus tres bits bajos) y sur dentro de la celda (m), altura (medios metros; el bit alto marca relleno) y copa (cuartos de metro × 8 + los tres bits bajos del tipo).
  */
 export function leerTesela(b: Uint8Array, lado: number, celda: number): Arbolado {
   const c = lado / celda, n = (b.length - c * c) / 4, E = c * c, S = E + n, A = S + n, C = A + n;
   const f = () => new Float32Array(n), r: Arbolado = { n, este: f(), sur: f(), alto: f(), copa: f(), tipo: new Uint8Array(n), relleno: new Uint8Array(n) };
   for (let k = 0, i = 0; k < E; k++) for (let q = b[k]; q > 0; q--, i++) {
-    r.este[i] = (k % c) * celda + b[E + i] + 0.5; r.sur[i] = Math.floor(k / c) * celda + b[S + i] + 0.5;
+    r.este[i] = (k % c) * celda + (b[E + i] & 31) + 0.5; r.sur[i] = Math.floor(k / c) * celda + b[S + i] + 0.5;
     r.alto[i] = (b[A + i] & 127) / 2; r.relleno[i] = b[A + i] >> 7;
-    r.copa[i] = (b[C + i] >> 3) / 4; r.tipo[i] = b[C + i] & 7;
+    r.copa[i] = (b[C + i] >> 3) / 4; r.tipo[i] = (b[C + i] & 7) | ((b[E + i] >> 5) << 3);
   }
   return r;
 }
@@ -117,7 +118,7 @@ export class Arboles {
   private preparar(escena: T.Object3D, t: TipoArbol, nivel: 0 | 1, igualA = escena): Modelo {
     escena.updateMatrixWorld(true); igualA.updateMatrixWorld(true);
     const caja = new T.Box3().setFromObject(igualA), piezas: Pieza[] = [], k = t.alto / caja.max.y; // y = 0 es el nivel del suelo
-    const modelo: Modelo = { piezas, alto: t.alto, radio: Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z) * k, n: 0, bultos: new Float32Array(0), lejania: new Float32Array(0) };
+    const modelo: Modelo = { piezas, alto: t.alto, radio: (radioDeHojas(igualA) ?? Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z)) * k, n: 0, bultos: new Float32Array(0), lejania: new Float32Array(0) };
     escena.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
       const m = mate(o.material as T.MeshStandardMaterial, nivel, especie(t.cerca.split('-')[0]));
@@ -255,7 +256,7 @@ export class Arboles {
           const k = i * 7, copa = l[k + 4], azar = l[k + 5], s = l[k + 3] / m.alto;
           e.set(anchoDe(copa, m.radio * s) * s, s, 0); e.z = e.x;
           sombra.setMatrixAt(i, m4.compose(o.set(l[k], l[k + 1], l[k + 2]), q.setFromAxisAngle(arriba, azar * Math.PI * 2), e).multiply(local));
-          p.tonos.set(tono(azar), i * 3);
+          p.tonos.set(tono(azar, this.tipos[t].varia), i * 3);
         }
         sombra.instanceMatrix.needsUpdate = true;
       }
@@ -334,8 +335,14 @@ export function chocaTronco({ n, pos, dat }: Pick<Cuadro, 'n' | 'pos' | 'dat'>, 
 export const muestra = (d: number) => Math.min(1, Math.max(0, (1 - d) / (1 - LLENO)));
 /** Cuánto se ensancha el modelo para dar la copa medida, sin deformarlo de más. */
 export const anchoDe = (copa: number, radioModelo: number) => Math.min(1.5, Math.max(0.7, copa / radioModelo));
+/** Radio de copa de un modelo con tarjetas de hojas: hasta donde llega el 95 %. Medido hasta la punta más salida, la copa se vería un cuarto más angosta que lo pedido. */
+function radioDeHojas(o: T.Object3D): number | undefined {
+  const l: number[] = [], v = new T.Vector3();
+  o.traverse((m) => { if (m instanceof T.Mesh && m.material.alphaTest > 0) for (let p = m.geometry.attributes.position, i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld); l.push(Math.hypot(v.x, v.z)); } });
+  return l.sort((a, b) => a - b)[Math.floor(l.length * 0.95)];
+}
 /** Variación de color de cada árbol, chica y siempre igual. */
-const tono = (azar: number): [number, number, number] => { const a = 0.82 + azar * 0.36, b = ((azar * 7.13) % 1) * 0.16 - 0.08; return [a + b, a, a - b * 0.5]; };
+const tono = (azar: number, varia = 1): [number, number, number] => { const a = 1 + (azar - 0.5) * 0.36 * varia, b = (((azar * 7.13) % 1) * 0.16 - 0.08) * varia; return [a + b, a, a - b * 0.5]; };
 /** En una lista de menor a mayor, cuántos de los primeros `n` no pasan de `hasta`. */
 export function cuantosHasta(l: ArrayLike<number>, n: number, hasta: number) { let a = 0, b = n; while (a < b) { const m = (a + b) >> 1; if (l[m] <= hasta) a = m + 1; else b = m; } return a; }
 const sorteo = (s: number) => () => ((s = (s * 48271 + 11) % 2147483647) / 2147483647);

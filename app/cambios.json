@@ -1,5 +1,26 @@
 [
   {
+    "version": "0.22.0",
+    "fecha": "2026-12-23",
+    "titulo": "Plazas más tupidas, MAG y Banco Nación",
+    "cambios": [
+      "Plazas y parques con copas más frondosas, y la base de los troncos un poco más podada",
+      "Maitenes en la plaza Sarmiento",
+      "MAG Tecnología y sus vecinos, la esquina de Roca y Elordi, el Banco Nación y la esquina de San Martín y Moreno, según fotos"
+    ]
+  },
+  {
+    "version": "0.21.0",
+    "fecha": "2026-12-23",
+    "titulo": "El sol de verdad, los cerros que lo tapan y la noche",
+    "cambios": [
+      "Hora del día en Ajustes: Fija, A mano, Real o Acelerada. De fábrica sigue Fija, con la luz de siempre",
+      "El sol sale y se pone donde corresponde según el mes, y los cerros lo tapan antes: la línea de sombra cruza el pueblo",
+      "De noche hay estrellas, luna, faroles y algunas ventanas prendidas",
+      "La hora se ve abajo, junto a la altura"
+    ]
+  },
+  {
     "version": "0.20.0",
     "fecha": "2026-12-23",
     "titulo": "Viento, lluvia y pájaros",

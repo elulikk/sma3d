@@ -26,7 +26,7 @@ export const VIENTO_GLSL = `
 
 /** Cómo es cada especie: cuánto cede el árbol entero, cuánto cabecean las ramas y cuánto tiemblan las hojas. */
 export const ESPECIES: Record<string, [cede: number, rama: number, hoja: number]> = {
-  lenga: [1, 1, 1], coihue: [0.7, 1, 0.8], nire: [1.1, 1, 1], pino: [0.8, 0.8, 0.4], ornamental: [1, 1, 1], alamo: [1.6, 0.5, 2.6], conifera: [0.6, 0.6, 0.35], araucaria: [0.18, 0.22, 0.12],
+  lenga: [1, 1, 1], coihue: [0.7, 1, 0.8], nire: [1.1, 1, 1], pino: [0.8, 0.8, 0.4], ornamental: [1, 1, 1], alamo: [1.6, 0.5, 2.6], conifera: [0.6, 0.6, 0.35], araucaria: [0.18, 0.22, 0.12], maiten: [0.7, 1.2, 0.9],
 };
 export const especie = (n: string) => new T.Vector3(...(ESPECIES[n] ?? [1, 1, 1]));
 

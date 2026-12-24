@@ -152,7 +152,7 @@ De dónde salen los actuales (las dos fuentes son CC0; no son las especies reale
 | lenga, álamo | BirchTree 1 y 2 | [Quaternius](https://quaternius.itch.io/150-lowpoly-nature-models) |
 | coihue, ornamental, pino | CommonTree 4 y 5, PineTree 5 | Quaternius |
 | ñire, conífera | common_tree_2, pine_tree_1 | [flo-bit](https://flo-bit.itch.io/low-poly-nature-pack) |
-| araucaria, y todos los `media` | formas mínimas provisorias | propios |
+| araucaria, maitén, y todos los `media` | formas mínimas provisorias | propios |
 
 Los realistas (`*-real.glb`) son propios, ramas, hojas y corteza hechas por código: `herramientas/arboles_realistas.py`, con las medidas de cada especie en `ESPECIES`.
 Los simples se rehacen con `modelos_arboles.py` y después `convertir_arboles.py`, en `herramientas/` (pisan los archivos con esos nombres).

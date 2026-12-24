@@ -25,6 +25,8 @@ MINIMO = 20                 # m2
 # ---------- lo que ya está
 osm = lector_osm.leer()
 hechos = [p for e in osm if e["type"] != "node" and "building" in e.get("tags", {}) for p in partes(poligono(e))]
+# los dibujados a mano ("anillo" en el catálogo) ganan: el de Microsoft que se les encime se descarta
+hechos += [Polygon(m["anillo"]) for m in json.loads((RAIZ / "app/public/texturas/edificios.json").read_text(encoding="utf-8"))["edificios"].values() if "anillo" in m]
 arbol = STRtree(hechos)
 
 marco = box(X0, Y0, X1, Y1)
