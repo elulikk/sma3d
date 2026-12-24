@@ -140,6 +140,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Formas y colores estimados a ojo. `edificios.json` suma `mira` (rumbo del frente), `madera`, `reloj`, `cerco`, `nombre` y torres con material propio.
 - Falta: bolardos y senda de la YPF, coníferas y hastial de piedra de la escuela, y el resto de la lista de la comparación (puestos 11 a 28).
 
+### Diez edificios más según la calle (v0.35, hecho)
+- Suma a `edificios.json`: `pasaje` (paso abierto en la planta baja), torres de varios lados y hastiales con material propio. Los árboles sueltos a mano van en `SUELTOS` (`10_arboles.py`).
+- Falta: senda de la YPF, mástil de la Policía, casita con reloj junto a El Maitén, chapa acanalada celeste en Turismo, y los puestos 21 a 28 de la lista.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

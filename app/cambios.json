@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.35.0",
+    "fecha": "2026-12-24",
+    "titulo": "Diez edificios más",
+    "cambios": [
+      "Ajustados otros diez lugares: Registro Civil, Policía Federal, Turismo, Torres del Parque, la torre de Rivadavia y la esquina de Koessler y Curruhuinca, entre otros",
+      "El Paseo del Solar tiene su pasaje abierto, y El Maitén, su árbol grande en la puerta",
+      "Los carteles de los porches se leen enteros, sin que los tapen los postes"
+    ]
+  },
+  {
     "version": "0.34.0",
     "fecha": "2026-12-24",
     "titulo": "Edificios más parecidos a la calle",

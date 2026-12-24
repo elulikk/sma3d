@@ -326,8 +326,9 @@ function armarCarteles(d: DatosEdificios): T.Mesh | null {
     const mide = Math.min(ancho - 40, x.measureText(nombre).width), usa = Math.min(ancho, mide + 40), a = (ancho - usa) / 2;
     x.strokeStyle = fondo ? '#ffffff' : '#d9b77c'; x.lineWidth = 3; x.strokeRect(a + 4, y + 5, usa - 8, alto - 10); x.fillStyle = fondo ? '#ffffff' : '#f4dfb4'; x.fillText(nombre, ancho / 2, y + alto / 2 + 2, ancho - 40);
     const porche = e.detalle!.porches?.find((q) => q[0] === k), bajo = !!e.detalle!.faja && !!e.detalle!.voladizo?.some((q) => q[0] === k) && e.detalle!.ochava?.[0] !== k, och = e.detalle!.ochava?.[0] === k ? (e.detalle!.voladizo?.find((q) => q[0] === k)?.[1] ?? 0) : 0;
-    const sale = porche ? porche[3] + 0.02 : (e.detalle!.galeria?.find((q) => q[0] === k)?.[1] ?? 0) + och + (bajo ? 0.22 : 0.14);
-    const h = bajo ? 0.4 : 0.5, w = Math.min(l.largo - 0.3, usa / alto * h), z = e.piso + (bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42), m = Math.min(Math.max(porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2);
+    const sale = porche ? porche[3] + 0.18 : // por delante de las tablas del techito
+      (e.detalle!.galeria?.find((q) => q[0] === k)?.[1] ?? 0) + och + (bajo ? 0.22 : 0.14);
+    const h0 = bajo ? 0.4 : 0.5, w = Math.min(l.largo - 0.3, porche ? porche[2] + 0.8 : Infinity, usa / alto * h0), h = porche ? Math.max(0.3, w * alto / usa) : h0, z = e.piso + (bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42), m = Math.min(Math.max(porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2);
     const A = l.p(m - w / 2, sale, z), B = l.p(m + w / 2, sale, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + alto) / lienzo.height, v1 = 1 - y / lienzo.height;
     for (const [q, u, v] of [[A, u0, v0], [B, u1, v0], [B, u1, v1], [A, u0, v0], [B, u1, v1], [A, u0, v1]] as [number[], number, number][]) { pos.push(q[0] + ox, z + (v === v1 ? h : 0), -q[1] - oy); uv.push(u, v); }
   });
