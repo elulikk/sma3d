@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hayCalle, mallaCables, seguirCalle, type Tendido } from './calle';
+import { hayCalle, mallaCables, seguirCalle, type Tendido, seguirArbolado } from './calle';
 import { alumbrar, vidrioDe } from './faroles';
 import { Piezas, conColor, materialDe, type Material } from './piezas';
 import { azarDe } from './suelos';
@@ -9,7 +9,7 @@ import { SUELTOS, type Datos } from './sueltos';
 /** Muebles de un cuadrado (los ubica herramientas/9_muebles.py). Cada puesto: este y norte relativos a `origen`, giro, escala y, si el tipo los toma, sus datos. */
 export type Puesto = [este: number, norte: number, giro: number, escala: number, datos?: Datos];
 /** `calle`: postes, cables y demás de herramientas/10_calle.py, que se pueden apagar (calle.ts). */
-export interface DatosMuebles { origen: [number, number]; puestos: Record<string, Puesto[]>; calle?: { puestos: Record<string, Puesto[]>; cables: Tendido[] } }
+export interface DatosMuebles { origen: [number, number]; puestos: Record<string, Puesto[]>; calle?: { puestos: Record<string, Puesto[]>; cables: Tendido[] }; /** Bordes, piedras y yuyos de los cuadrados de tierra: se ven solo con árboles. */ arbolado?: { puestos: Record<string, Puesto[]> } }
 
 /** Banda de metal que sigue una curva, apoyada sobre la superficie imaginaria de una cabeza: el ancho va de costado y el canto mira desde `centro` hacia afuera. */
 function banda(puntos: number[][], centro: T.Vector3, ancho: number, canto = 0.018): T.BufferGeometry {
@@ -206,6 +206,7 @@ export class Muebles {
   private bultos: Bulto[] = [];
   private bultosCalle: Bulto[] = [];
   private olvidar = () => {};
+  private olvidarArbolado = () => {};
   constructor(d: DatosMuebles, piso: (x: number, z: number) => number, granito: T.Texture) {
     armar(d.puestos, d.origen, piso, granito, this.grupo, this.bultos);
     if (d.calle) {
@@ -213,6 +214,11 @@ export class Muebles {
       armar(d.calle.puestos, d.origen, piso, granito, g, this.bultosCalle);
       if (d.calle.cables.length) g.add(mallaCables(d.calle.cables, d.origen, piso));
       this.grupo.add(g); this.olvidar = seguirCalle(g);
+    }
+    if (d.arbolado) {
+      const g = new T.Group(); g.name = 'arbolado';
+      armar(d.arbolado.puestos, d.origen, piso, granito, g, []);      // al pie de un árbol nada frena
+      this.grupo.add(g); this.olvidarArbolado = seguirArbolado(g);
     }
   }
   /** Si un punto choca contra algún mueble. Los cables no frenan, y lo apagado tampoco. */
@@ -222,7 +228,7 @@ export class Muebles {
   }
   /** Las figuras repetidas son compartidas y quedan; las juntadas y los cables son de este cuadrado. */
   soltar() {
-    this.olvidar();
+    this.olvidar(); this.olvidarArbolado();
     this.grupo.traverse((o) => { if (o instanceof T.InstancedMesh) o.dispose(); else if (o instanceof T.Mesh) o.geometry.dispose(); });
   }
 }
@@ -231,13 +237,18 @@ type Bulto = { x: number; z: number; r: number };
 
 /** Pone los muebles de una lista en `grupo` y anota en `bultos` lo que no se puede atravesar. */
 function armar(puestos: Record<string, Puesto[]>, [ox, oy]: [number, number], piso: (x: number, z: number) => number, granito: T.Texture, grupo: T.Group, bultos: Bulto[]) {
-  const m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0);
+  const m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), ladeo = new T.Quaternion(), adelante = new T.Vector3(0, 0, 1);
   const juntos = new Map<Material, T.BufferGeometry[]>(), repetidos = new Map<string, { juntas: ReturnType<Piezas['juntas']>; lugares: T.Matrix4[] }>();
   for (const [tipo, lista] of Object.entries(puestos)) {
     const def = MUEBLES[tipo]; if (!def) continue;
     for (const [x, y, g, e, datos] of lista) {
       const X = x + ox, Z = -y - oy;
-      m.compose(new T.Vector3(X, piso(X, Z), Z), giro.setFromAxisAngle(arriba, g), new T.Vector3(e, e, e));
+      let Y = piso(X, Z); giro.setFromAxisAngle(arriba, g);
+      if (tipo === 'cordon-amarillo') { // en las rampas la pintura sigue la pendiente del cordón, de una punta a la otra del tramo
+        const largo = datos?.largo ?? 0.38, dx = (Math.cos(g) * largo) / 2, dz = (-Math.sin(g) * largo) / 2, a = piso(X - dx, Z - dz), b = piso(X + dx, Z + dz);
+        Y = (a + b) / 2; giro.multiply(ladeo.setFromAxisAngle(adelante, Math.atan2(b - a, largo)));
+      }
+      m.compose(new T.Vector3(X, Y, Z), giro, new T.Vector3(e, e, e));
       const circulos = typeof def.bultos === 'function' ? def.bultos(datos ?? {}) : def.bultos ?? [[0, 0, def.radio]];
       for (const [bx, bz, r] of circulos) { const q = new T.Vector3(bx, 0, bz).applyMatrix4(m); bultos.push({ x: q.x, z: q.z, r: r * e }); }
       const clave = datos ? `${tipo} ${JSON.stringify(datos)}` : tipo;

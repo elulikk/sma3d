@@ -2,7 +2,7 @@ import * as T from 'three';
 import type { Bulto } from './casas';
 import { cola, traer } from './cola';
 import { lote } from './lote';
-import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo } from './centro';
+import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo, type Rampas } from './centro';
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
 import { CERCA, acercar } from './normales';
 import { Muebles, type DatosMuebles } from './muebles';
@@ -12,7 +12,7 @@ export interface IndiceChunks {
   lado: number; esquina: [number, number]; fino: number; alto: number;
   /** Metros en que el piso sube donde la manzana da a una calle de tierra, y esas líneas del contorno, por número de manzana. */
   borde: number; tierra: Record<string, number[][]>;
-  manzanas: number[][]; asfalto: number[][][];
+  manzanas: number[][]; asfalto: number[][][]; rampas: Rampas;
   hitos: { origen: [number, number]; edificios: Pick<Edificio, 'id' | 'piso' | 'anillos'>[] };
   chunks: Record<string, { huella: string; base: number; casas: [number, number]; suelo: [number, number] }>;
 }
@@ -75,7 +75,7 @@ export class Chunks {
   /** `lejos` (lejos.bin) puede llegar después, con `ponerLejos`. */
   constructor(private d: IndiceChunks, lejos: Uint8Array | null, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
-    this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde);
+    this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde, d.rampas);
     this.cuadrados = Object.keys(d.chunks).map((k, n) => {
       const [x, y] = esquina(d, k);
       return { k, n, x, z: -y, base: d.chunks[k].base, d: Infinity, estado: 'lejos', armado: false, partes: {}, espera: 0 };

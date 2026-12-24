@@ -169,6 +169,10 @@ export const SUELTOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     const p = new Piezas(), borde = '#9b978d';
     for (const s of [-1, 1]) { p.caja('pintado', largo, 0.24, 0.08, 0, -0.08, s * (ancho / 2), borde); p.caja('pintado', 0.08, 0.24, ancho - 0.08, s * (largo / 2 - 0.04), -0.08, 0, borde); }
     p.caja('pintado', largo - 0.14, 0.18, ancho - 0.06, 0, -0.08, 0, con === 'pasto' ? '#5b7033' : '#3f2f21');
+    if (con === 'rosas') for (let i = 0; i < 22; i++) { // las flores, sobre las matas
+      const x = (azarDe(i, 3) - 0.5) * (largo - 0.3), z = (azarDe(3, i) - 0.5) * (ancho - 0.2);
+      p.suma('pintado', new T.IcosahedronGeometry(0.028, 0).translate(x, 0.34 + 0.14 * azarDe(i, 19), z), ['#c2414f', '#d9798a', '#e8d9d2'][i % 3]);
+    }
     if (con === 'pasto') for (let i = 0; i < 26; i++) p.suma('pintado', new T.ConeGeometry(0.025, 0.09 + 0.07 * azarDe(i, 7), 3, 1, true).translate((azarDe(i, 1) - 0.5) * (largo - 0.22), 0.13, (azarDe(1, i) - 0.5) * (ancho - 0.16)), i % 2 ? '#6f8a3c' : '#567030');
     else for (let i = 0; i < 4; i++) {
       const x = (i - 1.5) * largo * 0.22, r = 0.2 + 0.05 * azarDe(i, 13);

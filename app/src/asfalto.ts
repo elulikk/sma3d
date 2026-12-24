@@ -24,14 +24,15 @@ export const ASFALTO = `${GRANO_GLSL}
     if (k < .01) return;
     vec3 g = granoDe(u, ux, uy), marca = textureGrad(tAsfM, m, mx, my).rgb * cuantoM; float cerca = 1. - smoothstep(18., 45., dist);
     float parche = smoothstep(.62 - ab, .62 + ab, calle.b), borde = (1. - smoothstep(.0, .14 + ab, abs(calle.b - .62))) * step(.4, calle.b);
-    float pisan = min(1., calle.g / .42) * (1. - parche), estaciona = smoothstep(.12, .28, calle.b) * (1. - smoothstep(.32, .45, calle.b));
+    float hormigon = smoothstep(.55, .7, calle.g); // en la avenida, c ya trae el color y las juntas (terreno.ts)
+    float pisan = min(1., calle.g / .42) * (1. - parche) * (1. - hormigon), estaciona = smoothstep(.12, .28, calle.b) * (1. - smoothstep(.32, .45, calle.b));
     float fin = mix(1.02, .83, smoothstep(.5, .62, g2.r)), brea = smoothstep(fin, fin + .06, marca.r) * (1. - parche); // se afina hasta terminar
     fin = mix(1.05, .74, smoothstep(.57, .74, g2.b * .6 + g1.g * .4)); float fisura = smoothstep(fin, fin + .2, marca.b) * (1. - parche) * cerca;
     float aceite = marca.g * (estaciona * .85 + .12) * (1. - parche);
     float liso = max(brea, max(pisan * .45, aceite * .5));                 // lo pulido y lo tapado pierden el grano
-    vec3 base = vec3(.135, .135, .14) * (1. + (g1.r - .5) * .16 + (g2.g - .5) * .5);
+    vec3 base = mix(vec3(.135, .135, .14), c, hormigon) * (1. + (g1.r - .5) * .16 + (g2.g - .5) * mix(.5, .2, hormigon));
     base *= 1. + pisan * .16 - estaciona * .07; base = mix(base, vec3(.075, .076, .081) * (1. + (g1.g - .5) * .2), parche);
-    base *= mix(1., g.z, mix(1.25, .55, liso) * mix(1., .75, parche));
+    base *= mix(1., g.z, mix(1.25, .55, liso) * mix(1., .75, parche) * (1. - hormigon * .45));
     float tramo = smoothstep(.42, .62, g2.b); // selladas y fisuras solo por tramos, y sin negro pleno: que no se note el mosaico
     base = mix(base, vec3(.11, .108, .106), max(brea * .6, borde * .4) * tramo); base *= (1. - aceite * .5) * (1. - fisura * .2 * (.3 + .7 * tramo));
     c = mix(c, base, k);

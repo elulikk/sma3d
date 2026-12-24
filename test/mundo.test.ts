@@ -4,7 +4,8 @@ import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
 import { Relieve, abrirAlturas, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
-import { Manzanas, MaterialesSuelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
+import { Manzanas, MaterialesSuelo, Suelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
+import { HORMIGON, hormigonado } from '../app/src/calles';
 import { huellas, parches } from '../app/src/vias';
 import { cantos } from '../app/src/asfalto';
 import { ubicarTapas } from '../app/src/tapas';
@@ -17,7 +18,7 @@ import { renglones, type DatosCarteles } from '../app/src/carteles';
 import { aGiro, aRumbo, leerVista, textoVista } from '../app/src/vista';
 import { CAPA_LUCES } from '../app/src/faroles';
 import { MUEBLES, Muebles } from '../app/src/muebles';
-import { usarCalle } from '../app/src/calle';
+import { usarArbolado, usarCalle } from '../app/src/calle';
 import { calidadDe } from '../app/src/ajustes';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, cuantosHasta, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
@@ -185,18 +186,51 @@ describe('centro', async () => {
   const catalogo = catVeredas, veredas = [...datosChunk.values()].flatMap((d) => d.veredas.map((v) => ({ ...v, o: d.origen })));
   const centro = nuevoMundo(); await cargarEn(centro);
 
-  it('las veredas apoyan justo 15 cm sobre el relieve, salvo donde bajan hacia una calle de tierra', () => {
-    let peor = 0, bajan = 0, n = 0; const lineas = Object.values(indiceChunks.tierra).flat();
+  it('las veredas apoyan justo 15 cm sobre el relieve, salvo donde bajan hacia una calle de tierra o en una rampa', () => {
+    let peor = 0, bajan = 0, n = 0; const lineas = Object.values(indiceChunks.tierra).flat(), { fondo, filo } = indiceChunks.rampas, rampas = Object.values(indiceChunks.rampas.lineas).flat();
     for (const { v, o } of veredas) for (let i = 0; i < v.length; i += 3) {
       const x = v[i] + o[0], y = v[i + 1] + o[1], alto = v[i + 2] - r.altura(x, -y); n++;
       if (Math.abs(alto - 0.15) < 0.03) continue;
-      bajan++; peor = Math.max(peor, Math.abs(alto - 0.15 * Math.min(1, lejania(lineas, x, y) / indiceChunks.borde)));
+      bajan++; peor = Math.max(peor, Math.abs(alto - 0.15 * Math.min(1, lejania(lineas, x, y) / indiceChunks.borde, filo + (1 - filo) * lejania(rampas, x, y) / fondo)));
     }
-    expect(peor).toBeLessThan(0.03); expect(bajan / n).toBeLessThan(0.05);
+    expect(peor).toBeLessThan(0.03); expect(bajan / n).toBeLessThan(0.15);
+  });
+  it('donde llega una senda el cordón baja en rampa: se sube sin escalón, y el dibujo coincide', () => {
+    const { lineas } = indiceChunks.rampas, tramos = Object.values(lineas).flat(); let medidos = 0, peor = 0, saltos = 0;
+    expect(tramos.length).toBeGreaterThan(60);
+    for (const [k, l] of Object.entries(lineas)) for (const t of l) {
+      const i = 2 * ((t.length / 2 - 1) >> 1), dx = t[i + 2] - t[i], dy = t[i + 3] - t[i + 1], largo = Math.hypot(dx, dy), x = (t[i] + t[i + 2]) / 2, y = (t[i + 1] + t[i + 3]) / 2;
+      if (!(largo > 0.05)) continue;
+      const lado = dentroDe([indiceChunks.manzanas[+k]], x - (dy / largo) * 0.1, y + (dx / largo) * 0.1) ? 1 : -1, en = (s: number) => centro.escalon(x - (dy / largo) * s * lado, -(y + (dx / largo) * s * lado));
+      if (en(0.05) > 0.045) continue;                 // un tramo muy corto o una esquina cerrada
+      medidos++;
+      for (let s = -0.4, antes = en(s); s < 1.6; s += 0.1) { const a = en(s); if (a - antes > 0.035) saltos++; antes = a; } // el filo tiene 1,5 cm y la rampa sube 1 cm cada 10
+    }
+    expect(medidos).toBeGreaterThan(60); expect(saltos).toBeLessThan(medidos / 20);
+    for (const d of datosChunk.values()) for (let i = 0; i < d.cordon.length; i += 3) {
+      const x = d.cordon[i] + d.origen[0], y = d.cordon[i + 1] + d.origen[1];
+      if (lejania(tramos, x, y) < 0.015) peor = Math.max(peor, d.cordon[i + 2] - r.altura(x, -y));
+    }
+    expect(peor).toBeGreaterThan(0); expect(peor).toBeLessThan(0.035);
+  });
+  it('sin árboles no quedan cuadrados de tierra vacíos: se tapan con la baldosa de la cuadra', () => {
+    const d = [...datosChunk.values()].find((q) => q.arbolado && q.veredas.some((v) => v.tapa))!;
+    const suelo = new Suelo(d, new MaterialesSuelo(catVeredas, new Texture(), new Texture(), 'x')), muebles = new Muebles(d, () => 0, new Texture());
+    const tapas = suelo.grupo.getObjectByName('tapas')!, pie = muebles.grupo.getObjectByName('arbolado')!;
+    expect([tapas.visible, pie.visible]).toEqual([false, true]);
+    usarArbolado(false); expect([tapas.visible, pie.visible]).toEqual([true, false]);
+    usarArbolado(true); suelo.soltar(); muebles.soltar();
+    expect(calidadDe('papa', false).arboles).toBe(0);
+  });
+  it('la avenida es de hormigón desde la peatonal hacia el este', () => {
+    const l = hormigonado(mundo.vias);
+    expect(l.length).toBeGreaterThan(5); expect(Math.min(...l.map((t) => Math.min(t[0], t[2])))).toBeLessThan(-300); expect(Math.min(...l.map((t) => (t[0] + t[2]) / 2))).toBeGreaterThanOrEqual(HORMIGON.desde);
   });
   it('en la calle no hay escalón y en la vereda sí, con su nombre', () => {
     const s = calleCercana(mundo, 80, -72); expect(centro.escalon(s.x, s.z)).toBe(0); expect(centro.veredaEn(s.x, s.z)).toBeNull();
-    const u = veredas.find((v) => v.id === 'roca-entre-moreno-y-rivadavia-norte')!, m = [0, 1].map((k) => (u.v[k] + u.v[k + 3] + u.v[k + 6]) / 3 + u.o[k]);
+    const u = veredas.find((v) => v.id === 'roca-entre-moreno-y-rivadavia-norte')!, rampas = Object.values(indiceChunks.rampas.lineas).flat();
+    const medios = Array.from({ length: u.v.length / 9 }, (_, i) => [0, 1].map((k) => (u.v[i * 9 + k] + u.v[i * 9 + k + 3] + u.v[i * 9 + k + 6]) / 3 + u.o[k]));
+    const m = medios.find(([x, y]) => lejania(rampas, x, y) > indiceChunks.rampas.fondo + 0.5)!; // en una rampa la vereda está más baja
     expect(centro.escalon(m[0], -m[1])).toBe(0.15); expect(centro.veredaEn(m[0], -m[1])).toBe(u.id);
   });
   it('el catálogo solo nombra veredas, texturas y archivos que existen', () => {
@@ -454,7 +488,7 @@ describe('carteles', () => {
 });
 
 /** Todo lo puesto en un cuadrado: lo de siempre y lo que se puede apagar (postes, cables y demás). */
-const todoLoPuesto = (d: DatosChunk) => [...Object.entries(d.puestos), ...Object.entries(d.calle?.puestos ?? {})];
+const todoLoPuesto = (d: DatosChunk) => [...Object.entries(d.puestos), ...Object.entries(d.calle?.puestos ?? {}), ...Object.entries(d.arbolado?.puestos ?? {})];
 
 it('los muebles tienen modelo y no pisan la calle', () => {
   let n = 0;
@@ -487,7 +521,7 @@ it('los postes van en la vereda, los cables no atraviesan casas, y apagados no f
       const x = p[0] + ox, y = p[1] + oy; postes++; uno ??= [x, -y];
       if (!manzanas.escalon(x, -y)) mal.push(`en la calle ${x} ${y}`);
       for (let i = 0; i < cebra.length; i += 9) if (dentroDe([[cebra[i] + ox, cebra[i + 1] + oy, cebra[i + 3] + ox, cebra[i + 4] + oy, cebra[i + 6] + ox, cebra[i + 7] + oy]], x, y)) mal.push(`en una senda ${x} ${y}`);
-      if ((d.puestos.alcorque ?? []).some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < q[3] / 2 + 0.1)) mal.push(`en un cuadrado de tierra ${x} ${y}`);
+      if ((d.arbolado?.puestos.alcorque ?? []).some((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < q[3] / 2 + 0.1)) mal.push(`en un cuadrado de tierra ${x} ${y}`);
     }
     for (const [e1, n1, e2, n2] of d.calle?.cables ?? []) {
       cables++;
@@ -580,7 +614,7 @@ describe('árboles', () => {
     for (const d of datosChunk.values()) {
       const [ox, oy] = d.origen, k = `${Math.floor((ox + 125 - mundo.x0) / indice.lado)}_${Math.floor((mundo.y1 - oy + 125) / indice.lado)}`;
       if (!ts.has(k) && k in indice.teselas) { const a = leer(k); ts.set(k, a); a.x.forEach((x, i) => { troncos.push([x, -a.z[i]]); if (indice.tipos[a.tipo[i]] === 'ciruelo') ciruelos++; }); }
-      for (const p of d.puestos.alcorque ?? []) cuadros.push([p[0] + ox, p[1] + oy]);
+      for (const p of d.arbolado?.puestos.alcorque ?? []) cuadros.push([p[0] + ox, p[1] + oy]);
       for (const p of d.puestos.cantero ?? []) macetas.push([p[0] + ox, p[1] + oy]); // estos nacen de su cantero de piedra
     }
     const celda = (x: number, y: number) => `${Math.floor(x / 4)} ${Math.floor(y / 4)}`, por = new Map<string, number[][]>(), mal: string[] = [];

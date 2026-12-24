@@ -7,7 +7,7 @@ OpenStreetMap salen las calles y algunos cestos (amenity=waste_basket). Reglas:
 - Postes de un solo lado de cada calle, cada 25 a 35 m, con los cables a lo largo, cruces en las esquinas y alguna bajada a una casa.
 - El lado es el que menos choca con las copas. Si un tramo atravesaría un edificio, ese cable no va.
 - Faroles de brazo curvo (los mismos que ya se prenden de noche) en la avenida, del lado sin postes, y alrededor de la plaza Sarmiento.
-- Canteros, tachos y postes de parada, sobre todo en la avenida.
+- Canteros, tachos y postes de parada, sobre todo en la avenida; y los anotados cuadra por cuadra (LUGARES).
 Nada va en la calzada, en una senda, en un cuadrado de tierra, en el paso a una puerta ni delante de un cartel.
 """
 import json, math, zlib
@@ -26,6 +26,23 @@ TRAMO_MAX = 48                      # más separados que esto, no se tiende cabl
 ADENTRO = .42                       # del borde de la manzana (cordón) al eje del poste
 ALTO_CABLES = 6.7                   # los cables más bajos; las copas que llegan más arriba molestan
 AL_LARGO, CRUCE, BAJADA = 0, 1, 2   # tipos de tendido (ver app/src/calle.ts)
+
+PASTO, ARBUSTOS, ROSAS = ({"con": c} for c in ("pasto", "arbustos", "rosas"))
+NEGRO, VERDE_POSTE, CONTENEDOR = {"color": "#1b1d1f"}, {"color": "#3f6b45", "ancho": .42}, {"color": "#2f5a34", "alto": 1.05, "ancho": .72}
+# Canteros y tachos anotados en la comparación con fotos, cuadra por cuadra: (desde dónde se miraba (E, N), rumbo, qué hay). A ojo.
+LUGARES = {
+    "1301": ((773, 297), 90, [("cantero-calle", PASTO)] * 4),
+    "1261": ((739, 281), 0, [("tacho", NEGRO)]),
+    "1398": ((876, 344), 0, [("cantero-calle", ARBUSTOS)] * 3),
+    "920, la Policía": ((362, 123), 180, [("cantero-calle", ROSAS)] * 2),
+    "747, Turismo": ((156, 35), 0, [("cantero-calle", ARBUSTOS)] * 3 + [("tacho", NEGRO)]),
+    "801, Riche": ((216, 59), 90, [("cantero-calle", ARBUSTOS)] * 2),
+    "833 Belgrano": ((326, 112), 270, [("cantero-calle", ARBUSTOS)] * 2 + [("tacho", CONTENEDOR)]),
+    "876, El Maitén": ((282, 82), 0, [("tacho", CONTENEDOR)]),
+    "Coronel Pérez": ((104, 7), 225, [("cantero-calle", ARBUSTOS)] * 2),
+    "Parques Nacionales": ((-5, -28), 0, [("tacho", NEGRO)]),
+    "Mamusia": ((-5, -33), 90, [("tacho", NEGRO)]),
+}
 
 leer_crudo = lambda n: json.loads((CRUDO / f"{n}.json").read_text(encoding="utf-8"))
 centro, muebles, alcorques = leer_crudo("centro"), leer_crudo("muebles"), leer_crudo("alcorques")
@@ -69,6 +86,7 @@ VEDA += [(shapely.union_all([g.buffer(.02) for g in pisos if g.area > 1e-3]), .1
 AIRE = {"cartel-poste": 1.8, "cartel-madera": 2.2, "cartel-parque": 2.5, "panel": 1.6, "monumento-esquina": 2.5, "monumento": 4, "fuente": 2.5, "monolito": 2.5, "puesto-feria": 2.2, "puesto-feria-2": 2.2,
         "cantero": 1.5, "banco": 1.2, "tronco-banco": 1.6, "murete": 1.2, "cordon-amarillo": None, "arbusto": .7, "piedra": .4}
 VEDA += [(Point(q[0] + ox, q[1] + oy), AIRE.get(t, .9)) for t, l in muebles["puestos"].items() if AIRE.get(t, .9) for q in l]
+VEDA += [(LineString(aro(t)), centro["rampas"]["fondo"]) for l in centro["rampas"]["lineas"].values() for t in l if len(t) >= 4]     # las rampas quedan libres
 VEDA += [(Point(31.4 + ox, 64.8 + oy), 3.6), (Point(-65 + ox, -30.5 + oy), 4.5)]        # entradas de la municipalidad y de Parques
 arbol_veda = STRtree([g for g, _ in VEDA])
 
@@ -246,6 +264,25 @@ for k in range(int(borde.length // 27)):
         p = (a + b) / 2 - n * .5
         if avenida.distance(Point(p)) > 14 and libre(p, .2) and not any(math.dist(p, q) < 6 for q, *_ in postes):
             poner("farola", p, n, .2); break
+
+# ---------- lo anotado en cada lugar: en el cordón más cercano a lo que se miraba, en fila, donde entre
+sin_lugar = []
+for lugar, ((e, n), rumbo, cosas) in LUGARES.items():
+    mira = Point(e + 9 * math.sin(math.radians(rumbo)), n + 9 * math.cos(math.radians(rumbo)))
+    borde = bordes[arbol_bordes.query_nearest(mira)[0]]; m = manzanas[arbol_bordes.query_nearest(mira)[0]]; s0 = borde.project(mira)
+    for que, datos in cosas:
+        largo = que == "cantero-calle"; adentro, radio = (.62, 1.0) if largo else (.5, .3)
+        for d in sorted((k * .75 for k in range(-24, 25)), key=abs):
+            a, b = (np.array(borde.interpolate((s0 + d + k) % borde.length).coords[0]) for k in (-.6, .6))
+            t = (b - a) / np.linalg.norm(b - a); n_ = np.array([t[1], -t[0]])
+            if m.contains(Point((a + b) / 2 + n_)):
+                n_ = -n_                                             # n_: hacia la calle
+            p = (a + b) / 2 - n_ * adentro
+            if all(libre(p + t * u, .3 if largo else radio) for u in ((-.75, 0, .75) if largo else (0,))):
+                poner(que, p, n_, radio, datos); break
+        else:
+            sin_lugar.append(f"{que} en {lugar}")
+print("anotados sin lugar:", sin_lugar)
 
 # ---------- canteros, tachos y paradas
 for nombre in (AVENIDA,):

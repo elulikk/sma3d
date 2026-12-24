@@ -3,10 +3,13 @@
 Sobre las calles de tierra (superficies.py) no hay cordón ni laja: el borde sube de a poco, de la altura de la calle a la del lote.
 En las zonas sumadas al casco, las manzanas grandes o casi vacías quedan "abiertas": terreno natural, sin vereda ni borde.
 
+Donde llega una senda peatonal el cordón baja en rampa (RAMPA).
+
 Cada superficie se corta con los mismos triángulos del relieve, así queda apoyada exacta sobre el terreno.
 Se corre después de 4_hornear.py (usa sus alturas y sus anchos de calle).
 """
 import json, re, unicodedata
+from collections import defaultdict
 import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon, box
@@ -25,6 +28,8 @@ CON_SENDAS = {"Avenida San Martín", "Teniente General Roca", "General Villegas"
 RADIO_SENDAS = 420
 AL_RAS = re.compile(r"san-martin-entre-(adolfo-drury|emilio-frei|belgrano|moreno-y-perez|moreno-y-rivadavia|eduardo-elordi)")
 LARGO_SENDA = 3.0                   # largo de las barras, a lo largo del tránsito; van de 50 cm, una por metro
+# Rampa donde llega cada senda: metros que baja hacia adentro, parte de la altura que queda en el filo, y metros sin bajada a cada punta de la senda. Estimado.
+RAMPA = dict(fondo=1.2, filo=.1, margen=.3)
 
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
 N, PASO = mundo["n"], mundo["paso"]
@@ -106,26 +111,33 @@ def triangulos_relieve(g):
             yield Polygon([a, b, c]); yield Polygon([b, d, c])
 
 class Subida:
-    """Cuánto se levanta una manzana sobre el relieve: el alto del cordón, y desde 0 donde da a la tierra. Igual que Manzanas.escalon en la app."""
-    def __init__(self, tierra=None):
-        self.tierra = tierra        # líneas del contorno que dan a una calle de tierra
+    """Cuánto se levanta una manzana sobre el relieve: el alto del cordón, menos donde da a la tierra (desde 0) y en las rampas. Igual que Manzanas.escalon en la app."""
+    def __init__(self, tierra=None, rampas=None):
+        self.tierra, self.rampas = tierra, rampas        # líneas del contorno: las que dan a una calle de tierra, y las que bajan en rampa
         self.franjas = [tierra.buffer(BORDE * k / 2, quad_segs=6) for k in (1, 2)] if tierra else []
+        self.franjas += [rampas.buffer(RAMPA["fondo"] * k / 2, quad_segs=6) for k in (1, 2)] if rampas else []
         self.puntas = [Point(p) for l in lineas_de(tierra) for p in (l.coords[0], l.coords[-1])] if tierra else []      # donde empieza el cordón
 
     def parte(self, p):
-        return np.ones(len(p)) if self.tierra is None else np.minimum(1, shapely.distance(shapely.points(p), self.tierra) / BORDE)
+        v = np.ones(len(p))
+        if self.tierra is not None:
+            v = np.minimum(v, shapely.distance(shapely.points(p), self.tierra) / BORDE)
+        if self.rampas is not None:
+            v = np.minimum(v, RAMPA["filo"] + (1 - RAMPA["filo"]) * np.minimum(1, shapely.distance(shapely.points(p), self.rampas) / RAMPA["fondo"]))
+        return v
 
     def cortar(self, g):
         """Parte un polígono por donde cambia la subida, así los triángulos la siguen."""
+        partes = [g]
         for f in self.franjas:
-            yield g.intersection(f); g = g.difference(f)
-        yield g
+            partes = [q for p in partes for q in ((p,) if not p.intersects(f) else (p.intersection(f), p.difference(f)))]
+        return [s for p in partes for s in getattr(p, "geoms", [p]) if s.geom_type == "Polygon"]
 
 PAREJA = Subida()
 
 def tapa(g, alto=ALTO, subida=PAREJA, con_parte=False):
     """Triángulos (x, y, altura) de un polígono, apoyados sobre el relieve y levantados `alto`. Con `con_parte`, además qué parte de la subida lleva."""
-    if subida.tierra is not None:
+    if subida.franjas:
         return [t for q in subida.cortar(g) if q.area > 1e-4 for t in _tapa(q, alto, subida, con_parte)]
     return _tapa(g, alto, subida, con_parte)
 
@@ -215,7 +227,7 @@ def limpio(g):
 def lineas_de(g):
     return [l for l in getattr(g, "geoms", [g]) if l.geom_type == "LineString" and l.length > .01]
 
-usados, contornos, orillas = {}, [], []       # contornos: por manzana, las líneas que dan a la tierra; orillas: donde hay vereda
+usados, contornos, orillas, formas = {}, [], [], []       # contornos: por manzana, las líneas que dan a la tierra; orillas: donde hay vereda
 manzanas.sort(key=lambda m: (not casco.contains(m.centroid), m.centroid.distance(Point(CENTRO))))       # las del centro se quedan con el nombre sin número
 for m in manzanas:
     dentro = m.buffer(-CORDON)
@@ -236,7 +248,7 @@ for m in manzanas:
             tierra = tierra.union(vuelta.intersection(region))
     borde = lineas_de(shapely.line_merge(m.exterior.intersection(limpio(tierra).buffer(.005))))
     borde = [l for l in borde if l.length > 3]                 # retazos de esquina
-    subida = Subida(unary_union(borde)) if borde else PAREJA
+    subida = Subida(unary_union(borde)) if borde else PAREJA           # sin las rampas: todavía no hay sendas
     tierra = limpio(tierra.intersection(unary_union(borde).buffer(BORDE * 1.5))) if borde else Polygon()
     contornos.append([[round(v, 2) for p in l.coords for v in p] for l in borde])
     orillas.append(dentro.difference(dentro.buffer(-VEREDA)).difference(tierra))
@@ -253,23 +265,8 @@ for m in manzanas:
     al_ras = unary_union([r for n, _, _, r in partes if AL_RAS.match(n)])
     al_ras = limpio(dentro.buffer(-VEREDA + .01).difference(dentro.buffer(-VEREDA - 2.5)).intersection(al_ras).difference(plaza).difference(agua)) if plaza.is_empty else Polygon()
     fondo = fondo.difference(al_ras)
-    capas["cordon"] += tapa(limpio(m.difference(dentro).difference(tierra.buffer(.02))) if borde else m.difference(dentro), subida=subida) + frente(m, subida)
-    for nombre, eje, desde, region in partes:
-        vereda(nombre, eje, desde, limpio(unary_union([dentro.difference(dentro.buffer(-VEREDA)).difference(tierra).intersection(region), al_ras.intersection(region)])), limpio(tierra.intersection(region)), subida)
-    vereda("caminos-" + partes[0][0], partes[0][1], partes[0][2], camino)
-    vereda("explanada-plaza-san-martin", partes[0][1], partes[0][2], redondel)
-    for nombre, g in (("pasto", limpio(plaza.difference(camino.union(limpio(redondel))))), ("lote", limpio(limpio(fondo).difference(plaza)))):
-        if not g.is_empty:
-            sombra = limpio(g.intersection(umbria)) if nombre == "pasto" else Polygon()
-            if not sombra.is_empty:
-                capas["umbria"] += tapa(sombra); g = limpio(g.difference(sombra))
-            capas[nombre] += tapa(g) if not g.is_empty else []
-for m in canteros:
-    capas["cordon"] += tapa(m.difference(m.buffer(-CORDON))) + frente(m)
-    capas["pasto"] += tapa(m.buffer(-CORDON))
+    formas.append((m, dentro, fondo, plaza, partes, borde, tierra, al_ras, redondel, camino))
 
-ids = [v["id"] for v in veredas]
-assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
 solidos = manzanas + canteros
 zona = unary_union(manzanas).buffer(14)
 # Asfalto: la calle, más las esquinas redondeadas, metido 30 cm por debajo de las veredas para que no quede luz
@@ -319,23 +316,33 @@ def barra(p, u, n, s0, t):
 
 libre = asfalto.difference(unary_union([m.buffer(.35) for m in solidos]))
 pintado = Polygon()
+filos, arbol_solidos = defaultdict(list), shapely.STRtree(solidos)
+def rampa(zona):
+    """El pedazo de cordón que cae en la franja de una senda baja en rampa."""
+    for k in arbol_solidos.query(zona, "intersects"):
+        filos[int(k)] += lineas_de(shapely.line_merge(solidos[k].exterior.intersection(zona)))
 def pintar(franja, minimo=.5):
     global pintado
     franja = franja.intersection(libre)
     if franja.area <= minimo or franja.distance(pintado) < .3:       # ni retazos, ni encimadas en los quiebres
-        return
+        return False
     pintado = pintado.union(franja)
     capas["cebra"] += tapa(franja, .015)
+    return True
 
 por_regla = list(bocas())
 for p, u, n, a, s0 in por_regla:
     for t in np.arange(-int(a + 2), int(a + 2) + 1):
         pintar(barra(p, u, n, s0, t), .75)
+    for lado in (1, -1):
+        x0, x1 = s0 + RAMPA["margen"], s0 + LARGO_SENDA - RAMPA["margen"]
+        rampa(Polygon([p + u * s + n * lado * c for s, c in ((x0, 0), (x1, 0), (x1, a + 4), (x0, a + 4))]))
 # Donde OpenStreetMap marca un cruce en una de esas bocas queda la de la regla (suele estar corrido o llegar a la mitad);
 # en el resto se pinta tal cual: franjas de 50 cm a lo largo del tránsito.
 zonas = [Polygon([p + u * s + n * c for s, c in ((s0, -a), (s0 + LARGO_SENDA, -a), (s0 + LARGO_SENDA, a), (s0, a))]) for p, u, n, a, s0 in por_regla]
 en_osm = set()
 for l in cruces:
+    pintada = False
     for t in (LineString(t) for t in zip(l.coords, l.coords[1:])):
         d = np.subtract(t.coords[1], t.coords[0]); d /= np.linalg.norm(d) or 1
         suyas = [k for k, (z, (_, u, *_)) in enumerate(zip(zonas, por_regla)) if t.distance(z) < 8 and abs(d @ u) < .6]
@@ -343,14 +350,42 @@ for l in cruces:
             en_osm.add(min(suyas, key=lambda k: t.distance(zonas[k])))
             continue
         for s in np.arange(.5, t.length - .25, 1.0):
-            pintar(LineString([t.interpolate(s - .25), t.interpolate(s + .25)]).buffer(1.5, cap_style="flat"))
+            pintada |= pintar(LineString([t.interpolate(s - .25), t.interpolate(s + .25)]).buffer(1.5, cap_style="flat"))
+    if pintada:                                 # las puntas del cruce, estiradas hasta encontrar el cordón
+        c = np.array(l.coords); d0, d1 = c[0] - c[1], c[-1] - c[-2]
+        for p, d in ((c[0], d0), (c[-1], d1)):
+            d = d / (np.linalg.norm(d) or 1)
+            rampa(LineString([p - d * 2.5, p + d * 2.5]).buffer(1.5 - RAMPA["margen"], cap_style="flat"))
+rampas = {k: unary_union(v) for k, v in filos.items() if v}
+for k, (m, dentro, fondo, plaza, partes, borde, tierra, al_ras, redondel, camino) in enumerate(formas):
+    subida = Subida(unary_union(borde) if borde else None, rampas.get(k)) if borde or k in rampas else PAREJA
+    capas["cordon"] += tapa(limpio(m.difference(dentro).difference(tierra.buffer(.02))) if borde else m.difference(dentro), subida=subida) + frente(m, subida)
+    for nombre, eje, desde, region in partes:
+        vereda(nombre, eje, desde, limpio(unary_union([dentro.difference(dentro.buffer(-VEREDA)).difference(tierra).intersection(region), al_ras.intersection(region)])), limpio(tierra.intersection(region)), subida)
+    vereda("caminos-" + partes[0][0], partes[0][1], partes[0][2], camino)
+    vereda("explanada-plaza-san-martin", partes[0][1], partes[0][2], redondel)
+    for nombre, g in (("pasto", limpio(plaza.difference(camino.union(limpio(redondel))))), ("lote", limpio(limpio(fondo).difference(plaza)))):
+        if not g.is_empty:
+            sombra = limpio(g.intersection(umbria)) if nombre == "pasto" else Polygon()
+            if not sombra.is_empty:
+                capas["umbria"] += tapa(sombra); g = limpio(g.difference(sombra))
+            capas[nombre] += tapa(g) if not g.is_empty else []
+for k, m in enumerate(canteros, len(formas)):
+    subida = Subida(None, rampas[k]) if k in rampas else PAREJA
+    capas["cordon"] += tapa(m.difference(m.buffer(-CORDON)), subida=subida) + frente(m, subida)
+    capas["pasto"] += tapa(m.buffer(-CORDON), subida=subida)
+
+ids = [v["id"] for v in veredas]
+assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
 anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
 sal = {"origen": [ox, oy], "alto": ALTO, "borde": BORDE, "tierra": {k: l for k, l in enumerate(contornos) if l}, "manzanas": [anillo(m.exterior) for m in solidos],
+       "rampas": {"fondo": RAMPA["fondo"], "filo": RAMPA["filo"], "lineas": {k: [[round(v, 2) for p in l.coords for v in p] for l in lineas_de(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g)] for k, g in rampas.items()}},
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
        "veredas": veredas, **{k: plano(t) for k, t in capas.items()}}
 (CRUDO / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
 
 print("sendas por regla", len(por_regla), "| con cruce en OSM", len(en_osm), "| supuestas", len(por_regla) - len(en_osm))
+print("rampas en", len(rampas), "manzanas |", sum(len(lineas_de(g)) for g in rampas.values()), "tramos de cordón")
 print("manzanas", len(manzanas), [round(m.area) for m in manzanas])
 print("canteros", len(canteros), "veredas", len(veredas), "| con borde de tierra", sum("borde" in v for v in veredas), "| solo tierra", sum(not v["v"] for v in veredas), "| manzanas con tierra", len(sal["tierra"]))
 print(round((CRUDO / "centro.json").stat().st_size / 1e6, 2), "MB")
