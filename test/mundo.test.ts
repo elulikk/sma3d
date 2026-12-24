@@ -238,6 +238,14 @@ describe('calles de tierra', async () => {
       expect(indiceChunks.asfalto.some((a) => dentroDe(a, x, y))).toBe(true);
     }
   });
+  it('en San Martín y Mariano Moreno hay sendas en las cuatro bocas, de cordón a cordón', () => {
+    const pintado = [...datosChunk.values()].flatMap((d) => Array.from({ length: d.cebra.length / 9 }, (_, i) => d.cebra.slice(i * 9, i * 9 + 9))
+      .map((t) => [(t[0] + t[3] + t[6]) / 3 + d.origen[0] + 6, (t[1] + t[4] + t[7]) / 3 + d.origen[1] + 32]));   // respecto del medio del cruce
+    for (const [ex, ey] of [[0.92, 0.39], [-0.92, -0.39], [-0.39, 0.92], [0.39, -0.92]]) {
+      const a = pintado.map(([x, y]) => [x * ex + y * ey, y * ex - x * ey]).filter(([s, t]) => s > 6 && s < 11 && Math.abs(t) < 8).map(([, t]) => t);
+      expect(Math.min(...a), `${ex},${ey}`).toBeLessThan(-4.5); expect(Math.max(...a), `${ex},${ey}`).toBeGreaterThan(4.5);
+    }
+  });
   it('las huellas entran en la calle y van de a pares', () => {
     for (const a of [3, 4, 6.4, 6.5, 12]) for (const [afuera, adentro] of huellas(a)) { expect(afuera).toBeLessThan(a); expect(adentro).toBeLessThan(afuera); }
     expect(huellas(1.2)).toEqual([]);
