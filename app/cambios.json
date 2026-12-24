@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.28.0",
+    "fecha": "2026-12-24",
+    "titulo": "Techos por alas",
+    "cambios": [
+      "Los edificios grandes o en L, U y T ya no tienen un solo techo gigante: cada ala lleva su cumbrera. Son 270, entre ellos el Paseo de Compras, la Escuela 5 y la terminal",
+      "Seis frentes nuevos al nordeste de la plaza"
+    ]
+  },
+  {
     "version": "0.27.0",
     "fecha": "2026-12-24",
     "titulo": "Más frentes y ventanas distintas en el centro",

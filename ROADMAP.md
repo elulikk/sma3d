@@ -115,6 +115,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Ventanas de los genéricos: `VANOS` en `6_edificios.py`, según tamaño y uso. Solo en el centro: en toda la ciudad sumaba 53 % de triángulos.
 - Falta: partir en volúmenes los techos muy grandes de un solo paño, y fotos de la manzana de Villegas en E 229 N -131.
 
+### Techos por alas (v0.28, hecho)
+- `herramientas/alas.py`: parte la planta en alas a dos aguas sin cambiar el contorno. Es estimado; con foto, `alas` en el catálogo lo pide.
+- Falta: edificios en ladera. El piso va a la altura media del terreno y el lado de arriba queda enterrado; se nota en el ex hotel Sol de los Andes.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
