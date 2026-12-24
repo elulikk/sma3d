@@ -78,6 +78,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Sendas peatonales por regla en San Martín, Roca y Villegas (`5_centro.py`), supuestas salvo las de OpenStreetMap. Falta la rampa en las esquinas.
 - La avenida San Martín es de hormigón en placas; la app la dibuja de asfalto.
 
+### Viento, clima y pájaros (v0.20, hecho)
+- `viento.ts`, `clima.ts`, `pajaros.ts` y `entorno.ts` (mapa de alturas para lo que queda bajo techo). Ajustes en el grupo Ambiente.
+- Falta: hora del día con el sol real y la sombra de los cerros; sonido, sin decidir.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
