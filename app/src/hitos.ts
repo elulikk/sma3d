@@ -332,6 +332,51 @@ function banco(): Piezas {
   return p;
 }
 
+const MAMUSIA = 28; // largo sobre Moreno; en el modelo x = MAMUSIA es la izquierda (la esquina con la avenida)
+
+/** Mamusia: casa blanca de una planta y altillo, con un hastial de techo quebrado hacia la esquina. -z sale a Moreno. */
+function mamusia(): Piezas {
+  const p = new Piezas(), L = MAMUSIA, cx = L - 4.1, y = 3.2;
+  const forma = (m: Material, q: number[][], z0: number, z1: number) => p.suma(m, new T.ExtrudeGeometry(new T.Shape(q.map(([i, j]) => new T.Vector2(i, j))), { depth: z1 - z0, bevelEnabled: false }).translate(cx, y, z0));
+  forma('blanco', [[-4, 0], [4, 0], [2.9, 2.2], [0, 3.35], [-2.9, 2.2]], -0.06, 9);
+  forma('marron', [[-4.45, -0.25], [-3.05, 2.35], [0, 3.62], [3.05, 2.35], [4.45, -0.25], [4.2, -0.35], [2.88, 2.15], [0, 3.36], [-2.88, 2.15], [-4.2, -0.35]], -0.5, 9.3);
+  abertura(p, 'madera', 'vidrio', cx, 3.55, 1.4, 1.35, -0.06, false, true);
+  abertura(p, 'madera', 'madera', cx, 0, 1.6, 2.3); p.caja('marron', 0.06, 2.3, 0.14, cx, 0, -0.06); // puerta doble
+  for (const s of [-1, 1]) p.caja('vidrio', 0.34, 0.5, 0.14, cx + s * 0.4, 1.5, -0.05);
+  p.caja('piedra', L, 0.55, 0.16, L / 2, -0.3, -0.04); p.caja('piedra', 0.16, 0.55, 9, L + 0.02, -0.3, 4.5);
+  for (const u of [10.2, 13.6, 17, 20.4]) abertura(p, 'madera', 'vidrio', L - u, 0.95, 1.2, 1.25, 0, false, true); // el cuerpo bajo
+  p.suma('tabla', new T.BoxGeometry(5, 0.14, 1.6).rotateX(-0.3).translate(2.8, 2.75, -0.7)); // alero del fondo
+  for (const x of [0.5, 5]) p.caja('madera', 0.14, 2.5, 0.14, x, -0.1, -1.35);
+  for (const z of [2.5, 6.5]) { p.caja('madera', 0.12, 1.44, 1.34, L + 0.03, 0.86, z); p.caja('vidrio', 0.16, 1.2, 1.1, L + 0.03, 0.98, z); p.caja('madera', 0.2, 1.2, 0.07, L + 0.03, 0.98, z); }
+  return p;
+}
+
+/** Ramillete popular en azul y rojo, con hojas. */
+function ramo(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
+  const punto = (color: string, i: number, j: number, a: number) => { c.fillStyle = color; c.beginPath(); c.arc(x + i * r, y + j * r, a * r, 0, Math.PI * 2); c.fill(); };
+  for (const [i, j] of [[-0.7, 0.2], [0.7, 0.2], [-0.45, 0.65], [0.45, 0.65], [0, 0.9], [0, -0.85]]) punto('#2f6b3a', i, j, 0.24);
+  for (const [i, j, color] of [[0, 0, '#c42f2f'], [-0.55, -0.4, '#2a57a8'], [0.55, -0.4, '#2a57a8'], [0, 0.55, '#2a57a8'], [-0.6, 0.55, '#c42f2f'], [0.6, 0.55, '#c42f2f']] as [number, number, string][]) {
+    for (let k = 0; k < 6; k++) punto(color, i + Math.cos(k) * 0.17, j + Math.sin(k) * 0.17, 0.13);
+    punto('#f2c43d', i, j, 0.09);
+  }
+}
+
+/** Cartel de borde calado, ramos a los lados de la puerta y guardas bajo el alero. */
+function mamusiaRotulos(): T.Object3D[] {
+  const cx = MAMUSIA - 4.1;
+  const guarda = (x: number, ancho: number) => rotulo(x, 2.7, -0.09, ancho, 0.26, (c, w, h) => { for (let i = h / 2; i < w; i += h * 1.5) ramo(c, i, h / 2, h * 0.42); });
+  return [
+    rotulo(cx, 2.65, -0.22, 2.7, 0.6, (c, w, h) => {
+      c.fillStyle = '#b57a3c'; c.fillRect(h * 0.12, h * 0.12, w - h * 0.24, h * 0.76);
+      for (let i = h * 0.2; i < w - h * 0.1; i += h * 0.22) for (const j of [h * 0.13, h * 0.87]) { c.beginPath(); c.arc(i, j, h * 0.11, 0, Math.PI * 2); c.fill(); }
+      c.strokeStyle = '#5a3418'; c.lineWidth = 4; c.strokeRect(h * 0.2, h * 0.22, w - h * 0.4, h * 0.56);
+      c.fillStyle = '#a81f1f'; c.font = `bold italic ${h * 0.5}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Mamusia', w / 2, h * 0.52);
+    }),
+    ...[-1.55, 1.55].map((d) => rotulo(cx + d, 1.35, -0.09, 0.95, 1.4, (c, w, h) => { ramo(c, w / 2, h * 0.3, w * 0.4); ramo(c, w / 2, h * 0.72, w * 0.3); })),
+    guarda(cx, 7.4), guarda((MAMUSIA - 8.4) / 2, MAMUSIA - 9),
+  ];
+}
+
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
 export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Object3D[]; desde: number; hasta: number }> = {
   '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
@@ -340,6 +385,7 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
   '815953971': { modelo: teatro, desde: 3, hasta: 2 },
   '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
+  '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 2, hasta: 1 },
   '815953964': { modelo: banco, desde: 4, hasta: 3 },
   'mag-elordi-670': { modelo: mag, rotulos: magRotulos, desde: 0, hasta: 3 },
 };

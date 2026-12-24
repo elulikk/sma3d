@@ -69,7 +69,7 @@
     "816348650": {"pisos": 3, "forma": "plano", "muro": "madera", "color": "#6e625c", "techo": "chapa", "color_techo": "#484e56", "vidriera": true},
     "816348647": {"pisos": 2, "forma": "plano", "muro": "revoque", "color": "#e6c7ac", "techo": "chapa", "color_techo": "#484e56", "vidriera": true},
     "816348645": {"pisos": 2, "forma": "faldones", "muro": "madera", "color": "#ffcf98", "techo": "chapa", "color_techo": "#484e56", "vidriera": true, "galeria": "#484e56", "hastiales": [{"en": 0.5, "ancho": 6, "cristal": true}], "torres": [{"en": 0, "ancho": 4.4, "pisos": 4, "punta": 2.6}, {"en": 1, "ancho": 4.4, "pisos": 4, "punta": 2.6}]},
-    "815953962": {"pisos": 1, "forma": "faldones", "muro": "revoque", "color": "#f4f1e8", "techo": "tejuela", "color_techo": "#e08a55", "pendiente": 1},
+    "815953962": {"pisos": 1, "alto": 3.2, "hito": true, "liso": true, "forma": "faldones", "pendiente": 0.35, "alero": 0.3, "muro": "revoque", "planta_baja": "revoque", "color": "#f4f1e8", "techo": "tejuela", "color_techo": "#b08a68"},
     "815953963": {"pisos": 1, "forma": "faldones", "muro": "madera", "color": "#a08470", "techo": "chapa", "color_techo": "#4c5a66", "vidriera": true, "alero": 1},
     "815953964": {"pisos": 1, "alto": 3.2, "hito": true, "liso": true, "forma": "faldones", "pendiente": 0.3, "alero": 0, "muro": "ladrillo", "planta_baja": "ladrillo", "color": "#d8c8c0", "techo": "chapa", "color_techo": "#58735f"},
     "815953961": {"pisos": 2, "forma": "plano", "muro": "piedra", "color": "#ffffff", "techo": "chapa", "color_techo": "#484e56", "vidriera": true, "galeria": "#7d6a5a", "balcon": [1], "hastiales": [{"en": 0.68, "ancho": 7.5, "cristal": true}]},
