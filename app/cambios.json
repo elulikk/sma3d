@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.40.0",
+    "fecha": "2026-12-24",
+    "titulo": "La Anónima, la Escuela 134 y tres comercios con su cartel",
+    "cambios": [
+      "La Anónima, la Escuela 134 y la Cooperativa Obrera tienen su propio frente y techos a dos aguas en lugar de una tapa plana; otros 13 edificios grandes también cambiaron de techo",
+      "Mamuschka, Spirit Patagonia y La Vieja Aldea ya tienen su cartel",
+      "Cruz verde en la farmacia Lácar, marcos blancos en el Patagonia Plaza, segundo techo en Riche y una senda peatonal frente a la YPF"
+    ]
+  },
+  {
     "version": "0.39.0",
     "fecha": "2026-12-24",
     "titulo": "Techos empinados en el centro",

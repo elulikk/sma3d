@@ -146,7 +146,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 
 ### Últimos edificios de la lista (v0.36, hecho)
 - Los 28 puestos de la comparación están hechos o retocados, con formas y colores estimados a ojo.
-- Falta: letrero de Spirit Patagonia (sin confirmar), cruz verde de la farmacia, marcos blancos del Patagonia Plaza, doble techo de Riche y senda de la YPF.
+- Los detalles que faltaban (Spirit Patagonia, farmacia, Patagonia Plaza, Riche, YPF) se hicieron en la v0.40.
 - De la misma comparación siguen los objetos de la calle: postes con cables, faroles de brazo curvo, cordón amarillo, canteros y tachos.
 
 ### Postes, cables y cosas de la calle (v0.37, hecho)
@@ -159,7 +159,14 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 
 ### Techos empinados y coníferas de vereda (v0.39, hecho)
 - `hastiales.py` suma hastiales donde encajan sin huecos; `sin_coniferas` (`arboles_vereda.py`) cambia las coníferas que tapaban frentes a menos de 500 m de la plaza.
-- Falta: techos grandes y lisos de La Anónima, la Escuela 134 y la Cooperativa Obrera; 149 tramos de cable siguen rozando copas de patios.
+- Los techos grandes y lisos se hicieron en la v0.40.
+
+### Plantas grandes y carteles confirmados (v0.40, hecho)
+- Regla `NAVE` (`6_edificios.py`): las plantas de más de 900 m² sin ficha llevan cuerpos paralelos a dos aguas. Fichas propias para La Anónima, la Escuela 134 y la Cooperativa Obrera.
+- Nombres confirmados por el usuario: Mamuschka, Spirit Patagonia y La Vieja Aldea (en OSM figura como Heladería San Martín).
+- Estimados, sin foto que los confirme: el doble techo de Riche y la posición de la senda de la YPF.
+- Falta: playa de estacionamiento y cartel de troncos de La Anónima; piso alto del costado izquierdo y ladrillo a la vista en la Cooperativa Obrera.
+- Los cables entre las copas quedan así: es como se ve el pueblo.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
