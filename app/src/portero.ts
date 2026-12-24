@@ -7,7 +7,7 @@ import { cola, traer } from './cola';
  * sigue con el material que tenía.
  */
 type Estado = 'espera' | true;
-interface Programa { isReady(): boolean }
+interface Programa { isReady(): boolean; getUniforms?(): unknown }
 interface Falta { obj: T.Object3D; mat: T.Material; esc: T.Object3D | null; cam: T.Camera; objetivo: T.WebGLRenderTarget | null; clave: string; ver: number; lados: Record<string, unknown> }
 const LADOS = ['side', 'map', 'alphaMap', 'alphaTest'] as const; // three usa un mismo material de sombra para todos y le va cambiando esto
 
@@ -100,6 +100,7 @@ export class Portero {
       if (!p.isReady() && ahora - desde < 30000) return true;
       const e = this.estados.get(f.mat); if (!e || e.ver !== f.ver) return false;
       if (this.texturas(f.mat)) return true; // compiló, pero le falta alguna textura
+      if (this.tapado) p.getUniforms?.(); // la primera vez frena hasta que la placa contesta: mejor ahora que en el primer dibujo
       e.de.set(f.clave, true); this.hechos++; if (!f.esc) sombra = true;
       return false;
     });

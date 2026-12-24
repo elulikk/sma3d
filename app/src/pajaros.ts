@@ -96,7 +96,7 @@ export class Pajaros {
       this.faltaVuelo = this.entre(25, 95);
       if (this.azar() > lluvia * 0.94 && alto < 200) { if (this.azar() < 0.4 || alto > 30 || !this.deCopaEnCopa(x, z)) this.cruzar(x, z); }
     }
-    if (!this.enPasto.length && (this.faltaPasto -= dt) < 0) { this.faltaPasto = 1.75; if (lluvia < 0.3 && alto < 30 && this.posar(x, z, mira, 1)) this.faltaPasto = this.entre(80, 220); }
+    if (!this.enPasto.length && (this.faltaPasto -= dt) < 0) { this.faltaPasto = 7; if (lluvia < 0.3 && alto < 30 && this.posar(x, z, mira)) this.faltaPasto = this.entre(80, 220); }
     this.mover(this.volando, dt, x, z); this.pastar(dt, x, y, z); this.dibujar();
   }
 
@@ -121,8 +121,8 @@ export class Pajaros {
   private enCopa([cx, cy, cz, alto, r]: Copa, a: T.Vector3) { const g = this.entre(0, 6.28), q = r * this.entre(0.1, 0.4); a.set(cx + Math.sin(g) * q, cy + alto * this.entre(0.72, 0.86), cz + Math.cos(g) * q); }
 
   /** Dos o tres bandurrias en un pasto cercano, donde no se esté mirando: que no aparezcan de la nada. */
-  posar(x: number, z: number, [mx, mz]: [number, number], intentos = 4): boolean {
-    for (let k = 0; k < intentos; k++) { // mirar el pasto es caro: jugando se prueba de a un lugar
+  posar(x: number, z: number, [mx, mz]: [number, number]): boolean {
+    for (let k = 0; k < 4; k++) {
       const a = this.entre(0, 6.28), d = this.entre(20, 75), dx = Math.sin(a), dz = Math.cos(a), px = x + dx * d, pz = z + dz * d;
       if (dx * mx + dz * mz > 0.35 && d < 60) continue;
       if (![[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([u, w]) => this.l.cesped(px + u, pz + w))) continue;
@@ -188,6 +188,8 @@ export class Pajaros {
     }
     for (const c of ['bandurria', 'zorzal'] as const) { const { m, v } = this.mallas[c]; m.count = n[c]; m.visible = n[c] > 0; m.instanceMatrix.needsUpdate = v.needsUpdate = true; }
   }
+  /** Deja hechas las figuras antes de que aparezca el primero. */
+  alistar() { if (this.activos) this.mallas ??= this.armar(); }
   private armar() {
     const una = (c: Clase, media: number, raiz: number) => {
       const g = forma(c), v = new T.InstancedBufferAttribute(new Float32Array(TOPE * 8), 4), m = new T.InstancedMesh(g, material(media, raiz), TOPE * 2);

@@ -362,6 +362,7 @@ async function iniciar() {
     if (jugando) { if (siembra) pasto.actualizar(camara, alto, t); } else if (plaza) pasto.preparar(salida.x, salida.z, t);
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, bici.grupo, trajeVuelo.grupo, trajeVuelo.polvo]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
