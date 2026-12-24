@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.18.0",
+    "fecha": "2026-12-23",
+    "titulo": "Muros y techos con foto",
+    "cambios": [
+      "Madera, tejuela, piedra, ladrillo, revoque y chapa se ven con fotos reales, a su tamaño verdadero y sin que se note la repetición",
+      "Cada edificio conserva sus colores, ventanas y vidrieras",
+      "Se prende en Media y Alta junto con el relieve. En Baja y Papa no baja ni gasta nada",
+      "Las fotos son de ambientCG y Poly Haven, de uso libre (CC0)"
+    ]
+  },
+  {
     "version": "0.17.0",
     "fecha": "2026-12-23",
     "titulo": "Frentes del centro y arbustos de verdad",

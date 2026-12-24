@@ -67,6 +67,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Arbustos, piedras y césped (`maleza.ts`, `arbustos_realistas.py`, `textura_cesped.py`): van con «Árboles y arbustos realistas». Los arbustos lejanos todavía se ven algo redondos.
 - Falta medir en una placa más floja y en un celular de verdad.
 
+### Muros y techos con foto (v0.18, hecho)
+- `fotos.ts` y `texturas_fotos.py`; van con el ajuste de relieve. Para cambiar una por una foto propia: `app/public/texturas/LEEME.md`.
+- `bola` (piedra irregular) está puesta en un solo edificio. `tablas` (entablonado parado) está lista, sin asignar: falta saber qué edificios la llevan.
+- Falta una foto de pared de troncos.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
