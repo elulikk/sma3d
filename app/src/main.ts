@@ -367,7 +367,7 @@ async function iniciar() {
       $('dHora').hidden = !hora.viva;
       $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h`;
       $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : '');
-      const e = mirando(), v = [pisando(), e && (e.nombre || `edificio ${e.id}`)].filter(Boolean).join(' · ');
+      const e = mirando(), v = [pisando()?.replace(/-/g, ' '), e?.nombre].filter(Boolean).join(' · ');
       $('dVereda').hidden = !v; if (v) $('dVereda').textContent = v;
       const c = vista();
       $('dCoord').textContent = `${c.lat.toFixed(6)}, ${c.lon.toFixed(6)}`;

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.24.0",
+    "fecha": "2026-12-24",
+    "titulo": "Manzana de MAG y calle Moreno",
+    "cambios": [
+      "Manzana de MAG completa: locales y casas del frente de Elordi, la esquina de Sarmiento, los galpones de enfrente y la arboleda del medio",
+      "Mariano Moreno: casas de piedra y madera al sur de Villegas, y galpones y casas pasando Rudecindo Roca",
+      "La barra de abajo ya no muestra nombres internos de los edificios"
+    ]
+  },
+  {
     "version": "0.23.0",
     "fecha": "2026-12-23",
     "titulo": "Traje de vuelo",
