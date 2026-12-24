@@ -38,7 +38,7 @@ for e in leer():
                 lista.append((f"{e['id']}" + (f"-{k}" if k else ""), t, orient(p, 1)))
 arbol = STRtree([p for _, _, p in lista])
 
-MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"]}
+MUROS = {"revoque": ["#efe6d2", "#f5f2ea", "#dfc79c", "#c9b08a", "#d8d3c6", "#a9cfc0"], "madera": ["#f0e0cc", "#c9a888", "#a88a74", "#8f7463"], "piedra": ["#ffffff"], "ladrillo": ["#ffffff"], "bola": ["#ffffff"], "tablas": ["#c9a888"]}
 TECHOS = [("chapa", "#484e56", 8), ("chapa", "#58735f", 3), ("chapa", "#96594a", 2), ("chapa", "#b4b9bd", 2), ("tejuela", "#ffffff", 3)]
 
 def numero(v, d=None):

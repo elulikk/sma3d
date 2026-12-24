@@ -8,6 +8,7 @@ import { huellas, parches } from '../app/src/vias';
 import { cantos } from '../app/src/asfalto';
 import { ubicarTapas } from '../app/src/tapas';
 import { BatchedMesh, BufferGeometry, Group, InstancedMesh, Mesh, MeshLambertMaterial, Texture, TextureLoader, Vector3 } from 'three';
+import { factor } from '../app/src/fotos';
 import { Edificios, MaterialesEdificios, armarCaras, ladoDe, type CatalogoEdificios } from '../app/src/edificios';
 import { Chunks, RADIO, esquina, leerLejos, type DatosChunk, type IndiceChunks } from '../app/src/chunks';
 import { HITOS } from '../app/src/hitos';
@@ -297,9 +298,15 @@ describe('mapas de normales', () => {
     for (const { relieve } of Object.values(catVeredas.texturas)) if (relieve) expect(existsSync(ruta(`../texturas/veredas/${relieve}`)), relieve).toBe(true);
     for (const f of ['edificios/granito-n.jpg', 'suelos/ripio-n.jpg', 'suelos/lecho-n.jpg', 'suelos/roca-n.jpg', 'suelos/asfalto-n.jpg', 'suelos/asfalto-m.jpg']) expect(existsSync(ruta(`../texturas/${f}`)), f).toBe(true); // nombrados en el código
   });
+  it('las fotos de muros y techos existen y quedan con el color medio pedido', () => {
+    const existe = (f: string) => expect(existsSync(ruta(`../texturas/edificios/${f}`)), f).toBe(true);
+    for (const [n, f] of Object.entries(catEdificios.fotos!)) { expect(catEdificios.texturas, n).toHaveProperty([n]); existe(f.archivo); if (f.relieve) existe(f.relieve); expect(Math.min(...f.metros), n).toBeGreaterThan(0.3); expect(f.medio, n).toMatch(/^#[0-9a-f]{6}$/); }
+    for (const a of Object.values(catEdificios.aberturas!)) { existe(a.archivo); existe(a.relieve); }
+    const k = factor([64, 64, 64, 255, 64, 64, 64, 255], '#808080'); expect(k.r).toBeCloseTo(0.2159 / 0.0513, 1); expect(k.b).toBeCloseTo(k.r);
+  });
   it('se bajan recién de cerca, y de lejos o apagados queda el material común', () => {
     const original = TextureLoader.prototype.load, pedidos: string[] = []; let llego = () => {};
-    TextureLoader.prototype.load = function (u: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; pedidos.push(u); llego = () => listo?.(t); return t; };
+    TextureLoader.prototype.load = function (u: string, listo?: (t: Texture<HTMLImageElement>) => void) { const t = new Texture() as Texture<HTMLImageElement>; if (u === 'x-n.jpg') { pedidos.push(u); llego = () => listo?.(t); } return t; }; // las de los edificios de otras pruebas no cuentan
     try {
       const comun = new MeshLambertMaterial(), m = new Mesh(new BufferGeometry(), comun), g = new Group().add(m); darRelieve(comun, 'x-n.jpg');
       acercar(g, false); expect(pedidos).toEqual([]);

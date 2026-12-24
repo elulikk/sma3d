@@ -50,7 +50,7 @@ Al mirar un edificio, la app muestra su nombre o número, y la tecla C lo copia.
 }
 ```
 
-- `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera`, `piedra`, `revoque` o `ladrillo`. `techo`: `chapa` o `tejuela`.
+- `forma`: `dos-aguas`, `faldones` o `plano`. `muro`: `madera` (tablas acostadas), `tablas` (paradas), `piedra` (laja), `bola` (piedra irregular), `revoque` o `ladrillo`. `techo`: `chapa` o `tejuela`.
 - `ultimo` y `color_ultimo`: material y color del último piso, si es distinto. `alero` (metros) y `pendiente` (0.3 = suave) ajustan el techo.
 - `liso`: `true` le saca las ventanas comunes, para edificios con frente propio en `app/src/hitos.ts`.
 - Después hay que correr, en `herramientas/`, `6_edificios.py` y `11_chunks.py`.
@@ -66,14 +66,48 @@ Sobre la avenida San Martín, además, se pueden sumar rasgos al frente. `en` es
 
 Si cambia una galería conviene correr también `10_arboles.py`, que saca los troncos de abajo.
 
-Para cambiar una textura en todos lados, reemplazar su archivo en `edificios/`: abarca 3 m de ancho por 2,9 m de alto (un piso).
+## Cambiar la foto de un material
+
+En calidad Media y Alta (con "Relieve en paredes y pisos" prendido) los muros y techos usan fotos, en `edificios/fotos/`. Para poner una propia:
+
+1. Foto de frente, pareja y sin sombras, recortada para que se repita sin costura. Hasta 1024 píxeles de lado, en `.webp` o `.jpg`. Copiarla a `edificios/fotos/`.
+2. En `edificios.json`, en `fotos`, cambiar el renglón del material: `archivo` y `metros`, el ancho y el alto reales de lo que abarca la foto.
+3. Sacar `relieve` y `hiladas`, que son de la foto anterior. Se pueden volver a poner si la nueva los tiene.
+
+```json
+"fotos": {
+  "madera": { "archivo": "fotos/mi-madera.webp", "metros": [2, 1.5], "medio": "#87725e" }
+}
+```
+
+- `medio`: no hace falta tocarlo. La app lleva sola el color medio de la foto a ese, y así los `color` del catálogo siguen saliendo igual con cualquier foto.
+- `relieve`: su mapa de normales (abajo dice el formato). Sin eso, ese material queda sin relieve, también en sus ventanas.
+- `hiladas`: cuántas tablas o hiladas parejas tiene la foto de alto, con una junta justo en el borde. Cada una se corre distinto y la repetición no se nota.
+  Sin esto se mezclan dos partes de la foto, de a manchas: va bien con piedra y revoque, no con tablas o ladrillos.
+- Las ventanas y vidrieras no van en la foto: son `aberturas`, imágenes con fondo transparente que se dibujan encima, de 3 m de ancho por 2,9 m de alto (un piso).
+- Baja y Papa no usan ni bajan nada de esto: siguen con las texturas simples de `edificios/`, de 3 m por 2,9 m con la ventana ya dibujada (`texturas_edificios.py`).
+  Para que el cambio se vea también ahí, reemplazar además esos archivos. De ellos sale el color de los edificios lejanos (`11_chunks.py`).
+
+Las actuales salen de `herramientas/texturas_fotos.py`, que empareja, achica y comprime los originales (no están en el repo). Todas son CC0:
+
+| Material | Original | Sitio |
+|---|---|---|
+| madera | [Planks037A](https://ambientcg.com/a/Planks037A) | ambientCG |
+| tejuela | [WoodSiding013](https://ambientcg.com/a/WoodSiding013), sin el musgo | ambientCG |
+| ladrillo | [Bricks085](https://ambientcg.com/a/Bricks085) | ambientCG |
+| piedra | [Rustic Stone Wall 02](https://polyhaven.com/a/rustic_stone_wall_02) | Poly Haven |
+| bola | [Coral Stone Wall](https://polyhaven.com/a/coral_stone_wall) | Poly Haven |
+| chapa | [Corrugated Iron](https://polyhaven.com/a/corrugated_iron) | Poly Haven |
+| revoque | [Painted Plaster Wall](https://polyhaven.com/a/painted_plaster_wall) | Poly Haven |
+| tablas | [Wood Trunk Wall](https://polyhaven.com/a/wood_trunk_wall) | Poly Haven |
+| ventana, vidriera | — | propias |
 
 # Relieve (mapas de normales)
 
 Es opcional, textura por textura: una segunda imagen que dice para dónde mira cada punto, y con eso el sol marca juntas, tablas y piedras.
 Solo se usa a menos de 60 m y se baja al acercarse.
 
-- Muros y techos: en `edificios.json`, `"relieves": { "madera": "madera-n.jpg" }`. Veredas: en `veredas.json`, `"relieve": "laja-n.jpg"` al lado de `archivo`.
+- Muros y techos: en `edificios.json`, el `relieve` de cada foto; `relieves` es el de las texturas simples, para un material que no tenga foto. Veredas: en `veredas.json`, `"relieve": "laja-n.jpg"` al lado de `archivo`.
 - El ripio (`suelos/ripio-n.jpg`) y el granito (`edificios/granito-n.jpg`) van por nombre fijo.
 - El asfalto son dos imágenes que no son fotos, `suelos/asfalto-n.jpg` (piedritas) y `asfalto-m.jpg` (grietas y aceite): qué va en cada color está en `herramientas/textura_asfalto.py`.
   Parches, huellas, tapas y bocas de tormenta los ubica el código (`vias.ts`, `tapas.ts`) y son inventados.

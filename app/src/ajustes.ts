@@ -17,7 +17,7 @@ export interface Valores {
   /** Copas de los cerros, más allá de los modelos. */ bosqueLejano: boolean;
   /** Cantidad de arbustos, 0 a 1. */ arbustos: number;
   /** Cantidad de pasto, 0 a 1. */ pasto: number;
-  /** Relieve en paredes y pisos (mapas de normales). */ relieve: boolean;
+  /** Relieve en paredes y pisos (mapas de normales), y muros y techos con foto. */ relieve: boolean;
   /** Agua del lago y los arroyos. */ agua: 'baja' | 'alta';
   /** Reflejos en vidrios y agua. */ reflejos: boolean;
   /** Sombra suave en rincones y encuentros. */ oclusion: boolean;
@@ -70,7 +70,7 @@ export const CONTROLES: Control[] = [
   { clave: 'sombras', grupo: 'Efectos', nombre: 'Sombras', tipo: 'opciones', opciones: [[0, 'No'], [1024, 'Suaves'], [2048, 'Medias'], [4096, 'Nítidas']] },
   { clave: 'alcanceSombras', grupo: 'Efectos', nombre: 'Alcance de las sombras', ayuda: 'Más lejos, menos nítidas', tipo: 'rango', min: 80, max: 400, paso: 20, decir: metros },
   { clave: 'agua', grupo: 'Efectos', nombre: 'Agua', tipo: 'opciones', opciones: [['baja', 'Simple'], ['alta', 'Con ondas']] },
-  { clave: 'relieve', grupo: 'Efectos', nombre: 'Relieve en paredes y pisos', tipo: 'si' },
+  { clave: 'relieve', grupo: 'Efectos', nombre: 'Relieve en paredes y pisos', ayuda: 'Y muros y techos con foto', tipo: 'si' },
   { clave: 'reflejos', grupo: 'Efectos', nombre: 'Reflejos', tipo: 'si' },
   { clave: 'oclusion', grupo: 'Efectos', nombre: 'Sombra en los rincones', tipo: 'si' },
   { clave: 'brillo', grupo: 'Efectos', nombre: 'Resplandor', tipo: 'si' },

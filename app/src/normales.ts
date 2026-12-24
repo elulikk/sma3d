@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { copiarVidrio } from './vidrios';
+import { NORMAL_FOTO, copiarFoto, usarFotos } from './fotos';
 
 /**
  * Relieve de cerca: mapas de normales. El reflejo de los vidrios es de render.ts. Cada material común puede tener un gemelo con relieve,
@@ -16,7 +17,7 @@ let prendido = true, sello = 0;
  */
 export function usarRelieve(si: boolean) {
   if (si === prendido) return;
-  prendido = si; sello++; propios.forEach(definir);
+  prendido = si; sello++; propios.forEach(definir); usarFotos(si);
   if (!si) for (const t of bajados) t.dispose(); // si se vuelve a prender, suben solos otra vez
 }
 export const hayRelieve = () => prendido;
@@ -26,6 +27,14 @@ function cargarNormal(url: string, listo: () => void) {
   const t = cargador.load(url, listo, undefined, () => console.info('sin relieve:', url)); // si falta el archivo, queda sin relieve
   t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; bajados.push(t);
   return t;
+}
+const compartidas = new Map<string, { t: T.Texture; esperan: (() => void)[] | null }>();
+/** Una normal que usan varios materiales: se baja y se sube a la placa una sola vez. */
+function normalDe(url: string, listo: () => void) {
+  let n = compartidas.get(url);
+  if (!n) { const nueva = n = { t: null! as T.Texture, esperan: [] as (() => void)[] | null }; compartidas.set(url, n); n.t = cargarNormal(url, () => { const e = nueva.esperan; nueva.esperan = null; e?.forEach((f) => f()); }); }
+  if (n.esperan) n.esperan.push(listo); else listo();
+  return n.t;
 }
 
 interface Gemelo { url: string; material?: T.MeshLambertMaterial; listo?: boolean }
@@ -43,24 +52,24 @@ export function acercar(grupo: T.Object3D, cerca: boolean) {
     const comun = comunes.get(o.material) ?? o.material, g = gemelos.get(comun);
     if (!g) return;
     if (estado && !g.material) {
-      const m = g.material = conRelieve(comun); copiarVidrio(comun, m); comunes.set(m, comun);
-      m.normalMap = cargarNormal(g.url, () => { g.listo = true; sello++; });
+      const m = g.material = comun.clone() as T.MeshLambertMaterial, f = copiarFoto(comun, m); conRelieve(m); copiarVidrio(comun, m); comunes.set(m, comun);
+      let faltan = f ? 2 : 1; const llego = () => { if (!--faltan) { g.listo = true; sello++; } };
+      m.normalMap = normalDe(g.url, llego); if (f) f.poner(normalDe(f.url, llego));
     }
     o.material = estado && g.listo ? g.material! : comun;
   });
 }
 
-/** Copia de un material con normales que se apagan con la distancia. */
-function conRelieve(comun: T.MeshLambertMaterial) {
-  const m = comun.clone();
-  m.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `
-        vec3 mapN = texture2D(normalMap, vNormalMapUv).xyz;
+/** Le suma a un material normales que se apagan con la distancia. */
+function conRelieve(m: T.MeshLambertMaterial) {
+  const antes = m.onBeforeCompile, clave = m.customProgramCacheKey();
+  m.onBeforeCompile = (s, r) => {
+    antes.call(m, s, r);
+    s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_maps>', `${NORMAL_FOTO}
         mapN.xy = (mapN.xy * 2. - 1.) * normalScale * (1. - smoothstep(${(ALCANCE * 0.5).toFixed(1)}, ${ALCANCE.toFixed(1)}, length(vViewPosition)));
         normal = normalize(tbn * vec3(mapN.xy, sqrt(max(.05, 1. - dot(mapN.xy, mapN.xy)))));`);
   };
-  m.customProgramCacheKey = () => 'relieve';
-  return m;
+  m.customProgramCacheKey = () => `relieve ${clave}`;
 }
 
 /** Un mapa para materiales que arman su propio shader. `cuanto` queda en 0 hasta que baja. */
