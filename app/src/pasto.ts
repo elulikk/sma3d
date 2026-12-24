@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { VIENTO_GLSL } from './viento';
-import { LOTE, MANCHONES, PASTO, type Terna } from './centro';
+import { LOTE, MANCHONES, PASTO, UMBRIA, type Terna } from './centro';
 import type { DatosChunk } from './chunks';
 import { CLASE, azarDe, manchon, resto, suave, type Suelos } from './suelos';
 
@@ -37,7 +37,7 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
     if (cuesta > 0.55 + a2 * 0.25) continue; // de ahí para arriba asoma la roca
 
     const m = manchon(x, z), lejos = suave(3, 14, sitio.casa);
-    const alto = clase === CLASE.pasto ? 0.055 + 0.035 * m + 0.029 * a1 // cortado, pero no con regla
+    const alto = clase === CLASE.pasto || clase === CLASE.umbria ? 0.055 + 0.035 * m + 0.029 * a1 // cortado, pero no con regla
       : clase === CLASE.terreno ? (0.1 + 0.3 * m * m) * (0.6 + 0.8 * a1)
       : (0.08 + 0.06 * m + 0.22 * m * lejos) * (0.65 + 0.7 * a1);
     const o = n * 4, norma = 127 / Math.hypot(px, 1, pz);
@@ -199,8 +199,8 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
         vec2 pie = aPos.xz; float dist = distance(aPos.xyz, cameraPosition), azar = aDat.x / 255., tono = aDat.w / 255.;
         float parte = (dist < ${num(NIVEL.lleno)} ? 1. : pow(${num(NIVEL.lleno)} / dist, 1.25)) * densidad;
         float tam = smoothstep(0., .1, parte - aDat.z / 255. * ${num(SOBRA)}) * (1. - smoothstep(${num(NIVEL.alcance * 0.5)}, ${num(NIVEL.alcance * 0.97)}, dist)) * modelMatrix[3].y;
-        vec4 suelo = aDat.y < .5 ? vec4(${granulado(PASTO)}, 1.) : aDat.y < 2.5 ? vec4(${granulado(LOTE)}, 1.) : relieve(pie);
-        if (aDat.y < 2.5) suelo.rgb = manchones(suelo.rgb, pie, 1.);
+        vec4 suelo = aDat.y < .5 ? vec4(${granulado(PASTO)}, 1.) : aDat.y < 2.5 ? vec4(${granulado(LOTE)}, 1.) : aDat.y > 3.5 ? vec4(${granulado(UMBRIA)}, 1.) : relieve(pie);
+        if (aDat.y < 2.5 || aDat.y > 3.5) suelo.rgb = manchones(suelo.rgb, pie, 1.);
         tam *= smoothstep(.1, .7, suelo.a);
         float corto = step(aDat.y, .5), alto = aPos.w * hoja.w * tam, h = position.y;
         float giro = azar * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro)); vec2 sale = g * hoja.xy;

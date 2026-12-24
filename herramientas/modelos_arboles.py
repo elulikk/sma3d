@@ -3,7 +3,7 @@
 Bien low poly a propósito: tronco y copa facetados, sin texturas. Están para ser reemplazados por modelos bajados
 (ver texturas/LEEME.md). Miden lo que dice el catálogo, en metros, con el pie en el origen y el eje Y hacia arriba.
 """
-import json, math, random, struct
+import json, math, random, struct, sys
 import numpy as np
 from zona import RAIZ
 
@@ -12,6 +12,7 @@ DESTINO.mkdir(parents=True, exist_ok=True)
 CORTEZA = (104, 90, 76)
 # alto y radio en metros; cuerpos = piezas de la copa, cada una una lista de (altura 0 a 1, radio 0 a 1) de abajo hacia arriba
 gota = lambda a, b, r=1: [(a, 0), (a + (b - a) * .28, r * .85), (a + (b - a) * .62, r), (b, 0)]
+domo = lambda a, b, r: [(a, 0), (a + (b - a) * .16, r * .85), (a + (b - a) * .5, r), (a + (b - a) * .84, r * .7), (b, 0)]
 piso = lambda a, b, r: [(a, 0), (a + (b - a) * .3, r), (b, 0)]
 TIPOS = {
     "lenga":      dict(alto=15, copa=3.6, color=(92, 112, 56), cuerpos=[gota(.28, 1)]),
@@ -24,6 +25,9 @@ TIPOS = {
     "conifera":   dict(alto=18, copa=4.0, color=(66, 92, 82), tronco=1.6, cuerpos=[[(.14, 0), (.19, 1), (.55, .6), (1, 0)]]),
     # Araucaria adulta: tronco pelado y copa oscura en sombrilla
     "araucaria":  dict(alto=18, copa=4.2, color=(44, 66, 44), cuerpos=[piso(.5, .74, 1), piso(.68, .88, .85), piso(.83, 1, .55)]),
+    # Maitén: copa baja y ancha de varios bultos (altura y radio de cada uno, y dónde está su centro)
+    "maiten":     dict(alto=10, copa=4.7, color=(86, 97, 50), tronco=1.9, cuerpos=[domo(.23, .95, .76), domo(.4, 1, .5), domo(.26, .82, .54), domo(.24, .77, .56), domo(.27, .88, .52)],
+                       centros=[(0, 0), (.1, -.12), (.48, .16), (-.4, .34), (-.16, -.48)]),
 }
 
 
@@ -68,12 +72,13 @@ def glb(ruta, partes):
     return sum(len(p) for p, _, _ in partes) // 3
 
 
-if __name__ == "__main__":      # ojo: pisa los -cerca.glb; después hay que correr convertir_arboles.py
-    for nombre, t in TIPOS.items():
+if __name__ == "__main__":      # ojo: pisa los -cerca.glb; después hay que correr convertir_arboles.py. Con nombres, solo esos
+    for nombre, t in TIPOS.items() if len(sys.argv) < 2 else [(n, TIPOS[n]) for n in sys.argv[1:]]:
         for cerca in (True, False):
             r = random.Random(nombre); H, R = t["alto"], t["copa"]; pie = (H * .014 + .05) * t.get("tronco", 1.2)
             tronco = girar([(-.03, pie / R), (t["cuerpos"][-1][0][0] + .05, pie * .5 / R)], 5 if cerca else 3, H, R, CORTEZA, r, 0)
             copa = [girar(c, 7 if cerca else 5, H, R, t["color"], r) for c in t["cuerpos"]]
+            for (p, _, _), (x, z) in zip(copa, t.get("centros", [])): p[:] = [v + np.array([x * R, 0, z * R]) for v in p]
             ruta = DESTINO / f"{nombre}-{'cerca' if cerca else 'media'}.glb"
             n = glb(ruta, [tronco, tuple(sum((list(c[k]) for c in copa), []) for k in range(3))])
             print(ruta.name, n, "triángulos", round(ruta.stat().st_size / 1e3, 1), "KB")

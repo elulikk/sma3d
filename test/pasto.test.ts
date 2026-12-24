@@ -25,8 +25,10 @@ describe('pasto', () => {
     for (const [, l] of sembrado) for (const m of l) expect(Math.abs(m.y - r.altura(m.x, m.z) - escalon(m.x, m.z))).toBeLessThan(0.001);
     const de = (c: number) => sembrado.flatMap(([, l]) => l.filter((m) => m.clase === c).map((m) => m.alto)), max = (l: number[]) => l.reduce((a, b) => Math.max(a, b), 0);
     for (const c of Object.values(CLASE)) expect(de(c).length, `clase ${c}`).toBeGreaterThan(50);
+    const m2 = (lugar: string, c: number) => sembrado.find(([n]) => n === lugar)![1].filter((m) => m.clase === c).length / LUGARES[lugar as keyof typeof LUGARES][2] ** 2;
+    expect(m2('sarmiento', CLASE.umbria)).toBeLessThan(m2('plaza', CLASE.pasto)); // bajo los maitenes hay poco pasto
     expect(max(de(CLASE.pasto))).toBeLessThan(0.12); expect(max(de(CLASE.lote))).toBeGreaterThan(0.3); expect(max(de(CLASE.terreno))).toBeGreaterThan(0.3); expect(max(de(CLASE.terreno))).toBeLessThan(0.6);
-  });
+  }, 20000);
   it('no sale en paredones ni en la cumbre', () => {
     const chapelco = mundo.lugares.find((l) => l[1] === 'Cerro Chapelco Grande')!; expect(matas(chapelco[2], -chapelco[3], 40)).toEqual([]);
     for (const [, l] of sembrado) for (const m of l) expect(Math.hypot(...r.pendiente(m.x, m.z, 0.5))).toBeLessThan(0.81);

@@ -86,6 +86,13 @@ for k in range(n):
     if all(P.distance(c) > 3 for c in carteles) and all(c.distance(Point(p + O)) > 2.5 for c in cruces):
         poner("farola", p, afuera)
 
+# Plaza Sarmiento, esquina de San Martín y Elordi: canteros al pie de dos maitenes y arbustos sueltos atrás de la vereda, a ojo por foto
+for c in CANTEROS:
+    poner("cantero", np.array(c) - O, (0, 1))
+verde = poligono(osm[SARMIENTO]); vuelta = verde.exterior; punta = vuelta.project(Point(444, 167))
+for s, adentro, tam in ((-27, 4.4, .8), (-23.5, 4.9, 1), (-19, 4.2, .7), (18, 4.6, .9), (22, 4.1, .7), (25, 5, 1.05), (31, 4.3, .75)):
+    a, b = (np.array(vuelta.interpolate((punta + s + k) % vuelta.length).coords[0]) for k in (-.5, .5)); n = np.array([a[1] - b[1], b[0] - a[0]])
+    p = (a + b) / 2 + n * adentro * (1 if verde.contains(Point((a + b) / 2 + n)) else -1); poner("arbusto", p - O, (azar.uniform(-1, 1), azar.uniform(-1, 1)), tam)
 # ---------- las esquinas del pueblo (muebles_pueblo.py)
 for lugar in LUGARES.values():
     for tipo, p, rumbo, datos in lugar:
