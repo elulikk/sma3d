@@ -20,7 +20,7 @@ import { MUEBLES, Muebles } from '../app/src/muebles';
 import { usarCalle } from '../app/src/calle';
 import { calidadDe } from '../app/src/ajustes';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
-import { anchoDe, chocaTronco, cuantosHasta, leerTesela, muestra, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
+import { anchoDe, chocaTronco, cuantosHasta, leerTesela, limpioDe, muestra, varianteDe, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
@@ -594,6 +594,17 @@ describe('árboles', () => {
     expect(mal).toEqual([]);
     for (const [x, y] of cuadros) expect([...cerca(x - 1, y - 1, x + 1, y + 1)].some((t) => Math.hypot(t[0] - x, t[1] - y) < 0.02), `cuadrado sin árbol en ${x} ${y}`).toBe(true);
     expect(cuadros.length).toBeGreaterThan(200); expect(ciruelos).toBeGreaterThan(40);
+  });
+  it('en la ciudad van podados y altos, y en el monte no se toca ninguno', () => {
+    const a = leer('11_8'), en = [...a.x.keys()].filter((i) => Math.hypot(a.x[i] - 81, -a.z[i] - 72) < 350), comunes = en.filter((i) => ['ornamental', 'ciruelo'].includes(indice.tipos[a.tipo[i]]));
+    expect(en.length).toBeGreaterThan(300); expect(en.filter((i) => a.podado[i]).length / en.length).toBeGreaterThan(0.95); // los que faltan son de la orilla del arroyo
+    const altos = comunes.map((i) => a.alto[i]).sort((x, y) => x - y); expect(altos[0]).toBeGreaterThanOrEqual(5.5); expect(altos[altos.length >> 1]).toBeGreaterThanOrEqual(7.5);
+    const monte = leer('3_15'); expect(monte.n).toBeGreaterThan(1000); expect(monte.podado.some((v) => v)).toBe(false);
+    for (let q = 0; q < 1; q += 0.01) for (const alto of [5.5, 8, 20]) { const l = limpioDe(alto, q); expect(l).toBeGreaterThanOrEqual(2.5); expect(l).toBeLessThanOrEqual(3); }
+  });
+  it('un árbol podado toma la variante que da su copa sin deformarse', () => {
+    const v = [{ radio: 4, alto: 8 }, { radio: 2.5, alto: 8 }, { radio: 5, alto: 8 }];
+    for (let q = 0; q < 1; q += 0.03) { expect(varianteDe(v, 0.2, q)).toBe(1); expect(varianteDe(v, 0.75, q)).toBe(2); expect([0, 2]).toContain(varianteDe(v, 0.5, q)); }
   });
   it('están todas las teselas del índice, con la cantidad que dice', () => {
     expect(readdirSync(ruta('arboles/')).filter((f) => f.endsWith('.bin')).length).toBe(Object.keys(indice.teselas).length);
