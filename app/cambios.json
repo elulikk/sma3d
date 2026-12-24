@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.23.0",
+    "fecha": "2026-12-23",
+    "titulo": "Traje de vuelo",
+    "cambios": [
+      "Al volar se ve el traje desde atrás: flota parado y se acuesta hacia adelante cuando avanza",
+      "La cámara queda cerca a cualquier velocidad",
+      "Con F, volando, aterrizás de un golpe y seguís a pie. En el celular, tocando Caminar",
+      "Se puede volver a la primera persona en Ajustes, grupo Vuelo. En Papa viene apagado"
+    ]
+  },
+  {
     "version": "0.22.0",
     "fecha": "2026-12-23",
     "titulo": "Plazas más tupidas, MAG y Banco Nación",

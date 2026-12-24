@@ -42,6 +42,9 @@ export class Jugador {
     return true;
   }
 
+  /** Lugar libre más cercano abajo: ni agua honda, ni techo, ni tronco. */
+  dondeCaer() { const { x, z } = this; this.salir(); const d = { x: this.x, y: this.suelo(), z: this.z }; this.x = x; this.z = z; return d; }
+
   private hondo(x: number, z: number) { return cotaAgua(this.lagos, x, z) - this.suelo(x, z) > VADEO; }
 
   private trabado(x: number, z: number) { return this.hondo(x, z) || this.pared(x, z); }
