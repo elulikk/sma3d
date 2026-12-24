@@ -8,7 +8,7 @@ Donde llega una senda peatonal el cordón baja en rampa (RAMPA).
 Cada superficie se corta con los mismos triángulos del relieve, así queda apoyada exacta sobre el terreno.
 Se corre después de 4_hornear.py (usa sus alturas y sus anchos de calle).
 """
-import json, re, unicodedata
+import json, math, re, unicodedata
 from collections import defaultdict
 import numpy as np
 import shapely
@@ -28,6 +28,7 @@ CON_SENDAS = {"Avenida San Martín", "Teniente General Roca", "General Villegas"
 RADIO_SENDAS = 420
 AL_RAS = re.compile(r"san-martin-entre-(adolfo-drury|emilio-frei|belgrano|moreno-y-perez|moreno-y-rivadavia|eduardo-elordi)")
 LARGO_SENDA = 3.0                   # largo de las barras, a lo largo del tránsito; van de 50 cm, una por metro
+BARRA_MINIMA = 1.2                  # una barra que el cordón deja más corta que esto no se pinta
 # Rampa donde llega cada senda: metros que baja hacia adentro, parte de la altura que queda en el filo, y metros sin bajada a cada punta de la senda. Estimado.
 RAMPA = dict(fondo=1.2, filo=.1, margen=.3)
 
@@ -273,6 +274,31 @@ zona = unary_union(manzanas).buffer(14)
 bordes = unary_union([m.boundary.buffer(.3) for m in solidos] + esquinas).intersection(asfaltada.buffer(3))
 asfalto = limpio(zona.intersection(asfaltada.union(bordes)).difference(unary_union([m.buffer(-.3) for m in solidos])))
 
+def hormigonados():
+    """Los tramos de calle que OpenStreetMap marca como de hormigón (surface=concrete): (e1, n1, e2, n2, ancho), en el orden en que
+    se pintan los paños, así en los cruces sigue de largo el de la calle más importante: la avenida, y después la más ancha y larga."""
+    marcadas = unary_union([LineString(linea(e)) for e in osm if e["type"] == "way" and e.get("tags", {}).get("surface", "").startswith("concrete")
+                            and "highway" in e["tags"] and len(e["geometry"]) > 1]).buffer(3.5)
+    shapely.prepare(marcadas)
+    tramos, largos = [], defaultdict(float)
+    for tipo, ancho, nombre, p, *_ in mundo["vias"]:
+        for a, b in zip(zip(p[::2], p[1::2]), zip(p[2::2], p[3::2])):
+            if tipo != 0:
+                continue
+            # las vías vienen simplificadas (la avenida, en un tramo de 1 km): se miran de a 20 m y se juntan las seguidas
+            a, b = np.array(a), np.array(b); n = math.ceil(np.linalg.norm(b - a) / 20) or 1
+            cortes = [a + (b - a) * k / n for k in range(n + 1)]
+            vale = [t.intersects(zona) and t.intersection(marcadas).length > .6 * t.length for t in map(LineString, zip(cortes, cortes[1:]))]
+            desde = None
+            for k, si in enumerate([*vale, False]):
+                if si and desde is None:
+                    desde = k
+                elif not si and desde is not None:
+                    tramos.append((nombre or "", ancho, [round(float(v), 1) for v in (*cortes[desde], *cortes[k])]))
+                    largos[nombre or ""] += np.linalg.norm(cortes[k] - cortes[desde]); desde = None
+    tramos.sort(key=lambda t: (t[0] == "Avenida San Martín", t[1], largos[t[0]]))
+    return [[*t, ancho] for _, ancho, t in tramos]
+
 def bocas():
     """Las bocas de calle que llevan senda: (nodo, eje hacia afuera, perpendicular, medio ancho, metros del nodo a donde empieza).
 
@@ -311,9 +337,6 @@ def bocas():
             if largo >= s0 + LARGO_SENDA and all(veredas_hay.contains(q) for q in puntas):
                 yield p, u, n, a, s0
 
-def barra(p, u, n, s0, t):
-    return Polygon([p + u * s + n * c for s, c in ((s0, t - .25), (s0 + LARGO_SENDA, t - .25), (s0 + LARGO_SENDA, t + .25), (s0, t + .25))])
-
 libre = asfalto.difference(unary_union([m.buffer(.35) for m in solidos]))
 pintado = Polygon()
 filos, arbol_solidos = defaultdict(list), shapely.STRtree(solidos)
@@ -321,10 +344,24 @@ def rampa(zona):
     """El pedazo de cordón que cae en la franja de una senda baja en rampa."""
     for k in arbol_solidos.query(zona, "intersects"):
         filos[int(k)] += lineas_de(shapely.line_merge(solidos[k].exterior.intersection(zona)))
-def pintar(franja, minimo=.5):
+shapely.prepare(libre)
+def pintar(o, u, n, s0, s1):
+    """Una barra de la senda: de s0 a s1 a lo largo de `u`, 50 cm de ancho hacia `n`. Donde la muerde la curva del cordón
+    se acorta con la punta derecha, y si queda muy corta no se pinta."""
     global pintado
-    franja = franja.intersection(libre)
-    if franja.area <= minimo or franja.distance(pintado) < .3:       # ni retazos, ni encimadas en los quiebres
+    paso = np.arange(s0, s1 + .01, .05)
+    entra = shapely.covers(libre, shapely.linestrings([[o + u * s - n * .25, o + u * s + n * .25] for s in paso]))
+    tramos, desde = [], None
+    for s, si in zip([*paso, s1 + .05], [*entra, False]):
+        if si and desde is None:
+            desde = s
+        elif not si and desde is not None:
+            tramos.append((s - .05 - desde, desde, s - .05)); desde = None
+    largo, a, b = max(tramos, default=(0, 0, 0))
+    if largo < BARRA_MINIMA:
+        return False
+    franja = Polygon([o + u * s + n * c for s, c in ((a, -.25), (b, -.25), (b, .25), (a, .25))])
+    if franja.distance(pintado) < .3:                   # ni encimadas en los quiebres
         return False
     pintado = pintado.union(franja)
     capas["cebra"] += tapa(franja, .015)
@@ -333,7 +370,7 @@ def pintar(franja, minimo=.5):
 por_regla = list(bocas())
 for p, u, n, a, s0 in por_regla:
     for t in np.arange(-int(a + 2), int(a + 2) + 1):
-        pintar(barra(p, u, n, s0, t), .75)
+        pintar(p + n * t, u, n, s0, s0 + LARGO_SENDA)
     for lado in (1, -1):
         x0, x1 = s0 + RAMPA["margen"], s0 + LARGO_SENDA - RAMPA["margen"]
         rampa(Polygon([p + u * s + n * lado * c for s, c in ((x0, 0), (x1, 0), (x1, a + 4), (x0, a + 4))]))
@@ -350,7 +387,7 @@ for l in cruces:
             en_osm.add(min(suyas, key=lambda k: t.distance(zonas[k])))
             continue
         for s in np.arange(.5, t.length - .25, 1.0):
-            pintada |= pintar(LineString([t.interpolate(s - .25), t.interpolate(s + .25)]).buffer(1.5, cap_style="flat"))
+            pintada |= pintar(np.array(t.interpolate(s).coords[0]), np.array([-d[1], d[0]]), d, -1.5, 1.5)
     if pintada:                                 # las puntas del cruce, estiradas hasta encontrar el cordón
         c = np.array(l.coords); d0, d1 = c[0] - c[1], c[-1] - c[-2]
         for p, d in ((c[0], d0), (c[-1], d1)):
@@ -381,11 +418,13 @@ anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
 sal = {"origen": [ox, oy], "alto": ALTO, "borde": BORDE, "tierra": {k: l for k, l in enumerate(contornos) if l}, "manzanas": [anillo(m.exterior) for m in solidos],
        "rampas": {"fondo": RAMPA["fondo"], "filo": RAMPA["filo"], "lineas": {k: [[round(v, 2) for p in l.coords for v in p] for l in lineas_de(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g)] for k, g in rampas.items()}},
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
+       "hormigon": hormigonados(),
        "veredas": veredas, **{k: plano(t) for k, t in capas.items()}}
 (CRUDO / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
 
 print("sendas por regla", len(por_regla), "| con cruce en OSM", len(en_osm), "| supuestas", len(por_regla) - len(en_osm))
 print("rampas en", len(rampas), "manzanas |", sum(len(lineas_de(g)) for g in rampas.values()), "tramos de cordón")
+print("tramos de hormigón", len(sal["hormigon"]), "|", round(sum(np.hypot(t[2] - t[0], t[3] - t[1]) for t in sal["hormigon"])), "m")
 print("manzanas", len(manzanas), [round(m.area) for m in manzanas])
 print("canteros", len(canteros), "veredas", len(veredas), "| con borde de tierra", sum("borde" in v for v in veredas), "| solo tierra", sum(not v["v"] for v in veredas), "| manzanas con tierra", len(sal["tierra"]))
 print(round((CRUDO / "centro.json").stat().st_size / 1e6, 2), "MB")

@@ -12,7 +12,7 @@ export interface IndiceChunks {
   lado: number; esquina: [number, number]; fino: number; alto: number;
   /** Metros en que el piso sube donde la manzana da a una calle de tierra, y esas líneas del contorno, por número de manzana. */
   borde: number; tierra: Record<string, number[][]>;
-  manzanas: number[][]; asfalto: number[][][]; rampas: Rampas;
+  manzanas: number[][]; asfalto: number[][][]; hormigon: number[][]; rampas: Rampas;
   hitos: { origen: [number, number]; edificios: Pick<Edificio, 'id' | 'piso' | 'anillos'>[] };
   chunks: Record<string, { huella: string; base: number; casas: [number, number]; suelo: [number, number] }>;
 }

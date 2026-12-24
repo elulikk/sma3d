@@ -23,9 +23,9 @@ export const ASFALTO = `${GRANO_GLSL}
     float k = smoothstep(.5, .85, calle.r) * cuantoA * (1. - smoothstep(35., 80., dist));
     if (k < .01) return;
     vec3 g = granoDe(u, ux, uy), marca = textureGrad(tAsfM, m, mx, my).rgb * cuantoM; float cerca = 1. - smoothstep(18., 45., dist);
-    float parche = smoothstep(.62 - ab, .62 + ab, calle.b), borde = (1. - smoothstep(.0, .14 + ab, abs(calle.b - .62))) * step(.4, calle.b);
-    float hormigon = smoothstep(.55, .7, calle.g); // en la avenida, c ya trae el color y las juntas (terreno.ts)
-    float pisan = min(1., calle.g / .42) * (1. - parche) * (1. - hormigon), estaciona = smoothstep(.12, .28, calle.b) * (1. - smoothstep(.32, .45, calle.b));
+    float hormigon = smoothstep(.55, .7, calle.g); // en el hormigón, c ya trae el color y las juntas (terreno.ts), y verde y azul no son desgaste
+    float parche = smoothstep(.62 - ab, .62 + ab, calle.b) * (1. - hormigon), borde = (1. - smoothstep(.0, .14 + ab, abs(calle.b - .62))) * step(.4, calle.b) * (1. - hormigon);
+    float pisan = min(1., calle.g / .42) * (1. - parche) * (1. - hormigon), estaciona = smoothstep(.12, .28, calle.b) * (1. - smoothstep(.32, .45, calle.b)) * (1. - hormigon);
     float fin = mix(1.02, .83, smoothstep(.5, .62, g2.r)), brea = smoothstep(fin, fin + .06, marca.r) * (1. - parche); // se afina hasta terminar
     fin = mix(1.05, .74, smoothstep(.57, .74, g2.b * .6 + g1.g * .4)); float fisura = smoothstep(fin, fin + .2, marca.b) * (1. - parche) * cerca;
     float aceite = marca.g * (estaciona * .85 + .12) * (1. - parche);

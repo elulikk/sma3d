@@ -237,7 +237,7 @@ type Bulto = { x: number; z: number; r: number };
 
 /** Pone los muebles de una lista en `grupo` y anota en `bultos` lo que no se puede atravesar. */
 function armar(puestos: Record<string, Puesto[]>, [ox, oy]: [number, number], piso: (x: number, z: number) => number, granito: T.Texture, grupo: T.Group, bultos: Bulto[]) {
-  const m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), ladeo = new T.Quaternion(), adelante = new T.Vector3(0, 0, 1);
+  const m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), ladeo = new T.Quaternion(), adelante = new T.Vector3(0, 0, 1), costado = new T.Vector3(1, 0, 0);
   const juntos = new Map<Material, T.BufferGeometry[]>(), repetidos = new Map<string, { juntas: ReturnType<Piezas['juntas']>; lugares: T.Matrix4[] }>();
   for (const [tipo, lista] of Object.entries(puestos)) {
     const def = MUEBLES[tipo]; if (!def) continue;
@@ -246,7 +246,9 @@ function armar(puestos: Record<string, Puesto[]>, [ox, oy]: [number, number], pi
       let Y = piso(X, Z); giro.setFromAxisAngle(arriba, g);
       if (tipo === 'cordon-amarillo') { // en las rampas la pintura sigue la pendiente del cordón, de una punta a la otra del tramo
         const largo = datos?.largo ?? 0.38, dx = (Math.cos(g) * largo) / 2, dz = (-Math.sin(g) * largo) / 2, a = piso(X - dx, Z - dz), b = piso(X + dx, Z + dz);
-        Y = (a + b) / 2; giro.multiply(ladeo.setFromAxisAngle(adelante, Math.atan2(b - a, largo)));
+        const asoma = Math.max(0, ...[-0.5, 0, 0.5].map((f) => piso(X + dx * f, Z + dz * f) - (a + b) / 2 - ((b - a) * f) / 2)); // donde la rampa quiebra, que no la atraviese el cordón
+        const ax = Math.sin(g) * 0.055, az = Math.cos(g) * 0.055, calle = piso(X - ax, Z - az), adentro = piso(X + ax, Z + az); // y también baja hacia la calle
+        Y = (a + b) / 2 + asoma; giro.multiply(ladeo.setFromAxisAngle(adelante, Math.atan2(b - a, largo))).multiply(ladeo.setFromAxisAngle(costado, Math.atan2(calle - adentro, 0.11)));
       }
       m.compose(new T.Vector3(X, Y, Z), giro, new T.Vector3(e, e, e));
       const circulos = typeof def.bultos === 'function' ? def.bultos(datos ?? {}) : def.bultos ?? [[0, 0, def.radio]];

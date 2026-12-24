@@ -51,6 +51,7 @@ LUGARES = {                                                         # (tipo, (E,
 # Cosas largas que siguen un recorrido: (tipo, puntos (E, N), datos, largo de cada tramo)
 RECORRIDOS = [
     ("murete", [(-2.6, -17.7), (-0.6, -19.55), (12.5, -13.9)], None, 2.0),      # borde del césped, esquina de Moreno
+    ("murete", [(130.9, 50.8), (132.6, 46.3)], None, 2.0),          # Artesanías Neuquinas: atrás de la vereda, a la derecha del camino a la puerta
 ]
 
 # Cordón pintado de amarillo: la parte del contorno de la manzana a menos de tantos metros de un punto (E, N)
