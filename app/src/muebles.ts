@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { alumbrar, vidrioDe } from './faroles';
 import { Piezas, materialDe } from './piezas';
 
 /** Muebles de un cuadrado (los ubica herramientas/9_muebles.py). Cada puesto: este y norte relativos a `origen`, giro y escala. */
@@ -86,9 +87,10 @@ export class Muebles {
       });
       let juntas = armados.get(tipo); if (!juntas) armados.set(tipo, (juntas = def.modelo().juntas()));
       for (const [material, geometria] of juntas) {
-        const malla = new T.InstancedMesh(geometria, materialDe(material, granito), lugares.length);
+        const malla = new T.InstancedMesh(geometria, vidrioDe(tipo, material) ?? materialDe(material, granito), lugares.length);
         lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.castShadow = malla.receiveShadow = true; malla.name = tipo; this.grupo.add(malla);
       }
+      for (const l of alumbrar(tipo, lugares, piso)) this.grupo.add(l);
     }
   }
   /** Si un punto choca contra algún mueble. */

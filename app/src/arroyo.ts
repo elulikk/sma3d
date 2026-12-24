@@ -342,9 +342,9 @@ function materialAgua(x: Texturas, espuma: T.Texture, t: { value: number }, brum
       .replace('#include <opaque_fragment>', `
         #ifndef SIMPLE
         vec3 e = reflect(-mira, nAgua); float f = .02 + .98 * pow(1. - max(dot(nAgua, mira), 0.), 5.);
-        vec3 cielo = mix(mix(vec3(.045, .06, .035), bruma, smoothstep(.02, .32, e.y)), vec3(.10, .27, .56), 1. - exp(-max(e.y - .1, 0.) * 3.)); // cerca del horizonte refleja la orilla
+        vec3 cielo = mix(mix(vec3(.045, .06, .035), bruma, smoothstep(.02, .32, e.y)), vec3(.10, .27, .56), 1. - exp(-max(e.y - .1, 0.) * 3.)) * horaAmb; // cerca del horizonte refleja la orilla
         float luz = clamp(dot(outgoingLight, vec3(.33)) / max(dot(diffuseColor.rgb, vec3(.33)) * .9, .001), .35, 1.);
-        outgoingLight = mix(outgoingLight, cielo * luz, clamp(f, 0., 1.) * .8 * (1. - esp)) + vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 160.) * 1.6 * (1. - esp) * smoothstep(.5, .9, luz);
+        outgoingLight = mix(outgoingLight, cielo * luz, clamp(f, 0., 1.) * .8 * (1. - esp)) + vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 160.) * 1.6 * (1. - esp) * horaDir * smoothstep(.5, .9, luz);
         #endif
         #include <opaque_fragment>`);
   };

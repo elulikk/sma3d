@@ -22,7 +22,7 @@ const PUERTA = 0.6; // metros mínimos del centro de la puerta a la esquina
  * El detalle fino se apaga según cuántos metros entran en un píxel, así no titila de lejos.
  */
 const GLSL = `
-varying vec4 vCara; varying vec2 vRasgo;
+varying vec4 vCara; varying vec2 vRasgo; vec3 horaPrende = vec3(0.); // luz de adentro, de noche
 float azar(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f *= f * (3. - 2. * f);
   return mix(mix(azar(i), azar(i + vec2(1, 0)), f.x), mix(azar(i + vec2(0, 1)), azar(i + vec2(1, 1)), f.x), f.y); }
@@ -36,7 +36,7 @@ vec3 detallar(vec3 base){
   float m = max(px.x, px.y), ver = 1. - smoothstep(.15, .55, m), fino = 1. - smoothstep(.02, .08, m);
   bool muro = largo > -.5, abierto = largo >= 2.;
   vec3 lejos = abierto ? base * .92 : base; // el promedio de paredes y ventanas
-  if (ver <= 0.) return lejos;
+  if (ver <= 0.) { if (abierto && horaCielo.z > 0. && azar(vec2(s, floor(largo * 3.))) < horaCielo.w * 1.6) horaPrende = vec3(.13, .075, .032) * horaCielo.z; return lejos; }
   vec3 c = base * (1. + (ruido(q * 1.7 + s) - .5) * .16 * fino);
   if (!muro) {
     if (largo < -1.5) c *= 1. + (ruido(q * .6 + s) - .5) * .22;
@@ -60,6 +60,7 @@ vec3 detallar(vec3 base){
       c = mix(c, marco, caja(q, o, mm + .08, px));
       vec3 vidrio = mix(vec3(.025, .04, .06), vec3(.13, .2, .28), clamp((h - o.y) / a + .5, 0., 1.));
       c = mix(c, vidrio, caja(q, o, mm, px));
+      if (horaCielo.z > 0.) { float az = azar(vec2(s * .37 + k * 3.3, piso * 1.7 + largo)); if (az < horaCielo.w) horaPrende = mix(vec3(1., .5, .18), vec3(1., .72, .42), fract(az * 57.)) * horaCielo.z * caja(q, o, mm, px) * .32; }
       c = mix(c, marco, fino * max(caja(q, o, vec2(.03, mm.y), px), caja(q, o, vec2(mm.x, .025), px) * step(1., mod(s, 7.))));
     }
     if (puerta >= 0.) {
@@ -79,8 +80,8 @@ function materiales() {
   detallado.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 cara; attribute vec2 rasgo; varying vec4 vCara; varying vec2 vRasgo;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCara = cara; vRasgo = rasgo;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = detallar(diffuseColor.rgb);');
+    s.fragmentShader = s.fragmentShader.replace('void main() {', `${GLSL}\nvoid main() {`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = detallar(diffuseColor.rgb); totalEmissiveRadiance += horaPrende;');
   };
   return { liso, detallado };
 }

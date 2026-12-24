@@ -60,7 +60,7 @@ export function crearPanel(lugar: HTMLElement) {
     pre.marcar(ajustes.preajuste); explica.textContent = ajustes.preajuste === 'propia' ? EXPLICA.propia : 'Abrí un grupo para cambiar algo a mano.';
     for (const f of filas) f.poner(ajustes.valores);
     for (const [g, { cuenta }] of grupos) {
-      const n = g === 'Pantalla' ? 0 : ajustes.visibles().filter((c) => c.grupo === g && !ajustes.valores[c.clave]).length;
+      const n = g === 'Pantalla' || g === 'Hora' ? 0 : ajustes.visibles().filter((c) => c.grupo === g && !ajustes.valores[c.clave]).length;
       cuenta.textContent = n ? `${n} ${n > 1 ? 'apagados' : 'apagado'}` : '';
     }
   };

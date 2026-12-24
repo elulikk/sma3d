@@ -1,33 +1,38 @@
 import * as T from 'three';
 
-export const SOL = new T.Vector3(-0.55, 0.62, -0.56).normalize(); // tarde de verano: el sol al noroeste
+export const SOL_FIJO = new T.Vector3(-0.55, 0.62, -0.56).normalize(); // tarde de verano: el sol al noroeste
+/** Dónde está el sol, y de dónde viene la luz directa (de noche, la luna). Los mueve hora.ts; el que los mire en un sombreador los ve moverse. */
+export const SOL = SOL_FIJO.clone(), LUZ = SOL_FIJO.clone();
 export const BRUMA = new T.Color(0xa9c1cc); // la de `baja`
 
 /**
  * El cielo de los niveles `media` y `alta`: una sola función, escrita dos veces. En GLSL la usan el cielo, la bruma y los reflejos; en TypeScript,
- * la luz ambiente. Si se toca una hay que tocar la otra (test/render.test.ts compara los números de las dos).
+ * la luz ambiente. Si se toca una hay que tocar la otra. Estos son los colores de la hora fija; los de cada hora llegan por `HORA_U` (hora.ts).
  */
 export const CIELO = {
   horizonte: [0.41, 0.55, 0.66], cenit: [0.052, 0.17, 0.37], caida: 3.4,
   halo: [1, 0.8, 0.55], // el resplandor alrededor del sol
 };
 const f = (n: number) => (Number.isInteger(n) ? n.toFixed(1) : String(n)), v3 = (a: number[]) => `vec3(${a.map(f).join(', ')})`;
-export const SOL_GLSL = v3(SOL.toArray());
+/** Los colores de la hora fija, para comparar. */
+export const CIELO_FIJO = { horizonte: v3(CIELO.horizonte), cenit: v3(CIELO.cenit), halo: v3(CIELO.halo) };
+export type Colores = Pick<typeof CIELO, 'horizonte' | 'cenit' | 'halo'>;
 
 /** Color del cielo despejado, sin el disco del sol ni nubes. `v` de largo 1; abajo del horizonte sigue el color del horizonte. */
 export const CIELO_GLSL = `
   uniform vec4 climA; // ver clima.ts: nublado, lluvia, mojado, charcos
+  uniform vec3 horaSol, horaLuz, horaCenit, horaHoriz, horaHalo, horaDir, horaAmb, horaNube; uniform vec4 horaCielo; // ver hora.ts
   // Cielo tapado: gris parejo, apenas más claro arriba
-  vec3 climGris(vec3 v){ return vec3(.47, .52, .575) * (.74 + .4 * max(v.y, 0.)) * (1. - .34 * climA.y); }
+  vec3 climGris(vec3 v){ return vec3(.47, .52, .575) * (.74 + .4 * max(v.y, 0.)) * (1. - .34 * climA.y) * horaAmb; }
   vec3 luzFondo(vec3 v){
-    float y = max(v.y, 0.), s = dot(v, ${SOL_GLSL}), h = exp(-y * ${f(CIELO.caida)}), m = max(s, 0.);
-    vec3 c = mix(${v3(CIELO.cenit)}, ${v3(CIELO.horizonte)}, h) * (.86 + .14 * s * s);
-    c += ${v3(CIELO.halo)} * (pow(m, 6.) * .1 + pow(m, 40.) * .16) * (.55 + .45 * h);
+    float y = max(v.y, 0.), s = dot(v, horaSol), h = exp(-y * ${f(CIELO.caida)}), m = max(s, 0.);
+    vec3 c = mix(horaCenit, horaHoriz, h) * (.86 + .14 * s * s);
+    c += horaHalo * (pow(m, 6.) * .1 + pow(m, 40.) * .16) * (.55 + .45 * h);
     return climA.x > 0. ? mix(c, climGris(v), climA.x) : c;
   }`;
-export function cieloBase(x: number, y: number, z: number): [number, number, number] {
-  const s = x * SOL.x + y * SOL.y + z * SOL.z, h = Math.exp(-Math.max(y, 0) * CIELO.caida), m = Math.max(s, 0), b = (m ** 6 * 0.1 + m ** 40 * 0.16) * (0.55 + 0.45 * h);
-  return [0, 1, 2].map((i) => (CIELO.cenit[i] + (CIELO.horizonte[i] - CIELO.cenit[i]) * h) * (0.86 + 0.14 * s * s) + CIELO.halo[i] * b) as [number, number, number];
+export function cieloBase(x: number, y: number, z: number, c: Colores = CIELO, sol = SOL_FIJO): [number, number, number] {
+  const s = x * sol.x + y * sol.y + z * sol.z, h = Math.exp(-Math.max(y, 0) * CIELO.caida), m = Math.max(s, 0), b = (m ** 6 * 0.1 + m ** 40 * 0.16) * (0.55 + 0.45 * h);
+  return [0, 1, 2].map((i) => (c.cenit[i] + (c.horizonte[i] - c.cenit[i]) * h) * (0.86 + 0.14 * s * s) + c.halo[i] * b) as [number, number, number];
 }
 
 const NUBES = 0.32; // parte del cielo tapada por nubes, que aclaran la sombra
@@ -35,31 +40,29 @@ const SUELO = [0.36, 0.315, 0.235]; // lo que devuelven el piso y las paredes de
 
 /**
  * Luz que llega de cada lado, sin la directa del sol, en nueve números por color (armónicos esféricos): arriba el cielo, más claro y cálido
- * hacia el sol, y abajo el piso asoleado que rebota tibio. `sol`: color × intensidad de la luz directa.
+ * hacia el sol, y abajo el piso asoleado que rebota tibio. `sol`: color × intensidad de la luz directa; `luz`: de dónde viene.
  */
-export function luzDelCielo(sol: T.Color): T.SphericalHarmonics3 {
-  const sh = new T.SphericalHarmonics3(), base: number[] = [], d = new T.Vector3(), N = 4096, w = (4 * Math.PI) / N;
-  const rebote = [0, 0, 0], abajo: T.Vector3[] = [], sumar = (c: number[]) => { T.SphericalHarmonics3.getBasisAt(d, base); for (let k = 0; k < 9; k++) sh.coefficients[k].add(new T.Vector3(...c).multiplyScalar(base[k] * w)); };
+export function luzDelCielo(sol: T.Color, colores: Colores = CIELO, donde = SOL_FIJO, nubes = [0.8, 0.82, 0.86], luz = SOL_FIJO, N = 4096): T.SphericalHarmonics3 {
+  const sh = new T.SphericalHarmonics3(), base: number[] = [], d = new T.Vector3(), suma = new T.Vector3(), w = (4 * Math.PI) / N;
+  const rebote = [0, 0, 0], abajo: T.Vector3[] = [], sumar = (c: number[]) => { T.SphericalHarmonics3.getBasisAt(d, base); for (let k = 0; k < 9; k++) sh.coefficients[k].addScaledVector(suma.fromArray(c), base[k] * w); };
   for (let i = 0; i < N; i++) { // puntos parejos sobre la esfera (espiral de Fibonacci)
     const y = 1 - (2 * i + 1) / N, r = Math.sqrt(1 - y * y), a = i * 2.399963229728653; d.set(Math.cos(a) * r, y, Math.sin(a) * r);
     if (y < 0) { abajo.push(d.clone()); continue; }
-    const c = cieloBase(d.x, d.y, d.z).map((v, k) => v + ([0.8, 0.82, 0.86][k] - v) * NUBES);
+    const c = cieloBase(d.x, d.y, d.z, colores, donde).map((v, k) => v + (nubes[k] - v) * NUBES);
     sumar(c); c.forEach((v, k) => (rebote[k] += v * y * w));
   }
-  const piso = sol.toArray().map((s, k) => ((s * SOL.y + rebote[k]) * SUELO[k]) / Math.PI);
+  const piso = sol.toArray().map((s, k) => ((s * Math.max(luz.y, 0) + rebote[k]) * SUELO[k]) / Math.PI);
   for (const v of abajo) { d.copy(v); sumar(piso); }
   return sh;
 }
 
-/** Esa misma luz como cuenta fija para el sombreador: cuánta llega a una cara que mira hacia `n` (en ejes del mundo). */
-export function luzGLSL({ coefficients: c }: T.SphericalHarmonics3) {
-  const v = (k: number, por: number) => v3(c[k].toArray().map((x) => +(x * por).toFixed(5)));
-  return `
+/** Esa misma luz en el sombreador: cuánta llega a una cara que mira hacia `n` (en ejes del mundo). */
+export const LUZ_GLSL = `
+  uniform vec3 horaSh[9];
   vec3 luzCielo(vec3 n){
-    return max(vec3(0.), ${v(0, 0.886227)} + ${v(1, 1.023328)} * n.y + ${v(2, 1.023328)} * n.z + ${v(3, 1.023328)} * n.x + ${v(4, 0.858086)} * (n.x * n.y) + ${v(5, 0.858086)} * (n.y * n.z)
-      + ${v(6, 0.743125)} * (n.z * n.z - .33333) + ${v(7, 0.858086)} * (n.x * n.z) + ${v(8, 0.429043)} * (n.x * n.x - n.y * n.y));
+    return max(vec3(0.), horaSh[0] * .886227 + horaSh[1] * 1.023328 * n.y + horaSh[2] * 1.023328 * n.z + horaSh[3] * 1.023328 * n.x + horaSh[4] * .858086 * (n.x * n.y) + horaSh[5] * .858086 * (n.y * n.z)
+      + horaSh[6] * .743125 * (n.z * n.z - .33333) + horaSh[7] * .858086 * (n.x * n.z) + horaSh[8] * .429043 * (n.x * n.x - n.y * n.y));
   }`;
-}
 
 /**
  * Bruma con profundidad y altura, igual para todos los materiales: más espesa en el valle que en las cumbres, se come primero el azul de lo
@@ -86,20 +89,20 @@ export const NUBES_GLSL = `
     return clamp((n - .56 + climA.x * .2 - h * h * .09) * 8., 0., 1.);
   }
   vec4 luzNubes(vec3 v, int N, float t, float azar){
-    float y = max(v.y, 0.) + .045; vec4 r = vec4(0.); vec2 corre = vec2(t * 7., t * 4.), alSol = ${SOL_GLSL}.xz / ${SOL_GLSL}.y;
-    float s = max(dot(v, ${SOL_GLSL}), 0.), m = 2.2 / (y * y);
+    float y = max(v.y, 0.) + .045; vec4 r = vec4(0.); vec2 corre = vec2(t * 7., t * 4.), alSol = horaLuz.xz / max(horaLuz.y, .3);
+    float s = max(dot(v, horaSol), 0.), m = 2.2 / (y * y);
     for (int i = 0; i < N; i++) {
       float h = (float(i) + azar) / float(N); vec2 p = v.xz / y * (1500. + h * 90.) + corre;
       float d = luzMasa(p, h, m); if (d <= 0.) continue;
       float a = 1. - exp(-d * 9. / float(N)), sombra = luzMasa(p + alSol * 130., min(1., h + .3), m) + luzMasa(p + alSol * 330., min(1., h + .75), m) * .6;
-      vec3 c = mix(vec3(.4, .48, .6), vec3(1.5, 1.42, 1.3), exp(-sombra * 1.7) * (.55 + .45 * h)) + vec3(1., .85, .65) * pow(s, 24.) * (1. - d) * 1.2;
+      vec3 c = mix(vec3(.4, .48, .6) * horaAmb, vec3(1.5, 1.42, 1.3) * horaNube + vec3(.08, .09, .1) * (horaAmb - horaNube), exp(-sombra * 1.7) * (.55 + .45 * h)) + vec3(1., .85, .65) * horaNube * pow(s, 24.) * (1. - d) * 1.2;
       r += vec4(c * a, a) * (1. - r.a);
     }
     float lejos = 1. - exp(-length(v.xz / y) * .075); r.rgb = mix(r.rgb, luzFondo(v) * r.a, lejos); // a lo lejos se funden con el horizonte
     // Hilachas altas
     vec2 q = v.xz / (y + .05); float alta = textureLod(tRui, vec2(q.x * .9 + q.y * .3, q.y * .16 - q.x * .05) * .32 + t * 2e-5, 0.).g * .6 + textureLod(tRui, q.yx * vec2(.13, .5) + .2, 0.).r * .4;
     float w = smoothstep(.5, .85, alta) * .4 * (1. - r.a) * smoothstep(.03, .3, v.y);
-    return (r + vec4(vec3(.95, .98, 1.02) * w, w)) * smoothstep(.0, .06, v.y);
+    return (r + vec4(vec3(.95, .98, 1.02) * mix(horaAmb, horaNube, .6) * w, w)) * smoothstep(.0, .06, v.y);
   }
   // La capa baja y despareja de los días grises
   vec3 climCapa(vec3 v, float t){

@@ -1,5 +1,6 @@
 import * as T from 'three';
-import { ENTORNO_U, ENTORNO_ALTURA } from './entorno';
+import { ENTORNO_ALTURA, ENTORNO_GLSL, ENTORNO_U } from './entorno';
+import { HORA_U } from './hora';
 import { viento } from './viento';
 
 /**
@@ -48,8 +49,8 @@ export class Clima {
 export const clima = new Clima();
 
 const GOTAS = 9000, SALPICA = 900, VELOCIDAD = 8.5;
-const TECHO = `uniform sampler2D entoMapa; uniform vec4 entoCentro, climA, climB; uniform vec3 caida;
-  float climTecho(vec2 p) { vec2 u = (p - entoCentro.xz) / entoCentro.w; return climB.y < .5 || max(abs(u.x), abs(u.y)) > .98 ? -1e4 : textureLod(entoMapa, u * vec2(.5, -.5) + .5, 0.).r - ${ENTORNO_ALTURA}. + entoCentro.y; }
+const TECHO = `${ENTORNO_GLSL} uniform vec4 climA, climB; uniform vec3 caida;
+  float climTecho(vec2 p) { vec2 u = (p - entoCentro.xz) / entoCentro.w; return climB.y < .5 || max(abs(u.x), abs(u.y)) > .98 ? -1e4 : textureLod(entoMapa, entoUv(u), 0.).r - ${ENTORNO_ALTURA}. + entoCentro.y; }
   vec3 climAzar(vec3 p) { p = fract(p * vec3(.1031, .103, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }`;
 
 /** Las gotas que caen cerca de la cámara y las que revientan contra el piso. No existen hasta que llueve. */
@@ -63,7 +64,7 @@ export class Lluvia {
       const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
       g.setAttribute('azar', new T.InstancedBufferAttribute(Float32Array.from({ length: n * 4 }, () => Math.random()), 4));
       const m = new T.Mesh(g, new T.ShaderMaterial({
-        uniforms: { ...CLIMA_U, ...ENTORNO_U, caida: this.caida, va: this.va, px: this.px }, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: T.DoubleSide,
+        uniforms: { ...CLIMA_U, ...ENTORNO_U, horaAmb: HORA_U.horaAmb, caida: this.caida, va: this.va, px: this.px }, vertexShader, fragmentShader, transparent: true, depthWrite: false, side: T.DoubleSide,
         blending: T.CustomBlending, blendSrc: T.SrcAlphaFactor, blendDst: T.OneMinusSrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor, // la transparencia de la imagen lleva otra cosa: ver render.ts
       })); m.frustumCulled = false; m.matrixAutoUpdate = false; m.renderOrder = 1100; this.grupo.add(m); return m;
     };
@@ -76,7 +77,7 @@ export class Lluvia {
         vU = position.xy; vA = .36 * min(1., .0028 / ancho * 1.5) * smoothstep(.8, 3.2, d) * (1. - smoothstep(.36, .5, d / L.x)) * climA.y;
         p += lado * position.x * ancho - a * position.y;
         gl_Position = climTecho(p.xz) > p.y ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(p, 1.);
-      }`, `varying vec2 vU; varying float vA; void main() { gl_FragColor = vec4(vec3(.62, .68, .74), vA * (1. - vU.x * vU.x) * smoothstep(0., .3, vU.y) * smoothstep(1., .5, vU.y));
+      }`, `uniform vec3 horaAmb; varying vec2 vU; varying float vA; void main() { gl_FragColor = vec4(vec3(.62, .68, .74) * horaAmb, vA * (1. - vU.x * vU.x) * smoothstep(0., .3, vU.y) * smoothstep(1., .5, vU.y));
 ${fin}
 }`);
     this.salpica = hoja(SALPICA, `${TECHO} attribute vec4 azar; varying vec2 vU; varying float vA, vV;
@@ -85,8 +86,8 @@ ${fin}
         vec2 p = mod(h.xy * 26. - cameraPosition.xz, 26.) - 13. + cameraPosition.xz; float y = climTecho(p), tam = (.018 + .04 * vV) * (.7 + .6 * h.z), d = distance(vec3(p.x, y, p.y), cameraPosition);
         vec3 q = vec3(p.x, y + .004, p.y) + vec3(viewMatrix[0].x, 0., viewMatrix[2].x) * position.x * tam + vec3(0., position.y * tam * 1.1, 0.);
         vU = position.xy; vA = .55 * (1. - vV) * smoothstep(13., 6., d) * climA.y; gl_Position = y < -5e3 ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(q, 1.);
-      }`, `varying vec2 vU; varying float vA, vV; void main() { float r = length(vU), corona = smoothstep(.28, .08, abs(r - .75)) * (.55 + .45 * sin(vU.x * 14. + vV * 3.)), gota = smoothstep(.3, .1, length(vU - vec2(0., .5 - vV * .3)));
-        gl_FragColor = vec4(vec3(.66, .72, .78), vA * clamp(corona + gota, 0., 1.));
+      }`, `uniform vec3 horaAmb; varying vec2 vU; varying float vA, vV; void main() { float r = length(vU), corona = smoothstep(.28, .08, abs(r - .75)) * (.55 + .45 * sin(vU.x * 14. + vV * 3.)), gota = smoothstep(.3, .1, length(vU - vec2(0., .5 - vV * .3)));
+        gl_FragColor = vec4(vec3(.66, .72, .78) * horaAmb, vA * clamp(corona + gota, 0., 1.));
 ${fin}
 }`);
   }

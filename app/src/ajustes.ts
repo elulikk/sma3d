@@ -19,6 +19,7 @@ export interface Valores {
   /** Cantidad de pasto, 0 a 1. */ pasto: number;
   /** Fuerza del viento: 0 = nada se mueve, 1 = lo normal. */ viento: number;
   /** Lluvia, nubes bajas y piso mojado: 0 = siempre despejado, 1 = lo básico, 2 = con reflejos y charcos. */ efectosClima: number;
+  /** Luz según la hora: 0 = siempre la fija, 1 = los cerros tapan el sol para todo a la vez, 2 = cada lugar con su sombra y ventanas prendidas. */ efectosHora: number;
   /** Alguna bandada de vez en cuando. */ pajaros: boolean;
   /** Relieve en paredes y pisos (mapas de normales), y muros y techos con foto. */ relieve: boolean;
   /** Agua del lago y los arroyos. */ agua: 'baja' | 'alta';
@@ -28,33 +29,37 @@ export interface Valores {
   /** Bruma a lo lejos. */ bruma: boolean;
   /** Nubes en el cielo. */ nubes: boolean;
   /** Qué tiempo hace. */ clima: 'despejado' | 'nublado' | 'lluvia' | 'cambiante';
+  /** De dónde sale la hora. */ modoHora: 'fija' | 'mano' | 'real' | 'acelerado';
+  /** 0 a 24. */ horaDelDia: number;
+  /** 1 a 12: cambia el recorrido del sol. */ mes: number;
+  /** Minutos que dura un día acelerado. */ duraDia: number;
   /** Campo visual vertical, en grados. */ campo: number;
   /** Nombres de cerros y barrios. */ nombres: boolean;
   /** Contador de cuadros por segundo. */ cuadros: boolean;
 }
 export type Clave = keyof Valores;
 export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'automatica' | 'propia';
-type Calidad = Omit<Valores, 'clima' | 'campo' | 'nombres' | 'cuadros'>;
+type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'campo' | 'nombres' | 'cuadros'>;
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
     resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
-    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, pajaros: false,
+    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false,
   },
   baja: {
     resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
-    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, pajaros: true,
+    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true,
   },
   media: {
     resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, pajaros: true,
+    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true,
   },
   alta: {
     resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, pajaros: true,
+    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true,
   },
 };
-const PERSONALES = { clima: 'despejado' as const, campo: 68, nombres: true, cuadros: false };
+const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, campo: 68, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
 export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
@@ -62,7 +67,7 @@ export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calm
 };
 const base = (p: Exclude<Preajuste, 'propia'>, tactil: boolean): Calidad =>
   p !== 'automatica' ? { ...PREAJUSTES[p] }
-    : tactil ? { ...PREAJUSTES.media, resolucion: 1, calidadRender: 'baja', reflejos: false, oclusion: false, brillo: false, efectosClima: 1 } // en el teléfono, la luz liviana
+    : tactil ? { ...PREAJUSTES.media, resolucion: 1, calidadRender: 'baja', reflejos: false, oclusion: false, brillo: false, efectosClima: 1, efectosHora: 1 } // en el teléfono, la luz liviana
       : { ...PREAJUSTES.alta, resolucion: 1, calidadRender: 'media' };
 
 export type Control = { clave: Clave; grupo: string; nombre: string; ayuda?: string } & (
@@ -70,6 +75,7 @@ export type Control = { clave: Clave; grupo: string; nombre: string; ayuda?: str
   | { tipo: 'rango'; min: number; max: number; paso: number; decir: (v: number) => string }
   | { tipo: 'si' });
 const metros = (v: number) => (v ? `${Math.round(v)} m` : 'No'), porciento = (v: number) => (v ? `${Math.round(v * 100)} %` : 'No');
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 export const CONTROLES: Control[] = [
   { clave: 'resolucion', grupo: 'Imagen', nombre: 'Resolución', ayuda: 'Lo que más alivia a la placa de video', tipo: 'rango', min: 0.3, max: 1, paso: 0.05, decir: porciento },
   { clave: 'calidadRender', grupo: 'Imagen', nombre: 'Iluminación', tipo: 'opciones', opciones: [['baja', 'Simple'], ['media', 'Media'], ['alta', 'Completa']] },
@@ -95,6 +101,11 @@ export const CONTROLES: Control[] = [
   { clave: 'efectosClima', grupo: 'Ambiente', nombre: 'Efectos del clima', ayuda: 'Completos: piso que refleja y charcos. En «No» queda siempre despejado', tipo: 'opciones', opciones: [[0, 'No'], [1, 'Simples'], [2, 'Completos']] },
   { clave: 'viento', grupo: 'Ambiente', nombre: 'Viento', ayuda: 'En árboles, arbustos, pasto y lago', tipo: 'rango', min: 0, max: 2, paso: 0.1, decir: porciento },
   { clave: 'pajaros', grupo: 'Ambiente', nombre: 'Pájaros', ayuda: 'Pocos y de vez en cuando; con lluvia, casi ninguno', tipo: 'si' },
+  { clave: 'modoHora', grupo: 'Hora', nombre: 'Hora del día', ayuda: 'Real: la de San Martín ahora. «Fija» es la tarde de siempre', tipo: 'opciones', opciones: [['fija', 'Fija'], ['mano', 'A mano'], ['real', 'Real'], ['acelerado', 'Acelerada']] },
+  { clave: 'horaDelDia', grupo: 'Hora', nombre: 'Elegir la hora', tipo: 'rango', min: 0, max: 24, paso: 0.25, decir: (v) => `${Math.floor(v) % 24}:${String(Math.round((v % 1) * 60)).padStart(2, '0')}` },
+  { clave: 'mes', grupo: 'Hora', nombre: 'Mes', ayuda: 'Día 21. Cambia el recorrido del sol; el paisaje sigue siendo de verano', tipo: 'rango', min: 1, max: 12, paso: 1, decir: (v) => MESES[v - 1] },
+  { clave: 'duraDia', grupo: 'Hora', nombre: 'Un día acelerado dura', tipo: 'opciones', opciones: [[5, '5 min'], [10, '10 min'], [30, '30 min'], [60, '1 hora']] },
+  { clave: 'efectosHora', grupo: 'Hora', nombre: 'Sombra de los cerros', ayuda: 'Por lugar: la línea de sombra cruza el pueblo. En «No», la hora queda fija', tipo: 'opciones', opciones: [[0, 'No'], [1, 'Pareja'], [2, 'Por lugar']] },
   { clave: 'campo', grupo: 'Pantalla', nombre: 'Campo visual', tipo: 'rango', min: 50, max: 95, paso: 1, decir: (v) => `${v}°` },
   { clave: 'nombres', grupo: 'Pantalla', nombre: 'Nombres de cerros y barrios', tipo: 'si' },
   { clave: 'cuadros', grupo: 'Pantalla', nombre: 'Contador de cuadros', tipo: 'si' },
