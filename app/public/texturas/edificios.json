@@ -226,6 +226,7 @@
     "947824222-fondo": {"anillo": [[411.92, 380.35], [422.93, 354.24], [413.22, 350.17], [402.29, 376.31]], "pisos": 1, "alto": 4, "forma": "faldones", "alero": 0.12, "pendiente": 0.3, "muro": "revoque", "color": "#cfc8b8", "planta_baja": "revoque", "techo": "chapa", "color_techo": "#d9dcde", "cartel": ""},
     "947824222": {"oculto": true},
     "4000010911": {"pisos": 2, "forma": "faldones", "muro": "revoque", "color": "#efe9dc", "techo": "chapa", "color_techo": "#3f4248", "hastiales": 3},
+    "paredon-mag": {"anillo": [[426.2, 406.9], [426.6, 407.1], [435.1, 386.8], [434.7, 386.6]], "pisos": 1, "alto": 2.2, "forma": "plano", "liso": true, "muro": "revoque", "color": "#cfc8ba", "planta_baja": "revoque", "cartel": ""},
     "4000001938": {"forma": "plano", "color_techo": "#d9dcde"},
     "4000011754": {"forma": "dos-aguas", "pendiente": 0.3, "techo": "chapa", "color_techo": "#c3c8cc"},
     "836638790": {"techo": "chapa", "color_techo": "#96594a"},

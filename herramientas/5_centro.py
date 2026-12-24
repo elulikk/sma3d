@@ -82,7 +82,8 @@ for e in osm:
             cruces.append(LineString(c))
     elif t.get("highway") in ("footway", "path", "pedestrian", "steps"):
         sendas.append(LineString(c).buffer(2.3 if e["id"] == 815964788 else 1.25, cap_style="flat"))     # la entrada de Parques es ancha
-umbria = cerrado(osm).union(next(poligono(e) for e in osm if e["id"] == SARMIENTO))      # copa cerrada: abajo, tierra y hojas más que pasto
+tierra_suelta = shapely.union_all([Polygon(p) for p in TIERRA_SUELTA])
+umbria = cerrado(osm).union(tierra_suelta).union(next(poligono(e) for e in osm if e["id"] == SARMIENTO))      # copa cerrada: abajo, tierra y hojas más que pasto
 verdes, sendas = unary_union(verdes), unary_union(sendas)
 # Los senderos de la plaza terminan todos a 24-25 m del monumento: ahí empieza la explanada circular, con el jardín al medio.
 jardin = next(Polygon(linea(e)) for e in osm if e["id"] == 815964787)
