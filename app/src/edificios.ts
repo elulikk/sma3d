@@ -29,6 +29,9 @@ export interface Detalle {
   pilares?: [string, number[]];
   lados?: [number, string, string][]; // lado, material y color propios, sin aberturas
   ochava?: [number, string, string];
+  vanos?: number[][]; // ventanas a medida: lado, piso, separación entre ejes, ancho, alto, antepecho (metros); reemplazan a las de la textura
+  zocalo?: [number, number[]]; // altura de piedra sobre el piso y lados
+  chimeneas?: number[][]; // x, y, altura sobre el alero
 }
 export interface DatosEdificios { origen: [number, number]; edificios: Edificio[] }
 /** `relieves`: el mapa de normales de cada textura; la que no figura va lisa. `fotos` y `aberturas`: con qué se pintan muros y techos si el relieve está prendido (fotos.ts). */
@@ -65,9 +68,11 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
       if (vd) { const l = ladoDe(e, k); A = l.p(-vd[2], vd[1], 0).slice(0, 2); B = l.p(l.largo + vd[3], vd[1], 0).slice(0, 2); }
       if (otro) { muro(otro[1], otro[2], A, B, e.fondo, alero, largo / MODULO, (alero - e.fondo) / PISO); continue; }
       muro(bajo, colorBajo, a, b, e.fondo, e.piso, largo / MODULO, (e.piso - e.fondo) / PISO);
+      const medida = (p: number) => !liso && d?.vanos?.some((q) => q[0] === k && q[1] === p); // ahí la pared va sola
       for (let p = 0; p < e.pisos; p++) {
         const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;
-        muro(liso ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : !liso && e.caras[k] === 2 ? '#ffffff' : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
+        const hueco = medida(p);
+        muro(liso || hueco ? t : !p && e.caras[k] === 2 ? 'vidriera' : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : !liso && !hueco && e.caras[k] === 2 ? '#ffffff' : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
       }
     }
     // Techo: la textura corre a favor de la pendiente, medida en metros
@@ -182,6 +187,21 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     const dz = (k % 3) * 0.015; // en las esquinas dos fajas se cruzan: así no quedan en el mismo plano
     caja(l, s0, s1, -0.05, o, alero - 0.4 - dz, alero + 0.18 + dz, f.faja[0]);
     if (vd && f.ochava?.[0] !== k) caja(l, s0, s1, -0.05, o, e.piso + e.alto - 0.32 - dz, e.piso + e.alto + 0.06 + dz, f.faja[0]);
+  }
+  for (const [k, piso, cada, ancho, alto, antepecho] of f.vanos ?? []) { // marco de madera y vidrio, apenas salidos de la pared
+    const l = ladoDe(e, k), n = Math.max(1, Math.round(l.largo / cada)), v = vuela(k), o = v && piso ? v[1] : 0, a = Math.min(ancho, l.largo / n - 0.2), z = e.piso + piso * e.alto + antepecho;
+    if (a < 0.3 || piso >= e.pisos) continue;
+    for (let i = 0; i < n; i++) {
+      const c = (i + 0.5) * (l.largo / n), m = a / 2 + 0.09;
+      paño('madera', OSCURO, l.p(c - m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z - 0.09), l.p(c + m, o + 0.03, z + alto + 0.09), l.p(c - m, o + 0.03, z + alto + 0.09), (2 * m) / MODULO, (alto + 0.18) / PISO);
+      paño('vidriera', '#ffffff', l.p(c - a / 2, o + 0.06, z), l.p(c + a / 2, o + 0.06, z), l.p(c + a / 2, o + 0.06, z + alto), l.p(c - a / 2, o + 0.06, z + alto), Math.max(1, Math.round(a / MODULO)), alto / PISO);
+    }
+  }
+  if (f.zocalo) for (const k of f.zocalo[1]) { const l = ladoDe(e, k); caja(l, 0, l.largo, -0.04, 0.09, e.fondo, e.piso + f.zocalo[0], '#ffffff', 'piedra'); }
+  for (const [x, y, sube] of f.chimeneas ?? []) { // de piedra, con su tapa
+    const z = alero + sube, r = 0.32, q = [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
+    q.forEach((a, i) => { const b = q[(i + 1) % 4]; paño('piedra', '#ffffff', [...a, alero], [...b, alero], [...b, z], [...a, z], (2 * r) / MODULO, sube / PISO); });
+    paño('madera', OSCURO, [x - r, y - r, z], [x + r, y - r, z], [x + r, y + r, z], [x - r, y + r, z], (2 * r) / MODULO, 0.2);
   }
   for (const [k, v, e0, e1] of f.voladizo ?? []) { // donde el piso alto no sigue en otro lado que vuela, se tapa el costado
     if (f.ochava?.[0] === k) continue;

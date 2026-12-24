@@ -171,6 +171,11 @@ def rasgos(mano, p, lados):
     for q in ("cruces", "pilares"):
         if mano.get(q):
             d[q] = frentes if q == "cruces" else [mano[q], frentes]
+    if mano.get("ventanas"):       # {"*" o número de lado: [[piso, separación, ancho, alto, antepecho], ...]}
+        v = mano["ventanas"]
+        d["vanos"] = [[k, *q] for k in calle for q in v.get(str(k), v.get("*", []))]
+    if mano.get("zocalo"):
+        d["zocalo"] = [mano["zocalo"], list(calle)]
     if mano.get("celosia"):
         d["celosia"] = [[int(k), round(f * float(np.linalg.norm(calle[int(k)][1] - calle[int(k)][0])), 2), 2.6] for k, f in mano["celosia"].items()]
     if mano.get("lados"):
@@ -236,6 +241,13 @@ for id_, t, p in lista:
     nombre = t.get("name", ""); remate = {"faja": ["#5a3a28", [k for k, u, v, _, al in lados if al]]} if esquina and not mano else {}
     extra = detalle(via, mano, t, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1]) if via.distance(p) < 24 and not mano.get("hito") else {}
     extra = {**remate, **extra, **rasgos(mano, p, [q for q in lados if q[0] < len(p.exterior.coords) - 1])}
+    if mano.get("chimeneas"):      # repartidas a lo largo, un poco corridas de la cumbrera; suben hasta pasarla
+        r = np.array(p.minimum_rotated_rectangle.exterior.coords)[:4]
+        u, w = r[1] - r[0], r[2] - r[1]
+        if np.linalg.norm(u) < np.linalg.norm(w):
+            u, w = w, u
+        c, n_ = np.array(p.centroid.coords[0]), mano["chimeneas"]
+        extra["chimeneas"] = [[round(float(v_), 2) for v_ in (*(c + u * ((i + .5) / n_ - .5) * .7 + w * .12 - (ox, oy)), techo[3] + .7)] for i in range(n_)]
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(np.mean(z)) + .15, 2), fondo=round(float(min(z)) - .3, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
                     anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {})))

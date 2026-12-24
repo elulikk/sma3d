@@ -265,6 +265,16 @@ describe('edificios', async () => {
       expect(l.pos.length / 3).toBe(l.uv.length / 2); expect(l.pos.every(Number.isFinite) && l.uv.every(Number.isFinite) && l.col.every(Number.isFinite), t).toBe(true);
     }
   });
+  it('ventanas a medida, zócalo y chimeneas: la pared va lisa donde hay vanos', () => {
+    const e = { id: 'x', nombre: '', piso: 0, fondo: -0.3, pisos: 2, alto: 2.9, muro: 'revoque', bajo: 'revoque', color: '#ffffff', techo: 'chapa', tinte: '#333333', forma: 'plano',
+      anillos: [[0, 0, 9, 0, 9, 6, 0, 6]], caras: [1, 0, 0, 0], tejado: [], cierre: [], filo: [] };
+    const tri = (detalle?: object) => new Map([...armarCaras({ origen: [0, 0], edificios: [{ ...e, detalle }] } as never)].map(([t, l]) => [t, l.pos.length / 9]));
+    const antes = tri(), despues = tri({ vanos: [[0, 0, 3, 1.2, 1.3, 0.9], [0, 1, 4.5, 2.4, 1.4, 0.8]], zocalo: [0.8, [0]], chimeneas: [[4, 3, 2]] });
+    expect(antes.get('revoque-ventana')).toBe(4);
+    expect(despues.get('revoque-ventana') ?? 0).toBe(0);
+    expect(despues.get('vidriera')).toBe(10); // 3 ventanas abajo y 2 arriba
+    expect(despues.get('piedra')).toBeGreaterThan(8); // zócalo y chimenea
+  });
   it('el catálogo a mano solo nombra edificios que existen', () => {
     const ids = new Set(todos.map((e) => e.id));
     for (const [id, m] of Object.entries(catalogo.edificios as Record<string, { oculto?: boolean }>)) if (!m.oculto) expect(ids, id).toContain(id);
