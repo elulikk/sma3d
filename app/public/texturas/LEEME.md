@@ -138,7 +138,8 @@ modelos están en `arboles/`. Para cambiar un árbol simple por uno detallado:
 
 - `alto`: metros reales del árbol que representa el modelo. Cada árbol se escala desde ahí a su altura medida.
 - `tronco`: radio del tronco en metros a esa altura. Es contra lo que se choca.
-- `color`: tiñe el follaje (blanco = como viene), o sea todo material que no se llame corteza, tronco, bark, trunk o wood.
+- `color`: tiñe el follaje (blanco = como viene), o sea todo material que no se llame corteza, tronco, bark, trunk o wood. `colorReal`: el del modelo realista, si es otro.
+  Dos tipos pueden usar el mismo archivo con distinto color: el ciruelo es el ornamental teñido de púrpura.
 - `real`: el modelo realista, un `.glb` con varias variantes (nodos `cerca-1`, `media-1`, `cerca-2`...). Si falta, se usa el simple.
   `realLejos`: su color de lejos, si no es el de `lejos`. Se ven con "Árboles realistas" en Ajustes; Baja y Papa usan los simples.
 - `lejos`: más allá de 260 m se dibuja un volumen sin textura: su color, a qué altura empieza la copa (0 a 1) y qué parte

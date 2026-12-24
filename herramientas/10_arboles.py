@@ -1,6 +1,6 @@
 """Árboles -> app/public/datos/arboles/: indice.json y una tesela por kilómetro.
 
-Se corre al final: después de 8_bajar_copas.py y 9_muebles.py. Qué es medido y qué es supuesto:
+Se corre después de 8_bajar_copas.py y 9_muebles.py, y antes de 11_chunks.py, que corta la vereda al pie de cada árbol. Qué es medido y qué es supuesto:
 - MEDIDO: dónde hay copas y su altura (mapa de Meta / WRI, 1 m, fotos satelitales de 2015 a 2019).
 - DETECTADO: cada máximo local de la altura cuenta como un árbol. Con árboles sueltos anda bien; en bosque cerrado el mapa es
   borroso y cada máximo es más bien un grupo de copas.
@@ -11,10 +11,11 @@ Se corre al final: después de 8_bajar_copas.py y 9_muebles.py. Qué es medido y
 - EN EL PUEBLO, las copas tienen que tapar lo que el mapa mide como copa: ver `cerrar()`. Un árbol suelto se queda con toda su mancha, y donde sobra se agregan.
 - EN PLAZAS Y PARQUES cuenta como copa todo lo que el mapa mide de 1 m para arriba (en el resto, 3 m), y a la altura se le suma lo que crecieron
   los árboles desde las fotos del mapa: ver `crecio()` en verdes.py. Donde el mapa da 0 queda claro.
+- EN LAS VEREDAS del centro, filas y cuadrados de tierra: ver arboles_vereda.py.
 - A MANO: la plaza Sarmiento y la arboleda de Parques Nacionales, con fotos de calle. Ver `plaza_sarmiento()` y `arboledas()`.
 - SUPUESTO: la especie, salvo donde la dice OSM. Reglas en `especies()`, para corregir con fotos.
 """
-import json, os, shutil, zlib
+import json, os, shutil, sys, zlib
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 import shapely
@@ -24,11 +25,12 @@ from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import Point, Polygon, box
+from arboles_vereda import de_vereda
 from lector_osm import *
 from verdes import ARBOLEDAS_POL, CORRIDO, crecio, verdes
 
-TIPOS = ["lenga", "coihue", "nire", "pino", "ornamental", "alamo", "conifera", "araucaria", "maiten"]     # el orden es el número guardado en las teselas
-LENGA, COIHUE, NIRE, PINO, ORNAMENTAL, ALAMO, CONIFERA, ARAUCARIA, MAITEN = range(9)      # hasta 64: tres bits van con la copa y tres con el este
+TIPOS = ["lenga", "coihue", "nire", "pino", "ornamental", "alamo", "conifera", "araucaria", "maiten", "ciruelo"]     # el orden es el número guardado en las teselas
+LENGA, COIHUE, NIRE, PINO, ORNAMENTAL, ALAMO, CONIFERA, ARAUCARIA, MAITEN, CIRUELO = range(10)      # hasta 64: tres bits van con la copa y tres con el este
 MIN_ALTO = 3                # metros: por debajo son arbustos
 TESELA, CELDA = 1000, 25    # metros
 BLOQUE, AIRE = 2000, 16
@@ -68,14 +70,17 @@ ox, oy = centro["origen"]
 pisos = [Polygon([(v[i + k] + ox, v[i + k + 1] + oy) for k in (0, 3, 6)]) for s in centro["veredas"] if s["id"].startswith(("caminos-", "explanada-")) for v in [s["v"]] for i in range(0, len(v), 9)]
 ANCHO = {"fuente": 3, "monumento": 5, "monolito": 3, "cartel-parque": 2.5, "banco": 1.5, "monumento-esquina": 4.5, "puesto-feria": 2.6, "puesto-feria-2": 2.6}
 muebles = [Point(q[0] + ox, q[1] + oy).buffer(ANCHO.get(t, .8)) for t, l in json.loads((CRUDO / "muebles.json").read_text(encoding="utf-8"))["puestos"].items() for q in l if t != "cantero"]
-postes = [Point(q[0], q[1]).buffer(1.2) for q in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
+postes_xy = [q[:2] for q in json.loads((SALIDA / "carteles.json").read_text(encoding="utf-8"))["postes"]]
+postes = [Point(q).buffer(1.2) for q in postes_xy]
 entradas = [Point(31.4 + ox, 64.8 + oy).buffer(3.6), Point(-65 + ox, -30.5 + oy).buffer(4.5)]
 centro_a_mano = [g for g in partes(shapely.union_all([g.buffer(.02) for g in pisos if g.area > 1e-3])) if g.area > .5] + muebles + postes + entradas
-galerias = []       # techos sobre la vereda, de 6_edificios.py
+galerias, puertas = [], []       # techos sobre la vereda, de 6_edificios.py; y el paso a cada entrada: donde hay porche o cartel de comercio
 for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]:
-    if "galeria" in e.get("detalle", {}):
-        lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
-        galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in e["detalle"]["galeria"]]
+    f = e.get("detalle", {}); lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
+    for k, en in [(q[0], q[1]) for q in f.get("porches", [])] + [(q[0], None) for q in [f.get("cartel")] if q] + [(q[0], q[1]) for q in f.get("carteles", [])]:
+        p, q = lados[k]; d = (q - p) / np.linalg.norm(q - p); m = (p + q) / 2 if en is None else p + d * en; puertas.append(LineString([m, m + np.array([d[1], -d[0]]) * 5]))
+    if "galeria" in f:
+        galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in f["galeria"]]
 prohibido = edificios + calles + centro_a_mano + galerias + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py
 indice = STRtree(prohibido)
 espacios = verdes(osm)
@@ -319,7 +324,8 @@ def tipo_osm(t, alto):
     return ORNAMENTAL
 
 
-if __name__ == "__main__":
+def arbolar():
+    """Todos menos los de vereda. Tarda unos minutos."""
     bloques = [(c, f) for f in range(0, Y1 - Y0, BLOQUE) for c in range(0, X1 - X0, BLOQUE)]
     with ThreadPoolExecutor(HILOS) as hilos:
         crudos = list(hilos.map(lambda b: bloque(*b), bloques))
@@ -390,7 +396,15 @@ if __name__ == "__main__":
         return fuera
     fuera = en_falta(a); a = a[~fuera]
     print("en el agua, encimados o pisando algo:", len(np.unique(peor)) + int(fuera.sum()))
-    a = arboledas(plaza_sarmiento(cerrar(crecidos(a)))); a = a[~en_falta(a)]; puntos = shapely.points(a[:, 0], a[:, 1])
+    a = arboledas(plaza_sarmiento(cerrar(crecidos(a)))); return a[~en_falta(a)]
+
+
+if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los de vereda sobre lo que dejó la corrida anterior
+    if sys.argv[1:] == ["veredas"]:
+        a = np.load(CRUDO / "arboles_base.npy")
+    else:
+        a = arbolar(); np.save(CRUDO / "arboles_base.npy", a)
+    a = de_vereda(a, centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO); puntos = shapely.points(a[:, 0], a[:, 1])
 
     # ---------- teselas: ver el formato en app/src/arboles.ts
     x, y, alto, copa, tipo = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int)

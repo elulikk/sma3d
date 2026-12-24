@@ -1,18 +1,21 @@
 """Reparte el centro en cuadrados de 250 m -> datos/chunks/<columna>_<fila>.json, indice.json y lejos.bin.
 
-Se corre al final, después de 5_centro.py, 6_edificios.py y 9_muebles.py; no cambia nada de lo que ellos arman.
+Se corre después de 5_centro.py, 6_edificios.py, 9_muebles.py y 10_arboles.py. Lo único que cambia de lo que ellos arman: corta la vereda al pie de cada árbol.
 - Cada cuadrado trae completo lo suyo: piso, edificios y muebles. Lo que cruza un borde va entero al cuadrado de su centro.
 - indice.json: qué cuadrados hay, con la huella de su contenido (así solo se vuelve a bajar lo que cambió), y lo que hace falta en todos lados.
 - lejos.bin: volúmenes y pisos de todo, con el color promedio de cada textura. Está siempre cargado y se ve donde no hay cuadrado completo.
-Los árboles (10_arboles.py) y los carteles de calles (7_carteles.py) ya se cargan solos por cercanía, aparte.
+Los troncos (10_arboles.py) y los carteles de calles (7_carteles.py) ya se cargan solos por cercanía, aparte.
 """
 import hashlib, json, shutil, zlib
 from collections import defaultdict
 import numpy as np
+import shapely
 from PIL import Image
+from shapely import STRtree
+from arboles_vereda import cuadrado
 from zona import *
 
-LADO, FINO = 250, .02      # metros del cuadrado, y precisión de los volúmenes lejanos (enteros de 16 bits: hasta 655 m)
+LADO, FINO, HUNDE = 250, .02, .05      # metros del cuadrado, y precisión de los volúmenes lejanos (enteros de 16 bits: hasta 655 m); y cuánto baja la tierra al pie de un árbol
 TEXTURAS = RAIZ / "app/public/texturas"
 leer = lambda n: json.loads((CRUDO / f"{n}.json").read_text(encoding="utf-8"))
 centro, casas, muebles = leer("centro"), leer("edificios"), leer("muebles")
@@ -26,7 +29,7 @@ def cual(x, y):
 
 
 esquina = lambda k: (X0 + k[0] * LADO, Y1 - k[1] * LADO)      # la del noroeste
-nuevo = lambda: dict(veredas=[], cordon=[], pasto=[], lote=[], cebra=[], edificios=[], puestos=defaultdict(list))
+nuevo = lambda: dict(veredas=[], cordon=[], pasto=[], lote=[], cebra=[], edificios=[], puestos=defaultdict(list), enteras=[], al_pie=[])
 chunks = defaultdict(nuevo)
 
 
@@ -36,9 +39,44 @@ def mover(v, k, paso):
     return v.round(2).ravel().tolist()
 
 
+# ---------- el cuadrado de tierra de cada árbol de vereda: se le saca a la baldosa, y lo de adentro pasa a ser tierra o pasto, un poco más abajo
+alcorques = json.loads((CRUDO / "alcorques.json").read_text(encoding="utf-8"))
+huecos = [(cuadrado(x - ox, y - oy, (ex, ey), lado), capa) for x, y, ex, ey, lado, capa, _ in alcorques["cuadrados"]]; arbol_huecos = STRtree([h for h, _ in huecos])
+al_pie = {"umbria": [], "pasto": []}
+enteras = {s["id"]: s["v"] for s in centro["veredas"]}       # de lejos no se ven: el volumen lejano va sin cortar
+
+
+def en_triangulos(g, t, baja=0):
+    """Un pedazo del triángulo `t`, en triángulos sobre su mismo plano."""
+    M = np.linalg.solve(np.column_stack([t[:, :2], np.ones(3)]), t[:, 2]); out = []
+    for p in getattr(g, "geoms", [g]):
+        if p.geom_type == "Polygon" and p.area > 2e-4:
+            for q in shapely.constrained_delaunay_triangles(p).geoms:
+                c = np.array(shapely.geometry.polygon.orient(q, 1).exterior.coords)[:3, :2]
+                if q.area > 5e-5:
+                    out.append(np.column_stack([c, c @ M[:2] + M[2] - baja]).ravel())
+    return out
+
+
+for s in centro["veredas"]:
+    if not s["v"] or s["id"].startswith(("caminos-", "explanada-")):
+        continue
+    t = np.array(s["v"]).reshape(-1, 3, 3); forma = shapely.polygons(t[:, :, :2]); tocados, cuales = arbol_huecos.query(forma, predicate="intersects"); sale = []
+    for i in np.unique(tocados):
+        resto = forma[i]
+        for j in cuales[tocados == i]:
+            hueco, capa = huecos[j]; al_pie[capa] += en_triangulos(forma[i].intersection(hueco), t[i], HUNDE); resto = resto.difference(hueco)
+        sale += en_triangulos(resto, t[i])
+    if len(tocados):
+        s["v"] = np.concatenate([np.delete(t, np.unique(tocados), 0).ravel(), *sale]).round(3).tolist()
+for x, y, ex, ey, lado, _, con in alcorques["cuadrados"]:
+    muebles["puestos"].setdefault("alcorque", []).append([x - ox, y - oy, round(float(np.arctan2(ey, ex)), 3), lado, *([{"con": con}] if con else [])])
+for tipo, x, y, giro, tam in alcorques["muebles"]:
+    muebles["puestos"].setdefault(tipo, []).append([x - ox, y - oy, giro, tam])
+
 for s in centro["veredas"]:
     v = np.concatenate([np.array(s["v"]).reshape(-1, 3)[:, :2], np.array(s.get("borde", [])).reshape(-1, 4)[:, :2]]); k = cual(*(v.min(0) + v.max(0)) / 2 + (ox, oy))
-    chunks[k]["veredas"].append({**s, "v": mover(s["v"], k, 3), **({"borde": mover(s["borde"], k, 4)} if "borde" in s else {})})
+    chunks[k]["enteras"].append(mover(enteras[s["id"]], k, 3)); chunks[k]["veredas"].append({**s, "v": mover(s["v"], k, 3), **({"borde": mover(s["borde"], k, 4)} if "borde" in s else {})})
 for capa in ("cordon", "pasto", "lote", "cebra", "umbria"):       # triángulo por triángulo: no se corta nada, no quedan rendijas
     t = np.array(centro[capa]).reshape(-1, 9); c = np.column_stack([t[:, [0, 3, 6]].mean(1) + ox, t[:, [1, 4, 7]].mean(1) + oy])
     donde = defaultdict(list)
@@ -46,6 +84,9 @@ for capa in ("cordon", "pasto", "lote", "cebra", "umbria"):       # triángulo p
         donde[cual(*p)].append(i)
     for k, i in donde.items():
         chunks[k][capa] = mover(t[i], k, 3)
+for capa, l in al_pie.items():
+    for t in l:
+        chunks[cual(t[::3].mean() + ox, t[1::3].mean() + oy)]["al_pie"].append((capa, t))
 for e in casas["edificios"]:
     a = np.array(e["anillos"][0]).reshape(-1, 2); k = cual(*(a.min(0) + a.max(0)) / 2 + (ox, oy))
     chunks[k]["edificios"].append({**e, "anillos": [mover(r, k, 2) for r in e["anillos"]], **{q: mover(e[q], k, 3) for q in ("tejado", "cierre", "filo")}})
@@ -116,20 +157,22 @@ if destino.exists():
 destino.mkdir()
 indice, lejos = {}, b""
 for k in sorted(chunks):
-    c = chunks[k]; ex, ey = esquina(k)
+    c = chunks[k]; ex, ey = esquina(k); enteras_k, al_pie_k = c.pop("enteras"), c.pop("al_pie")
     alturas = [v for s in c["veredas"] for v in s["v"][2::3] + s.get("borde", [])[2::4]] + c["cordon"][2::3] + c["lote"][2::3] + [e["piso"] for e in c["edificios"]]
     base = round(float(np.median(alturas))) if alturas else 0      # un cuadrado puede tener solo muebles
     lejanas, suelo = Malla(), Malla()
     for e in c["edificios"]:
         volumen(lejanas, e, base)
     bajar = lambda v: np.array(v).reshape(-1, 3) - (0, 0, base)
-    for s in c["veredas"]:
-        suelo.suma(bajar(s["v"]), vereda.get(cat_veredas["veredas"].get(s["id"]), vereda["comun"]))
+    for s, v in zip(c["veredas"], enteras_k):
+        suelo.suma(bajar(v), vereda.get(cat_veredas["veredas"].get(s["id"]), vereda["comun"]))
         for t in np.array(s.get("borde", [])).reshape(-1, 3, 4):      # del ripio de la calle al pasto del lote
             f = min(1, t[:, 3].mean() * 1.2); suelo.suma(t[:, :3] - (0, 0, base), ripio * (1 - f) + np.array(SUELOS["lote"]) * f)
     for capa, color in SUELOS.items():
         if c.get(capa):
             suelo.suma(bajar(c[capa]), color)
+    for capa, t in al_pie_k:
+        c.setdefault(capa, []).extend(mover(t, k, 3))
     texto = json.dumps({"origen": [ex, ey], **c}, ensure_ascii=False, separators=(",", ":")).encode()
     nombre = f"{k[0]}_{k[1]}"; (destino / f"{nombre}.json").write_bytes(texto)
     partes = [m.bytes() for m in (lejanas, suelo)]; lejos += b"".join(b for b, _ in partes)

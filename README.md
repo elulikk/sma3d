@@ -42,6 +42,9 @@ python -m venv .venv
 .venv\Scripts\python herramientas\14_caminos.py
 ```
 
+Los árboles de vereda están en `arboles_vereda.py`. Para rehacer solo esos, `10_arboles.py veredas` (segundos en vez de minutos) y después `11_chunks.py`,
+que corta el cuadrado de tierra al pie de cada uno.
+
 Las zonas con edificios y veredas están en `DETALLE` (`zona.py`). Qué calles son de tierra lo decide `superficies.py`.
 
 | Qué | Fuente | Detalle |

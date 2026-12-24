@@ -176,6 +176,16 @@ export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     p.suma('piedra', new T.LatheGeometry(perfil, 18)); p.suma('tronco', new T.CylinderGeometry(1.04, 1.04, 0.1, 18).translate(0, 0.28, 0));
     return p;
   } },
+  alcorque: { radio: 0, bultos: [], modelo: (d) => { // borde del cuadrado de tierra de un árbol de vereda: la escala es el lado. El hueco lo corta herramientas/11_chunks.py
+    const p = new Piezas(), canto = 0x8b877d;
+    for (const s of [-1, 1]) { p.caja('pintado', 1.07, 0.13, 0.07, 0, -0.1, s * 0.5, canto); p.caja('pintado', 0.07, 0.13, 0.93, s * 0.5, -0.1, 0, canto); }
+    if (d?.con === 'piedra') for (const [x, z, r] of [[0.29, 0.27, 0.1], [0.17, 0.33, 0.06]]) p.suma('pintado', new T.IcosahedronGeometry(r, 0).scale(1, 0.7, 0.85).translate(x, -0.03, z), 0x8f8c84);
+    if (d?.con === 'yuyo') for (const [x, z] of [[0.3, 0.26], [-0.27, 0.31], [-0.31, -0.24]]) for (let i = 0; i < 7; i++) { // matitas de hojas finas
+      const a = i * 2.4 + x * 9, alto = 0.13 + 0.12 * azarDe(i, x), g = new T.ConeGeometry(0.014, alto, 3, 1, true).translate(0, alto / 2, 0).rotateX(0.25 + 0.5 * azarDe(x, i)).rotateY(a).translate(x, -0.06, z);
+      p.suma('pintado', g, [0x5f7a35, 0x74893f, 0x4f6a2f][i % 3]);
+    }
+    return p;
+  } },
   piedra: { radio: 0.3, modelo: () => { const p = new Piezas(); p.suma('piedra', new T.IcosahedronGeometry(0.4, 0).scale(1, 0.6, 0.8).translate(0, 0.12, 0)); return p; } },
   'monumento-esquina': { radio: 1.25, modelo: monumentoEsquina },
   'puesto-feria': { radio: 0.4, bultos: BULTOS_PUESTO, modelo: () => puestoFeria(0x7e3b32, 0) }, // dos surtidos, para que la fila no se vea repetida

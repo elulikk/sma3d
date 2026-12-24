@@ -521,9 +521,9 @@ describe('árboles', () => {
     }
   });
   it('los realistas traen sus variantes de cerca y de media distancia, livianas y del mismo tamaño', () => {
-    let peso = 0;
+    const pesos = new Map<string, number>(); // el ciruelo usa el mismo archivo que el ornamental
     for (const [t, { real }] of Object.entries(catalogo.tipos)) if (real) {
-      const b = readFileSync(ruta(`../texturas/arboles/${real}`)), g = JSON.parse(b.toString('utf-8', 20, 20 + b.readUInt32LE(12))); peso += b.length;
+      const b = readFileSync(ruta(`../texturas/arboles/${real}`)), g = JSON.parse(b.toString('utf-8', 20, 20 + b.readUInt32LE(12))); pesos.set(real, b.length);
       const nodo = (n: string) => { const o = g.nodes.find((q: any) => q.name === n), m = g.meshes[o.mesh].primitives, caja = m.map((p: any) => g.accessors[p.attributes.POSITION]); return { caras: m.reduce((s: number, p: any) => s + g.accessors[p.indices].count / 3, 0), alto: Math.max(...caja.map((c: any) => c.max[1])) / 32767 * o.scale[0] }; };
       const n = g.nodes.length / 2; expect(n, t).toBeGreaterThanOrEqual(1);
       for (let k = 1; k <= n; k++) {
@@ -531,10 +531,10 @@ describe('árboles', () => {
         expect(Math.abs(media.alto / cerca.alto - 1), `${t} ${k}`).toBeLessThan(0.06); // si no, al acercarse pega un salto
       }
     }
-    expect(peso).toBeLessThan(3.5e6);
+    expect([...pesos.values()].reduce((a, b) => a + b)).toBeLessThan(3.5e6);
   });
   it('no pisan los muebles, ni los de la plaza ni los de las esquinas', () => {
-    const ps = [...datosChunk.values()].flatMap((d) => Object.entries(d.puestos).filter(([t]) => t !== 'cantero').flatMap(([, l]) => l).map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
+    const ps = [...datosChunk.values()].flatMap((d) => Object.entries(d.puestos).filter(([t]) => t !== 'cantero' && t !== 'alcorque').flatMap(([, l]) => l).map((p) => [p[0] + d.origen[0], p[1] + d.origen[1]]));
     const teselas = new Set(ps.map(([x, y]) => `${Math.floor((x - mundo.x0) / indice.lado)}_${Math.floor((mundo.y1 - y) / indice.lado)}`)); let vistos = 0;
     for (const t of teselas) {
       if (!(t in indice.teselas)) continue;
@@ -542,6 +542,26 @@ describe('árboles', () => {
       a.x.forEach((x, k) => { vistos++; for (const m of ps) if (Math.abs(x - m[0]) < 1) expect(Math.hypot(x - m[0], -a.z[k] - m[1]), `árbol en ${x.toFixed(1)} ${(-a.z[k]).toFixed(1)}`).toBeGreaterThan(0.6); });
     }
     expect(vistos).toBeGreaterThan(50);
+  });
+  it('en las veredas nacen de un cuadrado de tierra, no de la baldosa, y lejos de las sendas', () => {
+    const ts = new Map<string, ReturnType<typeof leer>>(), troncos: number[][] = [], cuadros: number[][] = [], macetas: number[][] = []; let ciruelos = 0;
+    for (const d of datosChunk.values()) {
+      const [ox, oy] = d.origen, k = `${Math.floor((ox + 125 - mundo.x0) / indice.lado)}_${Math.floor((mundo.y1 - oy + 125) / indice.lado)}`;
+      if (!ts.has(k) && k in indice.teselas) { const a = leer(k); ts.set(k, a); a.x.forEach((x, i) => { troncos.push([x, -a.z[i]]); if (indice.tipos[a.tipo[i]] === 'ciruelo') ciruelos++; }); }
+      for (const p of d.puestos.alcorque ?? []) cuadros.push([p[0] + ox, p[1] + oy]);
+      for (const p of d.puestos.cantero ?? []) macetas.push([p[0] + ox, p[1] + oy]); // estos nacen de su cantero de piedra
+    }
+    const celda = (x: number, y: number) => `${Math.floor(x / 4)} ${Math.floor(y / 4)}`, por = new Map<string, number[][]>(), mal: string[] = [];
+    for (const t of troncos) { const c = celda(t[0], t[1]); por.get(c)?.push(t) ?? por.set(c, [t]); }
+    const cerca = function* (x0: number, y0: number, x1: number, y1: number) { for (let i = Math.floor(x0 / 4); i <= x1 / 4; i++) for (let j = Math.floor(y0 / 4); j <= y1 / 4; j++) yield* por.get(`${i} ${j}`) ?? []; };
+    for (const d of datosChunk.values()) for (const [que, l, aire] of [...d.veredas.map((v) => ['baldosa', v.v, 0] as const), ['senda', d.cebra, 1] as const]) for (let i = 0; i < l.length; i += 9) {
+      const t = [l[i], l[i + 1], l[i + 3], l[i + 4], l[i + 6], l[i + 7]].map((v, k) => v + d.origen[k % 2]), X = [t[0], t[2], t[4]], Y = [t[1], t[3], t[5]];
+      for (const [x, y] of cerca(Math.min(...X) - aire, Math.min(...Y) - aire, Math.max(...X) + aire, Math.max(...Y) + aire))
+        if (aire ? Math.hypot(x - (X[0] + X[1] + X[2]) / 3, y - (Y[0] + Y[1] + Y[2]) / 3) < aire : dentroDe([t], x, y) && !macetas.some((m) => Math.hypot(m[0] - x, m[1] - y) < 0.5)) mal.push(`${que} ${x} ${y}`);
+    }
+    expect(mal).toEqual([]);
+    for (const [x, y] of cuadros) expect([...cerca(x - 1, y - 1, x + 1, y + 1)].some((t) => Math.hypot(t[0] - x, t[1] - y) < 0.02), `cuadrado sin árbol en ${x} ${y}`).toBe(true);
+    expect(cuadros.length).toBeGreaterThan(200); expect(ciruelos).toBeGreaterThan(40);
   });
   it('están todas las teselas del índice, con la cantidad que dice', () => {
     expect(readdirSync(ruta('arboles/')).filter((f) => f.endsWith('.bin')).length).toBe(Object.keys(indice.teselas).length);

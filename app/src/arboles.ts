@@ -17,7 +17,8 @@ export interface TipoArbol {
   real?: string; // versión realista (herramientas/arboles_realistas.py): un .glb con variantes, cada una en un nodo cerca-1, media-1, cerca-2...
   alto: number; tronco: number; // metros reales del modelo, y radio del tronco a esa altura
   varia?: number; // cuánto cambia el verde de un árbol a otro (1 = lo normal)
-  color: string; lejos: { color: string; base: number; abajo: number; arriba: number };
+  color: string; colorReal?: string; // tinte del follaje, y el del realista si es otro
+  lejos: { color: string; base: number; abajo: number; arriba: number };
 }
 export interface CatalogoArboles { tipos: Record<string, TipoArbol> }
 
@@ -103,19 +104,20 @@ export class Arboles {
   private colorear(real: boolean) { this.uColores.value = this.tipos.map((t) => new T.Color((real && t.realLejos) || t.lejos.color)); }
 
   private bajarModelos(real: boolean): Promise<Juego> {
-    const cargador = new GLTFLoader(), bajar = async (f: string) => (await cargador.loadAsync(`./texturas/arboles/${f}?v=${this.version}`)).scene;
+    const cargador = new GLTFLoader(), bajadas = new Map<string, Promise<T.Object3D>>(); // dos tipos pueden usar el mismo archivo, cada uno con su color
+    const bajar = (f: string) => { let p = bajadas.get(f); if (!p) bajadas.set(f, (p = cargador.loadAsync(`./texturas/arboles/${f}?v=${this.version}`).then((g) => g.scene))); return p; };
     return Promise.all(this.tipos.map(async (t) => {
       if (real && t.real) {
         const nodos = (await bajar(t.real)).children, de = (n: string) => nodos.filter((o) => o.name.startsWith(n));
-        return { cerca: de('cerca').map((o) => this.preparar(o, t, 0)), media: de('media').map((o, i) => this.preparar(o, t, 1, de('cerca')[i])) };
+        return { cerca: de('cerca').map((o) => this.preparar(o, t, 0, true)), media: de('media').map((o, i) => this.preparar(o, t, 1, true, de('cerca')[i])) };
       }
       const [cerca, media] = await Promise.all([bajar(t.cerca), bajar(t.media)]);
-      return { cerca: [this.preparar(cerca, t, 0)], media: [this.preparar(media, t, 1)] };
+      return { cerca: [this.preparar(cerca, t, 0, false)], media: [this.preparar(media, t, 1, false)] };
     }));
   }
 
   /** Cualquier glTF sirve: se mide solo y se lleva a la altura del catálogo, con el pie en el suelo. `igualA`: tomar las medidas de ese otro. */
-  private preparar(escena: T.Object3D, t: TipoArbol, nivel: 0 | 1, igualA = escena): Modelo {
+  private preparar(escena: T.Object3D, t: TipoArbol, nivel: 0 | 1, real: boolean, igualA = escena): Modelo {
     escena.updateMatrixWorld(true); igualA.updateMatrixWorld(true);
     const caja = new T.Box3().setFromObject(igualA), piezas: Pieza[] = [], k = t.alto / caja.max.y; // y = 0 es el nivel del suelo
     const modelo: Modelo = { piezas, alto: t.alto, radio: (radioDeHojas(igualA) ?? Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z)) * k, n: 0, bultos: new Float32Array(0), lejania: new Float32Array(0) };
@@ -127,7 +129,7 @@ export class Arboles {
       // A un mapa de sombras chico solo le tocan los árboles cercanos: están en orden, así que alcanza con dibujar los primeros
       sombra.onBeforeShadow = (_r, _o, _c, luz) => { const hasta = (luz as T.OrthographicCamera).right * 2.6 + 30; sombra.count = cuantosHasta(modelo.lejania, modelo.n, hasta); };
       sombra.onAfterShadow = () => { sombra.count = 0; };
-      if (!/corteza|tronco|bark|trunk|wood/i.test(m.name)) m.color.multiply(new T.Color(t.color)); // el tinte es para el follaje
+      if (!/corteza|tronco|bark|trunk|wood/i.test(m.name)) m.color.multiply(new T.Color((real && t.colorReal) || t.color)); // el tinte es para el follaje
       pieza.local.makeScale(k, k, k).multiply(o.matrixWorld); piezas.push(pieza); this.grupo.add(malla); this.sombras.add(sombra);
     });
     return modelo;
@@ -394,7 +396,7 @@ export function luzDeFollaje(s: { fragmentShader: string }) {
  * nivel: 0 = cerca, 1 = media distancia. Con recorte (hojas) suma lo que hace falta para que el follaje se vea lleno, suave y sin titilar.
  */
 function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3): T.MeshStandardMaterial | T.MeshLambertMaterial {
-  const hojas = o.alphaTest > 0 && !!o.map, m = o.normalMap || o.roughnessMap || o.metalnessMap ? o
+  const hojas = o.alphaTest > 0 && !!o.map, m = o.normalMap || o.roughnessMap || o.metalnessMap ? o.clone()
     : new T.MeshLambertMaterial({ map: o.map, color: o.color, vertexColors: o.vertexColors, flatShading: o.flatShading, alphaTest: o.alphaTest, side: o.side, name: o.name });
   if (m.map) m.map.anisotropy = 4;
   if (hojas) bordeDeHojas(m);
