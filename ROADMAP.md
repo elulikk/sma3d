@@ -86,9 +86,6 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `hora.ts`, `sol.ts` y `faroles.ts`. La sombra de los cerros sale del relieve; falta comparar los horarios con lo que se ve en el pueblo.
 - En Baja el sol se tapa para toda la imagen a la vez; en Papa la hora queda fija. La luna está siempre llena.
 
-### Caminos que cortan la ladera (en marcha)
-- Calzada plana a lo ancho, talud arriba y relleno abajo, en vez de seguir la pendiente del cerro.
-
 ### Plazas y frentes (v0.22, hecho)
 - MAG y sus dos vecinos tienen contorno estimado. Falta el resto de esa manzana, la calle Moreno por los extremos y los árboles de las veredas.
 
@@ -128,6 +125,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Carga en etapas (v0.31, hecho)
 - `carga.ts` (etapas), `cola.ts` (una sola cola, con unos ms por cuadro), `portero.ts` (nada se dibuja hasta tener su sombreador) y `calles.worker.ts`.
 - Queda algún cuadro de 54 a 99 ms al entrar por primera vez. Falta medir en un celular real y con internet lenta.
+
+### Caminos que cortan la ladera (v0.32, hecho)
+- `14_caminos.py` arma el perfil, `caminos.ts` la forma del corte y `caminosMalla.ts` los triángulos de cerca (hasta 650 m).
+- Senderos, calles residenciales y de servicio no se cortan. Falta probar en celular y en una placa floja.
+- Para mejorar: de lejos el borde del talud se ve muy parejo, sin pasto que lo corte.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

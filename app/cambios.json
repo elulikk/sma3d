@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.32.0",
+    "fecha": "2026-12-24",
+    "titulo": "Caminos que cortan la montaña",
+    "cambios": [
+      "Los caminos de montaña cortan la ladera: calzada plana, talud de piedra o tierra arriba y relleno abajo",
+      "Se prenden o apagan en Ajustes, Paisaje, «Caminos de montaña»; en Papa vienen apagados"
+    ]
+  },
+  {
     "version": "0.31.0",
     "fecha": "2026-12-24",
     "titulo": "Entrada sin trabas",
