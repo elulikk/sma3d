@@ -123,7 +123,7 @@ export function tela(): T.Material {
   const map = new T.CanvasTexture(l); map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
   return new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }); // de una pasada: en dos, three lo da por cambiado en cada cuadro y el portero no lo deja ver
 }
-const PROMEDIO: Record<string, string> = { piedra: '#8f897d' }; // de lejos: el color de la foto de la piedra
+const PROMEDIO: Record<string, string> = { piedra: '#8f897d', tejuela: '#746c5a' }; // de lejos: el color de la foto de la piedra, y el de las hojas, que sin su dibujo quedaba flúo
 
 function malla(l: { pos: number[]; uv: number[]; col: number[] }, m: T.Material) {
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(l.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(l.col, 3)); g.computeVertexNormals();

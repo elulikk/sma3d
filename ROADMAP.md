@@ -340,6 +340,8 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - Entrega 3: elegir y mover varios elementos a la vez.
 - Hecho (0.3.0): actualizaciones al estilo ERIK, con copia propia en `%USERPROFILE%/SMA3D-Editor`. Se publica una versión sumándola a `editor/cambios.json`
   en main. Quien cambie el formato del mapa suma 1 en `editor/mapa.json`.
+- Hecho (0.4.0): cercos de diez tipos para cualquier edificio o casa, de a uno, por cuadra o a mano.
+- Sigue: mover y agrandar edificios (A), calles (B) y la interfaz nueva (C). El diseño está en `editor/PLAN.md`.
 - Volumen lejano al día sin correr `11_chunks.py`.
 - Límites: los cables no siguen al poste que se mueve, y los edificios hechos a mano
   (`app/src/hitos.ts`) no se editan.

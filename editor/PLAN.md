@@ -43,11 +43,14 @@ El programa corre desde una copia propia; el mapa, `ediciones.json` y los respal
 - **Límites:** una falla que solo se ve al dibujar no la encuentra la revisión. Para repartirlo a otra persona haría falta un instalador NSIS con Node adentro.
 - **Para probar:** `EDITOR_PUERTO`, `EDITOR_CASA` (otra carpeta en lugar de `SMA3D-Editor`) y `EDITOR_BUSCAR_MS`.
 
-## Cercos (0.4.0, en curso)
+## Cercos (0.4.0, hecho)
 Orden pedido: cercos, después edificios (A), calles (B) e interfaz (C). Cada una se entrega aparte. Las herramientas nuevas nacen con el estilo de C: barra abajo, tarjetas con imagen, muestras de color.
 
-- **Guardado:** `cercos` en `ediciones.json`, opcional y con el mismo `formato: 1`: el editor anterior lo conserva sin entenderlo, así que se puede volver atrás. Cada uno: `id`, `casa` (id del edificio, si rodea uno), `cerrado`, `puntos` en metros del mundo, `sin` (lados sin cerco), `huecos` (lo que se corta solo: árbol, vereda, cerco del vecino), `porton`, `tipo`, `alto`, `color`. Con `casa` y sin puntos: solo saca el que venía.
+- **Guardado:** `cercos` en `ediciones.json`, opcional. Con cercos el archivo pasa a `formato: 2`; sin ninguno se guarda como 1, igual que antes. El editor 0.3.0 no abre un archivo con formato 2: es a propósito, porque al guardar los borraría. Cada uno: `id`, `casa` (id del edificio, si rodea uno), `cerrado`, `puntos` en metros del mundo, `sin` (lados sin cerco), `huecos` (lo que se corta solo: árbol, vereda, cerco del vecino), `porton`, `tipo`, `alto`, `color`. Con `casa` y sin puntos: solo saca el que venía.
 - **Dibujo:** módulo propio `app/src/cercos.ts`, por celdas, para todo el mapa (las casas simples no están en ningún cuadrado). De cerca, completo, con las texturas de los edificios; de lejos y en Papa, un paño de color por tramo. No depende de los generadores.
 - **Lote:** no hay parcelas en los datos. Sale del rectángulo del edificio: cada lado crece hasta la vereda o la calle, hasta la mitad de lo que hay al vecino, o hasta un tope. El frente sigue la línea de la vereda. Lo que igual pise algo queda como hueco.
-- **Choque:** frenan los de 1,3 m o más.
+- **Choque:** frenan los de 1,3 m o más. El portón cerrado también frena; la entrada abierta deja pasar.
+- **Costo** (juego, cuadra de 21 casas cercadas): 4 dibujos y 6.500 triángulos más por cuadro; sin diferencia medible en ms.
+- **Al medir en el juego:** `sma.dibujar(performance.now())`, siempre con la hora. Sin ella el jugador queda en `NaN` y la pantalla negra.
+- **Falta para la entrega A:** que el cerco acompañe al edificio al moverlo (ya guarda `casa` y `en`).
 - **Herramienta:** «Cercos» en la barra de abajo, con tres modos: un edificio, la cuadra, a mano. Con Mayúsculas se juntan varios. En el panel, un plano chico para prender y apagar lados; en el mapa, manijas para correr cada lado y el portón.
