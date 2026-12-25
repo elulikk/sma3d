@@ -157,10 +157,9 @@ PATIOS = {
     "815953944, sobre Belgrano": dict(centro=(346.05, 92.05), mira=249, cosas=[
         ("bandera-pared", 9, 0.05, 0, dict(base=3.1)),
     ]),
-    "Mamuschka, sobre la avenida": dict(centro=(311.23, 111.68), mira=157, cosas=[("muneca-rusa", 0, .62, 0, dict(base=3.75, alto=1.05))]),
     "Mamuschka, sobre Belgrano": dict(centro=(312.0, 123.65), mira=67, cosas=[
-        ("muneca-rusa", 0.43, 0.62, 0, dict(base=3.55, alto=1.25)), ("cantero-rosas", -6.3, .8, 0, dict(largo=2.6)), ("cantero-rosas", 6.6, .8, 0, dict(largo=2.6)),
-        *[("reja-cantero", s, .8, 0, dict(color="#c4302a", largo=2.8, ancho=.8, alto=.42)) for s in (-6.3, 6.6)],
+        ("cantero-rosas", 6.6, .8, 0, dict(largo=2.6)),
+        *[("reja-cantero", s, .8, 0, dict(color="#c4302a", largo=2.8, ancho=.8, alto=.42)) for s in (6.6,)],
         ("banco", 2.6, .5, 0, None),
     ]),
     "Riche Patagonia, sobre la avenida": dict(centro=(233.7, 61.15), mira=337, cosas=[

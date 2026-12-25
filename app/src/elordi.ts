@@ -1,9 +1,9 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { MaterialesEdificios } from './edificios';
 import { tendido } from './hospital';
 import type { Pano } from './hospital';
-import { Piezas, materialDe } from './piezas';
+import { maqueta } from './maqueta';
+import type { Caja, Fotos } from './maqueta';
+import { Piezas } from './piezas';
 import type { Lugar, Obra, Suelo } from './singulares';
 import { azarDe } from './suelos';
 
@@ -11,7 +11,6 @@ import { azarDe } from './suelos';
 // de autos, el ala larga de Villegas y los locales de Elordi. Dos capturas de calle, solo miradas: formas y colores de ahí, medidas estimadas; el fondo del patio
 // y lo que sigue por Elordi casi no se ven. En metros desde el cruce de los dos cordones: x va por Villegas hacia el este y z es negativa hacia adentro.
 export const ELORDI: Lugar = { en: [490.74, 51.86], frente: 157.3 };
-type Caja = [x0: number, x1: number, z0: number, z1: number];
 export const CASA: Caja = [5.3, 14.5, -16.5, -9.5], LOCAL: Caja = [8.5, 17, -10, -6.3], TORRE: Caja = [10.5, 17, -17.5, -10], PUENTE: Caja = [17, 26.5, -16.4, -9.4], PIEDRA: Caja = [26.5, 32.6, -20, -6.3], ALTA: Caja = [26.5, 31.8, -18.6, -11.4], ALA: Caja = [32.6, 53, -19.5, -7.4], FONDO: Caja = [17, 40, -45, -35], LOCALES: Caja = [5.3, 15.5, -37, -19], NORTE: Caja = [5.3, 15, -52.5, -38.6];
 /** Contornos de lo que frena, en el lugar: los mismos que lleva cada ficha del catálogo. Por abajo del puente se pasa. */
 const ronda = ([x0, x1, z0, z1]: Caja): [number, number][] => [[x0, z1], [x1, z1], [x1, z0], [x0, z0]];
@@ -23,75 +22,10 @@ export const PLANTAS: Record<string, [number, number][]> = {
 /** Piso de abajo libre bajo el puente. */
 export const PASO = 4.1;
 
-const TABLA = '#a87c4e', CLARA = '#c2b498', LAJA = '#75777a', CHAPA = '#30353c', REVOQUE = '#b8b1a2';
-const ALERO = 0x8c5a33, ACERO = 0x4b5156, MARCO = 0x25282b, VIDRIO = 0x31434d, CEMENTO = 0xa39d92, BANDA = 0x66645f, TIERRA = 0x4d4030, CESPED = 0x5c7136;
-/** El color medio de cada foto (edificios.json): el tinte es lo que falta para llegar al que se quiere. */
-const MEDIO: Record<string, string> = { tablas: '#a68260', piedra: '#797975', chapa: '#cccccc', revoque: '#dcdcdc' };
-
-/** Caras con foto, juntas por material. */
-class Fotos {
-  private lotes = new Map<string, T.BufferGeometry[]>();
-  suma(que: string, g: T.BufferGeometry, color: string) {
-    const p = g.index ? g.toNonIndexed() : g, n = p.getAttribute('position').count, c = new T.Color(color), m = new T.Color(MEDIO[que]), q = [c.r / m.r, c.g / m.g, c.b / m.b]; p.computeVertexNormals();
-    const a = p.getAttribute('position'), h = p.getAttribute('normal'), uv = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) { uv[2 * i] = (Math.abs(h.getX(i)) > 0.5 ? a.getZ(i) : a.getX(i)) / 3; uv[2 * i + 1] = (Math.abs(h.getY(i)) > 0.9 ? a.getZ(i) : a.getY(i)) / 3; }
-    p.setAttribute('uv', new T.BufferAttribute(uv, 2)); p.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: n }, () => q).flat(), 3));
-    this.lotes.set(que, [...(this.lotes.get(que) ?? []), p]);
-  }
-  bloque(que: string, color: string, [x0, x1, z0, z1]: Caja, y0: number, y1: number) { this.suma(que, new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), color); }
-  juntas(): [string, T.BufferGeometry][] { return [...this.lotes].map(([k, l]) => [k, mergeGeometries(l)]); }
-}
-
-/** Hacia dónde mira una pared: s, Villegas; o, Elordi. */
-type Lado = 's' | 'n' | 'o' | 'e';
+const TABLA = '#a87c4e', CLARA = '#c2b498', LAJA = '#75777a', REVOQUE = '#b8b1a2';
+const ALERO = 0x8c5a33, CEMENTO = 0xa39d92, BANDA = 0x66645f, TIERRA = 0x4d4030, CESPED = 0x5c7136;
 export function elordi(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: number } {
-  const g = new Piezas(), f = new Piezas(), m = new Fotos();
-  const piso = (c: Caja) => Math.max(suelo(c[0], c[2]), suelo(c[1], c[2]), suelo(c[0], c[3]), suelo(c[1], c[3])) + 0.2;
-  /** Pieza pegada a una pared: `at` es el plano de la pared, `u` su centro a lo largo y `sale` cuánto asoma. */
-  const pega = (p: Piezas, color: T.ColorRepresentation, l: Lado, at: number, u: number, y: number, ancho: number, alto: number, sale: number, desde = 0) => {
-    const c = at + (l === 's' || l === 'e' ? 1 : -1) * (desde + sale / 2);
-    if (l === 's' || l === 'n') p.caja('pintado', ancho, alto, sale, u, y, c, color); else p.caja('pintado', sale, alto, ancho, c, y, u, color);
-  };
-  const barra = (p: Piezas, color: T.ColorRepresentation, a: T.Vector3Tuple, b: T.Vector3Tuple, grosor: number) => {
-    const va = new T.Vector3(...a), d = new T.Vector3(...b).sub(va), l = d.length();
-    p.suma('pintado', new T.BoxGeometry(grosor, l, grosor).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())).translate(...va.addScaledVector(d, l / 2).toArray()), color);
-  };
-  const vano = (l: Lado, at: number, u: number, y: number, ancho: number, alto: number, hojas = 1) => {
-    pega(g, MARCO, l, at, u, y - 0.07, ancho + 0.16, alto + 0.14, 0.05); pega(g, VIDRIO, l, at, u, y, ancho, alto, 0.02, 0.05);
-    for (let i = 1; i < hojas; i++) pega(f, MARCO, l, at, u - ancho / 2 + (i * ancho) / hojas, y, 0.07, alto, 0.05, 0.05);
-    pega(f, 0x8b8b86, l, at, u, y - 0.14, ancho + 0.3, 0.07, 0.14);
-  };
-  /** Balcón de acero: losa fina, cruces y pasamanos de madera. */
-  const balcon = (l: Lado, at: number, u: number, y: number, ancho: number, sale = 1.3, puerta = true) => {
-    if (puerta) vano(l, at, u, y + 0.08, Math.min(1.7, ancho - 0.6), 2.15, 2);
-    pega(g, ACERO, l, at, u, y - 0.16, ancho, 0.2, sale); const s = l === 's' || l === 'e' ? 1 : -1, en = (a: number, h: number, d: number): T.Vector3Tuple => (l === 's' || l === 'n' ? [a, h, at + s * d] : [at + s * d, h, a]);
-    const a = u - ancho / 2 + 0.05, b = u + ancho / 2 - 0.05, d = sale - 0.05, n = Math.max(1, Math.round(ancho / 1.5));
-    for (const [p, q] of [[en(a, 0, d), en(b, 0, d)], [en(a, 0, 0), en(a, 0, d)], [en(b, 0, 0), en(b, 0, d)]]) {
-      const alza = (v: T.Vector3Tuple, h: number): T.Vector3Tuple => [v[0], y + h, v[2]]; barra(g, 0x9a6a3a, alza(p, 1.05), alza(q, 1.05), 0.07); barra(f, ACERO, alza(p, 0.14), alza(q, 0.14), 0.04);
-      const tramos = p[0] === en(a, 0, d)[0] && p[2] === en(a, 0, d)[2] ? n : 1;
-      for (let i = 0; i < tramos; i++) { const c = (k: number, h: number): T.Vector3Tuple => [p[0] + ((q[0] - p[0]) * k) / tramos, y + h, p[2] + ((q[2] - p[2]) * k) / tramos]; barra(f, ACERO, c(i, 0.14), c(i + 1, 1.02), 0.035); barra(f, ACERO, c(i, 1.02), c(i + 1, 0.14), 0.035); barra(g, ACERO, c(i, 0), c(i, 1.05), 0.05); barra(g, ACERO, c(i + 1, 0), c(i + 1, 1.05), 0.05); }
-    }
-  };
-  const tri = (que: string, color: string, puntos: T.Vector3Tuple[]) => { const q = new T.BufferGeometry(); q.setAttribute('position', new T.Float32BufferAttribute(puntos.flat(), 3)); m.suma(que, q, color); };
-  /** Alero: cielorraso de madera y el canto oscuro de la chapa. */
-  const cornisa = ([x0, x1, z0, z1]: Caja, y: number) => { g.caja('pintado', x1 - x0, 0.1, z1 - z0, (x0 + x1) / 2, y - 0.1, (z0 + z1) / 2, ALERO); g.caja('pintado', x1 - x0 + 0.06, 0.16, z1 - z0 + 0.06, (x0 + x1) / 2, y, (z0 + z1) / 2, 0x6e4527); };
-  const cuatroAguas = ([a, b, c, d]: Caja, y: number, pend: number, vuelo: number) => {
-    const q: Caja = [a - vuelo, b + vuelo, c - vuelo, d + vuelo], [x0, x1, z0, z1] = q; cornisa(q, y); const h = y + 0.16, medio = Math.min(x1 - x0, z1 - z0) / 2, t = h + medio * pend, enX = x1 - x0 > z1 - z0, zm = (z0 + z1) / 2, xm = (x0 + x1) / 2;
-    const p: T.Vector3Tuple = enX ? [x0 + medio, t, zm] : [xm, t, z0 + medio], r: T.Vector3Tuple = enX ? [x1 - medio, t, zm] : [xm, t, z1 - medio], A: T.Vector3Tuple = [x0, h, z0], B: T.Vector3Tuple = [x1, h, z0], C: T.Vector3Tuple = [x1, h, z1], D: T.Vector3Tuple = [x0, h, z1];
-    tri('chapa', CHAPA, enX ? [D, C, r, D, r, p, B, A, p, B, p, r, A, D, p, C, B, r] : [A, D, r, A, r, p, C, B, p, C, p, r, D, C, r, B, A, p]);
-  };
-  /** A dos aguas con sus hastiales. `eje`: hacia dónde corre la cumbrera. `que`: con qué se cierra el triángulo. */
-  const dosAguas = ([x0, x1, z0, z1]: Caja, eje: 'x' | 'z', y: number, pend: number, vuelo: number, que = 'piedra', color = LAJA) => {
-    const W = eje === 'x' ? z1 - z0 : x1 - x0, L = eje === 'x' ? x1 - x0 : z1 - z0, sube = (W / 2) * pend, media = W / 2 + vuelo, falda = Math.hypot(media, media * pend), giro = Math.atan(pend), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-    const lugar = (q: T.BufferGeometry) => (eje === 'x' ? q.rotateY(Math.PI / 2) : q).translate(cx, y, cz);
-    m.suma(que, lugar(new T.ExtrudeGeometry(new T.Shape([[-W / 2, 0], [W / 2, 0], [0, sube]].map(([u, v]) => new T.Vector2(u, v))), { depth: L, bevelEnabled: false }).translate(0, 0, -L / 2)), color);
-    for (const s of [-1, 1]) {
-      const faldon = (grueso: number, sobre: number, ancho = falda, largo = L + 2 * vuelo) => lugar(new T.BoxGeometry(ancho, grueso, largo).translate(0, sobre, 0).rotateZ(-s * giro).translate((s * media) / 2, sube - (media * pend) / 2 + 0.1, 0));
-      m.suma('chapa', faldon(0.07, 0.11), CHAPA); g.suma('pintado', faldon(0.14, 0), ALERO);
-    }
-    g.suma('pintado', lugar(new T.BoxGeometry(0.35, 0.1, L + 2 * vuelo + 0.04).translate(0, sube + 0.26, 0)), 0x20242a);
-  };
-  const muro = (que: string, color: string, c: Caja, y0: number, y1: number) => m.bloque(que, color, c, y0, y1);
+  const { g, f, m, piso, pega, barra, vano, balcon, cuatroAguas, dosAguas, muro } = maqueta(suelo);
 
   // ---------- la casa de piedra de la esquina: un hastial hacia Elordi y otro, con la puerta al costado, hacia Villegas
   const yc = piso(CASA); muro('piedra', LAJA, CASA, yc - 1, yc + 4.3); dosAguas(CASA, 'x', yc + 4.3, 0.62, 0.7);
@@ -165,12 +99,15 @@ function vereda(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
     for (let i = 0; i <= n; i += 3) tendido(p, BANDA, suelo, aLoLargo === 'x' ? pano(x0 + i * dx - 0.16, x0 + i * dx + 0.16, z0, z1) : pano(x0, x1, z0 + i * dz - 0.16, z0 + i * dz + 0.16), SUBE + 0.012, 1.6);
     for (let i = 1; i < nx; i++) tendido(p, 0x7f7a70, suelo, pano(x0 + i * dx - 0.012, x0 + i * dx + 0.012, z0, z1), SUBE + 0.008, 1.6); for (let k = 1; k < nz; k++) tendido(p, 0x7f7a70, suelo, pano(x0, x1, z0 + k * dz - 0.012, z0 + k * dz + 0.012), SUBE + 0.008, 1.6);
   };
-  embaldosar(7, 53, -6.3, -1.7, 'x'); embaldosar(1.8, 5.3, -52.5, -6.4, 'z'); embaldosar(17, 26.5, -34.9, -6.3, 'z'); embaldosar(32.7, 53, -7.4, -6.3, 'x');
+  embaldosar(7, 53, -6.3, -1.7, 'x'); embaldosar(1.8, 5.3, -52.5, -6.4, 'z'); for (const [a, b] of [[-49.9, -39.1], [-36.9, -6.4]]) embaldosar(0.25, 1.8, a, b, 'z'); embaldosar(17, 26.5, -34.9, -6.3, 'z'); embaldosar(32.7, 53, -7.4, -6.3, 'x');
   for (const [a, b] of [[20.9, 28.3], [30.9, 36.2], [41.6, 47.8]]) embaldosar(a, b, -1.7, -0.3, 'x');
   tendido(p, BANDA, suelo, pano(7, 53, -1.86, -1.7), SUBE + 0.014); tendido(p, BANDA, suelo, pano(1.8, 1.96, -52.5, -6.4), SUBE + 0.014);
   for (const [x, z] of [[19.4, -4.6], [23.6, -4.6], [19.4, -9], [23.6, -9], [21.6, -13.5]]) tendido(p, 0x57554f, suelo, pano(x - 0.8, x + 0.8, z - 0.55, z + 0.55), SUBE + 0.016); // rejillas de la entrada
-  // la ochava: hormigón que llega hasta la bajada, y la guía para ciegos
-  tendido(p, gris(3, 3), suelo, [[2.2, -6.4], [5.3, -9.5], [8.5, -9.5], [7, -1.8]], SUBE, 1); tendido(p, gris(4, 5), suelo, [[2.2, -6.4], [7, -1.8], [5.2, -1.6], [1.6, -5.2]], SUBE, 1);
+  // la ochava: hormigón que baja con el cordón, y la guía para ciegos
+  const R = 5, FILO = 4.85, baja = (x: number, z: number) => { const r = x < R && z > -R ? Math.hypot(x - R, z + R) : 0; return suelo(x, z) - 0.15 + Math.min(0.15, Math.max(0.03, 0.03 + (FILO - r) * 0.1)); };
+  const polar = (r: number, a: number): [number, number] => [R - r * Math.cos(a), -R + r * Math.sin(a)];
+  for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 12, b = ((i + 1) * Math.PI) / 12; for (const [r0, r1] of [[0.01, 2], [2, 3.65], [3.65, FILO]]) tendido(p, gris(i, r1), baja, [polar(r1, a), polar(r0, a), polar(r0, b), polar(r1, b)], SUBE, 0.6); }
+  tendido(p, gris(3, 3), suelo, pano(0.2, 5.3, -6.4, -5), SUBE, 1); tendido(p, gris(4, 5), suelo, pano(5, 7, -5, -0.2), SUBE, 1); tendido(p, gris(4, 9), suelo, pano(5, 8.5, -9.5, -5), SUBE, 1);
   tendido(p, 0xb3a171, suelo, [[2.75, -2.75], [3.25, -3.25], [6.9, -7], [6.5, -7.4]].map(([x, z], i) => (i === 1 ? [3.3, -2.3] : i === 2 ? [7.1, -6.9] : i === 3 ? [6.6, -7.3] : [x, z])) as Pano, SUBE + 0.02, 1);
 
   // canteros: cordoncito, tierra, pasto y plantas
@@ -203,10 +140,4 @@ export function cartelesElordi(y: number): T.Group {
   a.rotation.y = -Math.PI / 2; a.position.set(CASA[0] - 0.12, y + 3.8, -13);
   const b = nombre(2.6, 1.9); b.rotation.y = -Math.PI / 2; b.position.set(CASA[0] - 0.14, y + 1.65, -13); const d = nombre(2.4, 1.3); d.position.set(12.9, y + 1.5, LOCAL[3] + 0.14);
   return new T.Group().add(a, b, d);
-}
-
-/** Las caras con foto usan los mismos materiales que los demás edificios. La vereda va aparte: tapa a la del mapa, que ya se dibuja con prioridad (ENCIMA, en centro.ts). */
-export function conFotos({ fotos: m, piso }: ReturnType<typeof elordi>, materiales: MaterialesEdificios, granito: T.Texture): T.Group {
-  const g = new T.Group(), encima = materialDe('pintado', granito).clone(); Object.assign(encima, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
-  for (const [, geo] of piso.juntas()) { const q = new T.Mesh(geo, encima); q.receiveShadow = true; g.add(q); } for (const [que, geo] of m.juntas()) { const q = new T.Mesh(geo, materiales.de(que)); q.castShadow = q.receiveShadow = true; g.add(q); } return g;
 }

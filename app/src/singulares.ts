@@ -2,7 +2,9 @@ import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
 import type { MaterialesEdificios } from './edificios';
-import { ELORDI, cartelesElordi, conFotos, elordi } from './elordi';
+import { ELORDI, cartelesElordi, elordi } from './elordi';
+import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
+import { conFotos } from './maqueta';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
 import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './muelle';
@@ -353,6 +355,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(ENFRENTE, altura(ENFRENTE.en[0], -ENFRENTE.en[1]));
     sumar(g, enfrente(suelo), 3000);
+  }
+  {
+    const { g, suelo } = lugar(MAMUSCHKA, altura(MAMUSCHKA.en[0], -MAMUSCHKA.en[1])), o = mamuschka(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesMamuschka(o.y));
   }
   {
     const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);

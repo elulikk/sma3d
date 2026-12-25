@@ -28,6 +28,8 @@ export class Piezas {
   caja(m: Material, ancho: number, alto: number, fondo: number, x: number, y: number, z: number, color?: T.ColorRepresentation) {
     this.suma(m, new T.BoxGeometry(ancho, alto, fondo).translate(x, y + alto / 2, z), color);
   }
+  /** Otro modelo entero, puesto en su lugar. */
+  incluir(otra: Piezas, en: T.Matrix4) { for (const [m, g] of otra.juntas()) this.lotes.set(m, [...(this.lotes.get(m) ?? []), g.applyMatrix4(en)]); }
   /** Una sola geometría por material. */
   juntas(): [Material, T.BufferGeometry][] { return [...this.lotes].map(([m, l]) => [m, mergeGeometries(l)]); }
   grupo(granito: T.Texture) {
