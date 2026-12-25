@@ -35,6 +35,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Pocahullo, Trabunco y Calbuco (`CAUCES` en `zona.py`). Trazado de OpenStreetMap; ancho real solo en el Pocahullo, 5,4 m supuestos en los otros.
 - `4_hornear.py` corrige el relieve hasta 90 m del cauce para que el agua siempre baje: el de origen tenía lomas falsas de hasta 15 m. Después hay que correr 5, 6, 9, 11 y 12.
 - El terreno se recorta donde va el cauce solo a menos de unos 200 m; de más lejos se ve el agua pintada.
+- Puentes de calle con rampa (`15_puentes.py`, después de `12_arroyo.py`; `rampas.ts` y `rampasMalla.ts`): 12 de los 26. Los otros 14 son franjas de vereda que asoman sobre el cauce. Alturas y largos estimados, en `REGLA`; uno solo se corrige en `EXCEPCIONES`.
 - Supuesto: profundidad, piedras y modelo de los puentes. Se corrigen con fotos. Falta: que la baranda frene, sonido de agua, vegetación de orilla.
 
 ### Pasto, relieve, casas simples y ajustes (v0.13, hecho)

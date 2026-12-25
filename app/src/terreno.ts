@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Relieve } from './relieve';
 import { CaminosMalla } from './caminosMalla';
+import { RampasMalla } from './rampasMalla';
 import { HORMIGON } from './calles';
 import { TIERRA, type Vias } from './vias';
 import { RIPIO } from './ripio';
@@ -23,11 +24,13 @@ export class Terreno {
   private indices = new Map<number, T.BufferAttribute>();
   /** Lo que cortan los caminos en la ladera, de cerca. */
   readonly caminos: CaminosMalla;
+  /** Las rampas de los puentes de calle. */
+  readonly rampas: RampasMalla;
 
   constructor(private r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
     this.material = crearMaterial(r, satelite, vias, ripio);
     this.caminos = new CaminosMalla(r, this.material, (i, j) => { const b = this.bloques.find((b) => i >= b.i && i < b.i + CELDAS && j >= b.j && j < b.j + CELDAS); if (b) b.roto = true; });
-    this.grupo.add(this.caminos.grupo);
+    this.rampas = new RampasMalla(r, this.material); this.grupo.add(this.caminos.grupo, this.rampas.grupo);
     const q = (r.n - 1) / CELDAS, km = CELDAS * r.paso;
     for (let j = 0; j < q; j++) for (let i = 0; i < q; i++) {
       const malla = new T.Mesh(undefined, this.material); malla.receiveShadow = true;
@@ -44,7 +47,7 @@ export class Terreno {
   }
 
   actualizar(cam: T.Vector3) {
-    this.caminos.actualizar(cam);
+    this.caminos.actualizar(cam); this.rampas.actualizar(cam);
     for (const g of this.juntas) {
       const d = Math.min(...g.bloques.map((b) => Math.hypot(cam.x - b.x, cam.y - b.y, cam.z - b.z))), pasa = (k: number) => d > DISTANCIAS[k] * (g.nivel > k ? 1 : 1.08);
       const k = pasa(2) ? 3 : pasa(1) ? 2 : -1; // el detalle que le toca al bloque más cercano de los que junta
@@ -197,7 +200,8 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         vec2 uvN = (uvZ * (zona.w - 1.) + .5) / zona.w;
         vec3 nMundo = texture2D(tNor, uvN).xyz * vec3(2., 1., 2.) - vec3(1., 0., 1.);
         vec3 nCorte = vec3(vCorte.x, 0., vCorte.z); nCorte.y = sqrt(max(.01, 1. - dot(nCorte, nCorte)));
-        nMundo = normalize(mix(nCorte, nMundo, vCorte.w)); // en el talud y la calzada, la de los triángulos chicos (ver caminosMalla.ts)
+        bool rampa = vCorte.w < -.05; // el suelo levantado de un puente (ver rampasMalla.ts)
+        nMundo = normalize(mix(nCorte, nMundo, max(0., vCorte.w))); // en el talud y la calzada, la de los triángulos chicos (ver caminosMalla.ts)
         vec3 suelo = texture2D(tSat, uvZ).rgb;
         suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; // levanta el bosque sin quemar lo claro
         suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68) * vec3(1., .96, .97); // bosque oliva apagado, no verde brillante
@@ -235,7 +239,12 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         vec2 u1 = (vMundo.xz - v1.xy) / v1.z, u2 = (vMundo.xz - v2.xy) / v2.z;
         via = mix(via, texture2D(tV1, u1).rgb, peso(u1));
         via = mix(via, texture2D(tV2, u2).rgb, peso(u2));
-        float hueco = min(via.g, via.b); if (hueco > .5) discard; // cauce hundido
+        float hueco = min(via.g, via.b);
+        if (hueco > .5) { // cauce hundido; en rojo, el tablero de un puente: el terreno común se saca igual, y el levantado va en paños de hormigón
+          if (!rampa || via.r < .5) discard;
+          float panos = clamp((-vCorte.w - .1) / .85, 0., .999) * 180., cruzados = step(90., panos);
+          via = vec3(1., mix(${HORMIGON.verde[0].toFixed(2)}, ${HORMIGON.verde[1].toFixed(2)}, cruzados), .25 + clamp(panos - cruzados * 90. - 45., -40., 40.) / 180.); hueco = 0.;
+        }
         if (!(via.r > .5 && via.g > .55)) via.gb -= hueco; // en el hormigón, verde y azul dicen para qué lado van los paños
         vec3 calle = via; via.gb *= 1. - smoothstep(.3, .8, via.r); // sobre el asfalto, verde y azul dicen cómo está gastado
         float rugoso = 1. + grano * .35 * cerca;
