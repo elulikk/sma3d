@@ -25,6 +25,7 @@ import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
 import { conCalles, conIndice, pisosDe, rutasPartidas } from './callesCambiadas';
+import { conArroyos, conRios } from './arroyosCambiados';
 import { conCaminos, cortesDe, losas, pisado } from './caminoPropio';
 import { Sendas } from './sendas';
 import { Rutas } from './rutas';
@@ -107,8 +108,8 @@ async function iniciar() {
   const caminos = ajustes.valores.caminos ? traerCaminos() : null; // apagados, ni se bajan; si falla, quedan pintados sobre la ladera
   const ediciones = traerEdiciones();
   const { mundo: crudo, extra, alturas, foto, imagen } = await carga.insistir(() => bajar((p) => carga.etapa('bajar', p)));
-  const { calles } = await ediciones, mundo = conCalles(crudo, calles); // las calles del mapa que cambió el editor
-  const [indiceCrudo, catalogo, catalogoEdificios, datosCarteles, datosArroyos, rutasCrudas] = extra, indice = conIndice(indiceCrudo, calles), datosRutas = rutasPartidas(crudo, rutasCrudas, calles);
+  const hechas = await ediciones, { calles } = hechas, mundo = conRios(conCalles(crudo, calles), hechas); // las calles del mapa que cambió el editor
+  const [indiceCrudo, catalogo, catalogoEdificios, datosCarteles, arroyosCrudos, rutasCrudas] = extra, indice = conIndice(indiceCrudo, calles), datosRutas = rutasPartidas(crudo, rutasCrudas, calles);
   carga.etapa('armar', 0); await respirar();
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: ajustes.valores.suavizado, powerPreference: 'high-performance' });
@@ -124,7 +125,7 @@ async function iniciar() {
   ajustes.alCambiar((_, c) => carga.cambio(c)); // antes que todos los demás: necesita la última imagen de como estaba
   const graficos = engancharGraficos(render, motor);
 
-  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1); relieve.levantar(datosArroyos.puentes.flatMap((p) => p.rampa ?? []), datosArroyos.huecos);
+  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1), datosArroyos = conArroyos(arroyosCrudos, hechas, conCaminos(mundo, hechas.caminos ?? []), (x, y) => relieve.base(x, -y)); relieve.levantar(datosArroyos.puentes.flatMap((p) => p.rampa ?? []), datosArroyos.huecos);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
