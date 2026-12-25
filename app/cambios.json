@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.72.0",
+    "fecha": "2026-12-25",
+    "titulo": "Parques, Bomberos y Villegas",
+    "cambios": [
+      "La Administración de Parques Nacionales de Perito Moreno, con su ala de piedra, la franja roja y la parada de colectivo",
+      "Bomberos Voluntarios y los locales de esa cuadra de Roca, uno por uno",
+      "En Villegas, el local de los pórticos de piedra con su pérgola y la casa violeta",
+      "La pinturería de la entrada tiene su mansarda, y Loretta II el adoquín en abanico",
+      "Los árboles de vereda quedan mejor alineados"
+    ]
+  },
+  {
     "version": "0.71.0",
     "fecha": "2026-12-25",
     "titulo": "El hospital y el muelle del Lácar",
