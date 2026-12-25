@@ -197,6 +197,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - 3.834 casas sin ficha con rasgos por semilla; triángulos de edificios +36 % en Media y Alta, 2 llamadas de dibujo más. En el barrio denso, 8 ms por cuadro en Alta en la PC de desarrollo.
 - Falta: frentes de techo forrados en madera y cercos altos de tablas, muy comunes acá; mirar más fotos de barrio.
 
+### Cercos y testeros (v0.48, hecho)
+- 1.647 cercos y 564 testeros por semilla; no frenan al caminar y no se dibujan en Papa ni Baja. Cuánto lleva cada barrio es estimado: Mapillary casi no cubre Altos del Sol, El Oasis, Buenos Aires Chico ni Vallejos.
+- Falta: leñeras que tapan una ventana; ligustros muy lisos de cerca.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
