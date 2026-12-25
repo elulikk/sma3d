@@ -42,12 +42,14 @@ const plana = (f: Figura): Pose => [...f.cuerpo, ...f.lateral, ...[f.izq, f.der]
 export const espejo = (p: Pose): Pose => [p[0], p[1], ...p.slice(2, EN.izq).map((v) => -v), ...p.slice(EN.der), ...p.slice(EN.izq, EN.der)];
 const parejo = (cuerpo: [number, number], l: Lado): Pose => plana({ cuerpo, lateral: [0, 0, 0], izq: l, der: l });
 
-/** Flotando: brazos sueltos, palmas al piso y una rodilla más doblada que la otra. */
+/** Flotando: brazos sueltos, palmas al piso, una pierna estirada y la otra con la rodilla levantada. */
 export const QUIETO = plana({
   cuerpo: [-0.05, 0.03], lateral: [0, 0, 0],
-  izq: { brazo: [0.05, 0.38, 0.3, 0.9, -0.3], pierna: [0, 0.07, 0.14, 0.15], fuerza: [1, 1] },
-  der: { brazo: [0.1, 0.38, 0.3, 0.9, -0.3], pierna: [0.24, 0.07, 0.5, 0.25], fuerza: [1, 1] },
+  izq: { brazo: [0.05, 0.38, 0.3, 0.9, -0.3], pierna: [-0.06, 0.06, 0.1, 0.3], fuerza: [1, 1] },
+  der: { brazo: [0.1, 0.38, 0.3, 0.9, -0.3], pierna: [0.95, 0.2, 1.3, 0.35], fuerza: [1, 1] },
 });
+/** Igual de los dos lados, pero con la rodilla derecha más levantada: `sube` y `dobla`, en radianes. */
+const rodilla = (p: Pose, sube: number, dobla: number): Pose => p.map((v, i) => v + (i === EN.der + EN.pierna ? sube : i === EN.der + EN.pierna + 2 ? dobla : 0));
 const DERECHA = plana({ // la mano izquierda empuja hacia afuera, la derecha compensa adelante y las piernas quedan atrás
   cuerpo: [-0.12, 0.05], lateral: [-0.34, -0.12, -0.3],
   izq: { brazo: [-0.05, 0.75, 0.1, 0.85, 0], pierna: [-0.12, 0.3, 0.2, 0.35], fuerza: [1.35, 1.1] },
@@ -59,11 +61,11 @@ const GIRO_IZQ = plana({ // se suma a lo que esté haciendo
   der: { brazo: [0.38, 0.1, 0.22, 0, 0], pierna: [0.1, 0.16, 0.15, 0], fuerza: [0.25, 0.05] },
 });
 export const POSES: Record<keyof Pesos, Pose> = {
-  avance: parejo([-1.28, 0.9], { brazo: [-0.2, 0.24, 0.1, 0.45, 0], pierna: [-0.04, 0.05, 0.07, 0.4], fuerza: [0.95, 1.2] }),
-  atras: parejo([0.46, -0.3], { brazo: [0.95, 0.24, 0.2, 1, 0], pierna: [0.75, 0.12, 0.45, 0], fuerza: [1.4, 0.8] }),
+  avance: rodilla(parejo([-1.28, 0.9], { brazo: [-0.2, 0.24, 0.1, 0.45, 0], pierna: [-0.04, 0.05, 0.07, 0.4], fuerza: [0.95, 1.2] }), 0.3, 0.6),
+  atras: rodilla(parejo([0.46, -0.3], { brazo: [0.95, 0.24, 0.2, 1, 0], pierna: [0.75, 0.12, 0.45, 0], fuerza: [1.4, 0.8] }), 0.25, 0.45),
   derecha: DERECHA, izquierda: espejo(DERECHA),
-  subir: parejo([0.02, 0.35], { brazo: [-0.08, 0.2, 0.06, 0.8, 0], pierna: [0, 0.03, 0.04, 0.4], fuerza: [1.15, 1.3] }),
-  bajar: parejo([-0.15, -0.4], { brazo: [0.15, 1.05, 0.35, 0.9, 0], pierna: [0.45, 0.13, 0.85, 0.1], fuerza: [0.55, 0.45] }),
+  subir: rodilla(parejo([0.02, 0.35], { brazo: [-0.08, 0.2, 0.06, 0.8, 0], pierna: [0, 0.03, 0.04, 0.4], fuerza: [1.15, 1.3] }), 0.75, 0.85),
+  bajar: rodilla(parejo([-0.15, -0.4], { brazo: [0.15, 1.05, 0.35, 0.9, 0], pierna: [0.45, 0.13, 0.85, 0.1], fuerza: [0.55, 0.45] }), 0.35, 0.45),
   giroIzq: GIRO_IZQ, giroDer: espejo(GIRO_IZQ),
 };
 

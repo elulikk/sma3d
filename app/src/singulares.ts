@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
+import { PLAYON, TRASTIENDA, cartelGomeria, gomeria } from './gomeria';
 import { PLAYA, YPF, cartelesYpf, ypf } from './ypf';
 
 // Cosas sueltas que el catálogo de edificios no puede representar: las letras del muelle, las torres de escalada y los techos de surtidores.
@@ -305,6 +306,7 @@ export function contornos(estaciones: Estacion[]): number[][] {
     ...estaciones.map((e) => { const r = rango(pares(e.planta)); return caja_(e, r.x0 - 1, r.z0 - 1, r.x1 + 1, r.z1 + 1); }),
     ...PATIOS_DE_LOSAS,
     caja_(YPF, PLAYA.x0 - 0.5, PLAYA.z0 - 1, PLAYA.x1 + 0.5, PLAYA.z1 + 0.5),
+    caja_(YPF, PLAYON.x0, PLAYON.z0, PLAYON.x1, PLAYON.z1), caja_(YPF, TRASTIENDA.x0, TRASTIENDA.z0, TRASTIENDA.x1, TRASTIENDA.z1),
     caja_(LETRAS, -largo / 2 - 0.5, -0.8, largo / 2 + 0.5, 1),
     caja_(TORRES, -4, -1.6, 3.2, 1.8),
     caja_(TORRES, QUIOSCO.x - QUIOSCO.ancho / 2 - 0.3, QUIOSCO.z - QUIOSCO.fondo / 2 - 0.3, QUIOSCO.x + QUIOSCO.ancho / 2 + 0.3, QUIOSCO.z + QUIOSCO.fondo / 2 + 0.3),
@@ -334,6 +336,7 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(YPF, altura(YPF.en[0], -YPF.en[1]));
     sumar(g, ypf(suelo)); g.add(cartelesYpf(suelo));
+    sumar(g, gomeria(suelo)); g.add(cartelGomeria(suelo));
   }
   {
     const { g, suelo } = lugar(TORRES, altura(TORRES.en[0], -TORRES.en[1]));

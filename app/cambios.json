@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.70.0",
+    "fecha": "2026-12-25",
+    "titulo": "Despegue suave y barandas que frenan",
+    "cambios": [
+      "Al pasar de caminar a volar se toma velocidad de a poco, y el traje vuela con una rodilla levantada",
+      "Al lado de la YPF ya no hay baldío: playón, entradas de auto y una gomería",
+      "Las barandas de los puentes frenan a pie y en bici, y por el arroyo se pasa agachado por debajo",
+      "Los puentes ya no muestran una ranura en las puntas",
+      "Editor 0.15: ayuda completa y calles que se angostan o ensanchan por tramos"
+    ]
+  },
+  {
     "version": "0.69.0",
     "fecha": "2026-12-25",
     "titulo": "Carteles a la vista",

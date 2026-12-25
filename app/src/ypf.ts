@@ -17,10 +17,10 @@ export const TOTEM = { x: -14.6, z: 3, alto: 4.6 };
 const COLUMNAS = [-8.6, -3.3, 2, 7.3], FILAS = [-1.7, -6.9];
 const AZUL = 0x1c4fa3, BLANCO = 0xf1f0ea, AMARILLO = 0xe0b423, GRIS = 0x8f9499, OSCURO = 0x23272b;
 
-const caja = (p: Piezas, color: T.ColorRepresentation, ancho: number, alto: number, fondo: number, x: number, y: number, z: number) => p.caja('pintado', ancho, alto, fondo, x, y, z, color);
+export const caja = (p: Piezas, color: T.ColorRepresentation, ancho: number, alto: number, fondo: number, x: number, y: number, z: number) => p.caja('pintado', ancho, alto, fondo, x, y, z, color);
 const tubo = (p: Piezas, color: T.ColorRepresentation, radio: number, alto: number, x: number, y: number, z: number, caras = 8) => p.suma('pintado', new T.CylinderGeometry(radio, radio, alto, caras).translate(x, y + alto / 2, z), color);
 /** Paño acostado que sigue el terreno, `sube` metros por encima. */
-function manto(p: Piezas, color: number, suelo: Suelo, x0: number, x1: number, z0: number, z1: number, sube: number, paso = 2) {
+export function manto(p: Piezas, color: number, suelo: Suelo, x0: number, x1: number, z0: number, z1: number, sube: number, paso = 2) {
   const nx = Math.max(1, Math.round((x1 - x0) / paso)), nz = Math.max(1, Math.round((z1 - z0) / paso));
   const g = new T.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2), q = g.getAttribute('position');
   for (let i = 0; i < q.count; i++) q.setY(i, suelo(q.getX(i), q.getZ(i)) + sube);
