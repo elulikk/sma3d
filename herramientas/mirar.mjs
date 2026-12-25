@@ -8,6 +8,7 @@ const vistas = (process.env.VISTAS || 'caminar,912,365,233,-3,0').split(';').fil
 const calidades = (process.env.CALIDADES || 'media').split(',').map((c) => c.trim()).filter(Boolean);
 if (vistas.some(([m, ...n]) => !['caminar', 'bici', 'volar'].includes(m) || n.length !== 5 || n.some(Number.isNaN)) || calidades.some((c) => !/^[a-z]+$/.test(c))) throw new Error('Vistas: modo,este,norte,rumbo,inclinación,alto; calidades: media,papa...');
 
+const desde = Number(process.env.NUMERO || 1);
 mkdirSync('capturas', { recursive: true });
 const servidor = await createServer({ server: { port: 5299, strictPort: true, host: '127.0.0.1' } }); await servidor.listen();
 const navegador = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -27,10 +28,10 @@ for (const calidad of calidades) {
       let k = 0; for (; k < 90; k++) { S.j.ir(e, -n); S.j.giro = (-rumbo * Math.PI) / 180; S.j.cabeceo = (inclina * Math.PI) / 180; if (modo === 'volar') S.j.y = S.j.suelo() + alto; S.dibujar((reloj += 16.7)); await dorm(20); if (k > 25 && !S.chunks.faltan) break; }
       const g = S.render.getContext(); return { cuadros: k, faltan: S.chunks.faltan, gl: g.getError(), rotos: S.render.info.programs.filter((p) => p.program && g.isProgram(p.program) && p.isReady() && !g.getProgramParameter(p.program, g.LINK_STATUS)).length, dibujos: S.render.info.render.calls, triangulos: S.render.info.render.triangles };
     }, [calidad, vista]);
-    await pagina.evaluate(() => sma.dibujar((reloj += 16.7))); await pagina.screenshot({ path: `capturas/${calidad}-${i + 1}.jpg`, type: 'jpeg', quality: 88 });
+    await pagina.evaluate(() => sma.dibujar((reloj += 16.7))); await pagina.screenshot({ path: `capturas/${calidad}-${i + desde}.jpg`, type: 'jpeg', quality: 88 });
     informe.push({ calidad, vista: vista.join(','), ...r }); console.log(calidad, vista.join(','), JSON.stringify(r), reloj(t0));
   }
 }
-writeFileSync('capturas/informe.json', JSON.stringify({ informe, errores }, null, 1)); await navegador.close(); await servidor.close();
+writeFileSync(`capturas/informe-${desde}.json`, JSON.stringify({ informe, errores }, null, 1)); await navegador.close(); await servidor.close();
 if (errores.length) console.log('errores:\n' + errores.join('\n'));
 process.exit(errores.length || informe.some((r) => r.gl || r.rotos || r.faltan) ? 1 : 0);

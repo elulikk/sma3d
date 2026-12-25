@@ -152,7 +152,7 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
     medios = 0
     for m in centro["manzanas"]:
         m = Polygon(list(zip(m[::2], m[1::2])))
-        if m.area > 400:
+        if m.area > 400 or toca(arbol_pisos, m.buffer(-.5)):      # las veredas hechas a mano (ACERAS) también son angostas, pero no son un cantero
             continue
         c = np.array(m.minimum_rotated_rectangle.exterior.coords); lados = np.diff(c[:3], axis=0); L = np.linalg.norm(lados, axis=1); d = lados[L.argmax()] / L.max(); medio = np.array(m.centroid.coords[0]); adentro = m.buffer(-.55)
         for q in np.arange(-L.max() / 2 + 3, L.max() / 2 - 2.5, 4.25):

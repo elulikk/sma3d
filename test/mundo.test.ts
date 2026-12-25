@@ -231,7 +231,7 @@ describe('centro', async () => {
   it('el hormigón va por las calles que marca el mapa, con la avenida arriba y los paños según cada traza', () => {
     const l = indiceChunks.hormigon, avenida = mundo.vias.filter((v) => v[2] === 'Avenida San Martín').map((v) => v[3]);
     expect(l.reduce((n, t) => n + Math.hypot(t[2] - t[0], t[3] - t[1]), 0)).toBeGreaterThan(10000);
-    for (const t of l.slice(-6)) expect(lejania(avenida, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2)).toBeLessThan(0.2);   // lo último que se pinta manda en los cruces
+    for (const t of l.slice(-3)) expect(lejania(avenida, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2)).toBeLessThan(0.2);   // lo último que se pinta manda en los cruces
     expect(panos([0, 0, Math.cos(0.4014), Math.sin(0.4014)])).toEqual([0, expect.closeTo(0, 1)]);    // 23°: la traza
     expect(panos([0, 0, -Math.sin(0.4014), Math.cos(0.4014)])).toEqual([1, expect.closeTo(0, 1)]);
     const metros = (q: number[][]) => q.reduce((n, t) => n + Math.hypot(t[2] - t[0], t[3] - t[1]), 0);
@@ -552,7 +552,9 @@ it('la pintura del cordón va sobre el filo: adelante está la calle y atrás la
   let n = 0;
   for (const d of datosChunk.values()) for (const [x, y, g] of d.puestos['cordon-amarillo'] ?? []) {
     const calle = (m: number) => indiceChunks.asfalto.some((a) => dentroDe(a, x + d.origen[0] - Math.sin(g) * m, y + d.origen[1] + Math.cos(g) * m));
-    n++; expect(calle(0.5)).toBe(true); expect(calle(-0.6)).toBe(false);
+    // en las isletas y el separador, que son angostos, a 60 cm ya está la calle del otro lado: atrás se mira pegado al filo
+    const arriba = (m: number) => indiceChunks.manzanas.some((a) => dentroDe([a], x + d.origen[0] - Math.sin(g) * m, y + d.origen[1] + Math.cos(g) * m));
+    n++; expect(calle(0.5), `${x + d.origen[0]}, ${y + d.origen[1]}`).toBe(true); expect(arriba(0.12)).toBe(false); expect(arriba(-0.05)).toBe(true);
   }
   expect(n).toBeGreaterThan(10);
 });

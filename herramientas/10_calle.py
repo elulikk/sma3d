@@ -24,6 +24,7 @@ from props import prop
 
 AVENIDA = "Avenida San Martín"
 PASO_POSTES = 30, 25, 35            # metros entre postes: lo buscado y los límites
+POSTES_FIJOS = [((893.0, 341.0), (-1, 0))]     # vistos en fotos: (dónde, hacia dónde queda la calle). El de la esquina de la YPF
 TRAMO_MAX = 48                      # más separados que esto, no se tiende cable
 ADENTRO = .42                       # del borde de la manzana (cordón) al eje del poste
 ALTO_CABLES = 6.7                   # los cables más bajos; las copas que llegan más arriba molestan
@@ -192,6 +193,8 @@ def tramos_de(fila):
     return [(a[0], b[0]) for a, b in zip(fila, fila[1:]) if math.dist(a[0], b[0]) < TRAMO_MAX and not por_edificio(a[0], b[0])]
 
 
+for p, calle in POSTES_FIJOS:
+    ocupado[int(p[0] // 4), int(p[1] // 4)].append((p, .16))
 # La avenida primero, que las demás le dejen el lugar. El lado de cada calle: el que junta más postes y atraviesa menos copas.
 LADOS, filas_de, sin_cable = {}, {}, 0
 for nombre in sorted(calles, key=lambda n: (n != AVENIDA, -sum(l.length for l in calles[n]), n)):
@@ -217,6 +220,7 @@ for nombre, filas in filas_de.items():
         postes += [(p, calle, nombre) for p, calle in fila]
         for a, b in tramos_de(fila):
             cables.append((a, b, AL_LARGO))
+postes += [(np.array(p), np.array(calle, float), "fijo") for p, calle in POSTES_FIJOS]
 for i, (p, calle, _) in enumerate(postes):
     datos = {"caja": True} if azar(float(p[0]), float(p[1]), 1) < .11 else ({"madera": False} if azar(float(p[0]), float(p[1]), 2) < .3 else None)
     puestos["poste"].append([round(float(p[0] - ox), 2), round(float(p[1] - oy), 2), round(math.atan2(-calle[0], calle[1]), 3), 1.0] + ([datos] if datos else []))

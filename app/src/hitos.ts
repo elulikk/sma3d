@@ -72,6 +72,13 @@ function municipalidad(): Piezas {
   for (const z of [0.7, 2.7, 4.7]) { for (const s of [-1, 1]) p.caja('madera', 0.2, 3.3, 0.2, cx + s * 1.7, -0.7, f - z); p.caja('madera', 4, 0.2, 0.14, cx, 2.6, f - z); }
   for (const s of [-1, 1]) p.caja('madera', 0.14, 0.2, 5.2, cx + s * 1.7, 2.78, f - 2.6);
   for (let z = 0.15; z < 5.2; z += 0.4) p.caja('madera', 4.2, 0.08, 0.08, cx, 2.97, f - z);
+  // escalones de la entrada, y los ventanales anchos de las dos plantas blancas sobre Roca
+  for (const [k, largo] of [[0, 2.6], [1, 2.95], [2, 3.3]]) p.caja('granito', largo, 0.16, 0.34 + k * 0.32, cx, -0.16 - k * 0.16, f - 0.17 - k * 0.16);
+  for (let i = 0; i < 7; i++) for (const y of [0.75, 3.65]) {
+    const x = 25.6 - (i + 0.5) * 2.844;
+    p.caja('madera', 2.5, 1.86, 0.1, x, y, -0.06); p.caja('vidrio', 2.3, 1.66, 0.1, x, y + 0.1, -0.08);
+    for (const s of [-0.38, 0.38]) p.caja('madera', 0.07, 1.66, 0.12, x + s, y + 0.1, -0.09); p.caja('madera', 2.3, 0.06, 0.12, x, y + 1.28, -0.09); p.caja('blanco', 2.7, 0.08, 0.26, x, y - 0.06, -0.12);
+  }
   // puntales que sostienen el alero, sobre Roca
   for (let x = 6.5; x < 25; x += 3) p.suma('madera', new T.BoxGeometry(0.16, 0.16, 2.1).rotateX(0.75).translate(x, 7.5, -0.75));
   return p;
@@ -407,33 +414,6 @@ function mamusiaRotulos(): T.Object3D[] {
   return [ochava, av, guarda(MAMUSIA / 2 + 2.6, MAMUSIA - 6)];
 }
 
-/** Estación YPF de Koessler y Curruhuinca: playa, alero blanco con filete azul, columnas y surtidores. El origen es la esquina
-    delantera del quiosco (lo dibuja edificios.ts); x corre hacia el este y -z sale a la calle. */
-function estacion(): Piezas {
-  const p = new Piezas(), azul = 0x1650a8, cx = -9.5, cz = 1.5;
-  p.caja('piedra', 19, 0.7, 10, cx, -0.66, cz);
-  p.caja('blanco', 17, 0.75, 8, cx, 4.6, cz);
-  for (const s of [-1, 1]) {
-    p.caja('azul', 17.06, 0.22, 0.06, cx, 4.72, cz + s * 4.02);
-    p.caja('azul', 0.06, 0.22, 8.06, cx + s * 8.52, 4.72, cz);
-  }
-  for (const x of [-15.5, -9.5, -3.5]) {
-    p.caja('piedra', 1.1, 0.2, 4.4, x, 0, cz);
-    for (const z of [-1.3, 4.3]) p.caja('blanco', 0.26, 4.6, 0.26, x, 0, z);
-    for (const z of [0.5, 2.5]) { p.caja('blanco', 0.75, 1.5, 0.5, x, 0.2, z); p.caja('pintado', 0.77, 0.45, 0.52, x, 1.7, z, azul); p.caja('vidrio', 0.55, 0.35, 0.54, x, 1.2, z); }
-  }
-  for (let x = -17.5; x <= -1.5; x += 2) p.caja('pintado', 0.18, 0.8, 0.18, x, 0, -3.4, 0xe8b81c); // bolardos amarillos
-  p.caja('pintado', 0.3, 5.2, 0.3, -18.6, 0, -2.6, 0xd8d8d8); p.caja('pintado', 1.7, 2.6, 0.35, -18.6, 3.4, -2.6, azul);
-  return p;
-}
-
-function estacionRotulos(): T.Object3D[] {
-  const marca = (c: CanvasRenderingContext2D, w: number, h: number) => {
-    c.fillStyle = '#1650a8'; c.fillRect(0, 0, w, h); c.fillStyle = '#ffffff'; c.font = `bold italic ${h * 0.7}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('YPF', w / 2, h / 2);
-  };
-  return [rotulo(-9.5, 4.97, -2.56, 2.6, 0.62, marca), rotulo(-18.6, 4.7, -2.79, 1.5, 0.8, marca)];
-}
-
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
 export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Object3D[]; desde: number; hasta: number }> = {
   '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
@@ -444,7 +424,6 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
   '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 3, hasta: 2 },
   '815953964': { modelo: banco, desde: 4, hasta: 3 },
-  'ypf-koessler': { modelo: estacion, rotulos: estacionRotulos, desde: 3, hasta: 2 },
   'mag-elordi-670': { modelo: mag, rotulos: magRotulos, desde: 0, hasta: 3 },
 };
 

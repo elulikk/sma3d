@@ -62,6 +62,7 @@ AMARILLOS = [
     ((203.8, 64.8), 6.5), ((209.6, 51.1), 6.5), ((217.5, 70.7), 6.5), ((223.4, 56.9), 6.5),         # Drury (Registro Civil, Tío Paco)
     ((153.9, 42.1), 6.5), ((158.5, 31.0), 6.5),                     # Rosas (Turismo)
     ((99.7, 4.9), 7.0),                                             # Coronel Pérez
+    ((882.5, 358.5), 9.0), ((893, 342.5), 9.0),                     # San Martín y Curruhuinca, las dos esquinas de Koessler
     ((-99.9, -65.5), 8.0),                                          # el hotel de Rivadavia
 ]
 
@@ -84,7 +85,20 @@ PATIOS = {
     ]),
     "1301 San Martín, sobre la avenida": dict(centro=(752.4, 299.4), mira=158, cosas=[("ligustro", 0, 2.6, 0, dict(largo=5, alto=.9))]),
     "1301 San Martín, sobre el costado": dict(centro=(754.9, 315.8), mira=67, cosas=[("cantero-arbustos", -4, 1.9, 0, None), ("cantero-arbustos", 3, 1.9, 0, None)]),
-    "1398 San Martín": dict(centro=(888.0, 364.2), mira=208, cosas=[("cantero-arbustos", -4, 3.2, 0, None), ("cantero-arbustos", 4, 3.2, 0, None)]),
+    "1398 San Martín, la puerta": dict(centro=(888.0, 364.2), mira=208, cosas=[
+        ("ligustro", -3, 1.7, 0, dict(largo=4.4, ancho=.9, alto=.95)), ("cantero-pasto", -3, 3.1, 0, dict(largo=4.2)), ("ligustro", 4.7, 1.9, -14, dict(largo=2.4, ancho=1.3, alto=1.2)),
+    ]),
+    "1398 San Martín, sobre Curruhuinca": dict(centro=(881.6, 375.5), mira=252, cosas=[
+        ("ligustro", 6.2, 2.2, 0, dict(largo=3.6, ancho=1, alto=.9)), ("ligustro", 1.6, 2.2, 0, dict(largo=3.6, ancho=1, alto=1.05)), ("banco", -4, 1.9, 0, None),
+    ]),
+    "Municipalidad, sobre Roca": dict(centro=(120.5, 136.9), mira=338, cosas=[
+        ("ciervo", 0, 2.4, 0, None), ("cantero-rosas", -4, 1.2, 0, None), ("cantero-rosas", 4, 1.2, 0, None), ("cantero-rosas", 8.5, 1.2, 0, None),
+    ]),
+    "Loretta II, la explanada": dict(centro=(864.4, 352.9), mira=112, cosas=[("bolardo", s, d, 0, dict(color="#d8d2c4", alto=1)) for s, d in ((-2.5, 3.8), (0, 4.8), (2.5, 3.8))]),
+    "Loretta II, sobre Curruhuinca": dict(centro=(854.4, 372.0), mira=67, cosas=[
+        ("cantero-pasto", -5, 3.6, 0, dict(largo=3.4)), ("cantero-arbustos", 0, 3.6, 0, None), ("cantero-pasto", 5, 3.6, 0, dict(largo=3.4)),
+    ]),
+    "1398 San Martín, sobre Koessler": dict(centro=(897.8, 364.4), mira=163, cosas=[("maceton", 1.9, .75, 0, None), ("maceton", -1.9, .75, 0, None)]),
     "Paseo del Solar": dict(centro=(368.8, 117.85), mira=337, cosas=[
         ("pizarra", -2.3, 1.9, -10, None), ("mesa-bar", 4.6, 1.2, 0, None), ("maceton", 2.2, 1.2, 0, None), ("maceton", -4.6, 1.2, 0, None),
     ]),

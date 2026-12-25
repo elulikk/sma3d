@@ -287,6 +287,20 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Los 37 objetos del catálogo en Agregar, con sus opciones; los de pared van con el edificio. Materiales para arrastrar a paredes, techos, cercos, veredas y caminos.
 - `ediciones.json` pasa a formato 8 al guardar. Sigue: ancho y tipo de las calles existentes, y ríos.
 
+### Rutas fuera del pueblo (v0.63.0, hecho)
+- Líneas, banquina de ripio y alambrado en RN 40, RP 62, RP 48 y RP 1; se arman por pedazos al acercarse.
+- El mapa se puede regenerar en GitHub Actions (`mapa.yml`) y sacar capturas (`pruebas.yml`).
+- Falta: mostrarlas en el editor; en Potato la entrada sur se ve trepada a la ladera porque esa calidad apaga «Caminos de montaña».
+
+### El cruce del arranque (v0.64.0, hecho)
+- YPF, Loretta II, Curruhuinca 783, cabaña, pinturería y dos locales vecinos. Esos dos no están en OpenStreetMap: ubicación estimada a la vista.
+- Surtidor y defensa de caño suman al catálogo del editor.
+- Sigue: plaza San Martín y edificios públicos.
+
+### Plaza, Municipalidad y calles en el editor (v0.65.0, hecho)
+- Municipalidad y plaza San Martín con más detalle; el ciervo suma al catálogo (40 props). Lugares del ciervo, rosales, bolardos y cartel: estimados.
+- Editor 0.11.0: ancho y piso de las calles del mapa, por cuadra o calle entera (`ediciones.json` formato 9). Sigue: ríos y arroyos con nodos.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

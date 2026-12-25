@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
 import { barra, enFila, letrero, rayas, tono, type Datos } from './sueltos';
+import { defensa, surtidor } from './ypf';
 
 /*
  * Props que nacieron con un edificio y quedaron sueltos para usarlos en cualquier lado (catálogo: texturas/props.json). Mismas reglas que sueltos.ts:
@@ -198,5 +199,32 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     p.suma('pintado', new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-ancho * 0.4, 0), new T.Vector2(ancho * 0.4, 0), new T.Vector2(0, sube)]), { depth: 0.11, bevelEnabled: false }).translate(0, techo, -0.055), tono(color, 0.92));
     for (const s of [-1, 1]) { p.suma('pintado', new T.BoxGeometry(sube * 0.34, sube * 0.34, 0.02).rotateZ(Math.PI / 4).translate(0, techo + sube * 0.4, s * 0.062), letra); if (texto) letrero(p, texto, ancho * 0.86, alto * 0.74, base + alto / 2, s * 0.062, letra); else rayas(p, 3, ancho * 0.7, base + alto * 0.72, alto * 0.22, s * 0.062, letra); }
     return p;
+  } },
+
+  /** Surtidor de nafta de dos caras. */
+  surtidor: { radio: 0.45, modelo: ({ color = '#1c4fa3', fondo = '#f1f0ea' }: Datos = {}) => { const p = new Piezas(); surtidor(p, p, 0, 0, 0, color, fondo); return p; } },
+
+  /** Defensa de caño en U invertida. */
+  'defensa-cano': { radio: 0.1, bultos: ({ ancho = 1.1 }) => enFila(ancho, 0.1), modelo: ({ color = '#e0b423', ancho = 1.1, alto = 0.95 }: Datos = {}) => { const p = new Piezas(); defensa(p, 0, 0, 0, ancho, alto, color); return p; } },
+
+  /** Ciervo de bronce sobre un zócalo de piedra, mirando hacia +x con la cabeza en alto. `fondo`: el zócalo. */
+  ciervo: { radio: 0.5, bultos: () => enFila(2, 0.45), modelo: ({ color = '#6b5a3c', fondo = '#8f8c84', alto = 0.7 }: Datos = {}) => {
+    const p = new Piezas(), y = alto, pon = (g: T.BufferGeometry, c: T.ColorRepresentation = color) => p.suma('pintado', g, c);
+    const hueso = (a: P3, b: P3, r0: number, r1: number, caras = 7) => {
+      const A = new T.Vector3(...a), d = new T.Vector3(...b).sub(A), largo = d.length(), g = new T.CylinderGeometry(r1, r0, largo, caras).translate(0, largo / 2, 0);
+      pon(g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())).translate(...a));
+    };
+    p.caja('pintado', 2.3, alto + 0.1, 0.95, 0, -0.1, 0, fondo); p.caja('pintado', 2.1, 0.06, 0.8, 0, alto - 0.02, 0, tono(fondo, 1.12));
+    pon(new T.SphereGeometry(0.3, 12, 9).scale(2.1, 0.95, 0.82).translate(-0.05, y + 1.08, 0)); pon(new T.SphereGeometry(0.27, 10, 8).scale(1.1, 1.2, 0.85).translate(0.42, y + 1.14, 0));
+    for (const s of [-1, 1]) {
+      hueso([0.47, y + 1, s * 0.13], [0.52, y + 0.5, s * 0.14], 0.085, 0.045); hueso([0.52, y + 0.5, s * 0.14], [0.48, y, s * 0.14], 0.045, 0.035);
+      hueso([-0.5, y + 1.05, s * 0.13], [-0.62, y + 0.52, s * 0.15], 0.13, 0.05); hueso([-0.62, y + 0.52, s * 0.15], [-0.52, y, s * 0.15], 0.048, 0.035);
+      const vara: P3[] = [[0.86, y + 1.93, s * 0.06], [0.7, y + 2.2, s * 0.25], [0.68, y + 2.52, s * 0.36], [0.84, y + 2.82, s * 0.33]];
+      for (let i = 0; i < 3; i++) hueso(vara[i], vara[i + 1], 0.034 - i * 0.007, 0.027 - i * 0.007, 6);
+      hueso(vara[0], [1.12, y + 2.12, s * 0.12], 0.024, 0.006, 5); hueso(vara[1], [0.98, y + 2.42, s * 0.3], 0.022, 0.006, 5); hueso(vara[2], [0.52, y + 2.76, s * 0.46], 0.02, 0.006, 5);
+      pon(new T.ConeGeometry(0.045, 0.2, 5).rotateX(s * 1.1).translate(0.8, y + 1.88, s * 0.16));
+    }
+    hueso([0.5, y + 1.22, 0], [0.82, y + 1.78, 0], 0.2, 0.11, 9); pon(new T.SphereGeometry(0.12, 10, 8).scale(1.15, 1, 0.8).translate(0.87, y + 1.84, 0)); hueso([0.88, y + 1.83, 0], [1.16, y + 1.74, 0], 0.095, 0.055, 8);
+    hueso([-0.66, y + 1.2, 0], [-0.78, y + 1.02, 0], 0.05, 0.02, 5); return p;
   } },
 };

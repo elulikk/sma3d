@@ -95,6 +95,18 @@ for m in polygonize(unary_union([l for l, _ in calles])):
             if s.area > 400 and en_detalle(s.centroid.x, s.centroid.y) and not abierta(s):
                 manzanas.append(s.simplify(0.03)); esquinas.append(q)
 
+def acera(cordon, atras, ancho, radio):
+    # las puntas del lote se estiran 20 m, así el cordón termina derecho y no doblando hacia adentro
+    largo = lambda a, b: tuple(np.array(a, float) + (np.array(a, float) - b) / np.linalg.norm(np.array(a, float) - b) * 20)
+    lote = Polygon([largo(cordon[0], cordon[1]), *cordon, largo(cordon[-1], cordon[-2]), *atras]).buffer(-radio).buffer(radio, quad_segs=8)
+    franja = LineString(cordon).buffer(ancho + radio * .45, cap_style="flat").intersection(lote.difference(lote.buffer(-ancho)))
+    return max(getattr(franja, "geoms", [franja]), key=lambda g: g.area).simplify(.02), lote
+aceras = {k: acera(*v) for k, v in ACERAS.items()}; lotes = [l for _, l in aceras.values()]; aceras = {k: m for k, (m, _) in aceras.items()}
+por_id = {e["id"]: e for e in osm if e["type"] == "way"}
+isletas = [Polygon(linea(por_id[i])).buffer(-.2).buffer(.2, quad_segs=4).simplify(.02) for i in ISLETAS]
+separador = LineString(linea(por_id[SEPARADOR])).difference(unary_union(isletas).buffer(.3)).buffer(.28, cap_style="flat")
+canteros = [c for c in canteros if not c.intersects(unary_union(isletas))] + isletas + [separador]
+
 verdes, sendas, cruces = [], [], []
 for e in osm:
     t = e.get("tags", {})
@@ -314,12 +326,13 @@ for m in manzanas:
         camino = limpio(camino.union(limpio(flaco)))
     formas.append((m, dentro, fondo, plaza, partes, borde, tierra, gana, redondel, camino))
 
-solidos = manzanas + canteros
-zona = unary_union(manzanas).buffer(14)
+solidos = manzanas + canteros + list(aceras.values())
+zona = unary_union(manzanas + list(aceras.values())).buffer(14)
 # Asfalto: la calle, más las esquinas redondeadas, metido 30 cm por debajo de las veredas para que no quede luz
 bordes = unary_union([m.boundary.buffer(.3) for m in solidos] + esquinas).intersection(asfaltada.buffer(3))
-asfalto = limpio(zona.intersection(asfaltada.union(bordes)).difference(unary_union([m.buffer(-.3) for m in solidos])))
+asfalto = limpio(zona.intersection(asfaltada.union(bordes)).difference(unary_union([m.buffer(-.3) for m in solidos] + [l.buffer(-.3) for l in lotes])))
 
+CRUCE_ASFALTO = Point(900, 345)     # San Martín, Koessler y Curruhuinca: el mapa dice hormigón, pero en las capturas de la calle es asfalto viejo sin juntas
 def hormigonados():
     """Los tramos de calle que OpenStreetMap marca como de hormigón (surface=concrete): (e1, n1, e2, n2, ancho), en el orden en que
     se pintan los paños, así en los cruces sigue de largo el de la calle más importante: la avenida, y después la más ancha y larga."""
@@ -334,7 +347,7 @@ def hormigonados():
             # las vías vienen simplificadas (la avenida, en un tramo de 1 km): se miran de a 20 m y se juntan las seguidas
             a, b = np.array(a), np.array(b); n = math.ceil(np.linalg.norm(b - a) / 20) or 1
             cortes = [a + (b - a) * k / n for k in range(n + 1)]
-            vale = [t.intersects(zona) and t.intersection(marcadas).length > .6 * t.length for t in map(LineString, zip(cortes, cortes[1:]))]
+            vale = [t.distance(CRUCE_ASFALTO) > 60 and t.intersects(zona) and t.intersection(marcadas).length > .6 * t.length for t in map(LineString, zip(cortes, cortes[1:]))]
             desde = None
             for k, si in enumerate([*vale, False]):
                 if si and desde is None:
@@ -456,12 +469,19 @@ for k, (m, dentro, fondo, plaza, partes, borde, tierra, gana, redondel, camino) 
 for k, m in enumerate(canteros, len(formas)):
     subida = Subida(None, rampas[k]) if k in rampas else PAREJA
     capas["cordon"] += tapa(m.difference(m.buffer(-CORDON)), subida=subida) + frente(m, subida)
-    capas["pasto"] += tapa(m.buffer(-CORDON), subida=subida)
+    capas["pasto"] += tapa(m.buffer(-CORDON), subida=subida) if m.buffer(-CORDON).area > 1 and m is not separador else []
+    if m is separador:
+        capas["cordon"] += tapa(m.buffer(-CORDON), subida=subida)
+for k, (nombre, m) in enumerate(aceras.items(), len(formas) + len(canteros)):
+    subida = Subida(None, rampas[k]) if k in rampas else PAREJA
+    capas["cordon"] += tapa(m.difference(m.buffer(-CORDON)), subida=subida) + frente(m, subida)
+    a, b = (np.array(p) for p in ACERAS[nombre][0][-2:])
+    vereda(nombre, (b - a) / np.linalg.norm(b - a), a, m.buffer(-CORDON), subida=subida)
 
 ids = [v["id"] for v in veredas]
 assert len(ids) == len(set(ids)), [i for i in ids if ids.count(i) > 1]
 anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
-sal = {"origen": [ox, oy], "alto": ALTO, "borde": BORDE, "tierra": {k: l for k, l in enumerate(contornos) if l}, "manzanas": [anillo(m.exterior) for m in solidos],
+sal = {"origen": [ox, oy], "alto": ALTO, "borde": BORDE, "tierra": {k: l for k, l in enumerate(contornos) if l}, "manzanas": [anillo(m.exterior) for m in solidos], "isletas": [anillo(m.exterior) for m in isletas], "separador": anillo(separador.exterior), "lotes": [anillo(l.exterior) for l in lotes],
        "rampas": {"fondo": RAMPA["fondo"], "filo": RAMPA["filo"], "lineas": {k: [[round(v, 2) for p in l.coords for v in p] for l in lineas_de(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g)] for k, g in rampas.items()}},
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
        "hormigon": hormigonados(),

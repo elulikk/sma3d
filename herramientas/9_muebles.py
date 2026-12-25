@@ -60,6 +60,10 @@ for l in sendas:
             if azar.random() < .72 and abs(s - L / 2) > 1.4 and np.linalg.norm(p - esquina) > 5:
                 poner("arbusto", p, (azar.uniform(-1, 1), azar.uniform(-1, 1)), azar.uniform(.6, 1.15))
             s += azar.uniform(1.4, 2.6)
+    p = b - t * 1.6                              # en la entrada de cada senda, bolardos de madera que dejan pasar caminando
+    for lado in (-1.55, 0, 1.55):
+        poner("bolardo", p + n * lado, t, datos=dict(color="#8a5a33", alto=.9))
+poner("cartel-madera", esquina + np.array([-4.2, 1.2]), (.45, .89), datos=dict(ancho=2, alto=.7, base=.5, texto="Plaza San Martín"))
 for k in range(16):
     a = k * math.pi / 8 + azar.uniform(-.08, .08); poner("arbusto", jardin + np.array([math.cos(a), math.sin(a)]) * 3.8, (math.cos(a), math.sin(a)), azar.uniform(.4, .6))
 for k in range(9):
@@ -102,16 +106,29 @@ for tipo, puntos, datos, tramo in RECORRIDOS:
         t = b - a; n = math.ceil(np.linalg.norm(t) / tramo); largo = round(float(np.linalg.norm(t) / n), 2); t = t / np.linalg.norm(t)
         for k in range(n):
             poner(tipo, a + t * (k + .5) * largo - O, (t[1], -t[0]), datos={**(datos or {}), "largo": largo})
+# Isletas del cruce de San Martín y Curruhuinca, por foto: matas redondas y piedras adentro
+en_o = lambda a: Polygon([(x - O[0], y - O[1]) for x, y in zip(a[::2], a[1::2])])
+isletas = [en_o(a) for a in centro["isletas"]]
+for m in isletas:
+    x0, y0, x1, y1 = m.bounds; dentro = m.buffer(-.75); puestas = []
+    for _ in range(400):
+        p = azar.uniform(x0, x1), azar.uniform(y0, y1); tam = azar.uniform(.65, 1.05)
+        if dentro.contains(Point(p)) and all(math.dist(p, q) > .62 * (tam + t) for q, t in puestas):
+            puestas.append((p, tam)); poner("arbusto" if azar.random() < .7 else "piedra", p, (azar.uniform(-1, 1), azar.uniform(-1, 1)), tam)
 manzanas = [Polygon([(x - O[0], y - O[1]) for x, y in zip(m[::2], m[1::2])]) for m in centro["manzanas"]]
-for punto, radio in AMARILLOS:
-    q = Point(np.array(punto) - O); m = min(manzanas, key=lambda m: m.exterior.distance(q)); l = m.exterior
+a_pintar = [(min(manzanas, key=lambda m: m.exterior.distance(q)), q, radio) for punto, radio in AMARILLOS for q in [Point(np.array(punto) - O)]]
+a_pintar += [(m, m.centroid, 1e3) for m in isletas] + [(en_o(centro["separador"]), Point(np.array((899, 353)) - O), 45)]      # el separador, solo cerca del cruce
+lotes = [en_o(a) for a in centro["lotes"]]      # las veredas a mano: se pinta el cordón de la calle, no el borde de atrás
+for m, q, radio in a_pintar:
+    l = m.exterior
     for s in np.arange(.2, l.length, .35):                        # tramos cortos, para que sigan la curva
         p = l.interpolate(s)
-        if p.distance(q) < radio:
-            a, b = (np.array(l.interpolate((s + k) % l.length).coords[0]) for k in (-.18, .18)); t = (b - a) / np.linalg.norm(b - a); n = np.array([t[1], -t[0]])
+        if p.distance(q) < radio and not any(z.buffer(-.1).contains(p) for z in lotes):
+            a, b = (np.array(l.interpolate((s + k) % l.length).coords[0]) for k in (-.18, .18)); t = (b - a) / (np.linalg.norm(b - a) or 1); n = np.array([t[1], -t[0]])
             if m.contains(Point(np.array(p.coords[0]) + n * .3)):
                 n = -n                                                            # n: hacia la calle
-            poner("cordon-amarillo", np.array(p.coords[0]) - n * .066, n)
+            if np.linalg.norm(b - a) > .33:                                         # en una punta cerrada el tramo quedaría cruzado
+                poner("cordon-amarillo", np.array(p.coords[0]) - n * .066, n)
 
 (CRUDO / "muebles.json").write_text(json.dumps({"origen": O.tolist(), "puestos": puestos}, separators=(",", ":")), encoding="utf-8")
 print({k: len(v) for k, v in puestos.items()}, (CRUDO / "muebles.json").stat().st_size, "bytes")
