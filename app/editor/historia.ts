@@ -1,4 +1,4 @@
-import type { CambioEdificio, Capa, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
+import type { CambioEdificio, Capa, Cerco, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
 import { TOLERANCIA, type Frente } from '../src/ediciones';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
@@ -54,10 +54,19 @@ export function conFrente(c: CambioEdificio, lados: number, k: number, f: Frente
   const de = c.frentes?.lados === lados ? c.frentes.de : {}; return { frentes: { lados, de: { ...de, [k]: { ...de[k], ...f } } } };
 }
 
+/** Pone cercos: cada uno reemplaza al que tenía su mismo id o rodeaba el mismo edificio. */
+export function conCercos(ed: Ediciones, l: readonly Cerco[]): Ediciones {
+  if (!l.length) return ed; const ids = new Set(l.map((c) => c.id)), casas = new Set(l.map((c) => c.casa).filter(Boolean)); return { ...ed, cercos: [...(ed.cercos ?? []).filter((c) => !ids.has(c.id) && !(c.casa && casas.has(c.casa))), ...l] };
+}
+/** Saca un cerco. Si venía uno del mapa en ese edificio, vuelve. */
+export function sinCerco(ed: Ediciones, id: string): Ediciones { const { cercos = [], ...n } = ed, l = cercos.filter((c) => c.id !== id); return l.length ? { ...n, cercos: l } : n; }
+
 /** Qué cuadrados hay que rearmar y en qué lugares hay que replantar para pasar de un estado a otro. */
 export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadradoDe'>): { cuadrados: Set<string>; arboles: Lugar[] } {
   const cuadrados = new Set<string>(), arboles: Lugar[] = [], cosas = (e: Ediciones) => new Map(e.cosas.map((c) => [c.id, c])), A = cosas(a), B = cosas(b);
   for (const id of new Set([...Object.keys(a.edificios), ...Object.keys(b.edificios)])) if (a.edificios[id] !== b.edificios[id]) cuadrados.add(capa.cuadradoDe((b.edificios[id] ?? a.edificios[id]).en));
+  const cercadas = (e: Ediciones) => new Map((e.cercos ?? []).filter((c) => c.casa).map((c) => [c.casa!, c.en!])), CA = cercadas(a), CB = cercadas(b);
+  for (const [x, y] of [[CA, CB], [CB, CA]]) for (const [id, en] of x) if (!y.has(id)) cuadrados.add(capa.cuadradoDe(en)); // aparece o desaparece el que venía del mapa
   for (const id of new Set([...A.keys(), ...B.keys()])) if (A.get(id) !== B.get(id)) for (const c of [A.get(id), B.get(id)]) {
     if (!c) continue;
     if (c.clase === 'arbol') { arboles.push(...[c.de, c.a?.en].filter((q): q is Lugar => !!q)); continue; }
