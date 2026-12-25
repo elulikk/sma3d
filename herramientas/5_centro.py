@@ -17,7 +17,7 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import polygonize, unary_union
-from lector_osm import faltantes, poligono
+from lector_osm import faltantes, poligono, recortes
 from muebles_pueblo import RECORRIDOS
 from verdes import cerrado
 from zona import *
@@ -54,6 +54,7 @@ casas = [g for g in (poligono(e) for e in osm if e["type"] != "node" and "buildi
 # Las paredes hasta donde puede llegar la baldosa: las de los edificios que se dibujan (los techos sueltos, como los de las estaciones, no)
 paredes = [g for g in (poligono(e) for e in osm if e["type"] != "node" and e.get("tags", {}).get("building", "roof") != "roof") if not g.is_empty] + [p for _, p in faltantes()]
 arbol_paredes = shapely.STRtree(paredes)
+liberado = unary_union(recortes(osm))      # la esquina que un contorno corregido le devuelve a la vereda: va embaldosada hasta la pared nueva
 # Muretes y cercos de tablas puestos a mano: la baldosa tampoco los pasa (los muros con reja del catálogo, en cambio, los corre sobre_vereda.py)
 ECO_AVENTURA = [(-496.4, -347.7), (-485.8, -362.8), (-475.1, -358.5)]      # el cerco de tablas de app/src/singulares.ts
 limites = [puntos for tipo, puntos, *_ in RECORRIDOS if tipo == "murete"] + [ECO_AVENTURA]
@@ -245,6 +246,8 @@ def ensanche(m, dentro, partes, tierra):
             n = -n
         muros = muros.union(Polygon([a, b, b + n * 4, a + n * 4]))
     gana = limpio(dentro.buffer(-VEREDA + .01).difference(dentro.buffer(-(ANCHA - CORDON))).difference(no).difference(muros))
+    if banda.intersects(liberado):
+        gana = limpio(gana.union(liberado.intersection(dentro.buffer(-VEREDA + .01))).difference(no).difference(muros)); banda = banda.union(liberado)
     # entre la baldosa y la pared no queda una tira: se cierran los huecos angostos
     junto = unary_union([base, gana, muros]).buffer(HUECO / 2, join_style="mitre").buffer(-HUECO / 2, join_style="mitre")
     gana = limpio(unary_union([gana, junto.intersection(banda).difference(dentro.difference(dentro.buffer(-VEREDA))).difference(no).difference(muros)]))

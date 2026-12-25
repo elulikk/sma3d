@@ -177,6 +177,33 @@ def volumen(m, e, base):
     m.suma(alzar(e["tejado"], alero + .06), casa[e["techo"]] * tinte(e, e["techo"], e["tinte"]))
     if e["cierre"]:
         m.suma(alzar(e["cierre"], alero), casa["madera"] * (tinte(e, "madera", e["color"]) if e["muro"] == "madera" else hexa("#e6cfb4")))
+    if e.get("detalle", {}).get("frente_ochava"):
+        frente_ochava(m, e, base)
+
+
+def frente_ochava(m, e, base):
+    """Las torres y el cuerpo de vidrio de una ochava (app/src/ochava.ts), en pocas caras."""
+    f = e["detalle"]["frente_ochava"]; q = np.array(e["anillos"][0]).reshape(-1, 2); a = q[f["lado"]]; b = q[(f["lado"] + 1) % len(q)]
+    L = float(np.hypot(*(b - a))); d = (b - a) / L; n = np.array([d[1], -d[0]]); z0 = e["piso"] - base; p = lambda s, o, z: [*(a + d * s + n * o), z]
+    pared, techo, vidrio = casa["madera"] * tinte(e, "madera", e["color"]), casa[e["techo"]] * tinte(e, e["techo"], e["tinte"]), casa["vidriera"]
+    def caja(s0, s1, o0, o1, desde, hasta, color):
+        r = [(s0, o1), (s1, o1), (s1, o0), (s0, o0)]
+        for (s, o), (t, u) in zip(r, r[1:] + r[:1]):
+            A, B, C, D = p(s, o, desde), p(t, u, desde), p(t, u, hasta), p(s, o, hasta); m.suma([A, B, C, A, C, D], color)
+        return r
+    W = f.get("torres", {}).get("ancho", 0)
+    if W:
+        tope = z0 + f["torres"]["pisos"] * 2.9
+        for s in (0, L - W):
+            r = caja(s, s + W, .4 - W, .4, e["fondo"] - base, tope, pared); c = (s + W / 2, .4 - W / 2); alero = [(c[0] + (x - c[0]) * 1.3, c[1] + (y - c[1]) * 1.3) for x, y in r]
+            for (x, y), (t, u) in zip(alero, alero[1:] + alero[:1]):
+                m.suma([p(x, y, tope), p(t, u, tope), p(*c, tope + f["torres"]["punta"])], techo)
+    if f.get("vidrio"):
+        v = f["vidrio"]; bajo, z1, z2 = z0 + 2.95, z0 + 2.95 + v["alto"], z0 + 2.95 + v["alto"] + v["punta"]; c, o = L / 2, .3 + v["quiebre"]
+        for s, t in ((W, 1), (L - W, -1)):
+            A, B, C, D = p(s, .3, bajo), p(c, o, bajo), p(c, o, z2), p(s, .3, z1); m.suma([A, B, C, A, C, D] if t > 0 else [B, A, D, B, D, C], vidrio)
+            A, B, C, D = p(s, .75, z1 + .12), p(c, o + .45, z2 + .12), p(c, -3.4, z2 + .12), p(s, -3.4, z1 + .12); m.suma([A, B, C, A, C, D] if t > 0 else [B, A, D, B, D, C], techo)
+        r = caja(W, L - W, -8.5, -3, z0 + e["pisos"] * e["alto"] - .3, z2 - .45, pared); m.suma([p(*r[k], z2 - .4) for k in (0, 1, 2, 0, 2, 3)], techo)
 
 
 destino = SALIDA / "chunks"

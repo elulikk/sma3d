@@ -22,7 +22,20 @@ def linea(g):
     return list(zip(*A_LOCAL.transform([p["lon"] for p in g], [p["lat"] for p in g])))
 
 
+_catalogo = json.loads((RAIZ / "app/public/texturas/edificios.json").read_text(encoding="utf-8"))["edificios"]
+CONTORNOS = {int(i): Polygon(m["contorno"]) for i, m in _catalogo.items() if "contorno" in m}      # corregidos a mano en la ficha, en metros (este, norte): mandan sobre OpenStreetMap
+
+
+def recortes(elementos):
+    """Lo que un contorno corregido le saca al del mapa: ahí ya no hay edificio, sino vereda (5_centro.py)."""
+    return [_del_mapa(e).difference(CONTORNOS[e["id"]]) for e in elementos if e["type"] == "way" and e["id"] in CONTORNOS]
+
+
 def poligono(e):
+    return CONTORNOS[e["id"]] if e["type"] == "way" and e["id"] in CONTORNOS else _del_mapa(e)
+
+
+def _del_mapa(e):
     if e["type"] == "way":
         c = linea(e["geometry"])
         return Polygon(c).buffer(0) if len(c) > 3 else Polygon()

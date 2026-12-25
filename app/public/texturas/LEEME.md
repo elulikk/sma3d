@@ -177,3 +177,9 @@ Los de formas simples, para la calidad baja:
 | piedra1, piedra2, piedra3 | Rock_3, Rock_5, Rock_7 | Quaternius |
 | redondo, canto | bush_3, stone_1 | [flo-bit](https://flo-bit.itch.io/low-poly-nature-pack) |
 | coirón, y las hojas sueltas de los arbustos | — | propios |
+
+# Patio de un bar
+
+`patio/*.glb`: barril, mesa y silla, pizarras y cantero, de [Poly Haven](https://polyhaven.com) (CC0) y achicados con `herramientas/modelos_patio.py`, que
+también dibuja las plantas. El detalle de cada uno está en `docs/recursos-gratis.md`. Los dibuja `app/src/patio.ts` al acercarse; de lejos se ve la
+versión simple de `app/src/sueltos.ts`. Dónde va cada cosa: `PATIOS` en `herramientas/muebles_pueblo.py`.

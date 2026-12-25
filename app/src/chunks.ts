@@ -110,7 +110,7 @@ export class Chunks {
       if (c.d > RADIO.suelta && c.estado !== 'lejos' && c.estado !== 'bajando') { cambio ||= c.estado === 'completo'; this.soltar(c); }
       const simple = c.estado !== 'completo' && (this.verLejanos || c.estado !== 'lejos');
       this.lejos?.casas.setVisibleAt(c.n, simple); this.lejos?.suelo.setVisibleAt(c.n, simple && this.lejania(c, camara) < SUELO_LEJOS);
-      if (c.estado === 'completo') { const cerca = this.lejania(c, camara) < CERCA; for (const p of Object.values(c.partes)) acercar(p.grupo, cerca); }
+      if (c.estado === 'completo') { const cerca = this.lejania(c, camara) < CERCA; for (const p of Object.values(c.partes)) acercar(p.grupo, cerca); if (c.partes.muebles?.mirar(camara, this.alistar)) cambio = true; }
     }
     let bajando = this.cuadrados.filter((c) => c.estado === 'bajando').length;
     const costo = (c: Cuadrado) => c.d - 0.3 * ((c.x + lado / 2 - centro.x) * rumbo.x + (c.z + lado / 2 - centro.z) * rumbo.z);

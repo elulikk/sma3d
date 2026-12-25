@@ -24,6 +24,7 @@ import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
+import { alcancePatio } from './patio';
 import { Capa, VACIAS, validar, type Ediciones } from './ediciones';
 import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
@@ -207,7 +208,7 @@ async function iniciar() {
       (e) => { pidiendoCasas = false; hayCasas = true; console.warn(e); avisar('No se pudieron cargar las casas'); });
   };
   ajustes.registrar('edificiosLejanos', verCasas);
-  ajustes.registrar('detalleCasas', usarDetalleCasas);
+  ajustes.registrar('detalleCasas', (si) => { usarDetalleCasas(si); alcancePatio(si ? 45 : 20); });
 
   // ---------- interfaz
   const elegir = (m: Modo) => {
