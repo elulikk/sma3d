@@ -71,8 +71,8 @@ for nombre, ids in CAUCES.items():
         bajo = np.nonzero(np.minimum(altura(*izq.T), altura(*der.T)) < lago["cota"] + .5)[0]; q = int(bajo[0]) if len(bajo) else len(p)
         print("llega al", lago["nombre"], "en la estación", q, "de", len(p)); p, s, izq, der, lados = p[:q], s[:q], izq[:q], der[:q], lados[:q]
     zi, zd = altura(*izq.T), altura(*der.T); borde = np.minimum(zi, zd)
-    agua = bajando(nd.gaussian_filter1d(borde, 6) - BAJO)
-    agua = nd.gaussian_filter1d(np.clip(agua, borde - HONDO, borde - .55), 4); agua = np.minimum(agua, borde - .4)
+    mas = MAS_HONDO.get(nombre, 0); agua = bajando(nd.gaussian_filter1d(borde, 6) - BAJO - mas)
+    agua = nd.gaussian_filter1d(np.clip(agua, borde - HONDO - mas, borde - .55 - mas), 4); agua = np.minimum(agua, borde - .4)
     if nombre == "Arroyo Pocahullo":
         principal = (p, agua)
         agua = np.maximum(agua, lago["cota"])

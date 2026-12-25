@@ -58,8 +58,9 @@ class Cauce {
 
 /** Reparte las piedras: siempre las mismas para cada cauce. Vienen en manchones, más donde el agua cae. */
 export function sembrar(c: { n: number; punto: Cauce['punto']; altura: Cauce['altura']; caida: Cauce['caida'] }, semilla: number): Piedra[] {
-  const azar = sorteo(semilla * 7919 + 13), l: Piedra[] = [], fase = azar() * 9;
+  let azar = sorteo(semilla * 7919 + 13); const l: Piedra[] = [], fase = azar() * 9;
   for (let i = 1; i < c.n - 1; i++) {
+    azar = sorteo(((semilla * 7919 + i * 7368787) % 2147483646) + 1); azar(); azar(); // cada estación, su sorteo: cambiar un tramo no mueve las piedras de los demás
     const s = i * CADA, manchon = Math.max(0, Math.sin(s / 17 + fase) * 0.6 + Math.sin(s / 41 + fase * 3) * 0.6 + 0.25), ancho = c.punto(i, 0).ancho;
     const cuantas = (0.9 + manchon * 4.6 + Math.min(2.5, c.caida(i) * 60)) * Math.min(1.4, ancho / 9);
     for (let q = Math.floor(cuantas + azar()); q > 0; q--) {
@@ -112,7 +113,8 @@ export class Arroyos {
     this.sobre = d.pasarelas.map((p) => { const a = [tabla(p)]; return { a, ...cajaDe(a[0]) }; });
     this.losas = d.puentes.filter((p) => p.piso.length).map(({ piso: v }) => ({ t: Array.from({ length: v.length / 6 }, (_, i) => v.slice(i * 6, i * 6 + 6)), ...cajaDe(v) }));
     this.barandas = d.puentes.flatMap((p) => p.lados.flatMap((l) => Array.from({ length: l.length / 2 - 1 }, (_, i) => ({ ax: l[i * 2], az: -l[i * 2 + 1], bx: l[i * 2 + 2], bz: -l[i * 2 + 3] }))));
-    this.piedras = this.cauces.map((c, k) => { const l = sembrar(c, k + 1), otros = this.otros(c); return otros.length ? l.filter((p) => !otros.some((o) => o.en(p.x, p.z) !== null && (o.propio || c.propio))) : l; });
+    const estorba = (p: Piedra) => p.r > 0.45 && [0, 1.8, 4, 6.5].some((d) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => this.enTablero(p.x + d * Math.cos(k * 0.785), p.z + d * Math.sin(k * 0.785)))); // bajo un puente, ninguna que tape el paso
+    this.piedras = this.cauces.map((c, k) => { const l = sembrar(c, k + 1).filter((p) => !estorba(p)), otros = this.otros(c); return otros.length ? l.filter((p) => !otros.some((o) => o.en(p.x, p.z) !== null && (o.propio || c.propio))) : l; });
   }
 
   /** Con quiénes se une un cauce dibujado: ahí las orillas se abren. Entre los del mapa no cambia nada. */

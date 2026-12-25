@@ -45,6 +45,7 @@ CONIFERA_ESQUINA = (2.5, -14.5)     # la conífera grande de la esquina con More
 CAUCES = {"Arroyo Pocahullo": (1352238630, 1351462896), "Arroyo Trabunco": (297983058, 1351746979), "Arroyo Calbuco": (1352238641, 778168958)}
 
 
+MAS_HONDO = {"Arroyo Calbuco": .5}      # metros: corre bien por debajo de las calles (fotos del usuario, 25/12/2026)
 # Isletas y separador del cruce de San Martín, Curruhuinca y Koessler: caminos de OpenStreetMap (jardines y un cordón doble)
 ISLETAS, SEPARADOR = (1351039967, 1351039968), 1351039966
 # Veredas a mano donde las calles no cierran una manzana: nombre -> (cordón, por dónde cierra el lote atrás, ancho, radio de la esquina).

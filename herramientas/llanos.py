@@ -1,12 +1,12 @@
 """Fondos de valle que el relieve de origen (30 m) trae en rampa: ahí el piso es llano hasta el arroyo, y recién después arranca la montaña, más empinada.
 
 Lo usa 4_hornear.py antes de acomodar los cauces. Cada llano: hasta dónde llega (`borde`, puntos este, norte de oeste a este), desde qué línea se copia la altura
-(`desde`, norte) y cuánto sube por metro hacia el norte. Al norte del borde la ladera se apura para llegar a su altura de siempre en `ladera` metros."""
+(`desde`, norte) y cuánto sube por metro hacia el norte (negativo: baja hacia el arroyo, que corre más abajo que las calles). Al norte del borde la ladera se apura para llegar a su altura de siempre en `ladera` metros."""
 import numpy as np
 
 # Entre Los Cipreses y el arroyo Calbuco, por fotos y aclaración del usuario (25/12/2026): Amancay es casi plana hasta el puente
-LLANOS = [dict(borde=[(1100, 634), (1150, 642), (1200, 635), (1250, 640), (1300, 654), (1320, 650), (1340, 632), (1360, 620), (1400, 623), (1440, 615), (1480, 607), (1520, 604), (1560, 609), (1600, 618), (1640, 652), (1690, 728)],
-               desde=530, sube=.008, ladera=62, este=(1595, 1720), oeste=(1180, 1100))]
+LLANOS = [dict(borde=[(1000, 615), (1050, 630), (1100, 658), (1150, 664), (1200, 657), (1250, 662), (1300, 676), (1320, 672), (1340, 656), (1360, 644), (1400, 646), (1440, 638), (1480, 632), (1520, 628), (1560, 632), (1600, 641), (1640, 668), (1690, 735)],
+               desde=530, sube=-.01, ladera=62, este=(1630, 1730), oeste=(1090, 1000))]
 suave = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 
 
