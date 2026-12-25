@@ -160,13 +160,6 @@ export function armarCerco([tipo, ...tiras]: [number, ...number[][]], cara: Cara
       cuatro(verde(9), [x.d, y.d, y.e, x.e], 0.55);
       if (primero && j === 1) cuatro(verde(10), [x.a, x.b, x.d, x.e], 0.5);
       if (ultimo && j === n) cuatro(verde(11), [y.a, y.b, y.d, y.e], 0.5);
-      // hojas sueltas que rompen el borde, arriba y a los costados
-      for (let k = 0; k < 12; k++) {
-        const u = azar(x.p, 20 + k), [de, a2] = k % 3 === 0 ? [x.b, y.b] : k % 3 === 1 ? [x.c, y.c] : [x.d, y.d], alto = 0.55 + 0.45 * azar(x.p, 40 + k);
-        const p = [de[0] + (a2[0] - de[0]) * u, de[1] + (a2[1] - de[1]) * u, (de[2] + (a2[2] - de[2]) * u) - (k > 4 ? 0.55 * azar(x.p, 60 + k) : 0)];
-        const fuera = (k % 3 === 0 ? -1 : k % 3 === 2 ? 1 : 0) * 0.11, t = 0.09 + 0.07 * alto;
-        cara('tejuela', VERDES[Math.floor(azar(x.p, 80 + k) * VERDES.length)], [[p[0] - dx / largo * t, p[1] - dy / largo * t, p[2] - 0.05], [p[0] + dx / largo * t, p[1] + dy / largo * t, p[2] - 0.05], [p[0] + nx * fuera, p[1] + ny * fuera, p[2] + t * 1.4]], [[0, 0], [0.5, 0], [0.25, 0.5]]);
-      }
       x = y;
     }
   };

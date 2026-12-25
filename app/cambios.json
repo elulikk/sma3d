@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.49.0",
+    "fecha": "2026-12-24",
+    "titulo": "Banco Provincia, Elordi y retoques de barrio",
+    "cambios": [
+      "El Banco Provincia, con su techo azul y la esquina de madera, y tres edificios más de Villegas y Elordi hechos con fotos",
+      "Los cercos de ligustro tienen forma irregular y verdes mezclados: ya no parecen cajas",
+      "Las leñeras de las casas ya no tapan ventanas"
+    ]
+  },
+  {
     "version": "0.48.0",
     "fecha": "2026-12-24",
     "titulo": "Cercos y frentes de madera en los barrios",
