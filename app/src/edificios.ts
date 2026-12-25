@@ -462,6 +462,14 @@ function delAlero(e: Edificio, k: number, s: number): [number, number] | null {
   return null;
 }
 
+/** Lo que sobresale de un lado a la altura de los carteles: centro, ancho y cuánto sale cada hastial o torre. */
+function cuerposDeArriba(e: Edificio, k: number): [number, number, number][] {
+  const d = e.detalle!, { largo } = ladoDe(e, k);
+  return [...(d.hastiales ?? []).filter((q) => q[0] === k && q[3] <= 1).map((q): [number, number, number] => [q[1], q[2], 0.4]),
+    ...(d.torres ?? []).filter((q) => q[0] === k).map((q): [number, number, number] => [q[1] as number, q[2] as number, 0.45]),
+    ...(d.frentes ?? []).filter((q) => q.lado === k && q.hastial && q.hastial.desde <= 1).map((q): [number, number, number] => [q.en ?? largo / 2, q.hastial!.ancho, (q.hastial!.vuelo ?? 0.5) + 0.05])];
+}
+
 /**
  * Dónde va el cartel de un comercio: ancho, alto, base, centro a lo largo del lado y cuánto sale. Casi todo el paño, con la base cerca de 2,6 m
  * sobre el piso (medidas a ojo de las fotos), siempre por delante de la galería o el balcón y sin pasar el alero ni una abertura del piso alto.
@@ -474,7 +482,7 @@ export function lugarCartel(e: Edificio, k: number, centro: number | undefined, 
   }
   const porche = d.porches?.find((q) => q[0] === k), galeria = d.galeria?.find((q) => q[0] === k)?.[1], vuela = d.voladizo?.find((q) => q[0] === k)?.[1] ?? 0;
   const ochava = d.ochava?.[0] === k, bajo = !!d.faja && vuela > 0 && !ochava, balcon = d.balcon?.some((q) => q[0] === k && q[1] === 1);
-  const h = bajo ? 0.4 : Math.max(0.5, altura + 0.05), c = centro ?? porche?.[1] ?? largo / 2;
+  const h = bajo ? 0.4 : Math.max(0.5, altura + 0.05), solo = e.pisos === 1 ? d.hastiales?.filter((q) => q[0] === k) : undefined, c = centro ?? porche?.[1] ?? (solo?.length === 1 ? solo[0][1] : largo / 2); // en una planta baja con un hastial, centrado en él
   const otros = (d.carteles ?? []).filter((q) => q[0] === k && q[1] !== centro).map((q) => q[1]); if (centro !== undefined && d.cartel?.[0] === k) otros.push(largo / 2);
   const libre = Math.min(Infinity, ...otros.map((q) => Math.abs(q - c))) - 0.3, justo = (Math.min(512, texto) / 64) * h; // hasta el cartel de al lado
   const w = Math.max(0.6, Math.min(largo - 0.3, porche ? porche[2] + 0.3 : Infinity, 8 * h, Math.max(1.2, libre), Math.max(justo, 2 * Math.min(c, largo - c) - 0.3)));
@@ -487,8 +495,9 @@ export function lugarCartel(e: Edificio, k: number, centro: number | undefined, 
   const [x, y] = p(largo, 0, 0), punta = e.cierre.some((_, i) => i % 9 === 0 && [0, 3, 6].every((j) => Math.abs((e.cierre[i + j] - a[0]) * (y - a[1]) - (e.cierre[i + j + 1] - a[1]) * (x - a[0])) < 0.1 * largo));
   const puertas = d.vanos?.some((q) => q[0] === k && q[1] === 1 && q[5] < 0.5), tope = vuela ? e.alto - 0.05 : e.pisos > 1 ? e.alto + (puertas ? 0 : 0.55) : punta ? Infinity : e.alto - 0.2;
   const hAca = Math.min(h, Math.max(0.5, tope - 2.6)); // en una pared baja, más angosto antes que más abajo
-  const z = e.piso + Math.min(2.65, tope - hAca), alero = delAlero(e, k, medio(c, w));
-  return [w, hAca, z, medio(c, w), alero && alero[1] < z + hAca ? alero[0] + 0.08 : o]; // si el alero lo taparía, cuelga de su borde
+  const z = e.piso + Math.min(2.65, tope - hAca), alero = [0, -0.4, 0.4].map((u) => delAlero(e, k, medio(c, w) + u * w)).filter((q) => q !== null).sort((q, r) => r[0] - q[0])[0];
+  const cuerpo = Math.max(0, ...cuerposDeArriba(e, k).filter(([s, ancho]) => Math.abs(s - medio(c, w)) < (w + ancho) / 2).map((q) => q[2])); // delante del cuerpo que sobresale
+  return [w, hAca, z, medio(c, w), Math.max(alero && alero[1] < z + hAca ? alero[0] + 0.08 : o, cuerpo ? cuerpo + 0.1 : 0)]; // si el alero lo taparía, cuelga de su borde
 
 }
 

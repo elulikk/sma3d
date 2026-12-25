@@ -342,7 +342,8 @@ def sueltos_a_mano(a):
 
 # Árboles de vereda que se vieron en una foto y no son como los demás: el más cercano a cada punto pasa a ser ese. Lugar y medidas, a ojo.
 # 1261 San Martín: un pino cónico y un serbal (va el árbol común, chico). Esquina de enfrente: caducos altos detrás del cerco vivo, no coníferas
-PUNTUALES = [(2.5, -14.5, 17, 4, ARAUCARIA, 0), (-1.5, -8.5, 15, 3.6, ARAUCARIA, 0), (12.5, -9.5, 16, 3.8, ARAUCARIA, 0),     # las de Parques, en la esquina
+PUNTUALES = [(199, 76.5, 9, 2, ORNAMENTAL, 1),      # el de Registro Civil
+             (2.5, -14.5, 17, 4, ARAUCARIA, 0), (-1.5, -8.5, 15, 3.6, ARAUCARIA, 0), (12.5, -9.5, 16, 3.8, ARAUCARIA, 0),     # las de Parques, en la esquina
              (733.5, 288.5, 8, 1.5, CONIFERA, 0), (742.5, 292.5, 6, 1.75, ORNAMENTAL, 1), (497, 174, 6, 1.75, ORNAMENTAL, 1),
              *[(x, y, h, 3, ORNAMENTAL, 1) for x, y, h in ((783.5, 289.5, 12), (791.5, 298.5, 11), (801.5, 295.5, 12), (795.5, 288.5, 11), (813.5, 300.5, 11.5), (825.5, 305.5, 12))]]
 
