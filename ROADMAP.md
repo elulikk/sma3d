@@ -205,6 +205,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - 4 fichas con foto (836905449, 836815441, 836905457, 836905464) y dos carteles. La obra de Elordi se ve como edificio terminado: el catálogo no tiene pisos abiertos de hormigón.
 - Falta con foto: Rotary Club, Club de Leones, Complejo Belgrano, Cumbres Blancas, 836905463, 836905468, 1375917443, 1375882759 y 947824220. Ligustros con hojas de verdad: reusar las de los arbustos (`setos` en `maleza.ts`).
 
+### Obra, ligustros y repaso de barrios (v0.50, hecho)
+- `obra.ts`: opción `obra` del catálogo. Hojas de `maleza.ts` sobre los ligustros hasta 24 m.
+- 553 casas quedan sin puerta porque no hay pared libre; porches 989, cercos 1.370.
+- Falta: la madera anaranjada se repite demasiado al norte y al oeste; costanera y avenida Koessler; Complejo Belgrano no tiene fotos libres.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

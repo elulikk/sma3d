@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.50.0",
+    "fecha": "2026-12-24",
+    "titulo": "Una obra en construcción y ligustros con hojas",
+    "cambios": [
+      "La obra de Elordi, al lado de Don Queso, ahora es una obra: columnas y losas de hormigón, ladrillo hueco y hierros arriba",
+      "Los cercos de ligustro tienen hojas de verdad de cerca, en calidad Media y Alta",
+      "Cuatro edificios nuevos hechos con fotos en Rudecindo Roca, Pérez y los clubes Rotary y de Leones",
+      "En los barrios ya no hay puertas enterradas o pegadas a la casa de al lado, ni porches sobre la vereda"
+    ]
+  },
+  {
     "version": "0.49.0",
     "fecha": "2026-12-24",
     "titulo": "Banco Provincia, Elordi y retoques de barrio",
