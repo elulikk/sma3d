@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Pintor, type DatosCalles, type Hoja, type Tablero } from './calles';
 import { cola } from './cola';
 import type { Mundo } from './relieve';
+import type { DatosRutas } from './rutasDatos';
 export { TIERRA, huellas, parches } from './calles';
 
 /** Pide una hoja pintada. Va en un hilo aparte; si el navegador no puede, se pinta acá mismo, como antes. */
@@ -57,8 +58,8 @@ class Ventana {
 
 export class Vias {
   readonly lejos: Ventana; readonly medio: Ventana; readonly cerca: Ventana;
-  constructor(m: Mundo, asfalto: number[][][], hormigon: number[][], cauces: number[][][], aniso: number, tableros: Tablero[] = []) {
-    const imprenta = this.imprenta = new Imprenta(this.datos = { vias: m.vias, rios: m.rios, asfalto, hormigon, cauces, tableros });
+  constructor(m: Mundo, asfalto: number[][][], hormigon: number[][], cauces: number[][][], aniso: number, tableros: Tablero[] = [], rutas?: DatosRutas) {
+    const imprenta = this.imprenta = new Imprenta(this.datos = { vias: m.vias, rios: m.rios, asfalto, hormigon, cauces, tableros, rutas });
     const lado = (m.n - 1) * m.paso;
     this.lejos = new Ventana(imprenta, lado, 4096, 1, aniso);
     this.lejos.centrar(m.x0 + lado / 2, -m.y1 + lado / 2);
