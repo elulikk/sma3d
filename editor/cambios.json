@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.6.2", "fecha": "2026-12-25", "titulo": "El cerco acompaña a la casa",
+    "cambios": [
+      "Al estirar una casa cercada, o cambiarle la base, el cerco se acomoda alrededor y ya no la cruza."
+    ]
+  },
+  {
     "version": "0.6.1", "fecha": "2026-12-25", "titulo": "Estirá la casa con el mouse",
     "cambios": [
       "Tirando de las bolitas amarillas se agranda o achica cada lado de la casa, y también el ala.",

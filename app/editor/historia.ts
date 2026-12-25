@@ -1,5 +1,7 @@
 import type { CambioEdificio, Capa, Cerco, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
 import type { CasaPropia } from '../src/casaPropia';
+import { lado } from '../src/cercos';
+import { aCasa, aMundo, contorno } from '../src/propias';
 import { TOLERANCIA, type Frente } from '../src/ediciones';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
@@ -64,6 +66,22 @@ export function sinCerco(ed: Ediciones, id: string): Ediciones { const { cercos 
 
 /** Pone o cambia una casa propia. */
 export const conCasa = (ed: Ediciones, c: CasaPropia): Ediciones => ({ ...ed, casas: (ed.casas ?? []).some((q) => q.id === c.id) ? ed.casas!.map((q) => (q.id === c.id ? c : q)) : [...(ed.casas ?? []), c] });
+/**
+ * Cambia las medidas de una casa propia, y su cerco acompaña: cada lado queda a la misma distancia de la pared que tenía cerca, con sus lados apagados y su
+ * portón. `repasa`: vuelve a buscar qué pisa el cerco en su lugar nuevo.
+ */
+export function ajustarCasa(ed: Ediciones, c: CasaPropia, repasa: (q: Cerco) => Cerco = (q) => q): Ediciones {
+  const de = ed.casas?.find((q) => q.id === c.id), n = conCasa(ed, c); if (!de || !ed.cercos?.some((q) => q.casa === c.id && q.puntos.length)) return n;
+  if (c.giro !== de.giro) return ajustarCasa(llevarCasa(ed, { ...de, giro: c.giro }), c, repasa);
+  const caja = (q: CasaPropia) => { const l = contorno(q).map((p) => aCasa(de, ...aMundo(q, ...p))); return [0, 1].map((i) => [Math.min(...l.map((p) => p[i])), Math.max(...l.map((p) => p[i]))]); }, A = caja(de), B = caja(c);
+  if (c.en[0] === de.en[0] && c.en[1] === de.en[1] && A.every((a, i) => a.every((v, j) => Math.abs(v - B[i][j]) < 0.005))) return n;
+  const corre = (v: number, [a, b]: number[], [p, q]: number[]) => (v <= a ? v + p - a : v >= b ? v + q - b : p + ((v - a) / (b - a)) * (q - p)), r = (v: number) => Math.round(v * 100) / 100;
+  const va = (p: Lugar): Lugar => { const [u, v] = aCasa(de, ...p), [x, y] = aMundo(de, corre(u, A[0], B[0]), corre(v, A[1], B[1])); return [r(x), r(y)]; };
+  return { ...n, cercos: ed.cercos!.map((q) => {
+    if (q.casa !== c.id || !q.puntos.length) return q; const m: Cerco = { ...q, puntos: q.puntos.map(va), en: c.en };
+    if (q.porton) { const p = lado(q, q.porton.lado), s = lado(m, q.porton.lado); m.porton = { ...q.porton, en: r((q.porton.en / p.largo) * s.largo) }; } return repasa(m);
+  }) };
+}
 /** Mueve o gira una casa propia, y con ella su cerco. */
 export function llevarCasa(ed: Ediciones, c: CasaPropia): Ediciones {
   const de = ed.casas?.find((q) => q.id === c.id), n = conCasa(ed, c); if (!de || !ed.cercos?.some((q) => q.casa === c.id)) return n;
