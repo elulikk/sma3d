@@ -293,12 +293,16 @@ function cartelesTorres(suelo: Suelo): T.Mesh {
   }, ancho, 0.62, [-0.8, 2.6, 6].map((x, i) => [x, suelo(x, z) + 0.66, z, 0, i / 3, (i + 1) / 3] as Plano));
 }
 
+/** Patios embaldosados de galerías (`losas` en su ficha): entre las losas no asoma pasto. */
+const PATIOS_DE_LOSAS = [[-42.8, -57.8, -47.7, -59.8, -44.3, -67.8, -46.9, -68.9, -37.5, -91.3, -27.8, -87.3, -37.2, -65, -39.4, -65.9]];
+
 /** Contornos (este, norte, seguidos) donde no crece pasto ni hay matas: playas, pie de las letras, torres y quiosco. */
 export function contornos(estaciones: Estacion[]): number[][] {
   const caja_ = (q: Lugar, x0: number, z0: number, x1: number, z1: number) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]].flatMap(([x, z]) => aMundo(q, x, z));
   const { largo } = renglon();
   return [
     ...estaciones.map((e) => { const r = rango(pares(e.planta)); return caja_(e, r.x0 - 1, r.z0 - 1, r.x1 + 1, r.z1 + 1); }),
+    ...PATIOS_DE_LOSAS,
     caja_(LETRAS, -largo / 2 - 0.5, -0.8, largo / 2 + 0.5, 1),
     caja_(TORRES, -4, -1.6, 3.2, 1.8),
     caja_(TORRES, QUIOSCO.x - QUIOSCO.ancho / 2 - 0.3, QUIOSCO.z - QUIOSCO.fondo / 2 - 0.3, QUIOSCO.x + QUIOSCO.ancho / 2 + 0.3, QUIOSCO.z + QUIOSCO.fondo / 2 + 0.3),

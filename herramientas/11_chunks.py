@@ -99,7 +99,7 @@ print("sobre la vereda ancha:", acomodar(casas["edificios"], centro))      # cer
 for e in casas["edificios"]:
     a = np.array(e["anillos"][0]).reshape(-1, 2); k = cual(*(a.min(0) + a.max(0)) / 2 + (ox, oy))
     chunks[k]["edificios"].append({**e, "anillos": [mover(r, k, 2) for r in e["anillos"]], **{q: mover(e[q], k, 3) for q in ("tejado", "cierre", "filo")}, **({"detalle": {**e["detalle"], **{q: [np.array(mover(r, k, 3)).reshape(-1, 3).tolist() for r in e["detalle"][q]] if q == "cerco" else
-        np.array(mover(e["detalle"][q], k, 3)).reshape(-1, 3).tolist() for q in ("cerco", "chimeneas", "mastil", "portico", "senda", "playa") if e["detalle"].get(q)}}} if e.get("detalle") else {}), **({"cerco": [e["cerco"][0], *(mover(r, k, 3) for r in e["cerco"][1:])]} if e.get("cerco") else {})})
+        np.array(mover(e["detalle"][q], k, 3)).reshape(-1, 3).tolist() for q in ("cerco", "chimeneas", "mastil", "portico", "senda", "playa", "losas") if e["detalle"].get(q)}}} if e.get("detalle") else {}), **({"cerco": [e["cerco"][0], *(mover(r, k, 3) for r in e["cerco"][1:])]} if e.get("cerco") else {})})
 def repartir(puestos, donde):
     """Cada puesto, al cuadrado de su lugar; `donde(cuadrado)` es la lista por tipo que lo recibe."""
     for tipo, l in puestos.items():
@@ -177,20 +177,42 @@ def volumen(m, e, base):
     m.suma(alzar(e["tejado"], alero + .06), casa[e["techo"]] * tinte(e, e["techo"], e["tinte"]))
     if e["cierre"]:
         m.suma(alzar(e["cierre"], alero), casa["madera"] * (tinte(e, "madera", e["color"]) if e["muro"] == "madera" else hexa("#e6cfb4")))
-    if e.get("detalle", {}).get("frente_ochava"):
-        frente_ochava(m, e, base)
+    d = e.get("detalle", {})
+    for f in ([d["frente_ochava"]] if d.get("frente_ochava") else []) + d.get("frentes", []):
+        frente_ochava(m, e, base, f)
+    for v in d.get("volumenes", []):
+        q = np.array(e["anillos"][0]).reshape(-1, 2); a, b = q[v["lado"]], q[(v["lado"] + 1) % len(q)]; u = (b - a) / np.hypot(*(b - a)); n = np.array([u[1], -u[0]]); z = e["piso"] - base
+        r = [[*(a + u * (v["en"] + s * v["ancho"] / 2) + n * o), h] for o, h in ((v["sale"], v["alto"]), (-v["hondo"], v["atras"])) for s in (-1, 1)]; A, B, D, C = [[x, y, z + h] for x, y, h in r]
+        baja = lambda k: [k[0], k[1], z + v["desde"] if v["desde"] else e["fondo"] - base]
+        for s, t in ((A, B), (B, C), (C, D), (D, A)):
+            m.suma([baja(s), baja(t), t, baja(s), t, s], casa[v["muro"]] * tinte(e, v["muro"], v["color"]))
+        m.suma([A, B, C, A, C, D], casa["chapa"] * tinte(e, "chapa", v.get("techo") or e["tinte"]))
 
 
-def frente_ochava(m, e, base):
+def frente_ochava(m, e, base, f):
     """Las torres y el cuerpo de vidrio de una ochava (app/src/ochava.ts), en pocas caras."""
-    f = e["detalle"]["frente_ochava"]; q = np.array(e["anillos"][0]).reshape(-1, 2); a = q[f["lado"]]; b = q[(f["lado"] + 1) % len(q)]
-    L = float(np.hypot(*(b - a))); d = (b - a) / L; n = np.array([d[1], -d[0]]); z0 = e["piso"] - base; p = lambda s, o, z: [*(a + d * s + n * o), z]
+    q = np.array(e["anillos"][0]).reshape(-1, 2); a = q[f["lado"]]; b = q[(f["lado"] + 1) % len(q)]
+    L = float(np.hypot(*(b - a))); d = (b - a) / L; n = np.array([d[1], -d[0]]); z0 = e["piso"] - base; medio = f.get("en", L / 2); p = lambda s, o, z: [*(a + d * s + n * o), z]
     pared, techo, vidrio = casa["madera"] * tinte(e, "madera", e["color"]), casa[e["techo"]] * tinte(e, e["techo"], e["tinte"]), casa["vidriera"]
     def caja(s0, s1, o0, o1, desde, hasta, color):
         r = [(s0, o1), (s1, o1), (s1, o0), (s0, o0)]
         for (s, o), (t, u) in zip(r, r[1:] + r[:1]):
             A, B, C, D = p(s, o, desde), p(t, u, desde), p(t, u, hasta), p(s, o, hasta); m.suma([A, B, C, A, C, D], color)
         return r
+    def aguas(ancho, o0, o1, z, alto):
+        c = ancho / 2 + .3
+        for s in (-c, c):
+            A, B, C, D = p(medio + s, o0, z), p(medio + s, o1, z), p(medio, o1, z + alto), p(medio, o0, z + alto); m.suma([A, B, C, A, C, D], techo)
+    if f.get("hastial"):
+        h = f["hastial"]; v, alero, c = h.get("vuelo", .5), z0 + e["pisos"] * e["alto"], h["ancho"] / 2; t = h.get("muro") or ("madera" if e["muro"] == "revoque" else e["muro"])
+        color = casa[t] * tinte(e, t, h.get("color") or (e["color"] if t == e["muro"] else (e["detalle"].get("madera") or "#c4935c"))); desde = z0 + h["desde"] * e["alto"] if h["desde"] else e["fondo"] - base
+        if h["sube"]:
+            caja(medio - c, medio + c, -h["hondo"], v, alero, alero + h["sube"], color)
+        if h["desde"] < e["pisos"]:
+            caja(medio - c, medio + c, 0, v, desde, alero, casa[e["muro"]] * tinte(e, e["muro"], e["color"]))
+        m.suma([p(medio - c, v, alero + h["sube"]), p(medio + c, v, alero + h["sube"]), p(medio, v, alero + h["sube"] + h["punta"])], color); aguas(h["ancho"], -h["hondo"], v + .5, alero + h["sube"], h["punta"])
+    if f.get("portico"):
+        q = f["portico"]; aguas(q["ancho"], 0, q["sale"] + .35, z0 + q["alto"], q["punta"])
     W = f.get("torres", {}).get("ancho", 0)
     if W:
         tope = z0 + f["torres"]["pisos"] * 2.9

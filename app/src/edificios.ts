@@ -7,7 +7,7 @@ import { darFoto, type Foto } from './fotos';
 import { PASO, darVariantes, variante } from './variantes';
 import { armarCasa, armarCerco } from './casas-rasgos';
 import { armarObra } from './obra';
-import { armarOchava, escribirGotica, hayGotica, medidas, type FrenteOchava } from './ochava';
+import { armarOchava, armarVolumen, escribirGotica, hayGotica, medidas, type FrenteOchava, type Volumen } from './ochava';
 
 /** Lo que arma herramientas/6_edificios.py y reparte 11_chunks.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
 export interface Edificio {
@@ -40,10 +40,13 @@ export interface Detalle {
   cruz?: [number, number]; // cruz verde de farmacia: lado y metros desde su comienzo
   frontis?: [number, number, number, number, number, string]; // tablero sobre el alero: lado, centro, ancho, alto, cuánto sale y su cartel
   senda?: number[][]; // senda peatonal suelta: cuatro esquinas [x, y, altura] por barra
+  losas?: number[][]; // piso de losas de un patio o pasaje: cuatro esquinas [x, y, altura] por paño de 2 x 2 losas
   playa?: number[][]; // playa de estacionamiento: cuatro esquinas [x, y, altura] por paño
   marco?: number; // marcos de ventanas y vidrieras: 1 miel, 2 blanco
   pilar?: number; // pilares de las vidrieras: 1 tablas, 2 revoque; si no, piedra
   frente_ochava?: FrenteOchava; // el frente principal en la esquina cortada (ver ochava.ts)
+  frentes?: FrenteOchava[]; // las mismas piezas, sumadas a otras paredes
+  volumenes?: Volumen[]; // cuerpos que se suman, con techo de una caída
   faja?: [string, number[]]; // color y lados: remate de madera
   voladizo?: [number, number, number, number][]; // lado, cuánto sale arriba, y lo que se alarga en cada punta
   cruces?: number[]; celosia?: [number, number, number][]; // listones en X; paño calado: lado, centro, ancho
@@ -94,6 +97,8 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     if (e.detalle?.pilar) v = { ...v, pilar: e.detalle.pilar };
     if (e.detalle) armarFrente(e, e.detalle, cara);
     if (e.detalle?.frente_ochava) armarOchava(e, e.detalle.frente_ochava, cara, v.pilar);
+    for (const f of e.detalle?.frentes ?? []) armarOchava(e, f, cara, v.pilar);
+    for (const q of e.detalle?.volumenes ?? []) armarVolumen(e, q, cara);
     if (e.casa) armarCasa(e, e.casa, despues);
     if (e.cerco) armarCerco(e.cerco, despues);
     const alero = e.piso + e.pisos * e.alto, bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo;
@@ -271,6 +276,12 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     for (const s of [-1, 1]) { caja(l, c + s * m - 0.1, c + s * m + 0.1, sale - 0.25, sale - 0.05, e.fondo, z); caja(l, c + s * m - 0.07, c + s * m + 0.07, 0.02, sale, z - 0.18, z); }
     caja(l, c - m, c + m, sale - 0.22, sale - 0.08, z - 0.18, z); caja(l, c - 0.06, c + 0.06, sale - 0.2, sale - 0.1, z, z + alto - 0.15);
   }
+  for (let i = 0; i + 3 < (f.losas?.length ?? 0); i += 4) {
+    const [A, B, C, D] = f.losas!.slice(i, i + 4), en = (u: number, v: number) => [0, 1, 2].map((k) => (A[k] * (1 - u) + B[k] * u) * (1 - v) + (D[k] * (1 - u) + C[k] * u) * v), J = 0.012; // junta
+    paño('revoque', '#5f574f', A, B, C, D, 1, 1);
+    const sube = (q: number[]) => [q[0], q[1], q[2] + 0.015];
+    for (let k = 0; k < 4; k++) { const u = (k & 1) / 2, v = (k >> 1) / 2; paño('revoque', ['#93877b', '#8a7e73', '#867b71', '#968b80'][(k + (i >> 2)) & 3], sube(en(u + J, v + J)), sube(en(u + 0.5 - J, v + J)), sube(en(u + 0.5 - J, v + 0.5 - J)), sube(en(u + J, v + 0.5 - J)), 0.6, 0.6); }
+  }
   for (let i = 0; i + 3 < (f.playa?.length ?? 0); i += 4) { const [A, B, C, D] = f.playa!.slice(i, i + 4); paño('revoque', '#55575c', A, B, C, D, 1, 1); }
   for (let i = 0; i + 3 < (f.senda?.length ?? 0); i += 4) { const [A, B, C, D] = f.senda!.slice(i, i + 4); paño('revoque', '#cfcdc4', A, B, C, D, 0.2, 1); }
   if (f.cruz) { // saliente, para que se vea caminando por la vereda
@@ -395,6 +406,14 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     };
     const A = [x0, y0, z + alto], B = [x1, y1, z + alto], C = [mx, my, z + alto + L * 0.45];
     for (const [p, zz] of [[A, z0], [B, z1]] as [number[], number][]) { viga([p[0] - 0.01, p[1], p[2]], [p[0] + 0.01, p[1], p[2]], p[2] - zz); paño('madera', '#9a6038', [p[0] - nx, p[1] - ny, zz], [p[0] + nx, p[1] + ny, zz], [p[0] + nx, p[1] + ny, p[2]], [p[0] - nx, p[1] - ny, p[2]], 0.1, 2); paño('madera', '#9a6038', [p[0] - ny, p[1] + nx, zz], [p[0] + ny, p[1] - nx, zz], [p[0] + ny, p[1] - nx, p[2]], [p[0] - ny, p[1] + nx, p[2]], 0.1, 2); }
+    // la pérgola: otro par de cabios 3 m adentro del pasaje, y listones de uno a otro
+    const F = 3 / 0.14, adentro = (p: number[], k = 1, dz = 0) => [p[0] - nx * F * k, p[1] - ny * F * k, p[2] + dz], [A2, B2, C2] = [A, B, C].map((p) => adentro(p));
+    viga(A2, B2, 0.3); viga(A2, C2, 0.3); viga(C2, B2, 0.3);
+    for (const p of [A, B]) for (let i = 1; i <= 8; i++) {
+      const t = (i - 0.5) / 8, m = [p[0] + (C[0] - p[0]) * t, p[1] + (C[1] - p[1]) * t, p[2] + (C[2] - p[2]) * t + 0.12], w = 0.07, ux = nx / 0.14, uy = ny / 0.14, lx = -uy * w, ly = ux * w, e0 = adentro(m, -0.15), e1 = adentro(m, 1.1);
+      for (const [dz, s] of [[0, 1], [-0.1, -1]]) paño('madera', '#b0713f', [e0[0] - lx * s, e0[1] - ly * s, e0[2] + dz], [e0[0] + lx * s, e0[1] + ly * s, e0[2] + dz], [e1[0] + lx * s, e1[1] + ly * s, e1[2] + dz], [e1[0] - lx * s, e1[1] - ly * s, e1[2] + dz], 0.1, 1.5);
+      paño('madera', '#b0713f', [e0[0] - lx, e0[1] - ly, e0[2] - 0.1], [e0[0] + lx, e0[1] + ly, e0[2] - 0.1], [e0[0] + lx, e0[1] + ly, e0[2]], [e0[0] - lx, e0[1] - ly, e0[2]], 0.1, 0.1);
+    }
     viga(A, B, 0.3); viga(A, C, 0.3); viga(C, B, 0.3); viga([mx - 0.1 * (x1 - x0) / L, my - 0.1 * (y1 - y0) / L, C[2]], [mx + 0.1 * (x1 - x0) / L, my + 0.1 * (y1 - y0) / L, C[2]], C[2] - A[2]);
   }
   for (const tramo of f.cerco ?? []) for (let i = 0; i + 1 < tramo.length; i++) { // muro bajo de piedra y reja negra
@@ -426,9 +445,10 @@ function armarCarteles(d: DatosEdificios): T.Mesh | null {
     ...(e.detalle?.carteles ?? []).map(([k, centro, nombre, fondo]) => ({ e, k, nombre, centro: centro as number | undefined, fondo })),
   ]);
   const goticos = d.edificios.flatMap((e) => (e.detalle?.frente_ochava?.cartel && e.detalle.frente_ochava.balcon ? [{ e, f: e.detalle.frente_ochava, nombre: e.detalle.frente_ochava.cartel }] : []));
-  if (!(con.length + goticos.length) || typeof document === 'undefined') return null;
+  const letreros = d.edificios.flatMap((e) => [e.detalle?.frente_ochava, ...(e.detalle?.frentes ?? [])].flatMap((f) => (f?.letrero?.texto ? [{ e, lado: f.lado, en: f.en, q: f.letrero }] : [])));
+  if (!(con.length + goticos.length + letreros.length) || typeof document === 'undefined') return null;
   const ancho = 512, alto = 64, lienzo = document.createElement('canvas'), x = lienzo.getContext('2d')!, pos: number[] = [], uv: number[] = [], [ox, oy] = d.origen;
-  lienzo.width = ancho; lienzo.height = alto * (con.length + 2 * goticos.length); // los góticos, de doble alto
+  lienzo.width = ancho; lienzo.height = alto * (con.length + 2 * (goticos.length + letreros.length)); // los de una ochava, de doble alto
   x.textAlign = 'center'; x.textBaseline = 'middle';
   con.forEach((q, i) => {
     const { e, k, nombre, centro, fondo } = q, tablero = 'tablero' in q ? q.tablero : null;
@@ -454,6 +474,14 @@ function armarCarteles(d: DatosEdificios): T.Mesh | null {
     if (hayGotica(nombre)) escribirGotica(x, nombre, ancho / 2, y + H / 2, H * 0.66); else { x.font = 'bold 76px Georgia, serif'; x.fillText(nombre, ancho / 2, y + H / 2 + 4, usa - 40); }
     const A = l.p(medio - w / 2, c.o, z), B = l.p(medio + w / 2, c.o, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + H) / lienzo.height, v1 = 1 - y / lienzo.height;
     for (const [q, u, v] of [[A, u0, v0], [B, u1, v0], [B, u1, v1], [A, u0, v0], [B, u1, v1], [A, u0, v1]] as [number[], number, number][]) { pos.push(q[0] + ox, z + (v === v1 ? h : 0), -q[1] - oy); uv.push(u, v); }
+  });
+  letreros.forEach(({ e, lado, en, q }, i) => { // el de un local en la ochava, sobre su tablero (ochava.ts)
+    const l = ladoDe(e, lado), c = en ?? l.largo / 2, y = alto * (con.length + 2 * (goticos.length + i)), H = 2 * alto, w = q.ancho - 0.12, h = q.alto - 0.12, usa = Math.min(ancho, (H * w) / h), hace = (usa * h) / w, a = (ancho - usa) / 2, z = e.piso + q.z + 0.06;
+    x.fillStyle = q.fondo; x.fillRect(0, y, ancho, H); x.save(); x.translate(ancho / 2, y + H / 2); x.scale(1, H / hace); // si es muy apaisado, se dibuja estirado y al ponerlo vuelve a su forma
+    x.fillStyle = q.letra; let t = hace * 0.62; x.font = `bold ${t}px Georgia, serif`; const mide = x.measureText(q.texto!).width; if (mide > usa * 0.9) { t *= (usa * 0.9) / mide; x.font = `bold ${t}px Georgia, serif`; }
+    x.fillText(q.texto!, 0, t * 0.05); x.restore();
+    const A = l.p(c - w / 2, q.o + 0.015, z), B = l.p(c + w / 2, q.o + 0.015, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + H) / lienzo.height, v1 = 1 - y / lienzo.height;
+    for (const [r, u, v] of [[A, u0, v0], [B, u1, v0], [B, u1, v1], [A, u0, v0], [B, u1, v1], [A, u0, v1]] as [number[], number, number][]) { pos.push(r[0] + ox, z + (v === v1 ? h : 0), -r[1] - oy); uv.push(u, v); }
   });
   const map = new T.CanvasTexture(lienzo); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();

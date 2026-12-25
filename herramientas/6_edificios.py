@@ -126,11 +126,15 @@ def detalle(via, mano, t, p, lados):
             s -= l
         return [frente[-1][0], round(largos[-1], 2)]
 
+    largo_de = {k: float(np.linalg.norm(b - a)) for k, a, b, *_ in lados}
+    sitio = lambda g: [g["lado"], round(g["en"] * largo_de[g["lado"]], 2)] if "lado" in g else lugar(g["en"])      # con "lado", la fracción es de ese lado y no de todo el frente
+
     vereda = lambda a, b: round(min([2.4, asfalto.distance(LineString([a, b])) - .3, *(q.distance(LineString([a, b])) - .5 for q in postes)]), 2)     # hasta dónde puede salir un techo
     d = {}
     if mano.get("galeria"):
         d["galeria"] = [[k, vereda(a, b)] for k, a, b, _, calle in lados if k in mano["galeria_en"]] if "galeria_en" in mano else [[k, vereda(a, b)] for k, a, b, _, calle in lados
                         if (calle or k in [f[0] for f in frente]) and vereda(a, b) > .5 and np.linalg.norm(b - a) > 1 and via.distance(Point((a + b) / 2)) < justo + 14]
+        d["galeria"] = [[k, min(s, mano.get("galeria_sale", s))] for k, s in d["galeria"]]
         d["color_galeria"] = mano["galeria"] if isinstance(mano["galeria"], str) else "#484e56"
     for q in ("hastiales", "porches"):
         v = mano.get(q)
@@ -138,16 +142,16 @@ def detalle(via, mano, t, p, lados):
             v = [{"en": (i + .5) / v} for i in range(v)] if isinstance(v, int) else v
             d[q] = []
             for g in v:
-                k, s = lugar(g["en"]); ancho = g.get("ancho", min(4, total / len(v) * .8)); l = largos[[f[0] for f in frente].index(k)]
+                k, s = sitio(g); ancho = g.get("ancho", min(4, total / len(v) * .8)); l = largo_de[k]
                 ancho = round(min(ancho, l), 2)
                 d[q].append([k, round(min(max(s, ancho / 2), l - ancho / 2), 2), ancho, int(g.get("desde", 1)), 1 if g.get("cristal") else 0, *([g["muro"]] if g.get("muro") else [])] if q == "hastiales" else
-                            [k, round(min(max(s, ancho / 2), l - ancho / 2), 2), ancho, max(.6, next(vereda(a, b) for j, a, b in frente if j == k))])
+                            [k, round(min(max(s, ancho / 2), l - ancho / 2), 2), ancho, max(.6, next(vereda(a, b) for j, a, b, *_ in lados if j == k))])
     if mano.get("balcon"):
-        d["balcon"] = [[k, z] for z in mano["balcon"] for (k, _, _), l in zip(frente, largos) if l > 3]
+        d["balcon"] = [[k, z] for z in mano["balcon"] for (k, _, _), l in zip(frente, largos) if l > 3 and k in mano.get("balcon_en", [k])]
     if mano.get("entramado"):
         d["entramado"] = [f[0] for f in frente]
     if mano.get("torres"):
-        d["torres"] = [[*lugar(g["en"]), g.get("ancho", 4), g["pisos"], g.get("punta", 2), g.get("muro", ""), g.get("lados", 4)] for g in mano["torres"]]
+        d["torres"] = [[*sitio(g), g.get("ancho", 4), g["pisos"], g.get("punta", 2), g.get("muro", ""), g.get("lados", 4)] for g in mano["torres"]]
     if mano.get("cruz"):       # la cruz verde de las farmacias, a una fracción del frente
         d["cruz"] = lugar(mano["cruz"])
     if mano.get("frontis"):    # tablero de madera levantado sobre el alero, con su cartel
@@ -498,6 +502,11 @@ for id_, t, p in lista:
         extra["pilar"] = {"tablas": 1, "revoque": 2}[mano["pilar"]]
     if mano.get("frente_ochava"):       # el frente principal en la esquina cortada: ver app/src/ochava.ts
         extra["frente_ochava"] = mano["frente_ochava"]
+    largo_k = lambda k: float(np.linalg.norm(lados[k][2] - lados[k][1]))
+    if mano.get("frentes"):       # las mismas piezas sobre otras paredes; `en`, fracción del lado
+        extra["frentes"] = [{**q, "en": round(q.get("en", .5) * largo_k(q["lado"]), 2), "sobre": True} for q in mano["frentes"]]
+    if mano.get("volumenes"):
+        extra["volumenes"] = [{**q, "en": round(q["en"] * largo_k(q["lado"]), 2)} for q in mano["volumenes"]]
     if mano.get("cerco"):       # muro con reja por el borde de la vereda (puntos en metros este, norte), cortado donde hay casa
         extra["cerco"] = []
         for tramo in mano["cerco"]:
@@ -515,6 +524,11 @@ for id_, t, p in lista:
         a, b = np.array(mano["senda"], float); L = np.linalg.norm(b - a); d_ = (b - a) / L; u_ = np.array([d_[1], -d_[0]])
         extra["senda"] = [[round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + .1, 2)]
                           for s in np.arange(.5, L - .4, 1.0) for q in (a + d_ * (s - .25) - u_ * 1.5, a + d_ * (s + .25) - u_ * 1.5, a + d_ * (s + .25) + u_ * 1.5, a + d_ * (s - .25) + u_ * 1.5)]
+    for a, b, c, d_ in mano.get("losas", ()):      # patio o pasaje embaldosado: cada paño son cuatro esquinas [este, norte], a derechas visto de arriba o no; en trozos de unos 2,4 m
+        a, b, c, d_ = (np.array(q, float) for q in (a, b, c, d_))
+        if (b - a)[0] * (d_ - a)[1] - (b - a)[1] * (d_ - a)[0] < 0: b, d_ = d_, b
+        n_, m_ = (max(1, round(np.linalg.norm(q - a) / 2.4)) for q in (b, d_)); en = lambda i, j: (a + (b - a) * i) * (1 - j) + (d_ + (c - d_) * i) * j
+        extra.setdefault("losas", []).extend([round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + .19, 2)] for x in range(n_) for y in range(m_) for i, j in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)) for q in (en(i / n_, j / m_),))
     if mano.get("playa"):      # playa de estacionamiento delante: cuatro esquinas, las dos primeras junto a la pared; con las rayas de las cocheras
         a, b, c, d_ = (np.array(q, float) for q in mano["playa"])
         alto_ = lambda q, z: [round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + z, 2)]
