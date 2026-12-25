@@ -200,9 +200,10 @@ export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
 
 /** Cada modelo se arma una sola vez y lo comparten todos los cuadrados. */
 const armados = new Map<string, ReturnType<Piezas['juntas']>>();
-export const hayModelo = (tipo: string) => Object.hasOwn(MUEBLES, tipo);
+export const hayModelo = (que: string) => Object.hasOwn(MUEBLES, resolver(que).tipo);
 /** Las formas de un objeto. Uno que este programa no conoce, o con datos que no sirven, no se dibuja y no rompe lo demás. Son compartidas: no se modifican. */
-export function juntasDe(tipo: string, datos?: Datos): ReturnType<Piezas['juntas']> {
+export function juntasDe(que: string, propios?: Datos): ReturnType<Piezas['juntas']> {
+  const { tipo, datos } = resolver(que, propios);
   const clave = datos ? `${tipo} ${JSON.stringify(datos)}` : tipo; let j = armados.get(clave);
   if (!j) { j = []; if (hayModelo(tipo)) try { j = MUEBLES[tipo].modelo(datos).juntas(); } catch (e) { console.warn('objeto', tipo, e); } armados.set(clave, j); }
   return j;

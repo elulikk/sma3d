@@ -8,6 +8,7 @@ import { juntasDe } from '../src/muebles';
 import { deCasa, deEdificio } from '../src/pegados';
 import { dondeVa, panoDe, type Obra, type Pegado } from '../src/pegado';
 import { hayModelo } from '../src/muebles';
+import { usarCatalogo } from '../src/props';
 import { esColor, fichaDe, leerCatalogo, valorDe, type Prop } from './catalogo';
 import { alLado, apuntar, asentar, huellaDe } from './pegar';
 import { FORMAS } from '../src/techos';
@@ -707,7 +708,7 @@ async function iniciar() {
   const q = await (await fetch('./api/quien')).json(); if (q.mapa) throw new Error(q.mapa);
   const r = await fetch('./api/ediciones'), x = await r.json().catch(() => ({ error: 'el servidor del editor no contesta' })); if (!r.ok) throw new Error(x.error);
   historia = new Historia(x.ediciones); huella = x.huella; const lienzo = $<HTMLCanvasElement>('lienzo'), centro = $('centro');
-  await fetch(`./texturas/props.json?v=${Date.now()}`).then(async (r) => { if (!r.ok) return; const l = leerCatalogo(JSON.parse(await r.text()), hayModelo); props = l.props; sinProps = l.sin.length; grupos = juntar(OBJETOS, deProps(props)); }).catch(() => {}); // sin catálogo queda lo de siempre
+  await fetch(`./texturas/props.json?v=${Date.now()}`).then(async (r) => { if (!r.ok) return; const x = JSON.parse(await r.text()), l = leerCatalogo(x, hayModelo); usarCatalogo(x); props = l.props; sinProps = l.sin.length; grupos = juntar(OBJETOS, deProps(props)); }).catch(() => {}); // sin catálogo queda lo de siempre
   await mundo.abrir(lienzo, historia.actual, (t) => { $('estado').textContent = t; });
   casar.armar(); armarTirador(lienzo); manejar(lienzo); const medir = () => { mundo.medir(centro.clientWidth, centro.clientHeight); pedirDibujo(); }; new ResizeObserver(medir).observe(centro); medir();
   giro.y = -0.6; enfocar([60, 40], 4, 95); const vuelta = lugarGuardado(); if (vuelta) { mundo.camara.position.set(vuelta[0], vuelta[1], vuelta[2]); [, , , giro.y, giro.x] = vuelta; } /* después de actualizar, el mismo lugar */ pintarBarra(); pintarLista(); pintarPanel(); void revisar();
