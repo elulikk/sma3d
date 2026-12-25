@@ -24,6 +24,7 @@ import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
+import { Propias, aMundo, contorno } from './propias';
 import { alcancePatio } from './patio';
 import { Capa, VACIAS, validar, type Ediciones } from './ediciones';
 import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
@@ -125,7 +126,7 @@ async function iniciar() {
       void pedidos.seguir(traerCaminos()).then((d) => { pidiendoCaminos = false; datosCaminos = d; if (d) verCaminos(ajustes.valores.caminos); else avisar('No se pudieron cargar los caminos de montaña'); });
       return;
     }
-    if (si === !!relieve.cortes) return;
+    if (si === relieve.conCaminos) return;
     relieve.cortar(si ? datosCaminos! : undefined); terreno.caminos.rehacer(); terreno.rampas.rehacer(); for (const f of alCortar) f();
   };
   ajustes.registrar('caminos', verCaminos);
@@ -133,8 +134,9 @@ async function iniciar() {
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const capa = new Capa(await ediciones, indice, (x, z) => chunks.escalon(x, z) > 0);
   const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
-  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => relieve.rampas!.piso(capa.chunk(k, await bajarChunk(k, h)))); chunks.rampas = relieve.rampas;
+  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => relieve.piso(capa.chunk(k, await bajarChunk(k, h)))); chunks.rampas = relieve.rampas;
   chunks.alistar = (g) => portero.preparar(g);
+  const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z), terreno.material); propias.editar(capa.ed.casas ?? []); if (propias.planos.length) { relieve.aplanar(propias.planos); terreno.caminos.rehacer(); alCortar.push(() => propias.apoyar()); }
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
@@ -142,14 +144,15 @@ async function iniciar() {
   const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), trajeVuelo = crearTrajeVuelo(), hitos = crearHitos(indice.hitos, granito), singulares = crearSingulares(indice.estaciones, (x, z) => relieve.altura(x, z), granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
   carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
-  const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
+  const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, propias.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, propias.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
   ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; });
 
   const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
+  if (propias.planos.length) suelos.sumarCasas((capa.ed.casas ?? []).map((c) => contorno(c).flatMap(([u, v]) => aMundo(c, u, v))));
   suelos.sumarCasas(contornos(indice.estaciones));
   let hayCasas = false; // hasta saber dónde están, no se siembra
   const pasto = new Pasto(suelos, datosEn, satelite, ruido); escena.add(pasto.grupo);
@@ -167,7 +170,7 @@ async function iniciar() {
   let pidiendo = false;
   const traerArboles = () => {
     pidiendo = true;
-    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas, capa)).then((a) => {
+    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z) || propias.ocupa(x, z), ajustes.valores.arbolesRealistas, capa)).then((a) => {
       arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
@@ -176,7 +179,7 @@ async function iniciar() {
   ajustes.registrar('arbolesRealistas', (si) => arboles && pedidos.seguir(arboles.realistas(si)).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
   ajustes.registrar('arbolesRealistas', (si) => maleza && pedidos.seguir(maleza.realistas(si)).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z), (x, z, t) => arroyos.hondura(x, z, t));
   const pajaros = new Pajaros({
     suelo: (x, z) => j.suelo(x, z), copas: (...c) => arboles?.copas(...c),
     cesped: (x, z) => {

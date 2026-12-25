@@ -1,4 +1,6 @@
 import { Cortes, PARTES, type DatosCaminos } from './caminos';
+import { Aplanado, Movido, celdasDe, type Corte, type Plano } from './planos';
+import type { Piso } from './alzas';
 import { Rampas, type Rampa } from './rampas';
 
 export interface Lago { nombre: string; cota: number; area: number[][][] }
@@ -23,7 +25,9 @@ export function abrirAlturas(b: Uint8Array, n: number): Float32Array {
 /** Alturas en grilla regular. `altura` sigue los mismos triángulos que se dibujan, para no flotar ni hundirse. */
 export class Relieve {
   readonly x0: number; readonly z0: number; readonly lado: number;
-  cortes?: Cortes; /** Lo que levantan los puentes de calle. */ rampas?: Rampas;
+  /** Todo lo que mueve el terreno: los caminos y, encima, los planos. */
+  cortes?: Corte; private caminos?: Cortes; private planos: readonly Plano[] = []; private movido?: Movido;
+  /** Lo que levantan los puentes de calle. */ rampas?: Rampas;
   constructor(readonly h: Float32Array, readonly n: number, readonly paso: number, x0: number, y1: number) {
     this.x0 = x0; this.z0 = -y1; this.lado = (n - 1) * paso;
   }
@@ -39,7 +43,7 @@ export class Relieve {
   altura(x: number, z: number): number { return this.rampas ? this.llano(x, z) + this.rampas.en(x, z) : this.llano(x, z); }
   /** Con los cortes de los caminos, pero sin las rampas de los puentes. */
   llano(x: number, z: number): number {
-    const c = this.cortada(x, z); if (!c) return this.base(x, z);
+    const c = this.cortada(x, z); if (!c) return this.base(x, z); const k = this.cortes!, b0 = this.base(x, z); if (k.fino?.(c, x, z, b0)) return k.exacta!(c, x, z, b0);
     // Los mismos triángulos chicos que dibuja caminosMalla.ts, con la misma diagonal
     const p = this.paso / PARTES, u = (x - this.x0) / p, v = (z - this.z0) / p, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
     const en = (i: number, j: number) => { const X = this.x0 + i * p, Z = this.z0 + j * p; return this.cortes!.en(c, X, Z, this.base(X, Z)); };
@@ -59,9 +63,16 @@ export class Relieve {
     this.cortes!.en(c, x, z, this.base(x, z)); return Math.abs(this.cortes!.tierra);
   }
   /** Corta la ladera en los caminos, para todo el que pregunte la altura; sin datos, vuelve a la del modelo. */
-  cortar(d?: DatosCaminos) { this.cortes = d && new Cortes(this, d); }
+  cortar(d?: DatosCaminos) { this.caminos = d && new Cortes(this, d); this.aplanar(this.planos); }
+  /** Pone a nivel esos pedazos de suelo, en lugar de los que hubiera (ver planos.ts). */
+  aplanar(l: readonly Plano[]) { this.planos = l; this.movido = l.length ? new Movido(this, new Set(l.flatMap((p) => celdasDe(this, p)))) : undefined; this.cortes = l.length ? new Aplanado(this, this.caminos, l) : this.caminos; }
+  get conCaminos() { return !!this.caminos; }
+  /** La altura con los caminos, sin los planos ni las rampas. */
+  natural(x: number, z: number): number { const c = this.cortes; this.cortes = this.caminos; const h = this.llano(x, z); this.cortes = c; return h; }
   /** Suma las rampas de los puentes de calle (arroyos.json), para todo el que pregunte la altura. */
   levantar(l: Rampa[], huecos?: number[][][]) { this.rampas = new Rampas(this, l, huecos); }
+  /** El piso de un cuadrado, que trae su altura puesta, apoyado en los planos y en los puentes. Si no hay nada ahí, devuelve el mismo. */
+  piso<D extends Piso>(d: D): D { const q = this.movido ? this.movido.piso(d) : d; return this.rampas ? this.rampas.piso(q) : q; }
   adentro(x: number, z: number, margen = 0): boolean {
     return x > this.x0 + margen && z > this.z0 + margen && x < this.x0 + this.lado - margen && z < this.z0 + this.lado - margen;
   }

@@ -1,4 +1,5 @@
 import type { CambioEdificio, Capa, Cerco, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
+import type { CasaPropia } from '../src/casaPropia';
 import { TOLERANCIA, type Frente } from '../src/ediciones';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
@@ -61,6 +62,17 @@ export function conCercos(ed: Ediciones, l: readonly Cerco[]): Ediciones {
 /** Saca un cerco. Si venía uno del mapa en ese edificio, vuelve. */
 export function sinCerco(ed: Ediciones, id: string): Ediciones { const { cercos = [], ...n } = ed, l = cercos.filter((c) => c.id !== id); return l.length ? { ...n, cercos: l } : n; }
 
+/** Pone o cambia una casa propia. */
+export const conCasa = (ed: Ediciones, c: CasaPropia): Ediciones => ({ ...ed, casas: (ed.casas ?? []).some((q) => q.id === c.id) ? ed.casas!.map((q) => (q.id === c.id ? c : q)) : [...(ed.casas ?? []), c] });
+/** Mueve o gira una casa propia, y con ella su cerco. */
+export function llevarCasa(ed: Ediciones, c: CasaPropia): Ediciones {
+  const de = ed.casas?.find((q) => q.id === c.id), n = conCasa(ed, c); if (!de || !ed.cercos?.some((q) => q.casa === c.id)) return n;
+  const g = c.giro - de.giro, k = Math.cos(g), s = Math.sin(g), r = (v: number) => Math.round(v * 100) / 100, va = ([x, y]: Lugar): Lugar => { const u = x - de.en[0], v = y - de.en[1]; return [r(c.en[0] + u * k - v * s), r(c.en[1] + u * s + v * k)]; };
+  return { ...n, cercos: ed.cercos.map((q) => (q.casa === c.id ? { ...q, puntos: q.puntos.map(va), ...(q.en ? { en: va(q.en) } : {}) } : q)) };
+}
+/** Saca una casa propia, y el cerco que la rodeaba. */
+export function sinCasa(ed: Ediciones, id: string): Ediciones { const { casas = [], cercos = [], ...n } = ed, l = casas.filter((c) => c.id !== id), q = cercos.filter((c) => c.casa !== id); return { ...n, ...(q.length ? { cercos: q } : {}), ...(l.length ? { casas: l } : {}) }; }
+
 /** Qué cuadrados hay que rearmar y en qué lugares hay que replantar para pasar de un estado a otro. */
 export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadradoDe'>): { cuadrados: Set<string>; arboles: Lugar[] } {
   const cuadrados = new Set<string>(), arboles: Lugar[] = [], cosas = (e: Ediciones) => new Map(e.cosas.map((c) => [c.id, c])), A = cosas(a), B = cosas(b);
@@ -74,5 +86,7 @@ export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadra
     if (c.a) cuadrados.add(capa.cuadradoDe(c.a.en));
     if (c.de) for (const u of [-TOLERANCIA, TOLERANCIA]) for (const v of [-TOLERANCIA, TOLERANCIA]) cuadrados.add(capa.cuadradoDe([c.de[0] + u, c.de[1] + v]));
   }
+  const CP = new Set(a.casas), CQ = new Set(b.casas); // el suelo a nivel mueve lo que estaba apoyado
+  for (const c of [...CP, ...CQ]) if (CP.has(c) !== CQ.has(c)) { arboles.push(c.en); for (const u of [-45, 0, 45]) for (const v of [-45, 0, 45]) cuadrados.add(capa.cuadradoDe([c.en[0] + u, c.en[1] + v])); }
   return { cuadrados, arboles };
 }

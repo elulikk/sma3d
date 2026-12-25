@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { Arboles, leerTesela, type IndiceArboles } from '../src/arboles';
 import { crearAgua, crearCielo, BRUMA, LUZ } from '../src/ambiente';
-import { Arroyos, type DatosArroyos } from '../src/arroyo';
+import { Arroyos, conRampa, type DatosArroyos } from '../src/arroyo';
 import { Carteles, type DatosCarteles } from '../src/carteles';
 import { Casas } from '../src/casas';
 import { MaterialesSuelo, type CatalogoVeredas } from '../src/centro';
@@ -20,6 +20,8 @@ import { abrirAparte, imagenes, ponerPortero } from '../src/portero';
 import { Relieve, abrirAlturas, type Mundo as DatosMundo } from '../src/relieve';
 import { Motor, calidadRender, efectosRender } from '../src/render';
 import { cargarRipio } from '../src/ripio';
+import { Propias } from '../src/propias';
+import { celdasDe, hastaRampa } from '../src/planos';
 import { crearSingulares } from '../src/singulares';
 import { Terreno, texturaRuido } from '../src/terreno';
 import { Vias } from '../src/vias';
@@ -38,7 +40,7 @@ const leerJson = async (u: string) => JSON.parse(await (await traer(u)).text());
  */
 export class Mundo {
   readonly escena = new T.Scene(); readonly encima = new T.Scene(); readonly camara = new T.PerspectiveCamera(60, 1, 0.3, 60000);
-  render!: T.WebGLRenderer; relieve!: Relieve; chunks!: Chunks; capa!: Capa; indice!: IndiceChunks; catalogo!: CatalogoEdificios; arboles?: Arboles; casas?: Casas; calles!: Calles; cercos!: Cercos; private suelos!: Suelos; lugares!: DatosMundo['lugares'];
+  render!: T.WebGLRenderer; relieve!: Relieve; chunks!: Chunks; capa!: Capa; indice!: IndiceChunks; catalogo!: CatalogoEdificios; arboles?: Arboles; casas?: Casas; calles!: Calles; cercos!: Cercos; propias!: Propias; private suelos!: Suelos; lugares!: DatosMundo['lugares'];
   private motor!: Motor; private portero!: ReturnType<typeof ponerPortero>; private terreno!: Terreno; private vias!: Vias; private arroyos!: Arroyos; private carteles!: Carteles; private hitos!: T.Group; private singulares!: ReturnType<typeof crearSingulares>;
   private crudos = new Map<string, Promise<DatosChunk>>(); private ed!: Ediciones; private iarboles?: IndiceArboles;
 
@@ -52,28 +54,34 @@ export class Mundo {
     render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05; render.setPixelRatio(Math.min(devicePixelRatio, 1.5)); this.camara.rotation.order = 'YXZ';
     this.portero = ponerPortero(render, this.escena, this.camara, () => this.motor.destino); this.motor = new Motor(render, this.escena); this.portero.alSombrear = () => this.motor.sombrasViejas();
     calidadRender('media'); efectosRender({ nubes: false, oclusion: false }); usarRelieve(true);
-    const relieve = this.relieve = new Relieve(abrirAlturas(z, mundo.n), mundo.n, mundo.paso, mundo.x0, mundo.y1), satelite = new T.CanvasTexture(foto); relieve.cortar(caminos);
+    const relieve = this.relieve = new Relieve(abrirAlturas(z, mundo.n), mundo.n, mundo.paso, mundo.x0, mundo.y1), satelite = new T.CanvasTexture(foto); relieve.levantar(arroyos.puentes.flatMap((p) => p.rampa ?? []), arroyos.huecos); relieve.cortar(caminos);
     satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
     const ruido = texturaRuido(), granito = cargarGranito(__VERSION__), ripio = cargarRipio(__VERSION__), altura = (x: number, z: number) => relieve.altura(x, z), escalon = (x: number, z: number) => this.chunks.escalon(x, z);
-    this.vias = new Vias(mundo, indice.asfalto, indice.hormigon, arroyos.huecos, 8); this.terreno = new Terreno(relieve, satelite, this.vias, ripio); this.terreno.caminos.rehacer();
+    this.vias = new Vias(mundo, indice.asfalto, indice.hormigon, arroyos.huecos, 8, conRampa(arroyos)); this.terreno = new Terreno(relieve, satelite, this.vias, ripio); this.terreno.caminos.rehacer();
     this.capa = this.nuevaCapa(ed);
     const casas = new MaterialesEdificios(edificios, __VERSION__);
-    this.chunks = new Chunks(indice, null, new MaterialesSuelo(veredas, ruido, ripio, __VERSION__), casas, granito, altura, async (k) => { const d = await this.crudo(k); this.crudosYa.set(k, d); return this.capa.chunk(k, d); });
+    this.chunks = new Chunks(indice, null, new MaterialesSuelo(veredas, ruido, ripio, __VERSION__), casas, granito, altura, async (k) => { const d = await this.crudo(k); this.crudosYa.set(k, d); return relieve.piso(this.capa.chunk(k, d)); }); this.chunks.rampas = relieve.rampas;
+    this.propias = new Propias(casas, (x, z) => relieve.natural(x, z), escalon, this.terreno.material); this.ponerCasas(ed);
     this.chunks.alistar = (g) => this.portero.preparar(g);
     this.cercos = new Cercos(ed.cercos ?? [], casas, (x, z) => this.suelo(x, z)); this.cercos.alistar = this.chunks.alistar;
-    this.suelos = new Suelos(mundo, this.enManzana, (x, z) => this.arroyos.enHueco(x, z), (x, z) => (this.chunks.edificioEn(x, z, 0.15) ?? this.casas?.en(x, z, 0.15))?.id ?? null);
+    this.suelos = new Suelos(mundo, this.enManzana, (x, z) => this.arroyos.enHueco(x, z), (x, z) => (this.propias.en(x, z, 0.15) ?? this.chunks.edificioEn(x, z, 0.15) ?? this.casas?.en(x, z, 0.15))?.id ?? null);
     this.arroyos = new Arroyos(arroyos).armar(altura, escalon, ruido, BRUMA, LUZ, __VERSION__); this.carteles = new Carteles(carteles, (x, z) => altura(x, z) + escalon(x, z), __VERSION__);
     this.hitos = crearHitos(indice.hitos, granito); this.singulares = crearSingulares(indice.estaciones, altura, granito);
-    this.escena.add(this.terreno.grupo, this.chunks.grupo, this.cercos.grupo, this.hitos, this.singulares.grupo, this.arroyos.grupo, this.carteles.grupo, crearCielo(ruido), crearAgua(mundo.lagos, ruido, relieve, satelite).grupo, this.camara);
-    this.motor.entorno.relieve = relieve; this.motor.entorno.techos = () => [this.terreno.grupo, this.chunks.grupo, this.hitos, this.singulares.grupo];
+    this.escena.add(this.terreno.grupo, this.chunks.grupo, this.cercos.grupo, this.propias.grupo, this.hitos, this.singulares.grupo, this.arroyos.grupo, this.carteles.grupo, crearCielo(ruido), crearAgua(mundo.lagos, ruido, relieve, satelite).grupo, this.camara);
+    this.motor.entorno.relieve = relieve; this.motor.entorno.techos = () => [this.terreno.grupo, this.chunks.grupo, this.propias.grupo, this.hitos, this.singulares.grupo];
     // Lo que llega después
     pedidos.seguir(cargarLejos(__VERSION__)).then((b) => { this.chunks.ponerLejos(b); this.motor.sombrasViejas(); }, console.warn);
     this.conCasas = pedidos.seguir(Casas.cargar(dato('casas.bin'), altura, ed)).then((c) => { c.editar(this.ed); this.casas = c; this.escena.add(c.grupo); this.motor.sombrasViejas(); }, console.warn);
-    pedidos.seguir(Arboles.cargar(relieve, escalon, satelite, __VERSION__, (x, z) => this.arroyos.enHueco(x, z), true, this.capa, true)).then((a) => {
+    pedidos.seguir(Arboles.cargar(relieve, escalon, satelite, __VERSION__, (x, z) => this.arroyos.enHueco(x, z) || this.propias.ocupa(x, z), true, this.capa, true)).then((a) => {
       this.arboles = a; a.editar(this.capa, []); this.escena.add(a.grupo); this.motor.bosque = a.grupo; this.motor.soloSombra.push(a.sombras); this.motor.entorno.copas = (...c) => a.copas(...c);
     }, console.warn);
   }
 
+  /** Pone las casas propias y nivela el suelo. Hay que hacerlo antes de rearmar lo que se apoya en él. */
+  private ponerCasas(ed: Ediciones): boolean {
+    const tocados = this.propias.editar(ed.casas ?? []); if (!tocados.length) return false; const antes = new Set(tocados.flatMap((p) => celdasDe(this.relieve, p)));
+    this.relieve.aplanar(this.propias.planos); this.terreno.caminos.rehacer(antes); this.terreno.rampas.rehacer(); this.motor?.sombrasViejas(); return true;
+  }
   private conCasas: Promise<void> = Promise.resolve();
   private enManzana = (x: number, z: number) => this.chunks.escalon(x, z) > 0;
   /** Los lados de un edificio donde puede ir algo, primero los que dan a la calle. */
@@ -107,6 +115,8 @@ export class Mundo {
 
   /** Qué no puede pisar el cerco de un edificio. */
   pisa(casa: string | undefined, cercos: readonly Cerco[]) { for (const [k, d] of this.crudosYa) this.suelos.sumar(k, d); return this.suelos.para(casa, cercos); }
+  /** Si ahí sube la rampa de un puente, o casi. */
+  enPuente([x, y]: Lugar) { return hastaRampa(this.relieve.rampas?.lista ?? [], x, -y) < 1; }
   /** En qué manzana cae un lugar, o -1. */
   manzanaDe([x, y]: Lugar) { return this.indice.manzanas.findIndex((m) => dentroDe([m], x, y)); }
   /** Si el edificio ya venía con un cerco del mapa. */
@@ -129,10 +139,10 @@ export class Mundo {
   /** Muestra otro estado de las ediciones: rearma solo lo que cambió. */
   async mostrar(ed: Ediciones) {
     const { cuadrados, arboles } = diferencias(this.ed, ed, this.capa); this.ed = ed; const capa = this.capa = this.nuevaCapa(ed);
-    this.casas?.editar(ed); this.cercos.editar(ed.cercos ?? []); if (arboles.length) this.arboles?.editar(capa, arboles);
+    const movido = this.ponerCasas(ed); this.casas?.editar(ed); this.cercos.editar(ed.cercos ?? []); if (arboles.length) this.arboles?.editar(capa, arboles);
     await Promise.all([...cuadrados].map(async (k) => {
       const d = this.crudosYa.get(k) ?? await this.crudo(k); this.crudosYa.set(k, d);
-      if (this.capa === capa) this.chunks.renovar(k, capa.chunk(k, d)); // si mientras tanto hubo otro cambio, ese ya se ocupa
+      if (this.capa === capa) this.chunks.renovar(k, this.relieve.piso(capa.chunk(k, d)), movido); // si mientras tanto hubo otro cambio, ese ya se ocupa
     }));
     this.motor.sombrasViejas();
   }
@@ -146,7 +156,7 @@ export class Mundo {
       let e: Edificio | undefined; for (const k of alrededor(en)) if ((e = (await this.crudo(k)).edificios.find((q) => q.id === id))) break;
       if (e ? cambios.frentes && cambios.frentes.lados !== ladosDe(e) : this.casas && !this.casas.cruda(id)) falta.add(id); // sin `casas` todavía no se sabe
     }
-    for (const c of ed.cercos ?? []) if (c.casa) {
+    for (const c of ed.cercos ?? []) if (c.casa && !ed.casas?.some((q) => q.id === c.casa)) {
       let esta = false; for (const k of alrededor(c.en!)) if ((await this.crudo(k)).edificios.some((q) => q.id === c.casa)) { esta = true; break; }
       if (!esta) { await this.conCasas; if (this.casas && !this.casas.cruda(c.casa)) falta.add(c.id); }
     }

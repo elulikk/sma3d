@@ -25,10 +25,11 @@ export class CaminosMalla {
   /** `cambio`: avisa qué celda (la de la esquina de la baldosa) cambió, para que el relieve común saque o vuelva a poner las suyas. */
   constructor(private r: Relieve, private material: T.Material, private cambio: (i: number, j: number) => void) {}
 
-  /** Toma los cortes que tenga ahora el relieve. */
-  rehacer() {
-    for (const b of this.baldosas) this.soltar(b);
-    this.obra = null; this.fila = []; this.baldosas = []; this.pos.x = 1e9;
+  /** Toma los cortes que tenga ahora el relieve. Con `tocadas`, solo rearma las baldosas de esas celdas, y las que se veían quedan listas en el momento. */
+  rehacer(tocadas?: ReadonlySet<number>) {
+    const { n: ancho } = this.r, de = (k: number) => Math.floor(k / ancho / LADO) * ancho + Math.floor((k % ancho) / LADO), sucias = tocadas && new Set([...tocadas].map(de)), viejas = this.por, veian: number[] = [];
+    for (const b of this.baldosas) { const q = de(b.celdas[0]); if (sucias && !sucias.has(q)) continue; if (b.malla) veian.push(q); this.soltar(b); }
+    this.obra = null; this.fila = []; this.baldosas = []; const cam = this.pos.clone(); this.pos.x = 1e9; this.por = new Map();
     const { r } = this, { n, paso } = r, cual = r.cortes?.cual; if (!cual) return;
     const m = new Map<number, Baldosa>();
     for (let k = 0; k < cual.length; k++) if (cual[k]) {
@@ -36,7 +37,9 @@ export class CaminosMalla {
       if (!b) m.set(q, (b = { i: i * LADO, j: j * LADO, x: r.x0 + (i + 0.5) * LADO * paso, y: r.h[k], z: r.z0 + (j + 0.5) * LADO * paso, celdas: [] }));
       b.celdas.push(k);
     }
-    this.baldosas = [...m.values()]; this.por = m;
+    if (sucias) for (const [q, b] of viejas) if (!sucias.has(q)) m.set(q, b); // las demás siguen como estaban, ya armadas
+    this.baldosas = [...m.values()]; this.por = m; if (!sucias) return;
+    for (const q of sucias) { const b = m.get(q); if (!b || (!veian.includes(q) && Math.hypot(cam.x - b.x, cam.y - b.y, cam.z - b.z) > ALCANCE)) continue; const pos = new Float32Array(b.celdas.length * N * N * 3), corte = new Int8Array(b.celdas.length * N * N * 4); b.celdas.forEach((k, o) => this.celda(k, o, pos, corte)); this.poner(b, pos, corte); }
   }
 
   /** Baldosas que se están por armar alrededor. */
