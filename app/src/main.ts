@@ -135,7 +135,7 @@ async function iniciar() {
   const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
   const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => capa.chunk(k, await bajarChunk(k, h)));
   chunks.alistar = (g) => portero.preparar(g);
-  const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z)); propias.editar(capa.ed.casas ?? []); if (propias.planos.length) { relieve.aplanar(propias.planos); terreno.caminos.rehacer(); }
+  const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z)); propias.editar(capa.ed.casas ?? []); if (propias.planos.length) { relieve.aplanar(propias.planos); terreno.caminos.rehacer(); }
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
@@ -143,7 +143,7 @@ async function iniciar() {
   const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), trajeVuelo = crearTrajeVuelo(), hitos = crearHitos(indice.hitos, granito), singulares = crearSingulares(indice.estaciones, (x, z) => relieve.altura(x, z), granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
   carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
-  const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
+  const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, propias.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
   camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, propias.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };

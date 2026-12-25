@@ -61,12 +61,12 @@ function huellaDe(c: CasaPropia): Omit<Plano, 'y'> {
 /** Le busca la altura al suelo de una casa. `base`: el terreno sin ella. */
 export const alNivel = (c: CasaPropia, base: (x: number, z: number) => number): CasaPropia => ({ ...c, y: alturaPareja(huellaDe(c), base) });
 
-/** La casa como un edificio más, con el origen en `en`: así usa las mismas paredes, ventanas, puertas y materiales. */
-export function aEdificio(c: CasaPropia): Edificio {
+/** La casa como un edificio más, con el origen en `en` y `sube` metros sobre el suelo (el alto de la vereda, en una manzana): así usa las mismas paredes, ventanas, puertas y materiales. */
+export function aEdificio(c: CasaPropia, sube = 0): Edificio {
   const k = Math.cos(c.giro), s = Math.sin(c.giro), g = ([u, v]: readonly number[]) => [u * k - v * s, u * s + v * k], g3 = (p: P3) => [...g(p), p[2]], pts = contorno(c), t = techar(c);
   const frente = pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return { i, largo: q[0] - p[0], da: Math.abs(p[1] - q[1]) < 0.01 && q[0] > p[0], cuerpo: p[1] > -c.fondo / 2 - 0.01 }; }).filter((q) => q.da).sort((a, b) => +(b.cuerpo && b.largo >= 2.6) - +(a.cuerpo && a.largo >= 2.6) || b.largo - a.largo)[0];
   return {
-    id: c.id, nombre: '', piso: c.y + ESCALON, fondo: c.y - 0.5, pisos: c.pisos, alto: ALTO, muro: c.muro, bajo: c.muro, color: c.color, color_bajo: c.color, techo: c.cubierta, tinte: c.color_cubierta, finales: [c.color, c.color_cubierta],
+    id: c.id, nombre: '', piso: c.y + sube + ESCALON, fondo: c.y - 0.5, pisos: c.pisos, alto: ALTO, muro: c.muro, bajo: c.muro, color: c.color, color_bajo: c.color, techo: c.cubierta, tinte: c.color_cubierta, finales: [c.color, c.color_cubierta],
     anillos: [pts.flatMap(g)], caras: pts.map(() => 1), tejado: t.tejado.flatMap((q) => q.flatMap(g3)), cierre: t.cierre.flatMap((q) => q.flatMap(g3)), filo: t.filo.flatMap((q) => q.flatMap(g3)), forma: c.techo,
     casa: [frente.i, frente.largo / 2, c.techo === 'plano' ? RASGO.zocalo : RASGO.porche | RASGO.chimenea | RASGO.zocalo, 0],
   };
@@ -84,12 +84,15 @@ export function contener(p: Plano, base: (x: number, z: number) => number): [num
   return l;
 }
 
-interface Puesta { c: CasaPropia; plano: Plano; obra: Edificios; grupo: T.Group }
+interface Puesta { c: CasaPropia; e: Edificio; plano: Plano; obra: Edificios; grupo: T.Group }
 /** Las casas del editor, dibujadas y con su choque. */
 export class Propias {
   readonly grupo = new T.Group(); private hechas = new Map<string, Puesta>(); planos: Plano[] = [];
   /** `base`: el terreno con los caminos y sin las casas. */
-  constructor(private me: MaterialesEdificios, private base: (x: number, z: number) => number) {}
+  constructor(private me: MaterialesEdificios, private base: (x: number, z: number) => number, private escalon: (x: number, z: number) => number = () => 0) {}
+  /** Una casa puesta, tal como quedó armada. */
+  de(id: string) { return this.hechas.get(id); }
+  get todas() { return this.hechas.values(); }
   /** Cambia las que cambiaron. Devuelve los planos que aparecen o se van. */
   editar(l: readonly CasaPropia[]): Plano[] {
     const quedan = new Set(l), tocados: Plano[] = [];
@@ -99,7 +102,7 @@ export class Propias {
   }
   /** Para la vista previa: la casa suelta, sin suelo ni choque. */
   armar(c: CasaPropia, conMuro = true): Puesta {
-    const plano = planoDe(c), obra = new Edificios({ origen: c.en, edificios: [aEdificio(c)] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo); if (conMuro) { const m = this.muro(plano); if (m) grupo.add(m); } return { c, plano, obra, grupo };
+    const e = aEdificio(c, conMuro ? this.escalon(c.en[0], -c.en[1]) : 0), plano = planoDe(c), obra = new Edificios({ origen: c.en, edificios: [e] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo); if (conMuro) { const m = this.muro(plano); if (m) grupo.add(m); } return { c, e, plano, obra, grupo };
   }
   private muro(p: Plano): T.Mesh | null {
     const l = contener(p, this.base); if (!l.length) return null; const pos: number[] = [], uv: number[] = [], G = 0.38; let s = 0;
