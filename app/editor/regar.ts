@@ -5,7 +5,7 @@ import { alBorde, curva, largoDe } from '../src/caminoPropio';
 import type { Ediciones, Lugar } from '../src/ediciones';
 import { deslizador } from './cercar';
 import type { Mundo } from './mundo';
-import { conArroyo, conK, conNodos, conTramo, ensanchar, limitar, lugarEnTramo, medirLibre, sumarNodo, unirArroyo, type Libre, type TramoCauce } from './tramos';
+import { conArroyo, conK, conNodos, conTramo, ensanchar, ensancharNodo, limitar, lugarEnTramo, medirLibre, sumarNodo, unirArroyo, type Libre, type TramoCauce } from './tramos';
 import { MODOS, simplificar, type Modo } from './trazar';
 
 interface Con {
@@ -110,7 +110,7 @@ export class Regar {
     if ('tramo' in q) {
       const c = this.de(q.tramo); let pide: CauceCambiado;
       if (g.que === 'ancho') { const s = c.nodos[g.k].s; pide = conK(c, g.k, w() / lugarEnTramo({ ...c, nodos: [] }, s)[2]); } else if (g.que === 'medio') pide = sumarNodo(c, g.k, p); else { const e = lugarEnTramo({ ...c, nodos: [] }, c.nodos[g.k].s); pide = { ...c, nodos: c.nodos.map((o, i) => (i === g.k ? { ...o, mueve: [r2(p[0] - e[0]), r2(p[1] - e[1])] } : o)) }; }
-      const r = this.limitar(q.tramo, c, pide); g.c = r.c; this.ver(campoDe(r.c).es); const m = r.c.nodos[g.k]; this.con.avisar(r.porque || (g.que === 'ancho' && m ? `Ancho acá: ${lugarEnTramo(r.c, m.s)[2].toFixed(1).replace('.', ',')} m` : ''), 1500);
+      const r = g.que === 'ancho' ? this.angostar(q.tramo, c, g.k, pide.nodos[g.k].k) : this.limitar(q.tramo, c, pide); g.c = r.c; this.ver(campoDe(r.c).es); const m = r.c.nodos[g.k]; this.con.avisar(r.porque || (g.que === 'ancho' && m ? `Ancho acá: ${lugarEnTramo(r.c, m.s)[2].toFixed(1).replace('.', ',')} m` : ''), 1500);
     } else {
       const puntos = q.arroyo.puntos.map((o) => [...o]); if (g.que === 'ancho') { puntos[g.k] = [n[0], n[1], Math.round(Math.min(ANCHOS_ARROYO[1], Math.max(ANCHOS_ARROYO[0], w())) * 10) / 10]; this.con.avisar(`Ancho acá: ${puntos[g.k][2].toFixed(1).replace('.', ',')} m`, 1200); }
       else if (g.que === 'medio') puntos.splice(g.k, 0, p); else puntos[g.k] = [...(!g.k || g.k === puntos.length - 1 ? this.unir(p, q.arroyo.id) : p), ...puntos[g.k].slice(2)]; g.a = { ...q.arroyo, puntos }; this.verLinea(g.a);
@@ -118,7 +118,8 @@ export class Regar {
     for (const o of this.manijas.children) o.visible = false; this.con.dibujar();
   }
   limitar(t: TramoCauce, antes: CauceCambiado, pide: CauceCambiado) { const { mundo } = this.con; return limitar(antes, pide, this.libres.get(t.clave)!, mundo.tramos.cauce(t), mundo.alto); }
-  ensanchar(t: TramoCauce, k: number) { const { mundo } = this.con, c = this.de(t); return this.nodo === null ? ensanchar(c, k, this.libres.get(t.clave)!, mundo.tramos.cauce(t), mundo.alto) : this.limitar(t, c, conK(c, this.nodo, k)); }
+  ensanchar(t: TramoCauce, k: number) { const { mundo } = this.con, c = this.de(t); return this.nodo === null ? ensanchar(c, k, this.libres.get(t.clave)!, mundo.tramos.cauce(t), mundo.alto) : this.angostar(t, c, this.nodo, k); }
+  private angostar(t: TramoCauce, c: CauceCambiado, i: number, k: number) { const { mundo } = this.con; return ensancharNodo(c, i, k, this.libres.get(t.clave)!, mundo.tramos.cauce(t), mundo.alto); }
   soltar(cancela = false) {
     const g = this.agarre, q = this.que; this.agarre = null; if (!g || !q) return; if (cancela || !g.movio) { if (!cancela) this.nodo = g.que === 'medio' ? null : this.nodo === g.k && g.que === 'nodo' ? null : g.k; this.marcar(q); this.con.pintar(); return this.con.dibujar(); }
     if (g.c && 'tramo' in q) { this.nodo = g.c.nodos.length > g.k ? g.k : null; return this.con.cambiar(conTramo(this.con.ed(), q.tramo.clave, g.c)); }

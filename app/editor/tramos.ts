@@ -66,7 +66,7 @@ export function conAire(c: CauceCambiado, l: Libre): CauceCambiado {
 /** Por qué no se puede dejar así, o nada. */
 export function fallaTramo(c: CauceCambiado, l: Libre, cauce: readonly number[][], alto: (x: number, y: number) => number): string {
   const { es, aires } = campoDe(c);
-  for (let i = 0; i < es.length; i++) { const a = afuera(c.eje[i], es[i]); if (a.some((v, o) => v > 0.05 && v > 0.85 * [l.izq, l.der][o][i] - 0.2)) return 'Más allá hay una casa o una calle.'; if (a.some((v, o) => v > 0.9 * aires[i][o])) return 'Más allá hay una casa o una calle.'; }
+  for (let i = 0; i < es.length; i++) { const a = afuera(c.eje[i], es[i]); if (a.some((v, o) => v > 0.15 && v > 0.85 * [l.izq, l.der][o][i] - 0.2)) return 'Más allá hay una casa o una calle.'; if (a.some((v, o) => v > 0.9 * aires[i][o])) return 'Más allá hay una casa o una calle.'; }
   for (let i = 1; i < es.length; i++) { const a = medioDe(es[i - 1]), b = medioDe(es[i]); for (const o of [0, 2]) { const u = es[i][o] - es[i - 1][o], v = es[i][o + 1] - es[i - 1][o + 1]; if (u * (b[0] - a[0]) + v * (b[1] - a[1]) < -0.02) return 'Ahí la curva se cierra demasiado.'; } }
   const i0 = dondeEmpieza(cauce, c.eje); return i0 < 0 ? 'Este tramo ya no está en el mapa.' : fallaDe(correrTramo(cauce, i0, c, alto).nivel);
 }
@@ -77,9 +77,15 @@ export function limitar(antes: CauceCambiado, pide: CauceCambiado, l: Libre, cau
   let a = 0, b = 1, bien = { c: antes, porque: '' }; for (let i = 0; i < 7; i++) { const f = (a + b) / 2, q = ver(en(f)); if (q.porque) b = f; else { a = f; bien = q; } } return { c: bien.c, porque: todo.porque };
 }
 export const conK = (c: CauceCambiado, i: number | null, k: number): CauceCambiado => ({ ...c, nodos: c.nodos.map((n, j) => (i === null || i === j ? { ...n, k: r2(Math.min(ANCHO_K[1], Math.max(ANCHO_K[0], k))) } : n)) });
+/** Un nodo `k` veces como venía. Si de un lado no hay lugar, crece para el otro. */
+export function ensancharNodo(c: CauceCambiado, i: number, k: number, l: Libre, cauce: readonly number[][], alto: (x: number, y: number) => number): { c: CauceCambiado; porque: string } {
+  const pide = conK(c, i, k), n = pide.nodos[i], era = { ...c, nodos: [] }, a = lugarEnTramo(era, Math.max(0, n.s - 2)), b = lugarEnTramo(era, n.s + 2), d = L(b[0] - a[0], b[1] - a[1]) || 1, m = ((n.k - c.nodos[i].k) * lugarEnTramo(era, n.s)[2]) / 2, u = [(-(b[1] - a[1]) / d) * m, ((b[0] - a[0]) / d) * m];
+  let sale = limitar(c, pide, l, cauce, alto); if (!sale.porque || n.k <= c.nodos[i].k) return sale;
+  for (const s of [1, -1]) { const q = limitar(c, { ...pide, nodos: pide.nodos.map((o, j) => (j === i ? { ...o, mueve: [r2(o.mueve[0] + u[0] * s), r2(o.mueve[1] + u[1] * s)] as Lugar } : o)) }, l, cauce, alto); if (!q.porque) return q; if (q.c.nodos[i].k > sale.c.nodos[i].k + 0.01) sale = q; } return sale;
+}
 /** Todo el tramo `k` veces como venía. Donde no entra, cada nodo llega hasta donde puede. */
 export function ensanchar(c: CauceCambiado, k: number, l: Libre, cauce: readonly number[][], alto: (x: number, y: number) => number): { c: CauceCambiado; porque: string } {
-  const todo = conAire(conK(c, null, k), l); if (!fallaTramo(todo, l, cauce, alto)) return { c: todo, porque: '' }; let q = c; for (let i = 0; i < c.nodos.length; i++) q = limitar(q, conK(q, i, k), l, cauce, alto).c; return { c: q, porque: 'En los lugares donde no entra quedó más angosto.' };
+  const todo = conAire(conK(c, null, k), l); if (!fallaTramo(todo, l, cauce, alto)) return { c: todo, porque: '' }; let q = c; for (let i = 0; i < c.nodos.length; i++) q = ensancharNodo(q, i, k, l, cauce, alto).c; return { c: q, porque: q.nodos.every((n, i) => Math.abs(n.k - todo.nodos[i].k) < 0.03) ? '' : 'En los lugares donde no entra quedó más angosto.' };
 }
 
 /** Pone, cambia o saca (null) un tramo. Lo que se agregó en la orilla la acompaña. */

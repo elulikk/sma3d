@@ -7,7 +7,7 @@ import { dentroDe } from '../app/src/relieve';
 import { escribir } from '../editor/servidor';
 import { resumir } from '../editor/resumir';
 import { diferencias } from '../app/editor/historia';
-import { Tramos, conAire, conK, conNodos, conTramo, ensanchar, fallaArroyo, fallaTramo, limitar, lugarEnTramo, medirLibre, quieto, sumarNodo, unirArroyo } from '../app/editor/tramos';
+import { Tramos, conAire, conK, conNodos, conTramo, ensanchar, ensancharNodo, fallaArroyo, fallaTramo, limitar, lugarEnTramo, medirLibre, quieto, sumarNodo, unirArroyo } from '../app/editor/tramos';
 import type { DatosChunk } from '../app/src/chunks';
 import { indice, json, mundo, r } from './suelo';
 
@@ -100,6 +100,9 @@ describe('los tramos en el editor', () => {
   });
   it('al ensanchar todo, donde no entra queda más angosto', () => {
     const q = lugarEnTramo(c, c.nodos[4].s), l = medirLibre(t, (x, y) => Math.hypot(x - q[0], y - q[1]) > q[2] / 2 + 1 && Math.hypot(x - q[0], y - q[1]) < 12), n = ensanchar(c, 1.6, l, tr.cauce(t), alto); expect(n.porque).not.toBe(''); expect(n.c.nodos[4].k).toBeLessThan(1.4); expect(Math.max(...n.c.nodos.map((o) => o.k))).toBeCloseTo(1.6, 1); expect(fallaTramo(n.c, l, tr.cauce(t), alto)).toBe('');
+  });
+  it('contra una vereda crece para el otro lado', () => {
+    const l = { izq: libre.izq.map(() => 0), der: libre.der }, cauce = tr.cauce(t), n = ensancharNodo(c, 4, 1.4, l, cauce, alto), g = ensanchar(c, 1.3, l, cauce, alto); expect(n.c.nodos[4].k).toBeGreaterThan(1.2); expect(fallaTramo(n.c, l, cauce, alto)).toBe(''); expect(g.c.nodos.filter((o) => o.k > 1.15).length).toBeGreaterThan(c.nodos.length / 2); expect(fallaTramo(g.c, l, cauce, alto)).toBe('');
   });
   it('sumar un punto no cambia lo demás, y el ancho no se pasa', () => { const n = sumarNodo(c, 3, lugarEnTramo(c, (c.nodos[2].s + c.nodos[3].s) / 2).slice(0, 2) as Lugar); expect(n.nodos).toHaveLength(c.nodos.length + 1); expect(quieto(n)).toBe(true); expect(conK(c, null, 99).nodos.every((o) => o.k === 3)).toBe(true); });
   it('lo agregado en la orilla acompaña, y volver lo deja donde estaba', () => {
