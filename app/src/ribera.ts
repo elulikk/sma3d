@@ -1,4 +1,4 @@
-import { PLANTADOS, enClaro } from './plantados';
+import { ARBOLEDAS, PLANTADOS, enClaro } from './plantados';
 import type { Arbolado } from './arboles';
 import type { DatosArroyos } from './arroyo';
 import { dentroDe, type Mundo } from './relieve';
@@ -69,6 +69,14 @@ export class Ribera {
       const m = manchon(x / 3, y / 3), baja = tipo === 'nire' || tipo === 'ciruelo' ? 0.62 : 1, frio = 1 - 0.55 * suave(1250, LIMITE, piso), alto = (8 + 5.5 * b + 2.5 * m + (fila ? 1.5 : 0)) * baja * frio;
       l.push({ en: [x, y], alto, copa: Math.min(6, alto * (0.34 + 0.1 * a)), tipo, podado: false }); anotar(x, y);
     };
+    for (const { borde, cada, alto, tipos } of ARBOLEDAS) { // una grilla corrida al azar, recortada por el contorno
+      const aro = [borde.flat()], c = caja(aro[0]); if (!toca(c, zona, 0)) continue;
+      for (let i = Math.floor(c.x0 / cada); i * cada < c.x1; i++) for (let j = Math.floor(c.y0 / cada); j * cada < c.y1; j++) {
+        const a = azarDe(i, j * 1.7), b = azarDe(j, i * 2.3), x = (i + 0.1 + 0.8 * a) * cada, y = (j + 0.1 + 0.8 * b) * cada;
+        if (x < zona.x0 || x >= zona.x1 || y < zona.y0 || y >= zona.y1 || !dentroDe(aro, x, y) || !libre(x, y, cada * 0.55) || this.ocupado.en(x, y) || enClaro(x, y) || pisaCalle(x, y) || no(x, y)) continue;
+        const k = azarDe(a * 71, b * 37), tipo = tipos[Math.floor(k * tipos.length)], h = (alto[0] + (alto[1] - alto[0]) * azarDe(b * 53, a * 29)) * (tipo === 'ciruelo' ? 0.6 : 1); l.push({ en: [x, y], alto: h, copa: Math.min(6, h * (0.32 + 0.1 * a)), tipo, podado: false }); anotar(x, y);
+      }
+    }
     for (const fila of [0, 1]) {
       const cada = fila ? 4 : 2; // estaciones de 2 m
       cauces.forEach(({ e }) => { for (let k = 0; k + 7 < e.length; k += 7 * cada) {

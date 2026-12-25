@@ -16,3 +16,22 @@ export const PLANTADOS: { en: P; alto: number; copa: number; tipo: string }[] = 
 /** Orillas sin árboles, como se ven en las fotos: centro y radio. Ahí hay pasto alto y varas. */
 export const CLAROS: [este: number, norte: number, radio: number][] = [[1467, 597, 15]];
 export const enClaro = (x: number, y: number) => CLAROS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);
+
+/**
+ * Arboledas tupidas de las mismas fotos, que el mapa de copas no trae: el contorno, cada cuántos metros va un árbol, de qué alto a qué alto y las especies.
+ * Dónde cae cada tronco lo sortea ribera.ts, lejos de casas, calles y agua.
+ */
+export const ARBOLEDAS: { borde: P[]; cada: number; alto: [number, number]; tipos: string[] }[] = [
+  // detrás de la lona verde, hasta el arroyo Trabunco y el paseo
+  { borde: [[1604, 565], [1609, 541], [1610, 528], [1607, 512], [1625, 503], [1662, 516], [1668, 575], [1640, 584], [1612, 574]], cada: 6, alto: [11, 18], tipos: ['coihue', 'coihue', 'maiten', 'lenga', 'maiten'] },
+  // entre la bifurcación y el paseo: coihues de copa baja, con aire
+  { borde: [[1611, 580], [1645, 586], [1660, 625], [1640, 606], [1615, 594]], cada: 7, alto: [11, 16], tipos: ['coihue', 'coihue', 'lenga', 'maiten'] },
+  // la otra orilla, a lo largo de todo el arroyo: el muro verde que tapa la montaña
+  { borde: [[1240, 645], [1300, 662], [1345, 640], [1375, 632], [1440, 624], [1520, 612], [1580, 617], [1625, 640], [1665, 690], [1640, 700], [1600, 660], [1520, 642], [1440, 652], [1375, 662], [1300, 690], [1240, 672]], cada: 6, alto: [12, 19], tipos: ['coihue', 'maiten', 'coihue', 'lenga', 'maiten', 'coihue'] },
+  // el jardín al sur de Calbuco
+  { borde: [[1456, 578], [1456, 566], [1578, 574], [1578, 579], [1500, 578]], cada: 6.5, alto: [9, 14], tipos: ['maiten', 'maiten', 'coihue', 'ciruelo'] },
+  // el costado oeste de El Bosque
+  { borde: [[1574, 580], [1576, 550], [1581, 550], [1582, 580]], cada: 5, alto: [7, 11], tipos: ['maiten', 'nire', 'ornamental'] },
+  // al sur de la esquina, camino al puente de El Bosque
+  { borde: [[1540, 517], [1569, 517], [1577, 517], [1580, 497], [1560, 494], [1535, 500]], cada: 7, alto: [11, 16], tipos: ['maiten', 'coihue', 'maiten'] },
+];

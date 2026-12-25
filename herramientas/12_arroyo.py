@@ -42,6 +42,20 @@ def bajando(v):
     return np.concatenate([np.full(n, a) for a, n in g])
 
 
+def libre(p, v, tope=16):
+    """Metros que hay desde el eje hacia un lado antes de una casa (3 m de aire) o de una calle que no lo cruza (1,5 m)."""
+    import importlib; q = importlib.import_module("15_puentes"); casas = [e.buffer(3) for e in q.edificios]; ejes = [(LineString(np.reshape(l, (-1, 2))), a / 2 + 1.5, k) for t, a, k, l, *_ in mundo["vias"] if t < 2]
+    hilo = LineString(p); cerca = hilo.buffer(tope + 8); casas = [e for e in casas if e.intersects(cerca)]; ejes = [q for q in ejes if q[0].intersects(cerca)]; cruces = [(k, l.intersection(hilo)) for l, _, k in ejes if l.intersects(hilo)]
+    sale = []
+    for a, d in zip(p, v):
+        rayo = LineString([a, a + d * tope]); m = tope
+        for g in casas + [l.buffer(w) for l, w, k in ejes if not any(x.distance(Point(a)) < 25 and (l.distance(x) < .5 or k and k == j) for j, x in cruces)]:
+            c = rayo.intersection(g)
+            if not c.is_empty: m = min(m, c.distance(Point(a)))
+        sale.append(m)
+    return np.array(sale)
+
+
 aros = lambda a: [np.reshape(r, (-1, 2)) for r in a]
 mapeado = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in map(aros, mundo["rios"])]).buffer(.6)
 manzanas = [Polygon(np.reshape(a, (-1, 2))).buffer(0) for a in indice["manzanas"]]; manzanas = [m for m in manzanas if m.area > 400]
@@ -64,7 +78,12 @@ for nombre, ids in CAUCES.items():
                 c = LineString([q, q + v * sg * 11]).intersection(mapeado)
                 c = min(getattr(c, "geoms", [c]), key=lambda g: g.distance(Point(q)))
                 lados[k, e] = c.length
-    lados = np.column_stack([nd.gaussian_filter1d(lados[:, k], 1.5) for k in (0, 1)]).clip(1.6, 8)
+    if nombre in ANCHO_VISTO_ARROYO:       # más ancho, sin comerse casas ni calles: lo que no entra de un lado va del otro
+        total = np.interp(p[:, 0], *zip(*ANCHO_VISTO_ARROYO[nombre])) + vaiven.sum(1) * .6; hay = np.column_stack([libre(p, n * sg) for sg in (1, -1)]); hay = np.maximum(nd.minimum_filter1d(hay, 5, axis=0), 1.8)
+        a = np.minimum(total / 2, hay[:, 0]); b = np.minimum(total - a, hay[:, 1]); a = np.minimum(total - b, hay[:, 0])
+        lados = np.column_stack([nd.gaussian_filter1d(q, 4) for q in (a, b)]); print("  de orilla a orilla", np.percentile(lados.sum(1), [5, 50, 95]).round(1))
+    else:
+        lados = np.column_stack([nd.gaussian_filter1d(lados[:, k], 1.5) for k in (0, 1)]).clip(1.6, 8)
     izq, der = p + n * lados[:, :1], p - n * lados[:, 1:]
     if nombre == "Arroyo Pocahullo":        # termina donde la orilla llega al lago
         lago = min((g for g in mundo["lagos"] if g["nombre"]), key=lambda g: min(Polygon(a[0]).distance(Point(p[-1])) for a in map(aros, g["area"])))

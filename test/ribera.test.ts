@@ -12,8 +12,8 @@ const plantar = (q: Ribera, x0: number, y0: number, lado = 1000, hay: [number, n
 describe('orillas de los arroyos', () => {
   const l = plantar(con(), 1000, 0);
   it('van a los dos lados, tupidas, y las copas llegan al agua', () => {
-    const e = cauces.find((c) => c.nombre.includes('Calbuco'))!.e; let cubiertas = 0, n = 0;
-    for (let k = 0; k < e.length; k += 7) { const x = (e[k] + e[k + 2]) / 2, y = (e[k + 1] + e[k + 3]) / 2; if (x < 1010 || x > 1990 || y < 10 || y > 990) continue; n++; if (l.some((a) => Math.hypot(a.en[0] - x, a.en[1] - y) < a.copa + 1)) cubiertas++; }
+    const e = cauces.find((c) => c.nombre.includes("Calbuco"))!.e; let cubiertas = 0, n = 0; // se mide en cada borde: es ancho y al medio le da el sol
+    for (let k = 0; k < e.length; k += 7) for (const o of [0, 2]) { const x = e[k + o], y = e[k + 1 + o]; if (x < 1010 || x > 1990 || y < 10 || y > 990) continue; n++; if (l.some((a) => Math.hypot(a.en[0] - x, a.en[1] - y) < a.copa + 1)) cubiertas++; }
     expect(n).toBeGreaterThan(100); expect(cubiertas / n).toBeGreaterThan(0.6);
   });
   it('ningún tronco cae en una casa, una calle, una vereda ni en el agua', () => {

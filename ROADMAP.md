@@ -371,6 +371,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Lo de las fotos: `app/src/calbuco.ts` y `plantados.ts`; caminos, anchos y pasto en `zona.py`.
 - Falta: paredón de roca detrás del arroyo, cables, casas de la zona (sin foto de frente) y sauces de verdad.
 
+### Ancho del Calbuco y arboledas (v0.78.1, hecho)
+
+- `ANCHO_VISTO_ARROYO` en `zona.py`: ancho por tramo; 18 m medidos a ojo en una foto del puente de Amancay. Aguas arriba de E 1660 (cañadón) 7 a 9 m, supuesto.
+- `ARBOLEDAS` en `plantados.ts`: contornos a ojo de las fotos. Falta: paredón de roca, cables, casas y sauces.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

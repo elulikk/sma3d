@@ -46,6 +46,8 @@ CAUCES = {"Arroyo Pocahullo": (1352238630, 1351462896), "Arroyo Trabunco": (2979
 
 
 MAS_HONDO = {"Arroyo Calbuco": .5}      # metros: corre bien por debajo de las calles (fotos del usuario, 25/12/2026)
+# De orilla a orilla donde OpenStreetMap trae solo la linea: (este, metros). El puente de Amancay mide unos 18 m en la foto del usuario
+ANCHO_VISTO_ARROYO = {"Arroyo Calbuco": [(1050, 9), (1140, 14), (1250, 18), (1610, 18), (1660, 9), (1800, 7)]}
 # Isletas y separador del cruce de San Martín, Curruhuinca y Koessler: caminos de OpenStreetMap (jardines y un cordón doble)
 ISLETAS, SEPARADOR = (1351039967, 1351039968), 1351039966
 # Veredas a mano donde las calles no cierran una manzana: nombre -> (cordón, por dónde cierra el lote atrás, ancho, radio de la esquina).
@@ -56,7 +58,7 @@ ACERAS = {
     "curruhuinca-al-lado-de-la-estacion": ([(897.4, 324.0), (904.9, 306.0), (909.9, 294.4)], [(920, 298), (908, 328)], 2.6, 1.0),
 }
 
-
+
 # Caminos que faltan en OpenStreetMap, por fotos del usuario (25/12/2026): tipo, ancho, nombre, puntos, clase, puente
 CAMINOS_PROPIOS = [
     [1, 3.2, "", [1586, 587, 1593.7, 589.6, 1603, 594.3, 1615, 600.5, 1628, 607.2, 1641.2, 613.9], "track", False],     # el paseo, que ahi es huella de autos
