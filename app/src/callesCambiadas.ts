@@ -1,0 +1,146 @@
+import type { Tablero } from './calles';
+import type { DatosChunk, IndiceChunks } from './chunks';
+import type { Lugar } from './ediciones';
+import type { Mundo } from './relieve';
+import type { DatosRutas } from './rutasDatos';
+
+/*
+ * Las calles del mapa con otro ancho u otro piso (editor). Se guarda de a una cuadra, con su recorrido y cómo era, así no depende del orden de los datos.
+ * En el centro el cordón y la vereda son triángulos ya hechos: no se cortan de nuevo, se corren de costado. Lo que gana la calzada lo cede la vereda, y a
+ * `CEDE` metros del cordón ya no se mueve nada, así que las casas quedan donde estaban.
+ */
+export type TipoCalle = 'asfalto' | 'hormigon' | 'ripio';
+export const TIPOS_CALLE: Record<TipoCalle, string> = { asfalto: 'Asfalto', hormigon: 'Hormigón', ripio: 'Ripio' };
+/** `bocas`: medio ancho de la calle que cruza en cada punta, o 0 si ahí no cruza ninguna. `cordon`: cómo era, con el ancho medido entre cordones. */
+export interface CalleCambiada { nombre: string; puntos: Lugar[]; bocas: [number, number]; era: { ancho: number; tipo: TipoCalle; cordon?: true }; ancho: number; tipo: TipoCalle }
+export type Calles = Record<string, CalleCambiada>;
+export const ANCHOS: [number, number] = [2.5, 26];
+/** Metros desde el cordón que acompañan. Es lo que mide la vereda en el centro (ANCHA, en herramientas/5_centro.py). */
+export const CEDE = 6;
+/** Metros en que se pasa de un ancho a otro donde no hay esquina. */
+const PASA = 3;
+
+/** Metros a lo largo, metros de costado y el punto más cercano del recorrido. Las puntas siguen derecho. */
+function sobre(p: readonly Lugar[], x: number, y: number): { t: number; d: number; en: Lugar } {
+  let mejor = { t: 0, d: Infinity, en: p[0] as Lugar }, va = 0;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [ax, ay] = p[i], u = p[i + 1][0] - ax, v = p[i + 1][1] - ay, L = Math.hypot(u, v) || 1e-6; let f = ((x - ax) * u + (y - ay) * v) / (L * L);
+    if (i) f = Math.max(0, f); if (i + 2 < p.length) f = Math.min(1, f);
+    const en: Lugar = [ax + u * f, ay + v * f], d = Math.hypot(x - en[0], y - en[1]); if (d < mejor.d) mejor = { t: va + L * f, d, en }; va += L;
+  }
+  return mejor;
+}
+export const largo = (p: readonly Lugar[]) => p.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0);
+const pares = (p: readonly number[]): Lugar[] => Array.from({ length: p.length >> 1 }, (_, i) => [p[i * 2], p[i * 2 + 1]]);
+/** Un pedazo de recorrido, de `a` a `b` metros. */
+export function tramo(p: readonly Lugar[], a: number, b: number): Lugar[] {
+  const l: Lugar[] = []; let va = 0;
+  for (let i = 0; i + 1 < p.length; i++) {
+    const [x, y] = p[i], u = p[i + 1][0] - x, v = p[i + 1][1] - y, L = Math.hypot(u, v), f0 = Math.max(0, (a - va) / L), f1 = Math.min(1, (b - va) / L);
+    if (L && f1 > f0) { if (!l.length) l.push([x + u * f0, y + v * f0]); l.push([x + u * f1, y + v * f1]); } va += L;
+  }
+  return l;
+}
+
+/** Hacia dónde se corre lo que está al costado de las calles que cambiaron de ancho. */
+export class Correr {
+  private l: { c: CalleCambiada; L: number; x0: number; y0: number; x1: number; y1: number }[];
+  constructor(calles: Calles = {}) {
+    this.l = Object.values(calles).filter((c) => Math.abs(c.ancho - c.era.ancho) > 0.01).map((c) => {
+      const m = c.era.ancho / 2 + CEDE + Math.max(...c.bocas, PASA), xs = c.puntos.map((p) => p[0]), ys = c.puntos.map((p) => p[1]);
+      return { c, L: largo(c.puntos), x0: Math.min(...xs) - m, y0: Math.min(...ys) - m, x1: Math.max(...xs) + m, y1: Math.max(...ys) + m };
+    });
+  }
+  /** Si en ese rectángulo se corre algo. */
+  toca(x0: number, y0: number, x1: number, y1: number) { return this.l.some((q) => q.x0 < x1 && q.x1 > x0 && q.y0 < y1 && q.y1 > y0); }
+  /** Dónde queda un punto del mapa. El mismo si no se corre. */
+  ir(p: Lugar): Lugar {
+    let [x, y] = p, movio = false;
+    for (const { c, L, x0, y0, x1, y1 } of this.l) {
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue; const h0 = c.era.ancho / 2, h1 = c.ancho / 2, R = h0 + CEDE, { t, d, en } = sobre(c.puntos, x, y); if (d >= R || d < 1e-6) continue;
+      const a = c.bocas[0] || PASA, b = c.bocas[1] || PASA, f = Math.max(0, Math.min(1, (t + a) / (2 * a), (L + b - t) / (2 * b))); if (!f) continue; // en el cruce se reparte con la cuadra que sigue
+      const n = d <= h0 ? (d * h1) / h0 : R - ((R - d) * (R - h1)) / (R - h0), k = 1 + ((n - d) * f) / d; x = en[0] + (x - en[0]) * k; y = en[1] + (y - en[1]) * k; movio = true;
+    }
+    return movio ? [x, y] : p;
+  }
+  /** Al revés: qué punto del mapa quedó acá. */
+  vuelta(q: Lugar): Lugar {
+    let p = q; for (let i = 0; i < 40; i++) { const r = this.ir(p); if (r === p && !i) return q; const n: Lugar = [p[0] + (q[0] - r[0]) * 0.8, p[1] + (q[1] - r[1]) * 0.8]; if (Math.hypot(n[0] - p[0], n[1] - p[1]) < 1e-4) return n; p = n; }
+    return p;
+  }
+}
+const corridas = new WeakMap<Calles, Correr>(), NADA = new Correr();
+export function correrDe(c?: Calles): Correr { if (!c) return NADA; let q = corridas.get(c); if (!q) corridas.set(c, (q = new Correr(c))); return q; }
+
+/** Parte un recorrido del mapa donde empieza y termina la cuadra. Null si no pasa por ella. */
+export function partir(p: readonly Lugar[], c: Pick<CalleCambiada, 'puntos'>): { puntos: Lugar[]; adentro: boolean }[] | null {
+  const L = largo(p), cortes = [0, L]; if (L < 0.01) return null;
+  for (const [x, y] of [c.puntos[0], c.puntos[c.puntos.length - 1]]) { const s = sobre(p, x, y); if (s.d < 1 && s.t > 0.3 && s.t < L - 0.3) cortes.push(s.t); }
+  cortes.sort((a, b) => a - b); const LC = largo(c.puntos), l: { puntos: Lugar[]; adentro: boolean }[] = [];
+  for (let i = 0; i + 1 < cortes.length; i++) {
+    const [a, b] = [cortes[i], cortes[i + 1]]; if (b - a < 0.01) continue; const en = (f: number) => tramo(p, a, a + (b - a) * f).at(-1)!;
+    const adentro = [0.25, 0.5, 0.75].every((f) => { const s = sobre(c.puntos, ...en(f)); return s.d < 1 && s.t > -0.5 && s.t < LC + 0.5; }); l.push({ puntos: tramo(p, a, b), adentro }); // tres puntos: una que cruza solo la toca en uno
+  }
+  return l.some((q) => q.adentro) ? l : null;
+}
+const cerca = (p: readonly Lugar[], c: CalleCambiada) => { const m = (l: readonly Lugar[], o: 0 | 1, f: 'min' | 'max') => Math[f](...l.map((q) => q[o])); return ([0, 1] as const).every((o) => m(p, o, 'min') < m(c.puntos, o, 'max') + 2 && m(p, o, 'max') > m(c.puntos, o, 'min') - 2); };
+const chato = (p: Lugar[]) => p.flat().map((v) => Math.round(v * 100) / 100);
+/** La cuadra sin los cruces, que son de la otra calle. */
+export const entreBocas = (c: CalleCambiada) => tramo(c.puntos, c.bocas[0], largo(c.puntos) - c.bocas[1]);
+
+/** Las calles del mapa con los cambios. Los pedazos nuevos van al final: así las demás conservan su número, y con él sus parches. */
+export const conCalles = (m: Mundo, calles?: Calles): Mundo => partidas(m, calles).m;
+/** Las rutas, que se ubican por número de calle y metros, sobre las calles ya partidas. */
+export const rutasPartidas = (m: Mundo, d: DatosRutas, calles?: Calles): DatosRutas => partidas(m, calles, d).d!;
+function partidas(m: Mundo, calles?: Calles, d?: DatosRutas): { m: Mundo; d?: DatosRutas } {
+  if (!calles) return { m, d }; const vias = [...m.vias], tramos = d && { ...d.vias };
+  for (const c of Object.values(calles)) for (let i = 0, n = vias.length; i < n; i++) {
+    const v = vias[i], [tipo, , nombre, p, clase, puente] = v; if (tipo > 1 || nombre !== c.nombre) continue; const l = pares(p); if (!cerca(l, c)) continue; const q = partir(l, c); if (!q) continue;
+    const nuevas = q.map(({ puntos, adentro }) => (adentro ? [c.tipo === 'ripio' ? 1 : 0, c.ancho, nombre, chato(puntos), clase, puente] : [...v.slice(0, 3), chato(puntos), ...v.slice(4)]) as Mundo['vias'][number]);
+    const saca = tramos?.[i]; if (tramos && saca) { // cada pedazo se queda con lo suyo, contado desde donde empieza
+      let va = 0; delete tramos[i]; q.forEach(({ puntos }, j) => { const L = largo(puntos), l = saca.flatMap(([a, b]): [number, number][] => (Math.min(b, va + L) - Math.max(a, va) > 0.01 ? [[Math.max(a, va) - va, Math.min(b, va + L) - va]] : [])); if (l.length) tramos[j ? vias.length + j - 1 : i] = l; va += L; });
+    }
+    vias[i] = nuevas[0]; vias.push(...nuevas.slice(1));
+  }
+  return { m: { ...m, vias }, d: d && { ...d, vias: tramos! } };
+}
+/** Lo que calles.ts pinta encima del asfalto: el hormigón en tramos cortos, como `losas` de caminoPropio.ts, y el ripio de las cuadras del centro. */
+export function pisosDe(calles: Calles = {}): Tablero[] {
+  return Object.values(calles).flatMap((c): Tablero[] => {
+    const l = entreBocas(c), sobra = c.era.cordon ? 0.6 : 0, nada = { ancho: [0, 0], talud: [0, 0], hormigon: 0, eje: [] } as Tablero['rampa']; if (l.length < 2) return [];
+    if (c.tipo === 'ripio') return c.era.cordon && c.era.tipo !== 'ripio' ? [{ piso: [], rampa: nada, ripio: { ancho: c.ancho, puntos: chato(l) } }] : [];
+    if (c.tipo !== 'hormigon') return [];
+    return l.slice(1).map(([x, y], i) => { const [a, b] = l[i], d = Math.hypot(x - a, y - b) || 1, u = ((x - a) / d) * 0.2, v = ((y - b) / d) * 0.2; return { piso: [], rampa: { ...nada, eje: [a - u, b - v, 0, (a + x) / 2, (b + y) / 2, 0, x + u, y + v, 0], hormigon: c.ancho + sobra } }; });
+  });
+}
+
+/** Un contorno con puntos cada pocos metros cerca de lo que se corre, y corrido. */
+function contorno(a: number[], k: Correr, cerrado: boolean): number[] {
+  const l = pares(a), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]); if (!k.toca(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))) return a;
+  const n: number[] = []; for (let i = 0; i < l.length; i++) {
+    n.push(...k.ir(l[i])); const b = l[(i + 1) % l.length]; if (!cerrado && i === l.length - 1) break; const [x, y] = l[i], d = Math.hypot(b[0] - x, b[1] - y), m = Math.ceil(d / 3);
+    for (let j = 1; j < m; j++) { const p: Lugar = [x + ((b[0] - x) * j) / m, y + ((b[1] - y) * j) / m], q = k.ir(p); if (q !== p) n.push(...q); }
+  }
+  return n;
+}
+/** El índice con las manzanas, el hormigón y las bajadas donde quedaron. */
+export function conIndice(d: IndiceChunks, calles?: Calles): IndiceChunks {
+  if (!calles) return d; const k = correrDe(calles), lineas = (r: Record<string, number[][]>) => Object.fromEntries(Object.entries(r).map(([i, l]) => [i, l.map((p) => contorno(p, k, false))])); let hormigon = d.hormigon;
+  for (const c of Object.values(calles)) hormigon = hormigon.flatMap((h) => { const p: Lugar[] = [[h[0], h[1]], [h[2], h[3]]], q = cerca(p, c) && partir(p, c); return q ? q.filter((o) => !o.adentro).map((o) => [...o.puntos[0], ...o.puntos[o.puntos.length - 1], h[4]]) : [h]; });
+  return { ...d, hormigon, manzanas: d.manzanas.map((m) => contorno(m, k, true)), tierra: lineas(d.tierra), rampas: { ...d.rampas, lineas: lineas(d.rampas.lineas) } };
+}
+
+const hechas = new WeakMap<number[], { k: Correr; l: number[] }>(); // lo último corrido de cada lista: así un cambio de otra cosa no rehace el piso
+/** El piso de un cuadrado corrido. `suelo`: la altura del terreno, para que lo corrido siga apoyado. Sin nada que correr, el mismo. */
+export function correrPiso(d: DatosChunk, k: Correr, lado: number, suelo: (x: number, z: number) => number): DatosChunk {
+  const [ox, oy] = d.origen; if (!k.toca(ox - 60, oy - lado - 60, ox + lado + 60, oy + 60)) return d;
+  const lista = <L extends number[] | undefined>(l: L, paso: number): L => {
+    if (!l?.length) return l; const ya = hechas.get(l); if (ya?.k === k) return ya.l as L; let n: number[] | null = null;
+    for (let i = 0; i < l.length; i += paso) { const p: Lugar = [l[i] + ox, l[i + 1] + oy], q = k.ir(p); if (q === p) continue; n ??= [...l]; n[i] = q[0] - ox; n[i + 1] = q[1] - oy; n[i + 2] = l[i + 2] + suelo(q[0], -q[1]) - suelo(p[0], -p[1]); }
+    hechas.set(l, { k, l: n ?? l }); return (n ?? l) as L;
+  };
+  const veredas = d.veredas.map((v) => { const n = { ...v, v: lista(v.v, 3), ...(v.borde ? { borde: lista(v.borde, 4) } : {}), ...(v.tapa ? { tapa: lista(v.tapa, 3) } : {}) }; return n.v === v.v && n.borde === v.borde && n.tapa === v.tapa ? v : n; });
+  const n: DatosChunk = { ...d, veredas: veredas.every((v, i) => v === d.veredas[i]) ? d.veredas : veredas, cordon: lista(d.cordon, 3), pasto: lista(d.pasto, 3), lote: lista(d.lote, 3), cebra: lista(d.cebra, 3), ...(d.umbria ? { umbria: lista(d.umbria, 3) } : {}) };
+  if (d.calle?.cables.length) { const va = (x: number, y: number) => { const p: Lugar = [x + ox, y + oy], q = k.ir(p); return q === p ? [x, y] : [q[0] - ox, q[1] - oy]; }; n.calle = { ...d.calle, cables: d.calle.cables.map((c) => { const [a, b, e, f, ...r] = c as unknown as number[]; return [...va(a, b), ...va(e, f), ...r] as unknown as typeof c; }) }; }
+  return n;
+}

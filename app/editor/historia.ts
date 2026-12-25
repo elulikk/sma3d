@@ -1,5 +1,6 @@
 import type { CambioEdificio, Capa, Cerco, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
 import { TIPOS_CAMINO, curva, type CaminoPropio } from '../src/caminoPropio';
+import { largo, tramo } from '../src/callesCambiadas';
 import type { CasaPropia } from '../src/casaPropia';
 import { lado } from '../src/cercos';
 import { contornoMudado, marco } from '../src/mudanza';
@@ -130,5 +131,9 @@ export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadra
   for (const c of [...CP, ...CQ]) if (CP.has(c) !== CQ.has(c)) { arboles.push(c.en); for (const u of [-45, 0, 45]) for (const v of [-45, 0, 45]) cuadrados.add(capa.cuadradoDe([c.en[0] + u, c.en[1] + v])); }
   const VA = new Set(a.caminos), VB = new Set(b.caminos); // sobre un camino no hay árboles, y si corta la ladera se mueve lo que estaba apoyado
   for (const c of [...VA, ...VB]) if (VA.has(c) !== VB.has(c)) for (const [x, y] of curva(c, 30)) { arboles.push([x, y]); if (TIPOS_CAMINO[c.tipo].auto) for (const u of [-25, 25]) for (const v of [-25, 25]) cuadrados.add(capa.cuadradoDe([x + u, y + v])); }
+  for (const id of new Set([...Object.keys(a.calles ?? {}), ...Object.keys(b.calles ?? {})])) { // la vereda y lo que tiene encima acompañan al cordón
+    const [p, q] = [a.calles?.[id], b.calles?.[id]], c = (q ?? p)!; if (p === q || (p?.ancho ?? c.era.ancho) === (q?.ancho ?? c.era.ancho)) continue; const L = largo(c.puntos), n = Math.max(1, Math.ceil(L / 30));
+    for (let i = 0; i <= n; i++) { const [x, y] = tramo(c.puntos, 0, Math.max(0.01, (L * i) / n)).at(-1)!; arboles.push([x, y]); for (const u of [-26, 26]) for (const v of [-26, 26]) for (const s of [0, 250]) for (const t of s ? [[-s, 0], [s, 0], [0, -s], [0, s]] : [[0, 0]]) cuadrados.add(capa.cuadradoDe([x + u + t[0], y + v + t[1]])); } // una vereda puede ser del cuadrado de al lado
+  }
   return { cuadrados, arboles };
 }

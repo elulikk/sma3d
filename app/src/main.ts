@@ -24,6 +24,7 @@ import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
+import { conCalles, conIndice, pisosDe, rutasPartidas } from './callesCambiadas';
 import { conCaminos, cortesDe, losas, pisado } from './caminoPropio';
 import { Sendas } from './sendas';
 import { Rutas } from './rutas';
@@ -105,8 +106,9 @@ async function iniciar() {
   const traerCaminos = (): Promise<DatosCaminos | null> => traer(dato('caminos.json')).then(async (b) => JSON.parse(await b.text())).catch((e) => { console.warn(e); return null; });
   const caminos = ajustes.valores.caminos ? traerCaminos() : null; // apagados, ni se bajan; si falla, quedan pintados sobre la ladera
   const ediciones = traerEdiciones();
-  const { mundo, extra, alturas, foto, imagen } = await carga.insistir(() => bajar((p) => carga.etapa('bajar', p)));
-  const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos, datosRutas] = extra;
+  const { mundo: crudo, extra, alturas, foto, imagen } = await carga.insistir(() => bajar((p) => carga.etapa('bajar', p)));
+  const { calles } = await ediciones, mundo = conCalles(crudo, calles); // las calles del mapa que cambió el editor
+  const [indiceCrudo, catalogo, catalogoEdificios, datosCarteles, datosArroyos, rutasCrudas] = extra, indice = conIndice(indiceCrudo, calles), datosRutas = rutasPartidas(crudo, rutasCrudas, calles);
   carga.etapa('armar', 0); await respirar();
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: ajustes.valores.suavizado, powerPreference: 'high-performance' });
@@ -126,7 +128,7 @@ async function iniciar() {
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
-  const ripio = cargarRipio(__VERSION__), nuevos = (await ediciones).caminos ?? [], conNuevos = conCaminos(mundo, nuevos), vias = new Vias(conNuevos, indice.asfalto, indice.hormigon, datosArroyos.huecos, 8, [...conRampa(datosArroyos), ...nuevos.flatMap(losas)], datosRutas), terreno = new Terreno(relieve, satelite, vias, ripio);
+  const ripio = cargarRipio(__VERSION__), nuevos = (await ediciones).caminos ?? [], conNuevos = conCaminos(mundo, nuevos), vias = new Vias(conNuevos, indice.asfalto, indice.hormigon, datosArroyos.huecos, 8, [...conRampa(datosArroyos), ...nuevos.flatMap(losas), ...pisosDe(calles)], datosRutas), terreno = new Terreno(relieve, satelite, vias, ripio);
   let datosCaminos = await caminos, pidiendoCaminos = false;
   const alCortar: (() => void)[] = []; // lo que ya estaba apoyado en el suelo se vuelve a apoyar
   const verCaminos = (si: boolean) => {
@@ -142,7 +144,7 @@ async function iniciar() {
   ajustes.registrar('caminos', verCaminos);
   carga.etapa('armar', 0.4); await respirar();
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
-  const capa = new Capa(await ediciones, indice, (x, z) => chunks.escalon(x, z) > 0);
+  const capa = new Capa(await ediciones, indice, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.base(x, z));
   const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
   const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => relieve.piso(capa.chunk(k, await bajarChunk(k, h)))); chunks.rampas = relieve.rampas;
   chunks.alistar = (g) => portero.preparar(g);

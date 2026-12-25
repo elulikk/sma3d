@@ -1,0 +1,110 @@
+import type { CalleCambiada, Calles, TipoCalle } from '../src/callesCambiadas';
+import { ANCHOS, CEDE, TIPOS_CALLE, correrDe, largo, tramo } from '../src/callesCambiadas';
+import type { Ediciones, Lugar } from '../src/ediciones';
+import type { Mundo } from '../src/relieve';
+
+/*
+ * Las calles del mapa de a una cuadra: cuál es la de un lugar, cómo es y cuánto se puede ensanchar.
+ */
+type Via = Mundo['vias'][number];
+const A_PIE = /footway|path|steps|cycleway|pedestrian/, CHICA = /service|track/;
+/** Las que se pueden cambiar: por donde pasan autos, y sin puente propio. */
+const sirve = (v: Via) => v[0] <= 1 && v[1] >= 3.5 && !A_PIE.test(v[4] ?? '') && !v[5];
+const corta = (v: Via) => sirve(v) && !CHICA.test(v[4] ?? '');
+const pares = (p: readonly number[]): Lugar[] => Array.from({ length: p.length >> 1 }, (_, i) => [p[i * 2], p[i * 2 + 1]]);
+const junto = (a: Lugar, b: Lugar) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 0.35, r2 = (v: number) => Math.round(v * 100) / 100;
+/** Una cuadra como vino del mapa. `clave`: siempre la misma para la misma cuadra. */
+export interface Cuadra { clave: string; nombre: string; puntos: Lugar[]; bocas: [number, number]; ancho: number; tierra: boolean; entre: [string, string] }
+
+export class Cuadras {
+  private vias: { v: Via; p: Lugar[]; x0: number; y0: number; x1: number; y1: number }[];
+  constructor(m: Pick<Mundo, 'vias'>) {
+    this.vias = m.vias.filter(sirve).map((v) => { const p = pares(v[3]), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]); return { v, p, x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; }).filter((q) => q.p.length > 1);
+  }
+  /** La calle entera de la que es parte una vía, siguiendo las que continúan con el mismo nombre y ancho. */
+  private cadena(i: number): { p: Lugar[]; de: Set<number> } {
+    const { v } = this.vias[i], de = new Set([i]); let p = this.vias[i].p;
+    for (const alFinal of [true, false]) for (;;) {
+      const punta = alFinal ? p[p.length - 1] : p[0], l = this.vias.flatMap((q, k) => (!de.has(k) && q.v[2] === v[2] && q.v[1] === v[1] && q.v[0] === v[0] && (junto(q.p[0], punta) || junto(q.p[q.p.length - 1], punta)) ? [k] : []));
+      if (l.length !== 1 || !v[2] && this.vias.some((q, k) => !de.has(k) && k !== l[0] && (junto(q.p[0], punta) || junto(q.p[q.p.length - 1], punta)))) break;
+      const q = this.vias[l[0]].p, r = junto(q[0], punta) === alFinal ? q : [...q].reverse(); de.add(l[0]); p = alFinal ? [...p, ...r.slice(1)] : [...r.slice(0, -1), ...p];
+    }
+    return { p, de };
+  }
+  /** Las cuadras de una vía, con las que la continúan. */
+  private partes(i: number): Cuadra[] {
+    const { v } = this.vias[i], { p, de } = this.cadena(i), L = largo(p), cruces: { t: number; medio: number; nombre: string }[] = [], xs = p.map((q) => q[0]), ys = p.map((q) => q[1]), caja = [Math.min(...xs) - 1, Math.min(...ys) - 1, Math.max(...xs) + 1, Math.max(...ys) + 1];
+    this.vias.forEach((q, k) => {
+      if (de.has(k) || !corta(q.v) || q.x0 > caja[2] || q.x1 < caja[0] || q.y0 > caja[3] || q.y1 < caja[1]) return; let va = 0;
+      for (let a = 0; a + 1 < p.length; a++) {
+        const [x, y] = p[a], u = p[a + 1][0] - x, w = p[a + 1][1] - y, l = Math.hypot(u, w); if (!l) continue;
+        for (let b = 0; b + 1 < q.p.length; b++) {
+          const [c, d] = q.p[b], e = q.p[b + 1][0] - c, f = q.p[b + 1][1] - d, det = u * f - w * e, m = Math.hypot(e, f); if (!m || Math.abs(det) < 0.2 * l * m) continue; // casi paralelas: no es un cruce
+          const s = ((c - x) * f - (d - y) * e) / det, t = ((c - x) * w - (d - y) * u) / det; if (s > -0.3 / l && s < 1 + 0.3 / l && t > -0.3 / m && t < 1 + 0.3 / m) cruces.push({ t: va + Math.max(0, Math.min(1, s)) * l, medio: q.v[1] / 2, nombre: q.v[2] });
+        }
+        va += l;
+      }
+    });
+    cruces.sort((a, b) => a.t - b.t); const esquinas: typeof cruces = [];
+    for (const c of cruces) { const u = esquinas[esquinas.length - 1]; if (u && c.t - u.t < 6) { u.medio = Math.max(u.medio, c.medio); u.nombre ||= c.nombre; } else esquinas.push({ ...c }); } // una avenida con dos manos es un solo cruce
+    if (!esquinas.length || esquinas[0].t > 4) esquinas.unshift({ t: 0, medio: 0, nombre: '' }); if (esquinas[esquinas.length - 1].t < L - 4) esquinas.push({ t: L, medio: 0, nombre: '' });
+    return esquinas.slice(1).flatMap((b, k) => {
+      const a = esquinas[k]; let puntos = tramo(p, a.t, b.t).map(([x, y]): Lugar => [r2(x), r2(y)]), bocas: [number, number] = [a.medio, b.medio], entre: [string, string] = [a.nombre, b.nombre]; if (puntos.length < 2 || b.t - a.t < Math.max(10, a.medio + b.medio + 6)) return []; // lo que es puro cruce no es una cuadra
+      const [q, r] = [puntos[0], puntos[puntos.length - 1]]; if (q[0] > r[0] || q[0] === r[0] && q[1] > r[1]) { puntos = [...puntos].reverse(); bocas = [b.medio, a.medio]; entre = [b.nombre, a.nombre]; }
+      return [{ clave: [puntos[0], puntos[puntos.length - 1]].flat().map(Math.round).join('_'), nombre: v[2], puntos, bocas, ancho: v[1], tierra: v[0] === 1, entre }];
+    });
+  }
+  /** La cuadra que pasa por un lugar. */
+  en([x, y]: Lugar): Cuadra | null {
+    let mejor = -1, d = Infinity;
+    this.vias.forEach((q, i) => { const m = q.v[1] / 2 + 1; if (x < q.x0 - m || x > q.x1 + m || y < q.y0 - m || y > q.y1 + m) return; const s = lejos(q.p, x, y); if (s < m && s - (q.v[2] ? 0.5 : 0) < d) { d = s - (q.v[2] ? 0.5 : 0); mejor = i; } });
+    if (mejor < 0) return null; let c: Cuadra | null = null, e = Infinity; for (const q of this.partes(mejor)) { const s = lejos(q.puntos, x, y); if (s < e) { e = s; c = q; } } return c;
+  }
+  /** Todas las cuadras de una calle con nombre. */
+  de(nombre: string): Cuadra[] { const m = new Map<string, Cuadra>(); if (nombre) this.vias.forEach((q, i) => { if (q.v[2] === nombre) for (const c of this.partes(i)) m.set(c.clave, c); }); return [...m.values()]; }
+}
+function lejos(p: readonly Lugar[], x: number, y: number) { let d = Infinity; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = p[i], u = p[i + 1][0] - a, v = p[i + 1][1] - b, f = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * f - x, b + v * f - y)); } return d; }
+
+/** Lo que hay alrededor, tal como vino del mapa. */
+export interface Entorno { manzana(x: number, z: number): boolean; edificio(x: number, z: number): boolean; puente(p: Lugar): boolean; /** Si pasa el eje de una ruta de afuera del pueblo. */ ruta?(p: Lugar): boolean; hormigon: number[][] }
+/** Cómo es hoy una cuadra del mapa, y hasta dónde llega. `tope`: el ancho máximo; `porque`: qué lo limita. */
+export interface Medida { era: CalleCambiada['era']; tope: number; porque: string; puente: boolean; /** Es una ruta: ni el ancho ni el piso se cambian. */ ruta: boolean }
+export function medir(c: Cuadra, e: Entorno): Medida {
+  const L = largo(c.puntos), a0 = Math.min(c.bocas[0] + 6, L * 0.3), a1 = L - Math.min(c.bocas[1] + 6, L * 0.3), n = Math.max(2, Math.ceil((a1 - a0) / 3)), anchos: number[] = []; let lados = 0, casa = Infinity, puente = false, hormigon = 0, ruta = 0;
+  for (let i = 0; i <= n; i++) {
+    const s = a0 + ((a1 - a0) * i) / n, [q, r] = [tramo(c.puntos, Math.max(0, s - 0.5), s), tramo(c.puntos, s, Math.min(L, s + 0.5))], p = r[0] ?? q[q.length - 1], de = q[0] ?? p, a = r[r.length - 1] ?? p, d = Math.hypot(a[0] - de[0], a[1] - de[1]) || 1, u = (a[0] - de[0]) / d, v = (a[1] - de[1]) / d;
+    if (e.puente(p)) puente = true; if (e.ruta?.(p)) ruta++; const al = [1, -1].map((k) => { for (let m = 1; m < c.ancho / 2 + 2; m += 0.1) if (e.manzana(p[0] - v * k * m, -(p[1] + u * k * m))) return m; return NaN; }), hay = al.filter((m) => !Number.isNaN(m));
+    if (hay.length) { lados++; anchos.push(hay.length === 2 ? hay[0] + hay[1] : hay[0] * 2); }
+    for (const k of [1, -1]) for (let m = 2; m < Math.min(casa, ANCHOS[1] / 2 + 1.5); m += 0.25) if (e.edificio(p[0] - v * k * m, -(p[1] + u * k * m))) { casa = m; break; }
+    if (e.hormigon.some(([x, y, z, w]) => lejos([[x, y], [z, w]], ...p) < 1.5 && Math.abs((z - x) * u + (w - y) * v) > 0.9 * Math.hypot(z - x, w - y))) hormigon++;
+  }
+  const cordon = lados > n / 2; anchos.sort((a, b) => a - b); const ancho = cordon ? Math.round(anchos[anchos.length >> 1] * 5) / 5 : c.ancho, tipo: TipoCalle = c.tierra ? 'ripio' : hormigon > n / 2 ? 'hormigon' : 'asfalto';
+  const porVereda = cordon ? ancho + 2 * (CEDE - 1.5) : ANCHOS[1], porCasa = casa === Infinity ? ANCHOS[1] : 2 * (casa - 1.2), tope = Math.max(ancho, Math.floor(Math.min(porVereda, porCasa, ANCHOS[1]) * 5) / 5);
+  if (ruta > n * 0.2) return { era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: ancho, porque: 'Es una ruta: sale de otro trazado y desde acá no se cambia.', puente, ruta: true };
+  return { era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: puente ? ancho : tope, porque: puente ? 'Por acá pasa un puente: el ancho queda como está.' : porCasa <= porVereda ? 'Más ancha pisaría un edificio.' : cordon ? 'Más ancha dejaría la vereda en menos de un metro y medio.' : '', puente, ruta: false };
+}
+
+/** Le pone ancho y piso a varias cuadras a la vez. Lo que queda como era sale de la lista. Lo que se agregó sobre la vereda la acompaña. */
+export function conCuadras(ed: Ediciones, l: readonly { c: Cuadra; m: Medida }[], cambio: { ancho?: number; tipo?: TipoCalle }): Ediciones {
+  const calles: Calles = { ...ed.calles };
+  for (const { c, m } of l) {
+    if (m.ruta) continue;
+    const ya = calles[c.clave], era = ya?.era ?? m.era, ancho = r2(Math.max(ANCHOS[0], Math.min(m.tope, cambio.ancho ?? ya?.ancho ?? era.ancho))), tipo = cambio.tipo ?? ya?.tipo ?? era.tipo;
+    if (Math.abs(ancho - era.ancho) < 0.05 && tipo === era.tipo) delete calles[c.clave]; else calles[c.clave] = { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era, ancho, tipo };
+  }
+  return acompanar(ed, calles);
+}
+export function sinCuadras(ed: Ediciones, claves: readonly string[]): Ediciones { const calles = { ...ed.calles }; for (const k of claves) delete calles[k]; return acompanar(ed, calles); }
+function acompanar(ed: Ediciones, calles: Calles): Ediciones {
+  const { calles: antes, ...resto } = ed, hay = Object.keys(calles).length > 0, A = correrDe(antes), B = correrDe(hay ? calles : undefined);
+  const cosas = ed.cosas.map((c) => { if (!c.a) return c; const q = B.ir(A.vuelta(c.a.en)); return Math.hypot(q[0] - c.a.en[0], q[1] - c.a.en[1]) < 0.02 ? c : { ...c, a: { ...c.a, en: [r2(q[0]), r2(q[1])] as Lugar } }; });
+  return { ...resto, cosas: cosas.every((c, i) => c === ed.cosas[i]) ? ed.cosas : cosas, ...(hay ? { calles } : {}) };
+}
+export const nombreDeCuadra = (nombre: string, [a, b]: [string, string] | []) => `${nombre || 'Calle sin nombre'}${a && b ? `, entre ${a} y ${b}` : a || b ? `, desde ${a || b}` : ''}`;
+/** Los dos bordes de la calzada, en pares de puntos. */
+export function bordeCalle(puntos: readonly Lugar[], ancho: number, suelo: (x: number, z: number) => number): number[] {
+  const v: number[] = [], L = largo(puntos), l = [...tramo(puntos, 0, L)], fino: Lugar[] = []; for (let i = 0; i + 1 < l.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]) / 5)); for (let k = 0; k < n; k++) fino.push([l[i][0] + ((l[i + 1][0] - l[i][0]) * k) / n, l[i][1] + ((l[i + 1][1] - l[i][1]) * k) / n]); } fino.push(l[l.length - 1]);
+  const lados = [1, -1].map((s) => fino.map(([x, y], i) => { const a = fino[Math.max(0, i - 1)], b = fino[Math.min(fino.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, X = x - ((b[1] - a[1]) / d) * s * ancho / 2, Y = y + ((b[0] - a[0]) / d) * s * ancho / 2; return [X, suelo(X, -Y) + 0.15, -Y]; }));
+  for (const p of lados) for (let i = 0; i + 1 < p.length; i++) v.push(...p[i], ...p[i + 1]); for (const i of [0, fino.length - 1]) v.push(...lados[0][i], ...lados[1][i]); return v;
+}
+export { TIPOS_CALLE };

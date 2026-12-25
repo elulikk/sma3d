@@ -23,7 +23,9 @@ import { ajustarCasa, conCasa, llevarCasa, sinCasa, Historia, conArbol, conCosa,
 import { CLASES } from '../src/cercos';
 import { Cercar, deslizador, estiloDe, muestras, plano, tarjetas, type Cercable } from './cercar';
 import { TIPOS_CAMINO, curva, largoDe, type CaminoPropio } from '../src/caminoPropio';
-import { Trazar, conAncho, conTipo, reparos, tiposDeCamino } from './trazar';
+import { FOTO, Trazar, conAncho, conTipo, reparos, tiposDeCamino } from './trazar';
+import { bordeCalle, conCuadras, nombreDeCuadra, sinCuadras, TIPOS_CALLE, type Cuadra, type Medida } from './cuadras';
+import { largo, tramo, type TipoCalle } from '../src/callesCambiadas';
 import { Mundo } from './mundo';
 import { COLORES, aplicar, borde, bordeCamino, bordeCasa, bordeCerco, bordeVereda, grupos as gruposDeMaterial, nombreDeVereda, parteDe, tinteDe, type Brocha, type Efecto, type Material, type Sitio as Apuntado } from './materiales';
 import { FORMA, MATERIALES, nombreDe } from './nombres';
@@ -37,7 +39,7 @@ let reloj = 0; const avisar = (t: string, ms = 4000) => { const a = $('aviso'); 
 const redondo = (v: number, n = 100) => Math.round(v * n) / n;
 
 /** Lo elegido. En árboles y objetos, `base` es su identidad y `vino`, cómo estaba en el mapa (sin él, no se sabe o es agregado). */
-type Eleccion = { que: 'edificio'; id: string; en: Lugar } | { que: 'cerco'; id: string } | { que: 'propia'; id: string } | { que: 'camino'; id: string } | { que: 'pegado'; id: string } | { que: 'cosa'; base: Omit<Cosa, 'a'>; vino?: Puesta };
+type Eleccion = { que: 'edificio'; id: string; en: Lugar } | { que: 'cerco'; id: string } | { que: 'propia'; id: string } | { que: 'camino'; id: string } | { que: 'pegado'; id: string } | { que: 'calle'; c: Cuadra; toda: boolean } | { que: 'cosa'; base: Omit<Cosa, 'a'>; vino?: Puesta };
 const mundo = new Mundo(); let historia: Historia, huella = '', elegido: Eleccion | null = null, sueltos = new Set<string>(), sucio = 60, guardando = false;
 let ladoElegido: number | null = null; // el frente que muestra el panel del edificio
 const pedirDibujo = (n = 4) => { sucio = Math.max(sucio, n); };
@@ -87,11 +89,11 @@ function elegir(b: Blanco | null) {
 const nuevoId = () => crypto.randomUUID().slice(0, 8);
 function deObjeto(o: Objeto): Eleccion {
   if (o.cosa) { const { a: _, ...base } = o.cosa; return { que: 'cosa', base }; }
-  const [, , giro, escala, datos] = o.puesto; return { que: 'cosa', base: { id: nuevoId(), clase: 'objeto', tipo: o.tipo, capa: o.capa, de: [redondo(o.en[0]), redondo(o.en[1])] }, vino: { en: o.en, giro, escala, ...(datos ? { datos } : {}) } };
+  const [, , giro, escala, datos] = o.puesto; return { que: 'cosa', base: { id: nuevoId(), clase: 'objeto', tipo: o.tipo, capa: o.capa, de: [redondo((o.de ?? o.en)[0]), redondo((o.de ?? o.en)[1])] }, vino: { en: o.en, giro, escala, ...(datos ? { datos } : {}) } };
 }
 function deArbol(p: ArbolPuesto): Eleccion {
   if (p.cosa) { const { a: _, ...base } = p.cosa; return { que: 'cosa', base }; }
-  const { tipo, en, alto, copa, azar, giro, podado } = p; return { que: 'cosa', base: { id: nuevoId(), clase: 'arbol', tipo, de: en }, vino: { en, giro, alto, copa, azar, podado } };
+  const { tipo, en, alto, copa, azar, giro, podado } = p; return { que: 'cosa', base: { id: nuevoId(), clase: 'arbol', tipo, de: p.de ?? en }, vino: { en, giro, alto, copa, azar, podado } };
 }
 function poner(a: Puesta | null, clave = '') {
   if (elegido?.que !== 'cosa') return;
@@ -108,7 +110,7 @@ function borrar() {
   if (elegido?.que === 'cerco') return sacarCerco(elegido.id);
   if (elegido?.que === 'camino') { const c = caminoDe(elegido.id); if (c && trazar.nodo !== null && c.puntos.length > 2) return trazar.sacarNodo(c); return sacarCamino(elegido.id); }
   if (elegido?.que === 'propia') { const { id } = elegido; elegido = null; cambiar(sinCasa(historia.actual, id)); return avisar('Casa borrada: el terreno volvió a como estaba. Ctrl+Z la trae de vuelta.'); }
-  if (elegido?.que === 'edificio') return borrarEdificio(elegido);
+  if (elegido?.que === 'edificio') return borrarEdificio(elegido); if (elegido?.que === 'calle') return avisar('Las calles del mapa no se borran: se les cambia el ancho y el piso.');
   if (elegido?.que !== 'cosa') return;
   const n = elegido.base.clase === 'arbol' ? nombreDeArbol(elegido.base.tipo) : nombreDeObjeto(elegido.base.tipo, puestaDe(elegido)?.datos); poner(null); avisar(`${n}: borrado. Ctrl+Z lo trae de vuelta.`);
 }
@@ -128,6 +130,7 @@ function duplicar() {
 }
 /** Saca los cambios de algo: queda como vino del mapa. */
 function volver(id: string, edificio: boolean) {
+  if (Object.hasOwn(historia.actual.calles ?? {}, id)) return cambiar(sinCuadras(historia.actual, [id]));
   if (Object.hasOwn(historia.actual.veredas ?? {}, id)) return cambiar(sinVereda(historia.actual, id));
   if (pegadoDe(id)) { if (elegido?.que === 'pegado' && elegido.id === id) elegido = null; return cambiar(sinPegado(historia.actual, id)); }
   if (propiaDe(id)) { if (elegido?.que === 'propia' && elegido.id === id) elegido = null; return cambiar(sinCasa(historia.actual, id)); }
@@ -157,6 +160,7 @@ function marcarPared(e: Edificio, [ox, oy]: Lugar, suma: (o: T.Object3D) => void
 function marcar() {
   for (const o of marca.children) (o as T.Mesh).userData.propia && (o as T.Mesh).geometry.dispose(); marca.clear(); marca.position.set(0, 0, 0); marca.rotation.set(0, 0, 0); marca.scale.setScalar(1);
   const cerco = elegido?.que === 'cerco' ? cercoDe(elegido.id) : undefined; cercar.marcar(cerco ?? null); casar.marcar(null); mudador.marcar(false); trazar.marcar(elegido?.que === 'camino' ? caminoDe(elegido.id) ?? null : null); if (elegido?.que === 'cerco' || elegido?.que === 'camino') { tirador?.detach(); return; }
+  if (elegido?.que === 'calle') { tirador?.detach(); const l = new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(cuadrasDe(elegido).filter((c, i) => i < 80).flatMap((c) => bordeCalle(c.puntos, historia.actual.calles?.[c.clave]?.ancho ?? medidas.get(c.clave)?.era.ancho ?? c.ancho, (x, z) => mundo.suelo(x, z))), 3)), linea); l.userData.propia = true; marca.add(l); return; }
   if (elegido?.que === 'pegado' && tirador?.getMode() === 'rotate') ponerModo('translate'); ejes();
   const s = elegido, suma = (o: T.Object3D, propia = true) => { o.userData.propia = propia; marca.add(o); };
   if (s?.que === 'edificio') {
@@ -276,6 +280,7 @@ function clic(x: number, y: number, juntar = false) {
   const q = l[ultimo.n % (l.length || 1)]; ladoElegido = null;
   if (q?.b.que === 'edificio') { const { e } = q.b, d = edificioDe(e.id), p = r.at(q.t, new T.Vector3()); if (d) { const n = ladoCercano(e, d.origen, p.x, -p.z); if (mundo.lados(e, d.origen).some((f) => f.lado === n)) ladoElegido = n; } } // la pared donde se hizo clic
   if (q?.b.que === 'propia') { const h = mundo.propias.de(q.b.c.id), p = r.at(q.t, new T.Vector3()); if (h) { const n = ladoCercano(h.e, h.c.en, p.x, -p.z); if (mundo.lados(h.e, h.c.en).some((f) => f.lado === n)) ladoElegido = n; } }
+  if (!q) { const t = tocaSuelo(r, (a, b) => mundo.suelo(a, b), 1500), p = t !== null && r.at(t, new T.Vector3()), c = p && !mundo.chunks.escalon(p.x, p.z) && mundo.cuadras.en([p.x, -p.z]); if (c) return elegirCalle(c); } // en el piso, la calle
   elegir(q?.b ?? null);
 }
 
@@ -298,7 +303,7 @@ function enfocar(en: Lugar, alto: number, lejos: number, salvo = '') {
   c.rotation.set(giro.x, giro.y, 0); c.position.copy(p).addScaledVector(c.getWorldDirection(new T.Vector3()), -lejos); posarCamara();
 }
 function enfocarElegido() {
-  if (!elegido) return; if (elegido.que === 'pegado') { const p = pegadoDe(elegido.id), d = p && sitioDe(p); if (d) { const [u, v] = d.pano.afuera; giro.y = Math.atan2(u, -v); giro.x = -0.35; enfocar([d.x, -d.z], Math.max(2, (d.y - mundo.suelo(d.x, d.z)) * 2), 9, p!.casa); } return; } if (elegido.que === 'propia') { const c = propiaDe(elegido.id); if (c) enfocar(c.en, c.pisos * 3, 34, c.id); return; } if (elegido.que === 'camino') { const c = caminoDe(elegido.id); if (c) { const l = curva(c); enfocar([l[l.length >> 1][0], l[l.length >> 1][1]], 1, Math.min(400, Math.max(25, largoDe(l) * 0.8))); } return; } if (elegido.que === 'cerco') { const c = cercoDe(elegido.id); if (c?.puntos.length) enfocar(medioDe(c), 2, 30, c.casa); return; } if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(q ? medio(q.e, q.origen) : elegido.en, q ? q.e.pisos * q.e.alto : casaDe(elegido.id)?.alto ?? 4, 32, elegido.id); }
+  if (!elegido) return; if (elegido.que === 'pegado') { const p = pegadoDe(elegido.id), d = p && sitioDe(p); if (d) { const [u, v] = d.pano.afuera; giro.y = Math.atan2(u, -v); giro.x = -0.35; enfocar([d.x, -d.z], Math.max(2, (d.y - mundo.suelo(d.x, d.z)) * 2), 9, p!.casa); } return; } if (elegido.que === 'propia') { const c = propiaDe(elegido.id); if (c) enfocar(c.en, c.pisos * 3, 34, c.id); return; } if (elegido.que === 'calle') { const L = largo(elegido.c.puntos); enfocar(tramo(elegido.c.puntos, 0, L / 2).at(-1)!, 1, Math.min(160, Math.max(30, L * 0.7))); return; } if (elegido.que === 'camino') { const c = caminoDe(elegido.id); if (c) { const l = curva(c); enfocar([l[l.length >> 1][0], l[l.length >> 1][1]], 1, Math.min(400, Math.max(25, largoDe(l) * 0.8))); } return; } if (elegido.que === 'cerco') { const c = cercoDe(elegido.id); if (c?.puntos.length) enfocar(medioDe(c), 2, 30, c.casa); return; } if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(q ? medio(q.e, q.origen) : elegido.en, q ? q.e.pisos * q.e.alto : casaDe(elegido.id)?.alto ?? 4, 32, elegido.id); }
   const a = puestaDe(elegido), c = elegido.base.clase === 'objeto' && a ? modeloDe(elegido.base.tipo, a.datos).caja : null, alto = a?.alto ?? (c && !c.isEmpty() ? c.max.y * (a?.escala ?? 1) : 1); if (a) enfocar(a.en, alto, Math.max(5, alto * 2.2));
 }
 let dejarDeTirar: (cancela?: boolean) => void = () => {};
@@ -358,16 +363,17 @@ function pintarBarra() {
   $('guardar').textContent = guardando ? 'Guardando…' : historia.sucio ? 'Guardar' : 'Guardado'; document.title = `${historia.sucio ? '• ' : ''}SMA 3D Editor`;
 }
 function pintarLista() {
-  const { edificios } = historia.actual, cosas = historia.actual.cosas.filter((c) => !c.sigue || sueltos.has(c.id)), cercos = historia.actual.cercos ?? [], casas = historia.actual.casas ?? [], caminos = historia.actual.caminos ?? [], pegados = historia.actual.pegados ?? [], veredas = Object.entries(historia.actual.veredas ?? {}), n = veredas.length + pegados.length + caminos.length + Object.keys(edificios).length + cosas.length + cercos.length + casas.length; $('cuantos').textContent = n ? String(n) : '';
+  const { edificios } = historia.actual, cosas = historia.actual.cosas.filter((c) => !c.sigue || sueltos.has(c.id)), cercos = historia.actual.cercos ?? [], casas = historia.actual.casas ?? [], caminos = historia.actual.caminos ?? [], pegados = historia.actual.pegados ?? [], veredas = Object.entries(historia.actual.veredas ?? {}), calles = Object.entries(historia.actual.calles ?? {}), n = calles.length + veredas.length + pegados.length + caminos.length + Object.keys(edificios).length + cosas.length + cercos.length + casas.length; $('cuantos').textContent = n ? String(n) : '';
   const fila = (id: string, titulo: string, que: string, ir: () => void, edificio: boolean) => { const falta = sueltos.has(id), b = hacer('button', { onclick: ir, className: falta ? 'falta' : '' }, titulo, hacer('small', {}, falta ? 'Sin dueño: ya no está en el mapa, o cambió su contorno' : que)); return hacer('li', {}, b, hacer('button', { textContent: '↺', title: 'Volver a como venía', ariaLabel: `Volver ${titulo} a como venía`, onclick: () => volver(id, edificio) })); };
   $('lista').replaceChildren(...Object.entries(edificios).map(([id, { en, nombre, cambios }]) => fila(id, nombre || (casaDe(id) ? 'Casa' : 'Edificio'), Object.keys(cambios).map((k) => ETIQUETAS[k as keyof CambioEdificio]).join(', '), () => { ladoElegido = null; elegido = { que: 'edificio', id, en }; enfocar(en, 5, 32, id); marcar(); pintarPanel(); }, true)),
     ...casas.map((c) => fila(c.id, 'Casa nueva', `${c.pisos === 1 ? '1 piso' : `${c.pisos} pisos`}, ${Math.round(c.largo)} × ${Math.round(c.fondo)} m`, () => { usarHerramienta('elegir'); elegido = { que: 'propia', id: c.id }; enfocarElegido(); marcar(); pintarPanel(); }, false)),
     ...caminos.map((c) => fila(c.id, TIPOS_CAMINO[c.tipo].nombre, `camino nuevo, ${Math.round(largoDe(curva(c)))} m`, () => { usarHerramienta('elegir'); elegido = { que: 'camino', id: c.id }; enfocarElegido(); marcar(); pintarPanel(); }, false)),
+    ...calles.map(([id, c]) => fila(id, c.nombre || 'Calle sin nombre', [Math.abs(c.ancho - c.era.ancho) > 0.05 ? `${metros(c.ancho)} de ancho` : '', c.tipo === c.era.tipo ? '' : TIPOS_CALLE[c.tipo].toLowerCase()].filter(Boolean).join(', '), () => { usarHerramienta('elegir'); const q = mundo.cuadras.en(tramo(c.puntos, 0, largo(c.puntos) / 2).at(-1)!); if (q) { elegirCalle(q); enfocarElegido(); } }, false)),
     ...veredas.map(([id, v]) => fila(id, nombreDeVereda(id), 'baldosa de la vereda', () => { elegido = null; enfocar(mundo.lugarDeVereda(id) ?? v.en, 1, 25); marcar(); pintarPanel(); }, false)),
     ...pegados.map((c) => fila(c.id, nombreDeObjeto(c.tipo, c.datos), historia.actual.edificios[c.casa]?.cambios.fuera ? 'en una pared; su edificio está borrado' : 'en una pared', () => { usarHerramienta('elegir'); elegido = { que: 'pegado', id: c.id }; if (sitioDe(c)) enfocarElegido(); else enfocar(c.en, 4, 25, c.casa); marcar(); pintarPanel(); }, false)),
     ...cosas.map((c) => fila(c.id, c.clase === 'arbol' ? nombreDeArbol(c.tipo) : nombreDeObjeto(c.tipo, c.a?.datos), !c.a ? 'borrado' : c.de ? 'cambiado' : 'agregado', () => { const { a, ...base } = c; elegido = a ? { que: 'cosa', base } : null; enfocar((a?.en ?? c.de)!, a?.alto ?? 1, a?.alto ? a.alto * 2.2 : 10); marcar(); pintarPanel(); }, false)),
     ...cercos.map((c) => fila(c.id, c.puntos.length ? CLASES[c.tipo].nombre : 'Cerco', c.puntos.length ? c.casa ? 'cerco de un edificio' : 'cerco a mano' : 'sacado', () => { if (poniendo) dejarDePoner(); elegido = c.puntos.length ? { que: 'cerco', id: c.id } : null; enfocar(c.puntos.length ? medioDe(c) : c.en!, 2, 30, c.casa); marcar(); pintarPanel(); }, false)),
-    ...(n ? [] : [hacer('p', {}, 'Todavía no cambiaste nada. Hacé clic en un edificio, un árbol o un banco para empezar.')]));
+    ...(n ? [] : [hacer('p', {}, 'Todavía no cambiaste nada. Hacé clic en un edificio, un árbol, un banco o una calle para empezar.')]));
 }
 
 // ---------- agregar
@@ -447,6 +453,7 @@ function efectoEn(q: Brocha, x: number, y: number): { clave: string; efecto: Efe
     } else if (b.que === 'casa') { s = { b }; clave = b.c.id; marca = () => bordeCasa(b.c); }
     else if (b.que === 'cerco') { s = { b }; clave = b.c.id; marca = () => bordeCerco(b.c, suelo); }
     else if (b.que === 'camino') { s = { b }; clave = b.c.id; marca = () => bordeCamino(b.c, suelo); }
+  } else if (lejos !== null && q.m.donde === 'camino') { const p = r.at(lejos, new T.Vector3()), c = !mundo.chunks.escalon(p.x, p.z) && mundo.cuadras.en([p.x, -p.z]); if (c) { const m = mundo.medirCuadra(c); s = { calle: { c, m } }; clave = c.clave; marca = () => bordeCalle(c.puntos, historia.actual.calles?.[c.clave]?.ancho ?? m.era.ancho, suelo); }
   } else if (lejos !== null) { const p = r.at(lejos, new T.Vector3()), v = mundo.veredaEn([p.x, -p.z]); if (v) { s = { vereda: v }; clave = v.id; marca = () => bordeVereda(v.v, v.origen); } }
   if (!s) return null; const efecto = aplicar(historia.actual, q, s, visto, (m) => mundo.catalogo.fotos?.[m]?.medio ?? MEDIOS[m] ?? '#ffffff'); return { clave: `${q.m.donde} ${q.m.clave} ${q.color} ${clave}`, efecto, filo: 'ed' in efecto ? marca(efecto) : [] };
 }
@@ -461,7 +468,7 @@ function seguirMaterial(x: number, y: number) {
 }
 /** Lo deja puesto. Devuelve si cambió algo. */
 function pintarCon(x: number, y: number): boolean {
-  const a = brocha && efectoEn(brocha, x, y); if (!a) { avisar(brocha?.m.donde === 'vereda' ? 'Ahí no hay una vereda con baldosas.' : brocha?.m.donde === 'camino' ? 'Ahí no hay un camino dibujado con el editor.' : 'Ahí no hay nada para pintar. Probá en una pared o un techo.'); return false; }
+  const a = brocha && efectoEn(brocha, x, y); if (!a) { avisar(brocha?.m.donde === 'vereda' ? 'Ahí no hay una vereda con baldosas.' : brocha?.m.donde === 'camino' ? 'Ahí no hay una calle ni un camino.' : 'Ahí no hay nada para pintar. Probá en una pared o un techo.'); return false; }
   const { efecto } = a; if (!('ed' in efecto)) { if (efecto.no) avisar(efecto.no); return false; }
   const ed = previa.clave === a.clave && previa.ed ? previa.ed : efecto.ed; cambiar(ed); previa.clave = a.clave; marcarFilo(a.filo); avisar(`${efecto.dice}. Ctrl+Z lo deshace.`); return true;
 }
@@ -544,13 +551,14 @@ const numero = (v: number, min: number, max: number, step: number, alCambiar: (v
 
 function pintarPanel() {
   const p = $('panel'), s = elegido;
-  if (brocha) { p.replaceChildren(hacer('h2', {}, `Pintar: ${brocha.m.nombre}`), hacer('p', {}, 'Cada clic en el mapa pinta uno. El borde naranja marca qué va a cambiar.'), hacer('p', {}, brocha.m.donde === 'vereda' ? 'Va en las veredas, de a una cuadra.' : brocha.m.donde === 'camino' ? 'Va en los caminos dibujados con el editor.' : 'Abajo cambia solo la planta baja. También va en cercos y en casas hechas con el editor; las casas simples toman el color.'), hacer('p', {}, 'Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarMateriales }))); return; }
+  if (brocha) { p.replaceChildren(hacer('h2', {}, `Pintar: ${brocha.m.nombre}`), hacer('p', {}, 'Cada clic en el mapa pinta uno. El borde naranja marca qué va a cambiar.'), hacer('p', {}, brocha.m.donde === 'vereda' ? 'Va en las veredas, de a una cuadra.' : brocha.m.donde === 'camino' ? 'Va en las calles del mapa, de a una cuadra, y en los caminos dibujados. Tierra y tablones, solo en los dibujados.' : 'Abajo cambia solo la planta baja. También va en cercos y en casas hechas con el editor; las casas simples toman el color.'), hacer('p', {}, 'Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarMateriales }))); return; }
   if (poniendo?.clase === 'pared') { p.replaceChildren(hacer('h2', {}, `${mueve ? 'Pasar a otra pared' : 'Agregar'}: ${poniendo.nombre}`), hacer('p', {}, 'Hacé clic en la pared donde lo quieras. Se acomoda a su altura de siempre; con Alt queda justo donde apuntás.'), hacer('p', {}, 'Va a acompañar al edificio si lo movés o lo agrandás. Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarDePoner }))); return; }
   if (poniendo) { p.replaceChildren(hacer('h2', {}, `Agregar: ${poniendo.nombre}`), hacer('p', {}, 'Hacé clic en el suelo donde lo quieras. Podés poner varios seguidos.'), hacer('p', {}, 'R lo gira. Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarDePoner }))); return; }
   if (!s) { p.replaceChildren(hacer('h2', {}, 'Propiedades'), hacer('p', {}, 'Hacé clic en algo del mapa para ver y cambiar sus propiedades. Si hay varias cosas una detrás de otra, repetí el clic.')); return; }
   if (s.que === 'cerco') { const c = cercoDe(s.id); if (c) return pintarCerco(p, c); elegido = null; marcar(); return pintarPanel(); }
   if (s.que === 'pegado') { const c = pegadoDe(s.id); if (c) return pintarPegado(p, c); elegido = null; marcar(); return pintarPanel(); }
   if (s.que === 'camino') { const c = caminoDe(s.id); if (c) return pintarCamino(p, c); elegido = null; marcar(); return pintarPanel(); }
+  if (s.que === 'calle') return pintarCalle(p, s);
   if (s.que === 'propia') { const c = propiaDe(s.id); if (c) return pintarPropia(p, c); elegido = null; marcar(); return pintarPanel(); }
   if (s.que === 'edificio') return pintarEdificio(p, s);
   const a = puestaDe(s); if (!a) { elegido = null; marcar(); return pintarPanel(); }
@@ -653,6 +661,29 @@ function pintarCamino(p: HTMLElement, c: CaminoPropio) {
     hacer('p', {}, n === null ? 'Las bolitas naranjas mueven el recorrido y las grises suman una curva. Un clic en una naranja la elige, y ahí la amarilla cambia el ancho de ese lugar.' : 'La bolita amarilla cambia el ancho en este punto. Supr saca el punto.'),
     ...(n === null ? [] : [hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Sacar este punto', disabled: c.puntos.length < 3, onclick: () => trazar.sacarNodo(caminoDe(c.id)!) }), ...(c.puntos[n]?.[2] === undefined ? [] : [hacer('button', { textContent: 'Ancho normal', onclick: () => trazar.guardar({ ...c, puntos: c.puntos.map((o, i) => (i === n ? o.slice(0, 2) : o)) }) })]))]),
     hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Borrar el camino', onclick: () => sacarCamino(c.id) })));
+}
+
+// ---------- calles del mapa
+type CalleElegida = Extract<Eleccion, { que: 'calle' }>;
+const medidas = new Map<string, Medida>(), metros = (v: number) => `${String(redondo(v, 10)).replace('.', ',')} m`;
+const cuadrasDe = (s: CalleElegida): Cuadra[] => (s.toda && s.c.nombre ? mundo.cuadras.de(s.c.nombre) : [s.c]);
+function elegirCalle(c: Cuadra, toda = false) {
+  const s: CalleElegida = { que: 'calle', c, toda }; elegido = s; medidas.clear(); marcar(); pintarPanel(); pedirDibujo(30);
+  const l = cuadrasDe(s); void Promise.all(l.map((q) => mundo.traerCuadra(q))).then(() => { if (elegido !== s) return; for (const q of l) medidas.set(q.clave, mundo.medirCuadra(q)); marcar(); pintarPanel(); pedirDibujo(30); }, (e) => { console.warn(e); avisar('No se pudo medir la calle. Probá de nuevo.'); });
+}
+function pintarCalle(p: HTMLElement, s: CalleElegida) {
+  const l = cuadrasDe(s).flatMap((c) => { const m = medidas.get(c.clave); return m ? [{ c, m }] : []; }), titulo = hacer('h2', {}, s.c.nombre || 'Calle sin nombre'), donde = hacer('p', {}, s.toda ? `Toda la calle · ${cuadrasDe(s).length} cuadras` : nombreDeCuadra('Cuadra', s.c.entre));
+  const boton = (t: string, toda: boolean) => { const b = hacer('button', { type: 'button', textContent: t, onclick: () => { if (s.toda !== toda) elegirCalle(s.c, toda); } }); b.setAttribute('aria-pressed', String(s.toda === toda)); return b; }, cual = s.c.nombre ? [hacer('div', { className: 'tres', role: 'group', ariaLabel: 'Qué parte cambia' }, boton('Esta cuadra', false), boton('Toda la calle', true))] : [];
+  if (!l.length) { p.replaceChildren(titulo, donde, ...cual, hacer('p', {}, 'Midiendo…')); return; }
+  const de = (q: { c: Cuadra; m: Medida }) => historia.actual.calles?.[q.c.clave] ?? q.m.era, mia = l.find((q) => q.c.clave === s.c.clave) ?? l[0], hoy = de(mia), rutas = l.filter((q) => q.m.ruta).length, libres = l.filter((q) => !q.m.puente && !q.m.ruta), tope = Math.max(...l.map((q) => q.m.tope)), cambiadas = () => l.filter((q) => historia.actual.calles?.[q.c.clave]).map((q) => q.c.clave), volver = hacer('button', { textContent: 'Volver a como venía', hidden: !cambiadas().length, onclick: () => cambiar(sinCuadras(historia.actual, cambiadas())) }), nota = hacer('p', { className: 'ojo' }); let espera = 0;
+  const anotar = (v: number) => { const n = libres.filter((q) => v > q.m.tope + 0.01).length; nota.textContent = s.toda ? [n ? `En ${n === 1 ? 'una cuadra' : `${n} cuadras`} no entra tanto: ${n === 1 ? 'queda' : 'quedan'} lo más ancha posible.` : '', libres.length + rutas < l.length ? 'Las cuadras con puente quedan como están.' : '', rutas ? 'Las que son ruta no se cambian desde acá.' : ''].filter(Boolean).join(' ') : mia.m.puente || mia.m.ruta || v >= tope - 0.1 ? mia.m.porque : ''; nota.hidden = !nota.textContent; };
+  const guardar = (c: { ancho?: number; tipo?: TipoCalle }, clave = '') => { historia.hacer(conCuadras(historia.actual, l, c), clave); refrescar(!clave); volver.hidden = !cambiadas().length; };
+  const tipos = hacer('div', { className: 'tarjetas caminos piso', role: 'group', ariaLabel: 'Piso de la calle' }, ...(Object.keys(TIPOS_CALLE) as TipoCalle[]).map((t) => { const b = hacer('button', { type: 'button', onclick: () => guardar({ tipo: t }) }); b.innerHTML = `<svg viewBox="0 0 60 40" aria-hidden="true">${FOTO[t]}</svg>`; b.append(hacer('span', {}, TIPOS_CALLE[t])); b.setAttribute('aria-pressed', String(hoy.tipo === t)); return b; }));
+  if (rutas === l.length) { p.replaceChildren(titulo, donde, ...cual, hacer('p', { className: 'ojo' }, l[0].m.porque), hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }))); return; }
+  const min = Math.min(mia.m.era.cordon ? 4 : 3, hoy.ancho); anotar(hoy.ancho);
+  p.replaceChildren(titulo, donde, ...cual, tipos, ...(libres.length && tope > min ? [deslizador(hoy.ancho, min, tope, (v) => { anotar(v); clearTimeout(espera); espera = window.setTimeout(() => guardar({ ancho: redondo(v) }, `${s.c.clave} ${s.toda} ancho`), 120); }, 'Ancho')] : []), nota,
+    hacer('p', {}, mia.m.era.cordon ? `Venía de ${metros(mia.m.era.ancho)}. La vereda cede o gana lo que cambia la calzada, con sus postes y sus árboles. Las casas no se mueven.` : `Venía de ${metros(mia.m.era.ancho)}.`),
+    hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), volver));
 }
 
 // ---------- cercos

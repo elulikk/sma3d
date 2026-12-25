@@ -9,6 +9,8 @@ import type { Blanco } from './elegir';
 import { conCamino, conCasa, conCercos, conEdificio, conVereda } from './historia';
 import { MATERIALES } from './nombres';
 import { FOTO, conTipo } from './trazar';
+import { TIPOS_CALLE, conCuadras, type Cuadra, type Medida } from './cuadras';
+import type { TipoCalle } from '../src/callesCambiadas';
 
 /*
  * Materiales para arrastrar al mapa: qué hay, a qué le cambia algo cada uno según dónde se suelta, y cómo se ve antes de soltarlo.
@@ -26,7 +28,7 @@ const titulo = (s: string) => s.replace(/-/g, ' ').replace(/^./, (c) => c.toUppe
 export function grupos(e: Pick<CatalogoEdificios, 'fotos'>, v: Pick<CatalogoVeredas, 'texturas'>, muros: readonly string[], techos: readonly string[]): [string, Material[]][] {
   const de = (l: readonly string[], donde: Donde) => l.map((clave): Material => { const f = e.fotos?.[clave]; return { clave, nombre: MATERIALES[clave] ?? titulo(clave), donde, ...(f ? { foto: `./texturas/edificios/${f.archivo}`, metros: f.metros[0] } : {}) }; });
   return [['Paredes', de(muros, 'pared')], ['Techos', de(techos, 'techo')], ['Veredas', Object.entries(v.texturas).map(([clave, t]) => ({ clave, nombre: BALDOSAS[clave] ?? titulo(clave), donde: 'vereda', foto: `./texturas/veredas/${t.archivo}`, metros: t.metros }))],
-    ['Caminos dibujados', PISOS.map(([clave, nombre]) => ({ clave, nombre, donde: 'camino', dibujo: FOTO[clave] }))]];
+    ['Calles y caminos', PISOS.map(([clave, nombre]) => ({ clave, nombre, donde: 'camino', dibujo: FOTO[clave] }))]];
 }
 /** El color que hay que guardar para que se vea el pedido, o el natural del material. */
 export const colorPara = ({ m, color }: Brocha) => color || (MEDIOS[m.clave] ?? '#ffffff');
@@ -35,7 +37,7 @@ export function tinteDe({ m, color }: Brocha): string { if (!color || m.donde ==
 
 export type Parte = 'techo' | 'bajo' | 'arriba';
 /** Lo que hay bajo el cursor. En un edificio, `e` es como está guardado (no la vista previa) y `parte`, dónde se apunta. */
-export type Sitio = { b: Exclude<Blanco, { que: 'edificio' | 'propia' }> } | { b: Extract<Blanco, { que: 'propia' }>; parte: Parte } | { b: Extract<Blanco, { que: 'edificio' }>; parte: Parte; e: Edificio; en: Lugar; aMano: boolean } | { vereda: { id: string; en: Lugar } };
+export type Sitio = { b: Exclude<Blanco, { que: 'edificio' | 'propia' }> } | { b: Extract<Blanco, { que: 'propia' }>; parte: Parte } | { b: Extract<Blanco, { que: 'edificio' }>; parte: Parte; e: Edificio; en: Lugar; aMano: boolean } | { vereda: { id: string; en: Lugar } } | { calle: { c: Cuadra; m: Medida } };
 export type Efecto = { ed: Ediciones; dice: string; /** Qué parte del edificio cambia: el techo, o las paredes de tal a cuál altura. */ zona?: 'techo' | [number, number] } | { no: string };
 const CERCOS: Record<string, TipoCerco> = { madera: 'testeros', tablas: 'tablas', piedra: 'piedra', bola: 'piedra', revoque: 'revoque', chapa: 'chapa' };
 const mide = (e: Edificio) => e.pisos * e.alto;
@@ -46,9 +48,10 @@ type Visto = (color: string, material: string, finales: string[] | undefined) =>
 export function aplicar(ed: Ediciones, q: Brocha, s: Sitio, visto: Visto, medios: (material: string) => string): Efecto {
   const { m } = q, color = colorPara(q), nombre = m.nombre.toLowerCase();
   if ('vereda' in s) return m.donde === 'vereda' ? { ed: conVereda(ed, s.vereda.id, s.vereda.en, m.clave), dice: `Vereda: ${nombre}` } : { no: 'Esto no va en una vereda.' };
+  if ('calle' in s) { const { c, m: hoy } = s.calle; if (hoy.ruta) return { no: hoy.porque }; return Object.hasOwn(TIPOS_CALLE, m.clave) ? { ed: conCuadras(ed, [s.calle], { tipo: m.clave as TipoCalle }), dice: `${c.nombre || 'Calle'}: ${nombre}` } : { no: 'Las calles del mapa pueden ser de asfalto, hormigón o ripio.' }; }
   const { b } = s; if (m.donde === 'vereda') return { no: 'Las baldosas van en una vereda.' };
   if (b.que === 'camino') return m.donde === 'camino' ? { ed: conCamino(ed, conTipo(b.c, m.clave as TipoCamino)), dice: `Camino: ${nombre}` } : { no: 'Esto va en paredes y techos.' };
-  if (m.donde === 'camino') return { no: 'Esto va en un camino dibujado con el editor. Las calles del mapa todavía no se cambian.' };
+  if (m.donde === 'camino') return { no: 'Esto va en una calle o en un camino.' };
   if (b.que === 'cerco') {
     const tipo = CERCOS[m.clave]; if (!tipo) return { no: `No hay cercos de ${nombre}.` }; const k = CLASES[tipo], { alto } = b.c;
     return { ed: conCercos(ed, [{ ...b.c, tipo, alto: tipo === b.c.tipo || alto >= k.min && alto <= k.max ? alto : k.alto, color: q.color || k.colores[0] }]), dice: `Cerco: ${k.nombre.toLowerCase()}` };

@@ -50,3 +50,4 @@ dialog{margin:auto;max-width:34rem;background:var(--tinta);color:inherit;border:
 .telas{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem}.telas button{display:flex;flex-direction:column;align-items:center;gap:.25rem;padding:.25rem;border-color:transparent;border-radius:9px;font-size:.9em;line-height:1.15;touch-action:none;user-select:none}
 .tela{display:block;width:100%;aspect-ratio:1;border-radius:6px;background-blend-mode:multiply;overflow:hidden}.tela svg{width:100%;height:100%;display:block}.telas button[aria-pressed=true] .tela{box-shadow:0 0 0 2px var(--papel)}
 #enMano{position:fixed;z-index:5;width:56px;pointer-events:none;border:2px solid var(--papel);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.5);transform:translate(14px,14px)}.colores .natural{background:linear-gradient(135deg,#a68260 50%,#797975 50%)}.caminos svg{width:100%;height:auto;border-radius:6px;display:block}
+#panel .piso{margin:.5rem 0}

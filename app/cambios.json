@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.65.0",
+    "fecha": "2026-12-25",
+    "titulo": "Plaza San Martín y Municipalidad",
+    "cambios": [
+      "La Municipalidad con sus ventanales, los escalones, los rosales y el ciervo de bronce",
+      "Plaza San Martín: bolardos de madera en las entradas y el cartel de madera en la esquina",
+      "El editor (0.11) cambia el ancho y el piso de las calles: el cordón, la vereda, los postes y los árboles se corren solos"
+    ]
+  },
+  {
     "version": "0.64.0",
     "fecha": "2026-12-25",
     "titulo": "El cruce donde empezás a caminar",

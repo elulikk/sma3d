@@ -65,7 +65,7 @@ describe('materiales sobre lo demás', () => {
 
 describe('muestras y bordes', () => {
   it('hay una muestra por material, con su foto, y las baldosas salen del catálogo', () => {
-    const g = grupos(foto, { texturas: { ...veredas.texturas, 'adoquin-gris': { archivo: 'a.jpg', metros: 2 } } }, MUROS, TECHOS); expect(g.map(([n, l]) => [n, l.length])).toEqual([['Paredes', 7], ['Techos', 2], ['Veredas', 3], ['Caminos dibujados', 5]]);
+    const g = grupos(foto, { texturas: { ...veredas.texturas, 'adoquin-gris': { archivo: 'a.jpg', metros: 2 } } }, MUROS, TECHOS); expect(g.map(([n, l]) => [n, l.length])).toEqual([['Paredes', 7], ['Techos', 2], ['Veredas', 3], ['Calles y caminos', 5]]);
     for (const [, l] of g) for (const m of l) { expect(m.foto || m.dibujo).toBeTruthy(); if (m.foto && m.nombre !== 'Adoquin gris') readFileSync(new URL(`../app/public/${m.foto}`, import.meta.url)); }
   });
   it('el color natural deja la foto como es', () => { expect(colorPara(q('ladrillo'))).toBe('#8f5f4d'); expect(tinteDe(q('ladrillo'))).toBe('#ffffff'); expect(tinteDe(q('ladrillo', '#8f5f4d'))).toBe('#ffffff'); expect(tinteDe(q('revoque', '#5a3f2c'))).not.toBe('#ffffff'); });
