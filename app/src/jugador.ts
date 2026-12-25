@@ -1,6 +1,9 @@
 import { cotaAgua, type Lago, type Relieve } from './relieve';
+import { ACELERA, PLANEO, objetivo, planear, senda, topeDe } from './velocidad';
 
 export type Modo = 'caminar' | 'bici' | 'volar';
+/** Con qué se vuela. El wingsuit no tiene motor: planea. */
+export type Estilo = 'traje' | 'parca' | 'wingsuit';
 export interface Entrada { adelante: number; costado: number; vertical: number; rapido: boolean; saltar: boolean }
 export const OJOS = { caminar: 1.55, bici: 1.55, volar: 0 };
 /** Al echar a volar desde el piso: hasta qué altura sube solo y en cuántos segundos. */
@@ -15,6 +18,11 @@ export class Jugador {
   x = 0; y = 0; z = 0;          // y = altura de los ojos
   giro = 0; cabeceo = 0;        // giro 0 = norte, crece hacia el oeste
   modo: Modo = 'volar';
+  estilo: Estilo = 'traje';
+  /** Cuántos edificios hay alrededor de un punto, de 0 a 1: entre casas se vuela más despacio. */ cercania: (x: number, z: number) => number = () => 0;
+  /** Wingsuit con el paracaídas abierto. */ paracaidas = false;
+  /** Wingsuit: pisó el suelo y hay que seguir a pie. */ toco = false;
+  /** La velocidad máxima de este momento, en m/s. */ tope = topeDe(0);
   vel = 0;                      // m/s, para mostrar
   crucero = 60;                 // velocidad de vuelo elegida con la rueda
   inclinacion = 0;              // de la bici al doblar
@@ -23,6 +31,7 @@ export class Jugador {
   private cauce = false;        // va por el cauce de un arroyo: si hay un puente, pasa por abajo
   private ojos = OJOS.caminar;  // más bajos al agacharse
   private sube = 1; private desde = 0; // despegue: de 0 a 1, y la altura de la que salió
+  private lanza = false; private apretado = false; private casas = 0;
   private brio = 1;             // al salir a volar toma velocidad de a poco: de 0 a 1
   private vx = 0; private vy = 0; private vz = 0; private enSuelo = true;
 
@@ -45,10 +54,11 @@ export class Jugador {
 
   cambiar(m: Modo) {
     if (m === 'volar') this.cauce = false;
-    this.modo = m; this.vx = this.vy = this.vz = this.vel = this.inclinacion = 0;
+    this.modo = m; this.vx = this.vy = this.vz = this.vel = this.inclinacion = 0; this.paracaidas = this.toco = this.lanza = false; this.apretado = true;
     if (m === 'volar') {
       const piso = this.base(), h = this.y - piso; this.sube = this.brio = 1;
       if (h < DESPEGUE.alto) { this.sube = this.brio = 0; this.desde = Math.max(h, 1); this.y = piso + this.desde; }
+      this.lanza = this.estilo === 'wingsuit' && h < 120; // sin altura no hay planeo: primero lo lanzan para arriba
     }
     else { this.salir(); this.subida = this.escalonDe(this.x, this.z); this.ojos = OJOS[m]; this.y = this.suelo() + this.ojos; this.enSuelo = true; }
   }
@@ -62,6 +72,8 @@ export class Jugador {
     return true;
   }
 
+  /** Sigue con esta velocidad, por ejemplo al cambiar de traje en el aire. */
+  empujar(x: number, y: number, z: number) { this.vx = x; this.vy = y; this.vz = z; this.vel = Math.hypot(x, y, z); if (this.vel > 5) this.brio = 1; }
   /** Metros por segundo hacia cada lado. */
   get velocidad() { return { x: this.vx, y: this.vy, z: this.vz }; }
   /** Lugar libre más cercano a un punto (o abajo): ni agua honda, ni techo, ni tronco. */
@@ -94,17 +106,47 @@ export class Jugador {
 
   paso(e: Entrada, dt: number) {
     const fx = -Math.sin(this.giro), fz = -Math.cos(this.giro);
-    if (this.modo === 'volar') this.volar(e, dt, fx, fz);
+    if (this.modo === 'volar') { this.limite(dt); if (this.estilo === 'wingsuit') this.planea(e, dt); else this.volar(e, dt, fx, fz); }
     else {
       if (this.modo === 'bici') this.pedalear(e, dt, fx, fz); else this.andar(e, dt, fx, fz);
       this.apoyar(e, dt);
     }
   }
 
+  /** Más alto, más rápido; entre casas, despacio. Mira también adelante, para llegar ya frenado. */
+  private limite(dt: number) {
+    const s = 1.1, c = Math.max(this.cercania(this.x, this.z), this.cercania(this.x + this.vx * s, this.z + this.vz * s));
+    this.casas += (c - this.casas) * (1 - Math.exp(-dt * (c > this.casas ? 4 : 1.2))); this.tope = topeDe(this.sobreSuelo(), this.casas);
+  }
+
+  private planea(e: Entrada, dt: number) {
+    const aprieta = e.vertical > 0.5, k = 1 - Math.exp(-dt * 3.2);
+    if (this.lanza) { // catapulta: sube derecho y afloja al llegar
+      const falta = PLANEO.alto - this.sobreSuelo(), v = Math.min(PLANEO.sube, 14 + falta * 0.55), sale = 1 - Math.exp(-dt * 1.6);
+      this.vy += (v - this.vy) * sale; this.vx -= Math.sin(this.giro) * 9 * dt; this.vz -= Math.cos(this.giro) * 9 * dt; this.inclinacion *= 1 - k;
+      if (falta < 4 || (aprieta && !this.apretado && falta < PLANEO.alto - 150)) this.lanza = false;
+      this.y = Math.min(7000, this.y + this.vy * dt);
+    } else {
+      if (aprieta && !this.apretado) this.paracaidas = !this.paracaidas;
+      let vel = Math.hypot(this.vx, this.vy, this.vz), angulo: number;
+      if (this.paracaidas) { vel += (Math.hypot(PLANEO.tela, PLANEO.baja) * (e.rapido ? 1.5 : 1) - vel) * (1 - Math.exp(-dt * 1.8)); angulo = -Math.atan2(PLANEO.baja, PLANEO.tela); }
+      else { angulo = senda(this.cabeceo, vel); vel = planear(vel, angulo, dt, e.rapido, e.adelante < 0); if (vel > this.tope) vel = Math.max(this.tope, vel - (12 + vel * 0.4) * dt); }
+      this.giro -= e.costado * (this.paracaidas ? 0.9 : 0.75) * dt;
+      const q = 1 - Math.exp(-dt * (this.paracaidas ? 2.5 : 3)), c = Math.cos(angulo) * vel;
+      this.vx += (-Math.sin(this.giro) * c - this.vx) * q; this.vy += (Math.sin(angulo) * vel - this.vy) * q; this.vz += (-Math.cos(this.giro) * c - this.vz) * q;
+      const va = Math.hypot(this.vx, this.vy, this.vz); if (va > 0.1) { this.vx *= vel / va; this.vy *= vel / va; this.vz *= vel / va; } // doblar cambia el rumbo, no la velocidad
+      this.inclinacion += (-e.costado * (this.paracaidas ? 0.3 : 0.75) - this.inclinacion) * k;
+      const piso = this.base() + 1.6; this.y = Math.min(7000, this.y + this.vy * dt); if (this.y <= piso) { this.y = piso; this.toco = true; }
+    }
+    this.apretado = aprieta; this.mover(this.vx * dt, this.vz * dt); this.y = Math.max(this.y, this.base() + 1.6);
+    this.vel = Math.hypot(this.vx, this.vy, this.vz);
+  }
+
   private volar(e: Entrada, dt: number, fx: number, fz: number) {
     const empuja = Math.hypot(e.adelante, e.costado, e.vertical) > 0.01;
     if (empuja) this.brio = Math.min(1, this.brio + dt / DESPEGUE.toma); else if (this.vel < 3) this.brio = Math.min(this.brio, 0.45); // desde quieto en el aire, también, pero menos
-    const v = this.crucero * (e.rapido ? 5 : 1) * (0.06 + 0.94 * suave(this.brio)), c = Math.cos(this.cabeceo), k = 1 - Math.exp(-dt * 4);
+    const quiere = empuja ? Math.min(this.tope, this.crucero * (e.rapido ? 12 : 1)) * (0.06 + 0.94 * suave(this.brio)) : 0, c = Math.cos(this.cabeceo), k = 1 - Math.exp(-dt * 4);
+    const va = Math.hypot(this.vx, this.vy, this.vz), v = empuja ? objetivo(va, quiere, e.rapido ? ACELERA.rapido : ACELERA.normal * Math.max(1, 30 / Math.max(8, va)), dt, k) : 0;
     let dx = fx * c * e.adelante - fz * e.costado, dy = Math.sin(this.cabeceo) * e.adelante + e.vertical, dz = fz * c * e.adelante + fx * e.costado;
     const l = Math.max(1, Math.hypot(dx, dy, dz));
     this.vx += ((dx / l) * v - this.vx) * k; this.vy += ((dy / l) * v - this.vy) * k; this.vz += ((dz / l) * v - this.vz) * k;

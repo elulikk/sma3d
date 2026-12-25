@@ -315,7 +315,7 @@ export class Motor {
   }
   /** Si cada lugar tiene su propia sombra de los cerros. */
   private get finos() { return nivel !== 'baja' && this.mapas.length > 1 && hora.efectos > 1; }
-  private honda = new T.Fog(BRUMA); private simple = new T.FogExp2(BRUMA, 0.000072);
+  private honda = new T.Fog(BRUMA); private simple = new T.FogExp2(BRUMA, 0.000036);
 
   /** Dibuja el cuadro. `alto`: metros sobre el suelo, para que la oclusión abarque más desde el aire. */
   dibujar(escena: T.Scene, camara: T.PerspectiveCamera, alto: number) {

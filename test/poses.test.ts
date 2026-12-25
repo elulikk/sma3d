@@ -84,7 +84,7 @@ describe('el traje en movimiento', () => {
     const giro = (s: number) => volar(() => ({}), 1.5, (j, dt) => { j.giro += s * 1.5 * dt; }); expect(giro(1).eje.rotation.z).toBeGreaterThan(0.1); expect(giro(-1).eje.rotation.z).toBeLessThan(-0.1);
   });
   it('los propulsores siguen la velocidad y se pueden dejar simples', () => {
-    const quieto = volar(() => ({})), medio = volar(() => ({ adelante: 1 }), 4), rapido = volar(() => ({ adelante: 1, rapido: true }), 4);
+    const quieto = volar(() => ({})), medio = volar(() => ({ adelante: 1 }), 4), rapido = volar(() => ({ adelante: 1, rapido: true }), 14);
     expect(quieto.empuje).toBeLessThan(0.15); expect(medio.empuje).toBeGreaterThan(quieto.empuje * 3); expect(rapido.empuje).toBeGreaterThan(medio.empuje * 1.5); expect(rapido.chorros.u.luz.value).toBeGreaterThan(0.9); expect(medio.chorros.u.luz.value).toBe(0);
     expect(volar((t) => ({ adelante: 1, rapido: t > 1 }), 1.25).empuje).toBeGreaterThan(medio.empuje * 1.2); // el golpe al acelerar
     // el sombreador recibe las bocas donde de verdad están

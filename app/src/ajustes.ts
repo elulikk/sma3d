@@ -45,12 +45,14 @@ export interface Valores {
   /** Campo visual vertical, en grados: en bici y volando. */ campo: number;
   /** El de caminar, más cerrado: con uno amplio, casas y árboles se achican. */ campoPie: number;
   /** Volando rápido, el campo visual se abre. */ campoVelocidad: boolean;
+  /** Estampido al romper la barrera del sonido. */ sonidoVuelo: boolean;
+  /** Cerros y volcanes de más allá del mapa. */ cordillera: boolean;
   /** Nombres de cerros y barrios. */ nombres: boolean;
   /** Contador de cuadros por segundo. */ cuadros: boolean;
 }
 export type Clave = keyof Valores;
 export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'automatica' | 'propia';
-type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'nombres' | 'cuadros'>;
+type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'sonidoVuelo' | 'cordillera' | 'nombres' | 'cuadros'>;
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
@@ -70,7 +72,7 @@ const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
     edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, orillas: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
-const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, nombres: true, cuadros: false };
+const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, sonidoVuelo: true, cordillera: true, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
 export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
@@ -100,6 +102,8 @@ export const CONTROLES: Control[] = [
   { clave: 'salpicaduras', grupo: 'Vuelo', nombre: 'Salpicaduras en el lago', ayuda: 'Al volar al ras del agua', tipo: 'si' },
   { clave: 'propulsores', grupo: 'Vuelo', nombre: 'Propulsores con halo y estela', ayuda: 'Si no, una llama simple', tipo: 'si' },
   { clave: 'campoVelocidad', grupo: 'Vuelo', nombre: 'Abrir el campo visual al ir rápido', ayuda: 'Apagalo si te marea', tipo: 'si' },
+  { clave: 'sonidoVuelo', grupo: 'Vuelo', nombre: 'Estampido', ayuda: 'El trueno al romper la barrera del sonido', tipo: 'si' },
+  { clave: 'cordillera', grupo: 'Paisaje', nombre: 'Cordillera a lo lejos', ayuda: 'El Lanín y los cerros de más allá del mapa', tipo: 'si' },
   { clave: 'reflejos', grupo: 'Efectos', nombre: 'Reflejos', tipo: 'si' },
   { clave: 'espejoLago', grupo: 'Efectos', nombre: 'Reflejo del lago', ayuda: 'Cuánto espeja los cerros y el cielo', tipo: 'rango', min: 0.1, max: 1, paso: 0.05, decir: porciento },
   { clave: 'oclusion', grupo: 'Efectos', nombre: 'Sombra en los rincones', tipo: 'si' },

@@ -20,6 +20,7 @@ const ORDEN = 5; // el suelo se pinta después de lo que tiene encima: lo tapado
 export class Terreno {
   readonly grupo = new T.Group();
   readonly material: T.MeshLambertMaterial;
+  /** Lo que rodea al mapa mientras no está la cordillera (cordillera.ts). */ readonly borde: T.Mesh;
   private bloques: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; x: number; z: number; y: number; nivel: number; roto?: boolean; calado?: T.BufferAttribute }[] = [];
   private juntas: { malla: T.Mesh; geos: (T.BufferGeometry | undefined)[]; i: number; j: number; bloques: Terreno['bloques']; nivel: number }[] = [];
   private indices = new Map<number, T.BufferAttribute>();
@@ -44,7 +45,7 @@ export class Terreno {
       const adentro = (b: { i: number; j: number }) => { const c = b.i / CELDAS - i, f = b.j / CELDAS - j; return c >= 0 && c < JUNTA && f >= 0 && f < JUNTA; };
       this.juntas.push({ malla, geos: [], i: i * CELDAS, j: j * CELDAS, bloques: this.bloques.filter(adentro), nivel: -1 });
     }
-    this.grupo.add(this.faldon());
+    this.grupo.add((this.borde = this.faldon()));
   }
 
   actualizar(cam: T.Vector3) {

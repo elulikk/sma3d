@@ -49,6 +49,8 @@ body:not(.inicio) #portada{display:none}
 #barraModos button,#menu button{display:flex;align-items:center;gap:.45rem;min-height:2.3rem;padding:.3rem .7rem;border-radius:7px}
 #barraModos button:hover,#menu button:hover{background:rgba(242,239,230,.14)}
 #barraModos button[aria-pressed=true]{background:var(--lenga);color:#fff}
+#mach{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none!important;opacity:0;background:radial-gradient(circle,transparent 35%,rgba(235,244,250,.55))}#mach b{font-size:clamp(2rem,7vw,4.5rem);letter-spacing:.06em;margin-top:-34vh;text-shadow:0 0 6px #0b1a1e,0 0 24px #0b1a1e}
+#mach.va{animation:mach 1.9s ease-out}@keyframes mach{0%{opacity:0}5%{opacity:1}100%{opacity:0}}
 #dCuadros{position:absolute;left:calc(max(var(--borde),env(safe-area-inset-left)) + .3rem);top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.2rem);font-size:.82rem;font-variant-numeric:tabular-nums;text-shadow:0 0 3px #0b1a1e,0 0 7px #0b1a1e}
 #datos{position:absolute;left:max(var(--borde),env(safe-area-inset-left));bottom:max(var(--borde),env(safe-area-inset-bottom));max-width:calc(100% - 2*var(--borde));
   display:grid;grid-template-columns:13rem auto;column-gap:1rem;align-items:center;padding:.65rem 1.2rem .65rem .9rem;font-variant-numeric:tabular-nums}
@@ -156,6 +158,12 @@ input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border:0;border
   #subebaja button{display:grid;place-items:center;width:3.6rem;height:3.6rem;padding:0;touch-action:none;background:var(--vidrio);border-radius:13px;outline:1.5px solid var(--linea);outline-offset:-5px}
   #subebaja button:active{background:var(--lenga)}
   body:not([data-modo=volar]) #tBaja{display:none}
+}
+@media (max-width:1380px){
+  #menu span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+@media (max-width:960px){
+  #barraModos button:not([aria-pressed=true]) span,#barraModos kbd{display:none}
 }
 @media (max-width:900px){
   #menu span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

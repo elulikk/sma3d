@@ -55,7 +55,7 @@ describe('vuelo en tercera persona', () => {
       expect(j.y).toBeCloseTo(100 + OJOS.caminar); return { v, t, primero, avance: z - j.z, fuerza: a.fuerza };
     };
     const lento = caer(20, 60), rapido = caer(200, 60), quieto = caer(0, 60), alto = caer(60, 3000);
-    expect(rapido.primero).toBeGreaterThan(rapido.v * 0.97); expect(rapido.t).toBeLessThan(0.6); expect(rapido.avance).toBeGreaterThan(20);
+    expect(rapido.primero).toBeGreaterThan(rapido.v * 0.97); expect(rapido.t).toBeLessThan(1.2); expect(rapido.avance).toBeGreaterThan(20);
     expect(rapido.fuerza).toBeGreaterThan(lento.fuerza); expect(quieto.avance).toBeCloseTo(0); expect(quieto.t).toBeLessThan(1.6); expect(alto.t).toBeLessThan(2.6);
   });
 });

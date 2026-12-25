@@ -71,8 +71,8 @@ export const LUZ_GLSL = `
 export const AIRE_GLSL = `${CIELO_GLSL}
   // \`ojo\`: altura del que mira; \`rayo\`: de ahí al punto, en metros. Devuelve cuánto pasa de cada color.
   vec3 luzPasaAire(float ojo, vec3 rayo){
-    float d = length(rayo), k = rayo.y / 1100., capa = exp(-max(ojo - 640., -200.) / 1100.) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
-    float lejos = d / 27000.; // cerca del borde del mapa se cierra
+    float d = length(rayo); d = min(d, 18000.) + max(d - 18000., 0.) * .4; float k = rayo.y / 1100., capa = exp(-max(ojo - 640., -200.) / 1100.) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
+    float lejos = d / 42000.; // más allá del mapa el aire se cierra más despacio, así se ve la cordillera
     float gris = 0.;
     if (climA.x > 0.) gris = d * (climA.x * climA.x * 5e-5 + climA.y * 4.2e-4) + min(d, 1600.) * .0035 * smoothstep(230., 620., ojo + rayo.y - 640.) * smoothstep(.55, 1., climA.x) * (.3 + .7 * climA.y); // y las nubes bajas se comen los cerros
     return exp(-(d * capa * vec3(1.15, 1.6, 2.5) * 1e-5 + lejos * lejos * lejos + gris));
