@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
 import { barra, enFila, letrero, rayas, tono, type Datos } from './sueltos';
+import { defensa, surtidor } from './ypf';
 
 /*
  * Props que nacieron con un edificio y quedaron sueltos para usarlos en cualquier lado (catálogo: texturas/props.json). Mismas reglas que sueltos.ts:
@@ -199,4 +200,10 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     for (const s of [-1, 1]) { p.suma('pintado', new T.BoxGeometry(sube * 0.34, sube * 0.34, 0.02).rotateZ(Math.PI / 4).translate(0, techo + sube * 0.4, s * 0.062), letra); if (texto) letrero(p, texto, ancho * 0.86, alto * 0.74, base + alto / 2, s * 0.062, letra); else rayas(p, 3, ancho * 0.7, base + alto * 0.72, alto * 0.22, s * 0.062, letra); }
     return p;
   } },
+
+  /** Surtidor de nafta de dos caras. */
+  surtidor: { radio: 0.45, modelo: ({ color = '#1c4fa3', fondo = '#f1f0ea' }: Datos = {}) => { const p = new Piezas(); surtidor(p, p, 0, 0, 0, color, fondo); return p; } },
+
+  /** Defensa de caño en U invertida. */
+  'defensa-cano': { radio: 0.1, bultos: ({ ancho = 1.1 }) => enFila(ancho, 0.1), modelo: ({ color = '#e0b423', ancho = 1.1, alto = 0.95 }: Datos = {}) => { const p = new Piezas(); defensa(p, 0, 0, 0, ancho, alto, color); return p; } },
 };

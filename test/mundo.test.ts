@@ -552,7 +552,9 @@ it('la pintura del cordón va sobre el filo: adelante está la calle y atrás la
   let n = 0;
   for (const d of datosChunk.values()) for (const [x, y, g] of d.puestos['cordon-amarillo'] ?? []) {
     const calle = (m: number) => indiceChunks.asfalto.some((a) => dentroDe(a, x + d.origen[0] - Math.sin(g) * m, y + d.origen[1] + Math.cos(g) * m));
-    n++; expect(calle(0.5)).toBe(true); expect(calle(-0.6)).toBe(false);
+    // en las isletas y el separador, que son angostos, a 60 cm ya está la calle del otro lado: atrás se mira pegado al filo
+    const arriba = (m: number) => indiceChunks.manzanas.some((a) => dentroDe([a], x + d.origen[0] - Math.sin(g) * m, y + d.origen[1] + Math.cos(g) * m));
+    n++; expect(calle(0.5), `${x + d.origen[0]}, ${y + d.origen[1]}`).toBe(true); expect(arriba(0.12)).toBe(false); expect(arriba(-0.05)).toBe(true);
   }
   expect(n).toBeGreaterThan(10);
 });

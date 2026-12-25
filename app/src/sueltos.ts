@@ -241,7 +241,7 @@ export const SUELTOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
   /** Pintura sobre un tramo de cordón: el piso es el de arriba del cordón, y el frente da a la calle. No frena. */
   'cordon-amarillo': { radio: 0, bultos: () => [], modelo: ({ color = '#d9b02a', largo = 0.38 }: Datos = {}) => {
     const p = new Piezas();
-    p.caja('pintado', largo, 0.018, 0.156, 0, 0.001, -0.002, color); p.caja('pintado', largo, 0.155, 0.008, 0, -0.146, -0.079, color);
+    p.caja('pintado', largo, 0.03, 0.168, 0, 0.001, -0.008, color); p.caja('pintado', largo, 0.155, 0.016, 0, -0.146, -0.084, color);
     return p;
   } },
 };

@@ -114,15 +114,17 @@ for m in isletas:
 manzanas = [Polygon([(x - O[0], y - O[1]) for x, y in zip(m[::2], m[1::2])]) for m in centro["manzanas"]]
 a_pintar = [(min(manzanas, key=lambda m: m.exterior.distance(q)), q, radio) for punto, radio in AMARILLOS for q in [Point(np.array(punto) - O)]]
 a_pintar += [(m, m.centroid, 1e3) for m in isletas] + [(en_o(centro["separador"]), Point(np.array((899, 353)) - O), 45)]      # el separador, solo cerca del cruce
+lotes = [en_o(a) for a in centro["lotes"]]      # las veredas a mano: se pinta el cordón de la calle, no el borde de atrás
 for m, q, radio in a_pintar:
     l = m.exterior
     for s in np.arange(.2, l.length, .35):                        # tramos cortos, para que sigan la curva
         p = l.interpolate(s)
-        if p.distance(q) < radio:
-            a, b = (np.array(l.interpolate((s + k) % l.length).coords[0]) for k in (-.18, .18)); t = (b - a) / np.linalg.norm(b - a); n = np.array([t[1], -t[0]])
+        if p.distance(q) < radio and not any(z.buffer(-.1).contains(p) for z in lotes):
+            a, b = (np.array(l.interpolate((s + k) % l.length).coords[0]) for k in (-.18, .18)); t = (b - a) / (np.linalg.norm(b - a) or 1); n = np.array([t[1], -t[0]])
             if m.contains(Point(np.array(p.coords[0]) + n * .3)):
                 n = -n                                                            # n: hacia la calle
-            poner("cordon-amarillo", np.array(p.coords[0]) - n * .066, n)
+            if np.linalg.norm(b - a) > .33:                                         # en una punta cerrada el tramo quedaría cruzado
+                poner("cordon-amarillo", np.array(p.coords[0]) - n * .066, n)
 
 (CRUDO / "muebles.json").write_text(json.dumps({"origen": O.tolist(), "puestos": puestos}, separators=(",", ":")), encoding="utf-8")
 print({k: len(v) for k, v in puestos.items()}, (CRUDO / "muebles.json").stat().st_size, "bytes")

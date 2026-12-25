@@ -50,7 +50,7 @@ ISLETAS, SEPARADOR = (1351039967, 1351039968), 1351039966
 # Veredas a mano donde las calles no cierran una manzana: nombre -> (cordón, por dónde cierra el lote atrás, ancho, radio de la esquina).
 # El cordón va a 3,4 m del eje de Koessler y a 6 m del de Curruhuinca; lo demás, estimado por fotos de calle.
 ACERAS = {
-    "koessler-esquina-curruhuinca-norte": ([(860.6, 412), (881.7, 356.9), (885.8, 358.0), (920.7, 364.6), (945, 369.2)], [(940, 400), (868, 425)], 5.2, 6.0),
+    "koessler-esquina-curruhuinca-norte": ([(860.6, 412), (881.7, 356.9), (885.8, 358.0), (920.7, 364.6), (945, 369.2)], [(940, 400), (868, 425)], 7.6, 6.0),
     "koessler-esquina-curruhuinca-sur": ([(893.4, 334.6), (892.5, 338), (892.4, 342.2), (895.9, 343.8), (900, 345.9)], [(903.5, 338), (900, 334)], 2.0, 2.5),
 }
 

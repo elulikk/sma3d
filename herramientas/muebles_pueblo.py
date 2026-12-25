@@ -86,7 +86,7 @@ PATIOS = {
     "1301 San Martín, sobre la avenida": dict(centro=(752.4, 299.4), mira=158, cosas=[("ligustro", 0, 2.6, 0, dict(largo=5, alto=.9))]),
     "1301 San Martín, sobre el costado": dict(centro=(754.9, 315.8), mira=67, cosas=[("cantero-arbustos", -4, 1.9, 0, None), ("cantero-arbustos", 3, 1.9, 0, None)]),
     "1398 San Martín, la puerta": dict(centro=(888.0, 364.2), mira=208, cosas=[
-        ("ligustro", -3.6, 2.9, 12, dict(largo=2.6, ancho=1.1, alto=1.0)), ("ligustro", 3.6, 2.9, -12, dict(largo=2.6, ancho=1.1, alto=1.0)),
+        ("cantero-arbustos", -3.7, 2.7, 12, None), ("cantero-arbustos", 3.7, 2.7, -12, None),
     ]),
     "1398 San Martín, sobre Curruhuinca": dict(centro=(881.6, 375.5), mira=252, cosas=[
         ("ligustro", 6.2, 2.2, 0, dict(largo=3.6, ancho=1, alto=.9)), ("ligustro", 1.6, 2.2, 0, dict(largo=3.6, ancho=1, alto=1.05)), ("banco", -4, 1.9, 0, None),

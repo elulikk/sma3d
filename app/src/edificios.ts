@@ -271,7 +271,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     if (z0 < alero - 0.1) paño(t, color, p(c - m, 0, z0), p(c + m, 0, z0), p(c + m, o, z0), p(c - m, o, z0), n, 0.13);
     for (const q of [o, hondo]) cara(t, color, [p(c - m, q, alero), p(c + m, q, alero), p(c, q, alero + alto)], [[0, 0], [ancho / MODULO, 0], [m / MODULO, alto / PISO]]);
     aguas(l, c, ancho, alero, alto, hondo, o + 0.55, e.techo, e.tinte);
-    caja(l, c - m * 0.6, c + m * 0.6, o, o + 0.45, alero + alto * 0.42, alero + alto * 0.42 + 0.14); // tirante a la vista
+    caja(l, c - m * 0.46, c + m * 0.46, o, o + 0.45, alero + alto * 0.42, alero + alto * 0.42 + 0.14); // tirante a la vista
   }
   for (const [k, c, ancho, sale] of f.porches ?? []) {
     const l = ladoDe(e, k), m = ancho / 2, alto = m * 0.75, z = cielo - 0.25;

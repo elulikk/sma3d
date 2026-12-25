@@ -9,14 +9,14 @@ export const YPF: Lugar = { en: [909.4, 344.3], frente: 349.6 };
 /** Media planta del techo a lo largo, su fondo, la altura de abajo y la de la cenefa. */
 export const ALERO = { medio: 12.5, fondo: 8.6, bajo: 4.9, cenefa: 1.15 };
 /** La playa de hormigón: del cordón de Koessler al frente del local. */
-export const PLAYA = { x0: -16, x1: 15.6, z0: -14, z1: 4 };
+export const PLAYA = { x0: -16, x1: 13, z0: -14, z1: 4 };
 /** El frente del local, en z, y sus dos puntas en x. */
 export const LOCAL = { z: -14, x0: -10, x1: 10 };
 const COLUMNAS = [-8.6, -3.3, 2, 7.3], FILAS = [-1.7, -6.9];
 const AZUL = 0x1c4fa3, BLANCO = 0xf1f0ea, AMARILLO = 0xe0b423, GRIS = 0x8f9499, OSCURO = 0x23272b;
 
-const caja = (p: Piezas, color: number, ancho: number, alto: number, fondo: number, x: number, y: number, z: number) => p.caja('pintado', ancho, alto, fondo, x, y, z, color);
-const tubo = (p: Piezas, color: number, radio: number, alto: number, x: number, y: number, z: number, caras = 8) => p.suma('pintado', new T.CylinderGeometry(radio, radio, alto, caras).translate(x, y + alto / 2, z), color);
+const caja = (p: Piezas, color: T.ColorRepresentation, ancho: number, alto: number, fondo: number, x: number, y: number, z: number) => p.caja('pintado', ancho, alto, fondo, x, y, z, color);
+const tubo = (p: Piezas, color: T.ColorRepresentation, radio: number, alto: number, x: number, y: number, z: number, caras = 8) => p.suma('pintado', new T.CylinderGeometry(radio, radio, alto, caras).translate(x, y + alto / 2, z), color);
 /** Paño acostado que sigue el terreno, `sube` metros por encima. */
 function manto(p: Piezas, color: number, suelo: Suelo, x0: number, x1: number, z0: number, z1: number, sube: number, paso = 2) {
   const nx = Math.max(1, Math.round((x1 - x0) / paso)), nz = Math.max(1, Math.round((z1 - z0) / paso));
@@ -26,12 +26,12 @@ function manto(p: Piezas, color: number, suelo: Suelo, x0: number, x1: number, z
 }
 
 /** Surtidor de dos caras: cuerpo blanco, base y remate azules, pantallas, picos y mangueras. */
-function surtidor(g: Piezas, f: Piezas, x: number, y: number, z: number) {
-  caja(g, AZUL, 0.92, 0.34, 0.56, x, y, z); caja(g, BLANCO, 0.88, 1.2, 0.52, x, y + 0.34, z); caja(g, AZUL, 0.96, 0.36, 0.6, x, y + 1.54, z);
+export function surtidor(g: Piezas, f: Piezas, x: number, y: number, z: number, azul: T.ColorRepresentation = AZUL, blanco: T.ColorRepresentation = BLANCO) {
+  caja(g, azul, 0.92, 0.34, 0.56, x, y, z); caja(g, blanco, 0.88, 1.2, 0.52, x, y + 0.34, z); caja(g, azul, 0.96, 0.36, 0.6, x, y + 1.54, z);
   for (const s of [-1, 1]) {
     const cara = z + s * 0.27;
     caja(f, OSCURO, 0.46, 0.3, 0.03, x, y + 1.14, cara); caja(f, 0xb9d3c4, 0.38, 0.09, 0.02, x, y + 1.29, cara + s * 0.015); caja(f, 0xb9d3c4, 0.38, 0.07, 0.02, x, y + 1.18, cara + s * 0.015);
-    for (const [i, c] of [AZUL, 0x2e8b57, 0xc23b2e].entries()) { // un pico por combustible, con su manguera colgando
+    for (const [i, c] of [azul, 0x2e8b57, 0xc23b2e].entries()) { // un pico por combustible, con su manguera colgando
       const u = x + (i - 1) * 0.26;
       caja(f, OSCURO, 0.16, 0.32, 0.05, u, y + 0.68, cara); caja(f, c, 0.08, 0.2, 0.08, u, y + 0.76, cara + s * 0.05); caja(f, OSCURO, 0.035, 0.5, 0.035, u + 0.06, y + 0.24, cara + s * 0.05);
     }
@@ -39,9 +39,9 @@ function surtidor(g: Piezas, f: Piezas, x: number, y: number, z: number) {
 }
 
 /** Defensa de caño amarillo, en U invertida. */
-function defensa(p: Piezas, x: number, y: number, z: number, ancho: number, alto = 0.95) {
-  for (const s of [-1, 1]) tubo(p, AMARILLO, 0.055, alto, x + (s * ancho) / 2, y, z);
-  caja(p, AMARILLO, ancho + 0.11, 0.11, 0.11, x, y + alto - 0.06, z); caja(p, AMARILLO, ancho, 0.08, 0.08, x, y + alto * 0.5, z);
+export function defensa(p: Piezas, x: number, y: number, z: number, ancho: number, alto = 0.95, color: T.ColorRepresentation = AMARILLO) {
+  for (const s of [-1, 1]) tubo(p, color, 0.055, alto, x + (s * ancho) / 2, y, z);
+  caja(p, color, ancho + 0.11, 0.11, 0.11, x, y + alto - 0.06, z); caja(p, color, ancho, 0.08, 0.08, x, y + alto * 0.5, z);
 }
 
 export function ypf(suelo: Suelo): Obra {
@@ -52,7 +52,7 @@ export function ypf(suelo: Suelo): Obra {
     const ax = (PLAYA.x1 - PLAYA.x0) / nx, az = (PLAYA.z1 - PLAYA.z0) / nz, x = PLAYA.x0 + i * ax, z = PLAYA.z0 + k * az;
     manto(g, tonos[(i * 3 + k * 5 + ((i * k) % 3)) % 4], suelo, x + 0.015, x + ax - 0.015, z + 0.015, z + az - 0.015, 0.07);
   }
-  manto(g, 0x6f6d68, suelo, PLAYA.x0, PLAYA.x1, PLAYA.z0, PLAYA.z1, 0.055);
+  manto(g, 0x6f6d68, suelo, PLAYA.x0, PLAYA.x1, PLAYA.z0, PLAYA.z1, 0.03);
   for (const x of COLUMNAS) for (const z of FILAS) for (const s of [-1, 1]) manto(f, 0x86837c, suelo, x - 0.5 + s * 0.4, x + 1.9 + s * 0.4, z + s * 1.7 - 0.5, z + s * 1.7 + 0.5, 0.085, 1);
   // senda peatonal a lo largo de la entrada
   for (let x = PLAYA.x0 + 1; x < 10.6; x += 1.12) manto(g, 0xe2e1da, suelo, x, x + 0.52, 0.9, 3.55, 0.09, 1.4);
