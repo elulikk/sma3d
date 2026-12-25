@@ -326,7 +326,8 @@ def arboledas(a):
 
 
 # (este, norte, alto, radio de copa, tipo). Estimados por las notas de la calle: el maitén grande de El Maitén y las coníferas detrás de la Escuela N° 5.
-SUELTOS = [(278.5, 97.5, 12.5, 5.5, MAITEN), (548, 292, 21, 4, CONIFERA), (557, 297, 23, 4.2, CONIFERA), (567, 300, 20, 3.8, CONIFERA), (577, 304, 22, 4, CONIFERA),
+SUELTOS = [(172.5, 50.7, 6, 1.75, ORNAMENTAL), (178, 53, 6.5, 1.75, ORNAMENTAL), (184, 55.5, 6, 1.75, ORNAMENTAL),                 # los finos de 775, contra el cordón
+           (278.5, 97.5, 12.5, 5.5, MAITEN), (548, 292, 21, 4, CONIFERA), (557, 297, 23, 4.2, CONIFERA), (567, 300, 20, 3.8, CONIFERA), (577, 304, 22, 4, CONIFERA),
            (611, 280, 20, 3.6, CONIFERA), (618, 289, 22, 3.8, CONIFERA),                 # las del patio de la escuela, vistas desde la esquina
            (497, 174, 6, 1.75, ORNAMENTAL), (115.6, 3.6, 11, 3, ORNAMENTAL), (121.5, -10, 11.5, 3, ORNAMENTAL), (126.1, -21, 10.5, 2.75, ORNAMENTAL)]     # un serbal en 1061 y los caducos de 801, contra el cordón
 
@@ -341,7 +342,8 @@ def sueltos_a_mano(a):
 
 # Árboles de vereda que se vieron en una foto y no son como los demás: el más cercano a cada punto pasa a ser ese. Lugar y medidas, a ojo.
 # 1261 San Martín: un pino cónico y un serbal (va el árbol común, chico). Esquina de enfrente: caducos altos detrás del cerco vivo, no coníferas
-PUNTUALES = [(733.5, 288.5, 8, 1.5, CONIFERA, 0), (742.5, 292.5, 6, 1.75, ORNAMENTAL, 1), (497, 174, 6, 1.75, ORNAMENTAL, 1),
+PUNTUALES = [(2.5, -14.5, 17, 4, ARAUCARIA, 0), (-1.5, -8.5, 15, 3.6, ARAUCARIA, 0), (12.5, -9.5, 16, 3.8, ARAUCARIA, 0),     # las de Parques, en la esquina
+             (733.5, 288.5, 8, 1.5, CONIFERA, 0), (742.5, 292.5, 6, 1.75, ORNAMENTAL, 1), (497, 174, 6, 1.75, ORNAMENTAL, 1),
              *[(x, y, h, 3, ORNAMENTAL, 1) for x, y, h in ((783.5, 289.5, 12), (791.5, 298.5, 11), (801.5, 295.5, 12), (795.5, 288.5, 11), (813.5, 300.5, 11.5), (825.5, 305.5, 12))]]
 
 

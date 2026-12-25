@@ -207,6 +207,17 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
   /** Defensa de caño en U invertida. */
   'defensa-cano': { radio: 0.1, bultos: ({ ancho = 1.1 }) => enFila(ancho, 0.1), modelo: ({ color = '#e0b423', ancho = 1.1, alto = 0.95 }: Datos = {}) => { const p = new Piezas(); defensa(p, 0, 0, 0, ancho, alto, color); return p; } },
 
+  /** Cartel redondo de cara a la calle (-z). `con`: sobre un poste, entre dos o apoyado en la pared. */
+  'cartel-redondo': { radio: 0.08, bultos: ({ con = 'poste', ancho = 0.9 }) => (con === 'pared' ? [] : con === 'postes' ? enFila(ancho + 0.2, 0.08) : [[0, 0, 0.08]]), modelo: ({ texto, con = 'poste', fondo = '#f4f2ec', letra = '#3d4750', color = '#8a8d8f', ancho = 0.9, base = 2.2 }: Datos = {}) => {
+    const p = new Piezas(), r = ancho / 2, y = base + r, disco = (radio: number, hondo: number, c: string) => p.suma('pintado', new T.CylinderGeometry(radio, radio, hondo, 28).rotateX(Math.PI / 2).translate(0, y, 0), c);
+    disco(r, 0.07, color); disco(r * 0.92, 0.09, fondo);
+    if (con === 'poste') p.caja('pintado', 0.08, base + 0.1, 0.05, 0, 0, 0, color);
+    if (con === 'postes') { for (const s of [-1, 1]) p.caja('pintado', 0.12, base + ancho + 0.15, 0.12, s * (r + 0.1), 0, 0, color); p.caja('pintado', ancho + 0.3, 0.1, 0.06, 0, y - 0.05, 0, color); }
+    if (texto) { letrero(p, texto, ancho * 0.74, ancho * 0.26, y, -0.05, letra); if (con !== 'pared') { const atras = new Piezas(); letrero(atras, texto, ancho * 0.74, ancho * 0.26, y, -0.05, letra); for (const [m, g] of atras.juntas()) p.suma(m, g.rotateY(Math.PI), letra); } }
+    else for (const s of [-1, 1]) for (let i = 0; i < 3; i++) p.caja('pintado', ancho * (i === 1 ? 0.62 : 0.44), ancho * 0.06, 0.006, 0, y + (1 - i) * ancho * 0.19 - ancho * 0.03, s * 0.047, letra);
+    return p;
+  } },
+
   /** Refugio de parada: cuatro postes, techo a un agua, fondo de tablas y banco. Abierto hacia -z. */
   refugio: { radio: 0.4, bultos: ({ ancho = 3, hondo = 1.4 }) => [...enFila(ancho, 0.12).map(([x, , r]) => [x, hondo / 2 - 0.1, r]), ...[-1, 1].map((s) => [(s * ancho) / 2 - s * 0.08, -hondo / 2 + 0.08, 0.1])], modelo: ({ color = '#7a5334', fondo = '#3f4a48', ancho = 3, hondo = 1.4, alto = 2.3 }: Datos = {}) => {
     const p = new Piezas(), x = ancho / 2 - 0.08, z = hondo / 2 - 0.08;
