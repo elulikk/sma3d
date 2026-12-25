@@ -2,11 +2,12 @@ import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Ray, Ra
 import type { Casa } from '../src/casas';
 import type { Edificio } from '../src/edificios';
 import { tramos } from '../src/cercos';
+import type { CaminoPropio } from '../src/caminoPropio';
 import type { CasaPropia } from '../src/casaPropia';
 import type { ArbolPuesto, Cerco, Objeto } from '../src/ediciones';
 
 /* Qué hay debajo del cursor, con cuentas sobre los datos: los edificios se dibujan juntos por textura y no se pueden preguntar de a uno a three. */
-export type Blanco = { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa } | { que: 'cerco'; c: Cerco } | { que: 'propia'; c: CasaPropia };
+export type Blanco = { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa } | { que: 'cerco'; c: Cerco } | { que: 'propia'; c: CasaPropia } | { que: 'camino'; c: CaminoPropio };
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), P = new Vector3();
 
 /** Distancia hasta un edificio (paredes y techo), o null. */

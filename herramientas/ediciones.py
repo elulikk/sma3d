@@ -10,7 +10,7 @@ from zona import SALIDA
 TOLERANCIA = 1.5        # metros: igual que en ediciones.ts
 _f = SALIDA / "ediciones.json"
 EDICIONES = json.loads(_f.read_text(encoding="utf-8")) if _f.exists() else {"formato": 1, "edificios": {}, "cosas": []}
-assert EDICIONES["formato"] in (1, 2, 3, 4), "ediciones.json: formato desconocido"
+assert EDICIONES["formato"] in (1, 2, 3, 4, 5, 6), "ediciones.json: formato desconocido"
 
 
 def techo(e, forma):
@@ -86,9 +86,10 @@ def casas_simples():
 
 def edificios_sin_duenio(edificios, simples):
     """Los cambios de edificios que ya no están, y los de frentes de un contorno que ahora tiene otros lados."""
+    propios = {i: c for i, c in EDICIONES["edificios"].items() if "copia" not in c}; copias = {i: c["copia"] for i, c in EDICIONES["edificios"].items() if "copia" in c}
     lados = {e["id"]: sum(len(a) // 2 for a in e["anillos"]) for e in edificios}
     cercos = {c["casa"] for c in EDICIONES.get("cercos", ()) if "casa" in c} - set(EDICIONES["edificios"])
-    return sorted(i for i in cercos if i not in lados and i not in simples) + sorted(i for i, c in EDICIONES["edificios"].items() if (c["cambios"].get("frentes", {}).get("lados", lados[i]) != lados[i] if i in lados else i not in simples))
+    return sorted(i for i in cercos if i not in lados and i not in simples) + sorted(i for i, c in propios.items() if (c["cambios"].get("frentes", {}).get("lados", lados[i]) != lados[i] if i in lados else i not in simples)) + sorted(i for i, de in copias.items() if de not in lados and de not in simples)
 
 
 def avisar(que, sale):

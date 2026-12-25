@@ -6,6 +6,7 @@ import { contornoMudado, marco, type Traslado } from '../app/src/mudanza';
 import { planosDe } from '../app/src/mudados';
 import { escribir } from '../editor/servidor';
 import type { Casa } from '../app/src/casas';
+import { colores, manchas } from '../app/src/mapa';
 
 const era = [0, 0, 12, 0, 12, 8, 0, 8], vino = { piso: 100.2, fondo: 99 }, llano = { natural: () => 100, escalon: () => 0 }, cuesta = { natural: (x: number) => 100 + Math.max(0, x - 20) * 0.4, escalon: () => 0 };
 const caja = (a: number[]) => [0, 1].flatMap((i) => { const l = a.filter((_, k) => k % 2 === i); return [Math.min(...l), Math.max(...l)].map((v) => Math.round(v * 100) / 100); });
@@ -34,4 +35,16 @@ describe('mover y agrandar desde el editor', () => {
     for (const malo of [{ era: [1, 2] }, { era, giro: 'x' }, { era, crece: [1] }]) expect(() => validar({ ...VACIAS, edificios: { 7: { en: [0, 0], cambios: { lugar: malo } } } })).toThrow();
   });
   it('una casa simple también se muda', () => { const c = { id: '9', piso: 100.2, fondo: 99, anillo: era, alto: 3 } as unknown as Casa, n = aplicarCasa(c, { lugar: { era, corre: [10, 0], piso: 105 } }); expect(caja(n.anillo)).toEqual([10, 22, 0, 8]); expect(n.piso).toBe(105); expect(n.fondo).toBeCloseTo(103.8); expect(c.anillo).toBe(era); });
+});
+
+describe('duplicados y foto del mapa', () => {
+  const t: Traslado = { era, corre: [20, 0], piso: 100 }, ed: Ediciones = { ...VACIAS, edificios: { '7c1': { en: [6, 4], copia: '7', cambios: { lugar: t, pisos: 2 } } } };
+  it('se guarda con formato 5, no vacía el lugar del original y sigue siendo copia al cambiarlo', () => {
+    const l = validar(JSON.parse(escribir(ed))); expect(l.formato).toBe(5); expect(l.edificios).toEqual(ed.edificios); expect(mudanzas(ed)[0].era).toBeNull(); expect(caja(mudanzas(ed)[0].es!)).toEqual([20, 32, 0, 8]);
+    const n = conLugar(ed, '7c1', [6, 4], '', { era }); expect(n.edificios['7c1']).toMatchObject({ copia: '7', cambios: { lugar: { era }, pisos: 2 } }); expect(() => validar({ ...VACIAS, edificios: { 7: { en: [0, 0], copia: '7', cambios: { lugar: { era } } } } })).toThrow(); expect(() => validar({ ...VACIAS, edificios: { a: { en: [0, 0], copia: '7', cambios: {} } } })).toThrow();
+  });
+  it('en el mapa se tapa el lugar viejo con lo de alrededor y se pinta el nuevo', () => {
+    expect(manchas(ed)).toHaveLength(1); const foto = (x: number, y: number) => (x >= 10 && x < 14 && y >= 10 && y < 13 ? [200, 0, 0, 255] : [0, 100, 0, 255]), leer = (x: number, y: number, w: number, h: number) => Array.from({ length: w * h }, (_, i) => foto(x + (i % w), y + Math.floor(i / w))).flat();
+    expect(colores([10, 10, 14, 10, 14, 13, 10, 13], leer)).toEqual({ adentro: [200, 0, 0], afuera: [0, 100, 0] });
+  });
 });

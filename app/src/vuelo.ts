@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { EN, PESOS, QUIETO, empujeDe, estelaDe, mezclar, pesosDe, repartir, sinPesos, type Pose } from './poses';
+import { crearPropulsores } from './propulsores';
 
 /** Traje de vuelo original, liviano y armado con piezas simples; no carga modelos externos. */
 export function crearTrajeVuelo() {
@@ -11,7 +13,7 @@ export function crearTrajeVuelo() {
     m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); return m;
   };
   // De rodillas: un puño y una rodilla en el piso, el otro brazo hacia atrás. El piso queda 0,65 m abajo del centro
-  const P = (x: number, y: number, z: number) => new T.Vector3(x, y, z), vuelo = new T.Group(), rodillas = new T.Group(); let destino = vuelo;
+  const P = (x: number, y: number, z: number) => new T.Vector3(x, y, z), vuelo = new T.Group(), rodillas = new T.Group(), eje = new T.Group(); let destino: T.Object3D = rodillas;
   const poner = (m: T.Mesh) => { destino.add(m); return m; };
   const cuerpo = (cadera: T.Vector3, casco: T.Vector3, brazos: T.Vector3[][], piernas: T.Vector3[][]) => {
     poner(esfera(0, 0, 0.02, 0.25, 0.38, 0.15, oscuro)).rotation.x = Math.atan2(cadera.z, -cadera.y) * -0.8; // torso
@@ -28,18 +30,58 @@ export function crearTrajeVuelo() {
       poner(tramo(rodilla, bota, 0.075, placas)); poner(esfera(bota.x, bota.y, bota.z, 0.105, 0.07, 0.17, oscuro));
     }
   };
-  const L = [-1, 1], manos = L.map((l) => P(l * 0.43, -0.3, 0)), botas = L.map((l) => P(l * 0.14, -1, 0.02));
-  cuerpo(P(0, -0.36, 0.04), P(0, 0.53, -0.01), L.map((l, i) => [P(l * 0.23, 0.25, 0), P(l * 0.37, -0.02, 0.05), manos[i]]), L.map((l, i) => [P(l * 0.13, -0.42, 0.02), P(l * 0.13, -0.68, -0.02), botas[i]]));
-  const arriba = P(0, 1, 0), empuje: T.Mesh[] = [];
-  for (const [p, r] of [...manos.map((m) => [m, 0.075] as const), ...botas.map((b) => [b, 0.06] as const)]) {
-    const llama = new T.Mesh(new T.ConeGeometry(r, 1, 7), new T.MeshBasicMaterial({ color: 0x7ddcff, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }));
-    llama.position.copy(p); llama.quaternion.setFromUnitVectors(arriba, P(0, -1, 0)); llama.userData.pie = p.y - 0.07; poner(llama); empuje.push(llama);
-    poner(esfera(p.x, p.y, p.z, r * 0.72, r * 0.72, r * 0.72, visor, 6));
-  }
+  // Volando: el mismo cuerpo, pero con articulaciones. Cada parte cuelga de la anterior; los ángulos salen de poses.ts
+  const parte = (padre: T.Object3D, x: number, y: number, z: number) => { const g = new T.Group(); g.position.set(x, y, z); padre.add(g); destino = g; return g; };
+  const llano = new T.MeshBasicMaterial({ color: 0x7ddcff, transparent: true, opacity: 0.8, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false }), cono = new T.ConeGeometry(1, 1, 7).rotateX(Math.PI).translate(0, -0.5, 0);
+  const bocas: { boca: T.Group; simple: T.Mesh; ancho: number; en: number }[] = [];
+  const boquilla = (padre: T.Object3D, y: number, z: number, ancho: number, en: number) => {
+    poner(esfera(0, y + 0.03, z, ancho * 0.75, ancho * 0.6, ancho * 0.75, visor, 6));
+    const boca = parte(padre, 0, y, z), simple = new T.Mesh(cono, llano); poner(simple); bocas.push({ boca, simple, ancho, en });
+  };
+  destino = vuelo;
+  poner(esfera(0, 0, 0.02, 0.25, 0.38, 0.15, oscuro)); poner(esfera(0, -0.36, 0.04, 0.2, 0.18, 0.14, placas)); poner(esfera(0, 0.07, -0.14, 0.07, 0.08, 0.035, detalle, 6));
+  const cabeza = parte(vuelo, 0, 0.36, 0); poner(esfera(0, 0.17, -0.01, 0.17, 0.19, 0.17, oscuro)); poner(esfera(0, 0.19, -0.145, 0.125, 0.075, 0.045, visor, 10));
+  const lados = [-1, 1].map((l) => {
+    const en = l < 0 ? EN.izq : EN.der, cero = P(0, 0, 0);
+    const hombro = parte(vuelo, l * 0.25, 0.25, 0.01); poner(esfera(0, 0, 0, 0.13, 0.14, 0.13, placas)); poner(tramo(cero, P(0, -0.3, 0), 0.085, oscuro));
+    const codo = parte(hombro, 0, -0.3, 0); poner(esfera(0, 0, 0, 0.09, 0.09, 0.09, detalle, 6)); poner(tramo(cero, P(0, -0.27, 0), 0.07, placas));
+    const mano = parte(codo, 0, -0.3, 0); poner(esfera(0, 0, 0, 0.075, 0.06, 0.08, oscuro));
+    boquilla(mano, -0.06, 0, 0.065, en + EN.fuerza);
+    const dedos = parte(mano, 0, 0, -0.02); poner(esfera(0, 0, -0.1, 0.06, 0.028, 0.085, oscuro, 6));
+    const cadera = parte(vuelo, l * 0.13, -0.42, 0.02); poner(tramo(cero, P(0, -0.28, 0), 0.105, oscuro));
+    const rodilla = parte(cadera, 0, -0.28, 0); poner(esfera(0, 0, -0.02, 0.1, 0.11, 0.1, detalle, 6)); poner(tramo(cero, P(0, -0.31, 0), 0.08, placas));
+    const pie = parte(rodilla, 0, -0.32, 0); poner(esfera(0, 0, -0.05, 0.1, 0.07, 0.17, oscuro));
+    boquilla(pie, -0.075, -0.01, 0.085, en + EN.fuerza + 1);
+    return { l, en, hombro, codo, mano, dedos, cadera, rodilla, pie };
+  });
   destino = rodillas;
   cuerpo(P(0, -0.27, 0.2), P(0, 0.44, -0.2), [[P(0.23, 0.2, -0.06), P(0.36, -0.17, -0.2), P(0.29, -0.57, -0.33)], [P(-0.23, 0.2, -0.06), P(-0.52, 0.18, 0.17), P(-0.72, 0.4, 0.38)]],
     [[P(0.13, -0.32, 0.18), P(0.18, -0.54, -0.04), P(0.18, -0.57, 0.42)], [P(-0.13, -0.3, 0.16), P(-0.21, -0.14, -0.28), P(-0.21, -0.58, -0.25)]]);
-  rodillas.visible = grupo.visible = false; grupo.add(vuelo, rodillas);
+  const chorros = crearPropulsores(); let completos = true;
+  rodillas.visible = grupo.visible = false; eje.rotation.order = 'YZX'; eje.add(vuelo, rodillas); grupo.add(eje, chorros.malla); // YZX: se ladea siempre alrededor de la línea de avance, parado o tendido
+  /** Completos, con halo y estela; si no, un cono liso por boca, lo más liviano. */
+  const propulsores = (si: boolean) => { completos = si; chorros.malla.visible = si; for (const b of bocas) b.simple.visible = !si; };
+  propulsores(true);
+
+  const acomodar = (p: Pose) => {
+    cabeza.rotation.set(p[EN.cabeza], p[EN.mira], 0);
+    for (const { l, en, hombro, codo, mano, dedos, cadera, rodilla, pie } of lados) {
+      const b = en + EN.brazo, q = en + EN.pierna;
+      hombro.rotation.set(p[b], 0, l * p[b + 1]); codo.rotation.x = p[b + 2]; dedos.rotation.x = -(1 - p[b + 3]) * 1.5; mano.rotation.x = p[b + 4];
+      cadera.rotation.set(p[q], 0, l * p[q + 1]); rodilla.rotation.x = -p[q + 2]; pie.rotation.x = -p[q + 3];
+    }
+  };
+  const m4 = new T.Matrix4(), alReves = new T.Matrix4();
+  /** Las llamas salen de cada boca, para donde apunte. `fuerza`: la general; cada pose la reparte entre manos y botas. */
+  const encender = (p: Pose, fuerza: number, estela: number) => {
+    if (!completos) { for (const { simple, ancho, en } of bocas) simple.scale.set(ancho, Math.max(0.01, ancho * 11 * fuerza * p[en] * (0.94 + 0.06 * Math.sin(tiempo * 18))), ancho); return; }
+    grupo.updateMatrixWorld(true); alReves.copy(grupo.matrixWorld).invert(); const { u } = chorros;
+    bocas.forEach(({ boca, ancho, en }, i) => {
+      m4.multiplyMatrices(alReves, boca.matrixWorld); u.boca.value[i].setFromMatrixPosition(m4); u.sale.value[i].setFromMatrixColumn(m4, 1).normalize().negate();
+      u.fuerza.value[i] = Math.max(0, fuerza * p[en]); u.ancho.value[i] = ancho;
+    });
+    u.t.value = tiempo % 600; u.luz.value = estela;
+  };
 
   // Polvareda del golpe: un anillo bajo de nubecitas que se abre y se va
   const LADO = 32, px = new Uint8Array(LADO * LADO * 4).fill(255);
@@ -50,27 +92,39 @@ export function crearTrajeVuelo() {
   /** Un cuadro del aterrizaje. `golpe`: segundos desde que tocó el piso (negativo si cae); `lejos`: de 1 a 0, la cámara entra en los ojos; `fuerza`: agranda la polvareda. */
   const aterrizar = (x: number, y: number, z: number, rumbo: number, resta: number, golpe: number, lejos: number, fuerza = 1) => {
     const abajo = golpe >= 0; vuelo.visible = !abajo; rodillas.visible = abajo && lejos > 0.3;
-    grupo.position.set(x, y - 1.05 + (abajo ? 0 : 0.42 * (1 - resta)), z); grupo.rotation.set(picada * resta, rumbo, 0); // venía de cabeza: gira y cae con los pies
-    for (const l of empuje) { l.scale.y = 0.2 + 0.55 * resta; l.position.y = l.userData.pie - l.scale.y / 2; } // se apagan al llegar
+    grupo.position.set(x, y - 1.05 + (abajo ? 0 : 0.42 * (1 - resta)), z); eje.rotation.set(picada * resta, rumbo, ladeo * resta); // venía de cabeza: gira y cae con los pies
+    chorros.malla.visible = completos && !abajo;
+    if (!abajo) { for (let i = 0; i < pose.length; i++) caida[i] = QUIETO[i] + (pose[i] - QUIETO[i]) * resta; acomodar(caida); encender(caida, empuje * (0.25 + 0.75 * resta), chorros.u.luz.value * resta); } // se apagan al llegar
     polvo.visible = abajo && golpe < 1.2; polvo.position.set(x, y - 1.7, z); polvo.scale.setScalar(0.6 + 0.65 * fuerza); nube.opacity = 0.9 * Math.max(0, 1 - golpe / 1.2) ** 1.5;
     const abre = 0.4 + 2.6 * (1 - Math.exp(-golpe * 3.5));
     for (const m of polvo.children) { const { a, r } = m.userData, t = 0.35 + 0.75 * Math.min(1, golpe * 1.5) * r; m.position.set(Math.cos(a) * abre * r, t * 0.4, Math.sin(a) * abre * r); m.scale.set(t * 1.3, t * 0.75, 1); m.rotation.y = rumbo; // de frente a la cámara, que siempre está atrás
       }
     primera = true;
   };
-  const volver = () => { vuelo.visible = true; rodillas.visible = polvo.visible = false; };
-  let acostado = 0, vel = 0, picada = 0, primera = true; const antes = new T.Vector3(), gira = { rumbo: 0, cabeceo: 0 };
-  /** El cuerpo acompaña con un leve retraso: parado cuando flota, acostado hacia adelante cuando avanza. */
+  const volver = () => { vuelo.visible = true; rodillas.visible = polvo.visible = false; chorros.malla.visible = completos; primera = true; };
+  let vel = 0, picada = 0, ladeo = 0, empuje = 0.1, tiempo = 0, freno = 0, giro = 0, primera = true;
+  const antes = new T.Vector3(), gira = { rumbo: 0, cabeceo: 0 }, previo = { avance: 0, vel: 0, rumbo: 0 }, pesos = sinPesos(), pose = mezclar(pesos), caida = [...pose], haciaAtras = new T.Vector3();
+  /** El cuerpo acompaña con un leve retraso lo que de verdad se mueve: flota, se tiende, se ladea, frena con las palmas. Ver poses.ts. */
   const actualizar = (x: number, y: number, z: number, rumbo: number, cabeceo: number, balanceo: number, dt: number) => {
-    const k = 1 - Math.exp(-dt * 7), dx = x - antes.x, dy = y - antes.y, dz = z - antes.z, salto = primera || Math.hypot(dx, dy, dz) > 60; antes.set(x, y, z);
-    const c = Math.cos(cabeceo), avance = salto ? 0 : (-Math.sin(rumbo) * c * dx + Math.sin(cabeceo) * dy - Math.cos(rumbo) * c * dz) / dt;
-    if (salto) { gira.rumbo = rumbo; gira.cabeceo = cabeceo; primera = false; }
-    vel += ((salto ? 0 : Math.hypot(dx, dy, dz) / dt) - vel) * k; acostado += (T.MathUtils.clamp(avance / 45, -0.25, 1) - acostado) * (1 - Math.exp(-dt * 4));
+    const k = 1 - Math.exp(-dt * 7), dx = x - antes.x, dy = y - antes.y, dz = z - antes.z, salto = primera || Math.hypot(dx, dy, dz) > 30 + 2500 * dt; antes.set(x, y, z); tiempo += dt;
+    if (salto) { gira.rumbo = previo.rumbo = rumbo; gira.cabeceo = cabeceo; previo.avance = previo.vel = freno = giro = 0; primera = false; }
+    const v = salto ? 0 : Math.hypot(dx, dy, dz) / dt, va = salto ? { avance: 0, costado: 0, vertical: 0 } : repartir(dx / dt, dy / dt, dz / dt, rumbo, cabeceo);
+    const vuelta = Math.atan2(Math.sin(rumbo - previo.rumbo), Math.cos(rumbo - previo.rumbo)) / dt;
+    const afloja = va.avance > 1 ? T.MathUtils.clamp((previo.avance - va.avance) / dt / (4 * Math.max(15, va.avance)) * 1.4 - 0.25, 0, 1) : 0; // al soltar, la velocidad cae a razón de 4 por segundo
+    const apura = salto ? 0 : T.MathUtils.clamp((v - previo.vel) / dt / 150, 0, 1);
+    previo.avance = va.avance; previo.vel = v; previo.rumbo = rumbo;
+    freno += (afloja - freno) * (1 - Math.exp(-dt * 12)); giro += (vuelta - giro) * (1 - Math.exp(-dt * 6)); vel += (v - vel) * k;
+    const meta = pesosDe({ ...va, freno, giro }), kp = 1 - Math.exp(-dt * 5); for (const c of PESOS) pesos[c] += (meta[c] - pesos[c]) * kp;
+    mezclar(pesos, pose);
+    const calma = Math.max(0, 1 - vel / 15), ola = Math.sin(tiempo * 1.7) * 0.05 * calma, otra = Math.sin(tiempo * 1.3 + 1) * 0.06 * calma; // flotando nunca se queda del todo quieto
+    for (const e of [EN.izq, EN.der]) { pose[e + EN.brazo + 1] += ola; pose[e + EN.pierna + 2] += e === EN.izq ? otra : -otra; }
     gira.rumbo += Math.atan2(Math.sin(rumbo - gira.rumbo), Math.cos(rumbo - gira.rumbo)) * k; gira.cabeceo += (cabeceo - gira.cabeceo) * k;
     grupo.position.set(x, y - 1.05, z);
-    grupo.rotation.order = 'YXZ'; grupo.rotation.set(gira.cabeceo * Math.abs(acostado) - acostado * 1.25, gira.rumbo, balanceo); picada = grupo.rotation.x;
-    const fuerza = Math.min(0.75, 0.22 + vel / 160) * (0.94 + Math.sin(performance.now() * 0.018) * 0.06);
-    for (const llama of empuje) { llama.scale.y = fuerza; llama.position.y = llama.userData.pie - fuerza / 2; }
+    picada = gira.cabeceo * pesos.avance + pose[EN.inclina]; ladeo = balanceo + pose[EN.ladeo];
+    eje.rotation.set(picada, gira.rumbo + pose[EN.torsion], ladeo); acomodar(pose);
+    const quiere = empujeDe(vel, Math.max(apura, freno)); empuje += (quiere - empuje) * (1 - Math.exp(-dt * (quiere > empuje ? 12 : 4)));
+    if (v > 1) chorros.u.estela.value.copy(haciaAtras.set(-dx, -dy, -dz).multiplyScalar(Math.min(3.2, vel / 80) / (v * dt)));
+    encender(pose, empuje, estelaDe(vel));
   };
   /** La cámara va atada al traje, sin retraso: a cualquier velocidad queda a la misma distancia, apenas más lejos cuando corre. */
   const seguir = (camara: T.PerspectiveCamera, j: { x: number; y: number; z: number; giro: number; cabeceo: number; inclinacion: number }, parte = 1) => {
@@ -78,5 +132,5 @@ export function crearTrajeVuelo() {
     camara.rotation.set(j.cabeceo, j.giro, j.inclinacion * 0.35);
     camara.position.set(j.x + Math.sin(j.giro) * c * d, j.y - Math.sin(j.cabeceo) * d, j.z + Math.cos(j.giro) * c * d);
   };
-  return { grupo, polvo, actualizar, seguir, aterrizar, volver };
+  return { grupo, polvo, actualizar, seguir, aterrizar, volver, propulsores, /** Para las pruebas. */ estado: { pose, pesos, bocas, chorros, eje, get empuje() { return empuje; } } };
 }

@@ -2,7 +2,10 @@ import { cotaAgua, type Lago, type Relieve } from './relieve';
 
 export type Modo = 'caminar' | 'bici' | 'volar';
 export interface Entrada { adelante: number; costado: number; vertical: number; rapido: boolean; saltar: boolean }
-const OJOS = { caminar: 1.7, bici: 1.55, volar: 0 };
+export const OJOS = { caminar: 1.55, bici: 1.55, volar: 0 };
+/** Al echar a volar desde el piso: hasta qué altura sube solo y en cuántos segundos. */
+export const DESPEGUE = { alto: 3.3, dura: 0.9 };
+export const suave = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 const VADEO = 1.1; // hasta acá se puede entrar al agua
 
 /** Posición y física del que recorre. No sabe nada de three.js, así se puede probar solo. */
@@ -15,6 +18,7 @@ export class Jugador {
   inclinacion = 0;              // de la bici al doblar
   recorrido = 0;
   private subida = 0;           // escalón ya subido: el ojo no salta de golpe en el cordón
+  private sube = 1; private desde = 0; // despegue: de 0 a 1, y la altura de la que salió
   private vx = 0; private vy = 0; private vz = 0; private enSuelo = true;
 
   /** `pared`: si hay un edificio en ese punto. `escalon`: cuánto se levanta el piso sobre el terreno (veredas). */
@@ -27,9 +31,14 @@ export class Jugador {
   /** Altura sobre el suelo o el agua, lo que esté más arriba. */
   sobreSuelo() { return this.y - Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)); }
 
+  private base() { return Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)); }
+
   cambiar(m: Modo) {
     this.modo = m; this.vx = this.vy = this.vz = this.vel = this.inclinacion = 0;
-    if (m === 'volar') this.y = Math.max(this.y, this.suelo() + 40);
+    if (m === 'volar') {
+      const piso = this.base(), h = this.y - piso; this.sube = 1;
+      if (h < DESPEGUE.alto) { this.sube = 0; this.desde = Math.max(h, 1); this.y = piso + this.desde; }
+    }
     else { this.salir(); this.subida = this.escalonDe(this.x, this.z); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
   }
 
@@ -89,7 +98,8 @@ export class Jugador {
     const banca = -e.costado * 0.38 * Math.min(1, this.vel / 35);
     this.inclinacion += (banca - this.inclinacion) * (1 - Math.exp(-dt * 5));
     this.mover(this.vx * dt, this.vz * dt);
-    const piso = Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)) + 2;
+    if (this.sube < 1) this.sube = Math.min(1, this.sube + dt / DESPEGUE.dura);
+    const piso = this.base() + (this.sube < 1 ? this.desde + (DESPEGUE.alto - this.desde) * suave(this.sube) : 2);
     this.y = Math.min(7000, Math.max(piso, this.y + this.vy * dt));
     this.vel = Math.hypot(this.vx, this.vy, this.vz);
   }

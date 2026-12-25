@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.61.1",
+    "fecha": "2026-12-25",
+    "titulo": "Arranque en la entrada al centro",
+    "cambios": [
+      "Se empieza en San Martín y Curruhuinca, frente a la YPF, tanto a pie como en bici o volando",
+      "Al pasar de caminar o de la bici a volar, el traje sube apenas, de a poco, y la cámara se va atrás con una transición corta"
+    ]
+  },
+  {
+    "version": "0.61.0",
+    "fecha": "2026-12-25",
+    "titulo": "Colores naturales y vuelo nuevo",
+    "cambios": [
+      "Colores más reales: los verdes pasan de esmeralda a oliva, todo está menos saturado y la imagen es un poco más oscura",
+      "Volando rápido se abre el campo visual, y vuelve al frenar",
+      "Propulsores nuevos: casi apagados cuando estás quieto, crecen con la velocidad y dejan estela a fondo",
+      "El traje mueve brazos y piernas según para dónde vas: avanzar, costados, subir, bajar, girar y frenar",
+      "En Ajustes, Vuelo, se pueden apagar la estela y el cambio de campo visual"
+    ]
+  },
+  {
+    "version": "0.60.1",
+    "fecha": "2026-12-25",
+    "titulo": "Todo más alto al caminar",
+    "cambios": [
+      "Al caminar, edificios, árboles y montañas se sienten más altos: el campo visual es más cerrado (54° en vez de 68°) y los ojos van a 1,55 m",
+      "En Ajustes, Pantalla, hay un campo visual para caminar y otro para bici y vuelo; al cambiar de modo pasa de uno a otro de a poco"
+    ]
+  },
+  {
+    "version": "0.60.0",
+    "fecha": "2026-12-25",
+    "titulo": "Esquinas en diagonal y esquina de Moreno",
+    "cambios": [
+      "Once edificios tienen la entrada en diagonal a la esquina, entre ellos Mamusia, La Vieja Aldea, Riche Patagonia, Tío Paco, Spirit Patagonia y el Registro Civil",
+      "La esquina de Mariano Moreno tiene dos edificios rehechos, con galería, torre de piedra, pérgola y patio",
+      "Los postes con nombres de calles ya no tapan los carteles de Dublin, La Vieja Aldea y Tío Paco",
+      "El juego y su mapa muestran los caminos y senderos que se dibujen con el editor"
+    ]
+  },
+  {
     "version": "0.59.0",
     "fecha": "2026-12-25",
     "titulo": "Edificios que se mueven y se agrandan",
