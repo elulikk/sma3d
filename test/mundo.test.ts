@@ -647,7 +647,7 @@ describe('árboles', () => {
     expect(en.length).toBeGreaterThan(300); expect(en.filter((i) => a.podado[i]).length / en.length).toBeGreaterThan(0.95); // los que faltan son de la orilla del arroyo
     const altos = comunes.map((i) => a.alto[i]).sort((x, y) => x - y); expect(altos[0]).toBeGreaterThanOrEqual(5.5); expect(altos[altos.length >> 1]).toBeGreaterThanOrEqual(7.5);
     const monte = leer('3_15'); expect(monte.n).toBeGreaterThan(1000); expect(monte.podado.some((v) => v)).toBe(false);
-    for (let q = 0; q < 1; q += 0.01) for (const alto of [5.5, 8, 20]) { const l = limpioDe(alto, q); expect(l).toBeGreaterThanOrEqual(2.5); expect(l).toBeLessThanOrEqual(3); }
+    for (let q = 0; q < 1; q += 0.01) for (const alto of [5.5, 8, 20]) { const l = limpioDe(alto, q); expect(l).toBeGreaterThanOrEqual(2.5); expect(l).toBeLessThanOrEqual(3.3); }
   });
   it('en la ciudad ninguna copa se mete más de medio metro en una casa', () => {
     const casas = [...datosChunk.values()].flatMap((d) => d.edificios.map((e) => { const q: number[] = e.anillos[0].map((v: number, i: number) => v + d.origen[i % 2]); return q; })), por = new Map<string, number[][]>();

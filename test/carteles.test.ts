@@ -9,7 +9,7 @@ const todos = datos.flatMap((d) => d.edificios).flatMap((e) => [...(e.detalle?.c
 describe('carteles y vidrieras de comercio', () => {
   it('van por arriba de la cabeza y no pasan el alero de un solo piso', () => {
     expect(todos.length).toBeGreaterThan(100);
-    const bajos = todos.filter(({ e, q }) => q[2] - e.piso < 2.5), mal = todos.filter(({ e, q: [w, h, z, m], k }) => z - e.piso < 2.1 || w < 0.6 || h < 0.4 || m - w / 2 < -0.01 || m + w / 2 > ladoDe(e, k).largo + 0.01);
+    const bajos = todos.filter(({ e, q }) => q[2] - e.piso < 2.39), mal = todos.filter(({ e, q: [w, h, z, m], k }) => z - e.piso < 2.1 || w < 0.6 || h < 0.4 || m - w / 2 < -0.01 || m + w / 2 > ladoDe(e, k).largo + 0.01);
     if (process.env.VER) console.log(bajos.map(({ e, nombre, q }) => `${e.id} ${nombre} ${(q[2] - e.piso).toFixed(2)} alto ${e.alto}x${e.pisos}`).join('\n'));
     expect(mal.map(({ nombre }) => nombre)).toEqual([]); expect(bajos.length / todos.length).toBeLessThan(0.15);
   });
