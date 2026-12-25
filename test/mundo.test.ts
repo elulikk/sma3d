@@ -121,6 +121,11 @@ describe('moverse', () => {
     expect(alto()).toBeCloseTo(DESPEGUE.alto, 5);
     j.y += 300; j.cambiar('volar'); expect(alto()).toBeCloseTo(DESPEGUE.alto + 300, 5);
   });
+  it('al salir a volar toma velocidad de a poco, y después frena como siempre', () => {
+    const j = nuevo('caminar'); j.cambiar('volar'); correr(j, { adelante: 1 }, 0.5); expect(j.vel).toBeLessThan(j.crucero * 0.15);
+    correr(j, { adelante: 1 }, 1); expect(j.vel).toBeLessThan(j.crucero * 0.65); correr(j, { adelante: 1 }, 3); expect(j.vel).toBeGreaterThan(j.crucero * 0.95);
+    correr(j, {}, 1.5); expect(j.vel).toBeLessThan(1);
+  });
   it('volando no atraviesa el suelo', () => {
     const j = nuevo('volar'); j.cabeceo = -1.5; correr(j, { adelante: 1, rapido: true }, 5);
     expect(j.sobreSuelo()).toBeGreaterThanOrEqual(1.99);

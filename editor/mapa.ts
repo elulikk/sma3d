@@ -7,6 +7,8 @@ export interface FormatoMapa { formato: number; piezas: Record<string, string[]>
 export function carpetaDelMapa(proyecto: string, copia: string | undefined, mio: FormatoMapa): string {
   if (!copia || copia === 'proyecto') return proyecto; try { return JSON.parse(readFileSync(join(copia, 'editor/mapa.json'), 'utf-8')).formato === mio.formato && existsSync(join(copia, 'app/public/datos/mundo.json')) ? copia : proyecto; } catch { return proyecto; }
 }
+/** Si el editor quedó mirando la carpeta del proyecto sin que nadie lo pidiera. `icono`: lo abrió el lanzador, y no alguien con Vite directo. */
+export const sinCopia = (deMapa: string, proyecto: string, pedido: string | undefined, icono: boolean) => icono && deMapa === proyecto && pedido !== 'proyecto';
 /**
  * Dice si este programa puede abrir el mapa del proyecto. Van por separado: el programa se actualiza solo y el mapa sale de la carpeta donde se
  * trabaja. Vacío si está todo bien; si no, qué pasa y qué hacer.

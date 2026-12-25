@@ -1,3 +1,4 @@
+import { ABIERTOS, dibujado } from './reemplazos';
 import * as T from 'three';
 import { cajaDe } from './centro';
 import { darVidrio } from './vidrios';
@@ -588,7 +589,8 @@ export class Edificios {
   private carteles: T.Mesh | null;
   private limite: { x0: number; y0: number; x1: number; y1: number };
   constructor(private d: DatosEdificios, materiales: MaterialesEdificios) {
-    for (const [nombre, l] of armarCaras(d)) {
+    const visibles = d.edificios.every((e) => dibujado(e.id)) ? d : { ...d, edificios: d.edificios.filter((e) => dibujado(e.id)) };
+    for (const [nombre, l] of armarCaras(visibles)) {
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(l.pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(l.uv, 2));
       g.setAttribute('color', new T.Float32BufferAttribute(l.col, 3)); g.computeVertexNormals();
@@ -597,8 +599,8 @@ export class Edificios {
       const basico = l.basico!;
       if (basico < l.pos.length / 3) m.onBeforeRender = () => g.setDrawRange(0, EXTRAS.ver ? Infinity : basico);
     }
-    this.carteles = armarCarteles(d); if (this.carteles) this.grupo.add(this.carteles);
-    this.cajas = d.edificios.map((e) => ({ e, ...cajaDe(e.anillos[0]) }));
+    this.carteles = armarCarteles(visibles); if (this.carteles) this.grupo.add(this.carteles);
+    this.cajas = d.edificios.filter((e) => !ABIERTOS.has(e.id)).map((e) => ({ e, ...cajaDe(e.anillos[0]) }));
     this.limite = cajaDe(this.cajas.flatMap((c) => [c.x0, c.y0, c.x1, c.y1]));
   }
   /** Edificio que ocupa un punto, con `margen` metros de aire alrededor. */

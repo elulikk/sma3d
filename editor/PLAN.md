@@ -88,7 +88,8 @@ Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, de
    - **Falta:** adentro de las manzanas del centro lo pintado no se ve (ahí el piso es otro); no hace puentes: avisa si cruza agua; el ripio y la tierra se pintan igual.
 5. **B2, calles existentes:** ancho y tipo; acompañan cordón, vereda, sendas, postes y árboles; límite y aviso si no entra.
    - **Hecho en 0.11.0**, de a una cuadra en vez de con nodos. `ediciones.json` las guarda en `calles` (formato 9): recorrido, cómo era y cómo queda. `app/src/callesCambiadas.ts` tiene las cuentas: lo que está al costado se corre (`Correr`), lo que gana la calzada lo cede la vereda, y a 6 m del cordón ya no se mueve nada. `app/editor/cuadras.ts` busca la cuadra, mide el ancho real entre cordones y pone el límite.
-   - **Falta:** los nodos, para que una cuadra cambie de ancho a lo largo; las cuadras con puente no cambian de ancho; las rutas (`rutas.json`) no se cambian, y al partir una calle `rutasPartidas` les corre los metros; en la montaña, el corte de la ladera queda con el ancho de antes; el volumen lejano de las manzanas no cambia.
+   - **Por tramos (0.15.0, formato 11):** `nodos` en cada calle dice el ancho a tantos metros del principio; `anchoEn` pasa de uno a otro. Sin nodos, todo se guarda y se dibuja como antes. Los triángulos largos de la vereda y el cordón se parten donde hace falta (`afinar`), y la calzada se pinta en partes de un solo ancho (`porAncho`). Límites y bolitas, en `app/editor/anchar.ts`.
+   - **Falta:** que crezca para un solo lado; las cuadras con puente no cambian de ancho; las rutas (`rutas.json`) no se cambian, y al partir una calle `rutasPartidas` les corre los metros; en la montaña, el corte de la ladera queda con el ancho de antes; el volumen lejano de las manzanas no cambia.
 6. **B3, ríos y arroyos:** los mismos nodos; el agua siempre baja; el puente se alarga o se avisa. El lago, afuera.
    - **Hecho en 0.12.0** (formato 10). Los del mapa se cambian de a un tramo, de un puente al siguiente, y van en `cauces`: cómo eran las orillas y qué cambia en cada nodo. Los dibujados van en `arroyos`, con sus nodos. `app/src/campoCauce.ts` corre el tramo y lo que está al costado; `app/src/arroyosCambiados.ts` devuelve lo mismo que trae `arroyos.json`, así que el agua, el lecho y el hueco se arman como siempre. Sin cambios son los mismos datos. `app/editor/tramos.ts` pone los límites y `regar.ts` es la herramienta.
    - **El agua:** guarda la profundidad que tenía y nunca sube; si tendría que subir o quedar a más de 4,5 m, no deja. Un arroyo nuevo corre para donde baja el terreno, se une a otro o llega al lago.
@@ -96,7 +97,7 @@ Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, de
    - **Ancho:** si de un lado hay una vereda o una casa, crece para el otro; donde no entra, cada nodo llega hasta donde puede.
    - **Uniones:** en los dibujados, la orilla de cada uno se abre donde entra el otro (`otros` y `Cauce.en` en `arroyo.ts`). En las que ya trae el mapa todavía cruza la orilla de uno por adentro del otro: no se tocó, porque cambia cómo se ve el juego sin ediciones.
    - **Falta:** mover los puentes y las desembocaduras; las líneas celestes chicas de los cerros no se cambian; un arroyo nuevo no puede cruzar a otro ni entrar en una manzana del centro.
-7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.
+7. **Ayuda:** hecha en 0.14.0. Los temas están en `app/editor/ayuda.ts`; lo que se sume al editor se suma ahí, y una prueba avisa si una herramienta no tiene tema.
 
 ## Objetos del catálogo (0.9.0)
 Pedido del 25/12/2026: lo que se hace para un edificio queda guardado y se usa en el editor. Va antes que B2.
@@ -117,7 +118,7 @@ Pedido del 25/12/2026. Va antes que B2.
 
 ### Cuánto costaría por cada pared
 Poco: una entrega chica, parecida a la de carteles por frente.
-- Los datos ya tienen lugar: `frentes` guarda cosas por lado. Se suman `muro` y `color`, también para las casas propias, y el formato pasa a 11.
+- Los datos ya tienen lugar: `frentes` guarda cosas por lado. Se suman `muro` y `color`, también para las casas propias, y el formato pasa al siguiente.
 - El dibujo es lo que falta: `armarCaras` (`edificios.ts`) usa un material para todas las paredes y hay que elegirlo por lado. No suma pasadas de dibujo.
 - `detalle.lados` ya pinta un lado con otro material, pero sin ventanas: no alcanza.
 - En el editor, el borde y la vista previa marcarían un solo lado; ya se sabe en cuál se hizo clic.
@@ -132,4 +133,4 @@ Antes lo leía en vivo de la carpeta del proyecto, y mientras se regeneraba qued
 - **Si falla:** la última copia buena que este programa entienda; sin ninguna, la carpeta del proyecto, como antes. El motivo queda en `actualizar.log`.
 - **Para ver algo sin publicar:** `EDITOR_MAPA=proyecto`. Una copia de trabajo abierta con Vite directo sigue leyendo sus propios archivos.
 - **Empieza a andar** cuando la carpeta del proyecto tiene el `abrir.mjs` nuevo y el editor instalado es 0.13.0 o más.
-- **Falta:** avisar en pantalla cuando no hay copia y se mira la carpeta del proyecto.
+- **Sin copia (0.14.0):** una franja lo avisa y ofrece prepararla (`Actualizaciones.copiar`); también se prepara sola con la primera búsqueda. Se usa al reiniciar. No aparece con `EDITOR_MAPA=proyecto` ni abriendo Vite directo.

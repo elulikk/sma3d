@@ -101,7 +101,7 @@ const PX = 8, FILAS = 48; // el mapa de espuma: 8 puntos por metro a lo largo, 4
 export class Arroyos {
   readonly grupo = new T.Group();
   piedras!: Piedra[][];
-  private cauces!: Cauce[]; private cajas!: { x0: number; y0: number; x1: number; y1: number }[]; private sobre!: { a: number[][]; x0: number; y0: number; x1: number; y1: number }[];
+  private cauces!: Cauce[]; private cajas!: { x0: number; y0: number; x1: number; y1: number }[]; private barandas!: { ax: number; az: number; bx: number; bz: number }[]; private losas!: { t: number[][]; x0: number; y0: number; x1: number; y1: number }[]; private sobre!: { a: number[][]; x0: number; y0: number; x1: number; y1: number }[];
   private mAgua?: T.Material; private uT = { value: 0 }; private tramos: { x: number; z: number; piedras: T.Object3D[]; todo: T.Object3D }[] = [];
 
   constructor(public d: DatosArroyos) { this.poner(d); }
@@ -110,6 +110,8 @@ export class Arroyos {
     this.cauces = d.cauces.map((c) => new Cauce(c.nombre, c.e));
     this.cajas = d.huecos.map((h) => cajaDe(h[0]));
     this.sobre = d.pasarelas.map((p) => { const a = [tabla(p)]; return { a, ...cajaDe(a[0]) }; });
+    this.losas = d.puentes.filter((p) => p.piso.length).map(({ piso: v }) => ({ t: Array.from({ length: v.length / 6 }, (_, i) => v.slice(i * 6, i * 6 + 6)), ...cajaDe(v) }));
+    this.barandas = d.puentes.flatMap((p) => p.lados.flatMap((l) => Array.from({ length: l.length / 2 - 1 }, (_, i) => ({ ax: l[i * 2], az: -l[i * 2 + 1], bx: l[i * 2 + 2], bz: -l[i * 2 + 3] }))));
     this.piedras = this.cauces.map((c, k) => { const l = sembrar(c, k + 1), otros = this.otros(c); return otros.length ? l.filter((p) => !otros.some((o) => o.en(p.x, p.z) !== null && (o.propio || c.propio))) : l; });
   }
 
@@ -117,21 +119,34 @@ export class Arroyos {
   private otros(c: Cauce) { return this.cauces.filter((o) => o !== c && (o.propio || c.propio)); }
   /** Si en ese punto el terreno está sacado. */
   enHueco(x: number, z: number) { return this.d.huecos.some((h, i) => { const c = this.cajas[i]; return x > c.x0 && x < c.x1 && -z > c.y0 && -z < c.y1 && dentroDe(h, x, -z); }); }
-  /** Si ahí se camina por el cauce, y no por arriba de un puente o una pasarela. */
-  private enCauce(x: number, z: number) { return this.enHueco(x, z) && !this.sobre.some((s) => x > s.x0 && x < s.x1 && -z > s.y0 && -z < s.y1 && dentroDe(s.a, x, -z)); }
+  /** Si en ese punto hay un tablero de puente. */
+  enTablero(x: number, z: number) { return this.losas.some((l) => x > l.x0 && x < l.x1 && -z > l.y0 && -z < l.y1 && l.t.some((t) => dentroDe([t], x, -z))); }
+  /** Si ahí se camina por el cauce, y no por arriba de un puente o una pasarela. `abajo`: se viene por el cauce, y un tablero pasa por encima. */
+  private enCauce(x: number, z: number, abajo = false) { return (this.enHueco(x, z) || (abajo && this.enTablero(x, z))) && !this.sobre.some((s) => x > s.x0 && x < s.x1 && -z > s.y0 && -z < s.y1 && dentroDe(s.a, x, -z)); }
   /** Cuánto baja el piso respecto del terreno: en el cauce, hasta el lecho; sobre una pasarela o un puente, nada. */
-  hondura(x: number, z: number, terreno: number) {
-    if (!this.enCauce(x, z)) return 0;
+  hondura(x: number, z: number, terreno: number, abajo = false) {
+    if (!this.enCauce(x, z, abajo)) return 0;
     let mejor = Infinity, y = terreno;
     for (const c of this.cauces) for (let i = 0; i < c.n; i++) {
-      const o = i * POR, { e } = c, ax = e[o], ay = e[o + 1], dx = e[o + 2] - ax, dy = e[o + 3] - ay, q = Math.min(1, Math.max(0, ((x - ax) * dx + (-z - ay) * dy) / (dx * dx + dy * dy))), l = Math.hypot(ax + dx * q - x, ay + dy * q + z);
+      const o = i * POR, { e } = c, ax = e[o], ay = e[o + 1]; if (Math.abs(ax - x) > 30 || Math.abs(ay + z) > 30) continue; // ningún cauce es tan ancho
+      const dx = e[o + 2] - ax, dy = e[o + 3] - ay, q = Math.min(1, Math.max(0, ((x - ax) * dx + (-z - ay) * dy) / (dx * dx + dy * dy))), l = Math.hypot(ax + dx * q - x, ay + dy * q + z);
       if (l < mejor) { mejor = l; y = c.altura(i, q * 2 - 1); }
     }
     for (const c of this.cauces) if (c.propio) { const a = c.en(x, z); if (a !== null) for (const o of this.cauces) y = Math.min(y, a, o === c ? y : o.en(x, z) ?? y); }
-    return Math.max(0, terreno - y);
+    return Math.max(this.enHueco(x, z) ? 0 : 0.01, terreno - y); // abajo de un tablero nunca da cero: así se sabe que hay techo
   }
-  /** Si un paso choca contra una piedra grande. Desde arriba de un puente, no. */
-  choca(x: number, z: number) { return this.piedras.some((l) => l.some((p) => p.r > 0.45 && Math.abs(p.x - x) < 1 && Math.hypot(p.x - x, p.z - z) < p.r * 0.8)) && this.enCauce(x, z); }
+  /** Si un paso choca contra la baranda de un puente. Solo frena al acercarse o al cruzarla: si se aparece encima, se puede salir. */
+  private enBaranda(x: number, z: number, deX: number, deZ: number) {
+    const lado = (ax: number, az: number, bx: number, bz: number, px: number, pz: number) => (bx - ax) * (pz - az) - (bz - az) * (px - ax) > 0, corto = Math.hypot(x - deX, z - deZ) < 3;
+    return this.barandas.some(({ ax, az, bx, bz }) => {
+      if (x < Math.min(ax, bx) - 3 || x > Math.max(ax, bx) + 3 || z < Math.min(az, bz) - 3 || z > Math.max(az, bz) + 3) return false;
+      const u = bx - ax, v = bz - az, d = (a: number, b: number) => { const f = Math.min(1, Math.max(0, ((a - ax) * u + (b - az) * v) / (u * u + v * v || 1))); return Math.hypot(ax + u * f - a, az + v * f - b); }, n = d(x, z);
+      return (n < 0.35 && n < d(deX, deZ)) || (corto && lado(ax, az, bx, bz, x, z) !== lado(ax, az, bx, bz, deX, deZ) && lado(deX, deZ, x, z, ax, az) !== lado(deX, deZ, x, z, bx, bz));
+    });
+  }
+  /** Si un paso desde (deX, deZ) choca contra una baranda o contra una piedra grande del cauce. Por arriba de un puente no frenan las piedras; por abajo, no frena la baranda. */
+  choca(x: number, z: number, deX = x, deZ = z, abajo = false) { return (!abajo && this.enBaranda(x, z, deX, deZ)) || this.enPiedra(x, z, abajo); }
+  private enPiedra(x: number, z: number, abajo: boolean) { return this.piedras.some((l) => l.some((p) => p.r > 0.45 && Math.abs(p.x - x) < 1 && Math.hypot(p.x - x, p.z - z) < p.r * 0.8)) && this.enCauce(x, z, abajo); }
 
   /** Texturas que todavía no se pidieron: se bajan al acercarse por primera vez a un arroyo. */
   private faltan: [T.Texture, string][] = [];

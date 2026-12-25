@@ -1,3 +1,4 @@
+import { HUELLAS } from './reemplazos';
 import * as T from 'three';
 import type { Bulto } from './casas';
 import { cola, traer } from './cola';
@@ -103,7 +104,7 @@ export class Chunks {
   private vacios: number[][] = []; private enteros = new Map<number, Uint32Array>(); // los índices de los cuadrados con algo sacado, como vinieron
   /** Saca de los volúmenes lejanos lo que había sobre estos contornos (metros del mundo): son edificios que el editor movió o borró. */
   vaciar(l: number[][]) {
-    this.vacios = l; const m = this.lejos?.casas; if (!m || (!l.length && !this.enteros.size)) return; const idx = m.geometry.index!, pos = m.geometry.getAttribute('position'), { lado } = this.d;
+    this.vacios = l; l = [...l, ...HUELLAS]; const m = this.lejos?.casas; if (!m || (!l.length && !this.enteros.size)) return; const idx = m.geometry.index!, pos = m.geometry.getAttribute('position'), { lado } = this.d;
     for (const [n, a] of this.enteros) idx.array.set(a, m.getGeometryRangeAt(n)!.start); const tocados = new Set(this.enteros.keys()); this.enteros.clear();
     for (const a of l) {
       const marca = marco(a), dentro = (v: number) => { const [s, t] = marca.aca(pos.getX(v), -pos.getZ(v)); return Math.abs(s) < marca.S + 0.7 && Math.abs(t) < marca.T + 0.7 && (dentroDe([a], pos.getX(v), -pos.getZ(v)) || alBorde(a, pos.getX(v), -pos.getZ(v)) < 0.7); };

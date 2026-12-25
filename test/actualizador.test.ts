@@ -1,6 +1,6 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, unlinkSync, writeFileSync, renameSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Actualizaciones } from '../editor/actualizaciones';
 import { Cancelada, descartar, editorEn, esMayor, copiarMapa, instaladaEn, leerActual, mapaPara, preparar, primeraCopia, traer, type Publicada } from '../editor/actualizador';
-import { carpetaDelMapa, revisarMapa } from '../editor/mapa';
+import { carpetaDelMapa, revisarMapa, sinCopia } from '../editor/mapa';
 import mapa from '../editor/mapa.json';
 import { Archivo, atender } from '../editor/servidor';
 
@@ -140,6 +140,15 @@ describe('la copia del mapa', () => {
   }, lento);
   it('una versión con otro formato de mapa se revisa con su propio mapa, y volver a la de antes encuentra el suyo', async () => {
     await listo(); const viejo = await mapaPara(casa, proyecto, programa()); conMapa('0.5.0', 'nuevo', 2); await preparar({ casa, proyecto, publicada: await publicada(), enUso: '0.4.0' }); const nuevo = await mapaPara(casa, proyecto, join(casa, 'versiones/0.5.0')); expect(lee(nuevo)).toContain('nuevo'); expect(await mapaPara(casa, proyecto, programa())).toBe(viejo);
+  }, lento);
+  it('si abrió sin copia lo dice, la prepara, y al reiniciar la usa', async () => {
+    await listo(); let salio = 0; const con = (v: boolean) => new Actualizaciones(programa(), proyecto, casa, () => { salio++; }, v); expect(con(false).estado().mapa).toBe(''); expect(con(false).copiar()).toBe(false);
+    const a = con(true); expect(a.estado().mapa).toBe('falta'); expect(a.reiniciar()).toBe(false); expect(a.copiar()).toBe(true); expect(a.copiar()).toBe(false); expect(a.estado().mapa).toBe('copiando'); await hasta(() => a.estado().mapa !== 'copiando'); expect(a.estado().mapa).toBe('lista'); expect(readdirSync(join(casa, 'mapas'))).toHaveLength(1); expect(salio).toBe(0);
+    const sola = con(true); await sola.buscar(); await hasta(() => sola.estado().mapa === 'lista'); // sin que nadie la pida
+  }, lento);
+  it('si no se puede preparar, lo dice y se puede probar de nuevo', async () => {
+    await listo(); if (existsSync(join(casa, 'mapas'))) renameSync(join(casa, 'mapas'), join(casa, 'otros')); writeFileSync(join(casa, 'mapas'), 'acá no se puede crear una carpeta'); const a = new Actualizaciones(programa(), proyecto, casa, () => {}, true); a.copiar(); await hasta(() => a.estado().mapa !== 'copiando'); expect(a.estado().mapa).toBe('fallo'); expect(a.reiniciar()).toBe(false);
+    unlinkSync(join(casa, 'mapas')); a.copiar(); await hasta(() => a.estado().mapa !== 'copiando'); expect(a.estado().mapa).toBe('lista'); expect(sinCopia(proyecto, proyecto, undefined, true)).toBe(true); expect(sinCopia(proyecto, proyecto, 'proyecto', true)).toBe(false); expect(sinCopia(proyecto, proyecto, undefined, false)).toBe(false); expect(sinCopia(casa, proyecto, casa, true)).toBe(false);
   }, lento);
   it('los cambios del usuario salen siempre de su carpeta', async () => {
     const s = createServer((q, r) => void atender(new Archivo(join(proyecto, 'app/public/datos/ediciones.json'), casa))(q, r, () => { r.statusCode = 404; r.end(); })); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;

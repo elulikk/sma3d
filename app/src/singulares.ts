@@ -1,6 +1,9 @@
 import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
+import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
+import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './muelle';
+import { PLAYON, TRASTIENDA, cartelGomeria, gomeria } from './gomeria';
 import { PLAYA, YPF, cartelesYpf, ypf } from './ypf';
 
 // Cosas sueltas que el catálogo de edificios no puede representar: las letras del muelle, las torres de escalada y los techos de surtidores.
@@ -304,7 +307,10 @@ export function contornos(estaciones: Estacion[]): number[][] {
   return [
     ...estaciones.map((e) => { const r = rango(pares(e.planta)); return caja_(e, r.x0 - 1, r.z0 - 1, r.x1 + 1, r.z1 + 1); }),
     ...PATIOS_DE_LOSAS,
+    ...EXPLANADA.map((q) => q.flatMap(([x, z]) => aMundo(MUELLE, x, z))),
+    ...Object.values(PISOS).map((q) => q.flatMap(([x, z]) => aMundo(HOSPITAL, x, z))),
     caja_(YPF, PLAYA.x0 - 0.5, PLAYA.z0 - 1, PLAYA.x1 + 0.5, PLAYA.z1 + 0.5),
+    caja_(YPF, PLAYON.x0, PLAYON.z0, PLAYON.x1, PLAYON.z1), caja_(YPF, TRASTIENDA.x0, TRASTIENDA.z0, TRASTIENDA.x1, TRASTIENDA.z1),
     caja_(LETRAS, -largo / 2 - 0.5, -0.8, largo / 2 + 0.5, 1),
     caja_(TORRES, -4, -1.6, 3.2, 1.8),
     caja_(TORRES, QUIOSCO.x - QUIOSCO.ancho / 2 - 0.3, QUIOSCO.z - QUIOSCO.fondo / 2 - 0.3, QUIOSCO.x + QUIOSCO.ancho / 2 + 0.3, QUIOSCO.z + QUIOSCO.fondo / 2 + 0.3),
@@ -316,15 +322,15 @@ const LEJOS = 900, CERCA_FINO = 110;
 
 /** `altura(x, z)`: la del terreno, en las coordenadas de la escena. */
 export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: number) => number, granito: T.Texture) {
-  const grupo = new T.Group(), piezas: { g: T.Group; fino: T.Object3D; grueso?: T.Object3D }[] = [];
+  const grupo = new T.Group(), piezas: { g: T.Group; fino: T.Object3D; grueso?: T.Object3D; lejos?: number }[] = [];
   const lugar = (q: Lugar, base: number) => {
     const g = new T.Group(); g.position.set(q.en[0], base, -q.en[1]); g.rotation.y = giroDe(q.frente); grupo.add(g);
     const suelo: Suelo = (x, z) => { const [e, n] = aMundo(q, x, z); return altura(e, -n) - base; };
     return { g, suelo };
   };
   const armar = (p: Piezas) => p.grupo(granito);
-  const sumar = (g: T.Group, o: Obra) => {
-    const fino = armar(o.fina); fino.traverse((q) => { q.castShadow = false; }); g.add(armar(o.gruesa), fino); piezas.push({ g, fino }); return fino;
+  const sumar = (g: T.Group, o: Obra, lejos = LEJOS) => {
+    const fino = armar(o.fina); fino.traverse((q) => { q.castShadow = false; }); g.add(armar(o.gruesa), fino); piezas.push({ g, fino, lejos }); return fino;
   };
   for (const e of estaciones) {
     const r = rango(pares(e.planta)), esquinas = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]].map(([x, z]) => aMundo(e, x, z));
@@ -334,6 +340,15 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(YPF, altura(YPF.en[0], -YPF.en[1]));
     sumar(g, ypf(suelo)); g.add(cartelesYpf(suelo));
+    sumar(g, gomeria(suelo)); g.add(cartelGomeria(suelo));
+  }
+  {
+    const { g, suelo } = lugar(MUELLE, AGUA);
+    sumar(g, muelle(suelo), 5000); g.add(cartelesMuelle(suelo), explanada(suelo));
+  }
+  {
+    const { g, suelo } = lugar(HOSPITAL, altura(HOSPITAL.en[0], -HOSPITAL.en[1]));
+    sumar(g, hospital(suelo), 6000); g.add(cartelesHospital(suelo));
   }
   {
     const { g, suelo } = lugar(TORRES, altura(TORRES.en[0], -TORRES.en[1]));
@@ -347,9 +362,9 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     grupo,
     /** `detalle`: el ajuste de calidad que apaga lo fino (en Papa y Baja). */
     actualizar(camara: T.Vector3, detalle: boolean) {
-      for (const { g, fino, grueso } of piezas) {
+      for (const { g, fino, grueso, lejos = LEJOS } of piezas) {
         const d = g.position.distanceTo(camara), cerca = detalle && d < CERCA_FINO;
-        g.visible = d < LEJOS; fino.visible = cerca; if (grueso) grueso.visible = !cerca;
+        g.visible = d < lejos; fino.visible = cerca; if (grueso) grueso.visible = !cerca;
       }
     },
   };

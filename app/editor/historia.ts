@@ -133,7 +133,7 @@ export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadra
   const VA = new Set(a.caminos), VB = new Set(b.caminos); // sobre un camino no hay árboles, y si corta la ladera se mueve lo que estaba apoyado
   for (const c of [...VA, ...VB]) if (VA.has(c) !== VB.has(c)) for (const [x, y] of curva(c, 30)) { arboles.push([x, y]); if (TIPOS_CAMINO[c.tipo].auto) for (const u of [-25, 25]) for (const v of [-25, 25]) cuadrados.add(capa.cuadradoDe([x + u, y + v])); }
   for (const id of new Set([...Object.keys(a.calles ?? {}), ...Object.keys(b.calles ?? {})])) { // la vereda y lo que tiene encima acompañan al cordón
-    const [p, q] = [a.calles?.[id], b.calles?.[id]], c = (q ?? p)!; if (p === q || (p?.ancho ?? c.era.ancho) === (q?.ancho ?? c.era.ancho)) continue; const L = largo(c.puntos), n = Math.max(1, Math.ceil(L / 30));
+    const [p, q] = [a.calles?.[id], b.calles?.[id]], c = (q ?? p)!; if (p === q || !p?.nodos && !q?.nodos && (p?.ancho ?? c.era.ancho) === (q?.ancho ?? c.era.ancho)) continue; const L = largo(c.puntos), n = Math.max(1, Math.ceil(L / 30));
     for (let i = 0; i <= n; i++) { const [x, y] = tramo(c.puntos, 0, Math.max(0.01, (L * i) / n)).at(-1)!; arboles.push([x, y]); for (const u of [-26, 26]) for (const v of [-26, 26]) for (const s of [0, 250]) for (const t of s ? [[-s, 0], [s, 0], [0, -s], [0, s]] : [[0, 0]]) cuadrados.add(capa.cuadradoDe([x + u + t[0], y + v + t[1]])); } // una vereda puede ser del cuadrado de al lado
   }
   for (const id of new Set([...Object.keys(a.cauces ?? {}), ...Object.keys(b.cauces ?? {})])) if (a.cauces?.[id] !== b.cauces?.[id]) for (const c of [a.cauces?.[id], b.cauces?.[id]]) if (c) campoDe(c).es.forEach((q, i, l) => { // el pasto y los árboles de la orilla

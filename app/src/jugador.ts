@@ -4,9 +4,11 @@ export type Modo = 'caminar' | 'bici' | 'volar';
 export interface Entrada { adelante: number; costado: number; vertical: number; rapido: boolean; saltar: boolean }
 export const OJOS = { caminar: 1.55, bici: 1.55, volar: 0 };
 /** Al echar a volar desde el piso: hasta qué altura sube solo y en cuántos segundos. */
-export const DESPEGUE = { alto: 3.3, dura: 0.9 };
+export const DESPEGUE = { alto: 3.3, dura: 0.9, /** Segundos hasta tomar toda la velocidad. */ toma: 2.8 };
 export const suave = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 const VADEO = 1.1; // hasta acá se puede entrar al agua
+/** Abajo de un puente: cuánto ocupan la losa y la viga, y lo menos que tiene que quedar libre para pasar agachado. */
+export const PUENTE = { losa: 0.65, libre: 1 };
 
 /** Posición y física del que recorre. No sabe nada de three.js, así se puede probar solo. */
 export class Jugador {
@@ -18,34 +20,43 @@ export class Jugador {
   inclinacion = 0;              // de la bici al doblar
   recorrido = 0;
   private subida = 0;           // escalón ya subido: el ojo no salta de golpe en el cordón
+  private cauce = false;        // va por el cauce de un arroyo: si hay un puente, pasa por abajo
+  private ojos = OJOS.caminar;  // más bajos al agacharse
   private sube = 1; private desde = 0; // despegue: de 0 a 1, y la altura de la que salió
+  private brio = 1;             // al salir a volar toma velocidad de a poco: de 0 a 1
   private vx = 0; private vy = 0; private vz = 0; private enSuelo = true;
 
-  /** `pared`: si hay un edificio en ese punto. `escalon`: cuánto se levanta el piso sobre el terreno (veredas). */
+  /** `pared`: si hay un edificio en ese punto; `hondura`: cuánto baja el piso en un arroyo. Las dos reciben si se viene por el cauce. `escalon`: cuánto se levanta el piso sobre el terreno (veredas). */
   constructor(private r: Relieve, private lagos: Lago[], private escalon: (x: number, z: number) => number = () => 0,
-    private pared: (x: number, z: number) => boolean = () => false, private hondura: (x: number, z: number, terreno: number) => number = () => 0) {}
+    private pared: (x: number, z: number, abajo: boolean) => boolean = () => false, private hondura: (x: number, z: number, terreno: number, abajo: boolean) => number = () => 0) {}
 
   suelo(x = this.x, z = this.z) { const t = this.r.altura(x, z); return t + this.escalonDe(x, z, t); }
   /** Cuánto se aparta el piso del terreno: sube en la vereda y baja en el cauce de un arroyo. */
-  private escalonDe(x: number, z: number, t = this.r.altura(x, z)) { return this.escalon(x, z) - this.hondura(x, z, t); }
+  private escalonDe(x: number, z: number, t = this.r.altura(x, z)) { return this.escalon(x, z) - this.hondura(x, z, t, this.cauce); }
+  /** Metros libres sobre el lecho si ahí pasa un puente por encima del que va por el cauce; si no, Infinity. */
+  private techo(x: number, z: number) {
+    if (!this.cauce) return Infinity;
+    const t = this.r.altura(x, z), h = this.hondura(x, z, t, true); return h > 0 && !this.hondura(x, z, t, false) ? h - PUENTE.losa : Infinity;
+  }
   /** Altura sobre el suelo o el agua, lo que esté más arriba. */
   sobreSuelo() { return this.y - Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)); }
 
   private base() { return Math.max(this.suelo(), cotaAgua(this.lagos, this.x, this.z)); }
 
   cambiar(m: Modo) {
+    if (m === 'volar') this.cauce = false;
     this.modo = m; this.vx = this.vy = this.vz = this.vel = this.inclinacion = 0;
     if (m === 'volar') {
-      const piso = this.base(), h = this.y - piso; this.sube = 1;
-      if (h < DESPEGUE.alto) { this.sube = 0; this.desde = Math.max(h, 1); this.y = piso + this.desde; }
+      const piso = this.base(), h = this.y - piso; this.sube = this.brio = 1;
+      if (h < DESPEGUE.alto) { this.sube = this.brio = 0; this.desde = Math.max(h, 1); this.y = piso + this.desde; }
     }
-    else { this.salir(); this.subida = this.escalonDe(this.x, this.z); this.y = this.suelo() + OJOS[m]; this.enSuelo = true; }
+    else { this.salir(); this.subida = this.escalonDe(this.x, this.z); this.ojos = OJOS[m]; this.y = this.suelo() + this.ojos; this.enSuelo = true; }
   }
 
   /** Mueve a un punto; devuelve false si queda fuera del mapa. */
   ir(x: number, z: number): boolean {
     if (!this.r.adentro(x, z, 30)) return false;
-    this.x = x; this.z = z;
+    this.x = x; this.z = z; this.cauce = false;
     if (this.modo === 'volar') this.y = Math.max(this.suelo(), cotaAgua(this.lagos, x, z)) + 250;
     this.cambiar(this.modo);
     return true;
@@ -69,7 +80,7 @@ export class Jugador {
 
   private hondo(x: number, z: number) { return cotaAgua(this.lagos, x, z) - this.suelo(x, z) > VADEO; }
 
-  private trabado(x: number, z: number) { return this.hondo(x, z) || this.pared(x, z); }
+  private trabado(x: number, z: number) { return this.hondo(x, z) || this.pared(x, z, this.cauce) || this.techo(x, z) < PUENTE.libre; }
 
   /** Si se aterriza en medio del lago o adentro de un edificio, busca el lugar libre más cercano. */
   private salir() {
@@ -91,7 +102,9 @@ export class Jugador {
   }
 
   private volar(e: Entrada, dt: number, fx: number, fz: number) {
-    const v = this.crucero * (e.rapido ? 5 : 1), c = Math.cos(this.cabeceo), k = 1 - Math.exp(-dt * 4);
+    const empuja = Math.hypot(e.adelante, e.costado, e.vertical) > 0.01;
+    if (empuja) this.brio = Math.min(1, this.brio + dt / DESPEGUE.toma); else if (this.vel < 3) this.brio = Math.min(this.brio, 0.45); // desde quieto en el aire, también, pero menos
+    const v = this.crucero * (e.rapido ? 5 : 1) * (0.06 + 0.94 * suave(this.brio)), c = Math.cos(this.cabeceo), k = 1 - Math.exp(-dt * 4);
     let dx = fx * c * e.adelante - fz * e.costado, dy = Math.sin(this.cabeceo) * e.adelante + e.vertical, dz = fz * c * e.adelante + fx * e.costado;
     const l = Math.max(1, Math.hypot(dx, dy, dz));
     this.vx += ((dx / l) * v - this.vx) * k; this.vy += ((dy / l) * v - this.vy) * k; this.vz += ((dz / l) * v - this.vz) * k;
@@ -129,12 +142,16 @@ export class Jugador {
   }
 
   private apoyar(e: Entrada, dt: number) {
+    // Se agacha un paso antes de quedar abajo de la viga
+    const enBici = this.modo === 'bici', vx = enBici ? -Math.sin(this.giro) * this.vel : this.vx, vz = enBici ? -Math.cos(this.giro) * this.vel : this.vz, a = 1.2 / Math.max(this.vel, 0.8);
+    const alto = Math.min(OJOS[this.modo], this.techo(this.x, this.z) - 0.15, this.techo(this.x + vx * a, this.z + vz * a) - 0.15);
+    this.ojos += (Math.max(0.8, alto) - this.ojos) * (1 - Math.exp(-dt * 12));
     const e1 = this.escalonDe(this.x, this.z);
     this.subida += (e1 - this.subida) * (1 - Math.exp(-dt * 14));
-    const piso = this.suelo() - e1 + this.subida + OJOS[this.modo];
+    const tope = this.techo(this.x, this.z) < Infinity ? this.r.altura(this.x, this.z) - PUENTE.losa + 0.1 : Infinity, piso = Math.min(tope, this.suelo() - e1 + this.subida + this.ojos); // la cabeza nunca pasa la losa
     if (this.enSuelo && e.saltar && this.modo === 'caminar') { this.vy = 4.2; this.enSuelo = false; }
     if (this.enSuelo) { this.y = piso; this.vy = 0; return; }
-    this.vy -= 9.81 * dt; this.y += this.vy * dt;
+    this.vy -= 9.81 * dt; this.y = Math.min(tope, this.y + this.vy * dt);
     if (this.y <= piso) { this.y = piso; this.vy = 0; this.enSuelo = true; }
   }
 
@@ -149,6 +166,7 @@ export class Jugador {
     }
     const d = Math.hypot(nx - this.x, nz - this.z);
     this.x = nx; this.z = nz; this.recorrido += d;
+    if (this.modo !== 'volar') this.cauce = this.hondura(nx, nz, this.r.altura(nx, nz), this.cauce) > 0.3;
     return d;
   }
 }
