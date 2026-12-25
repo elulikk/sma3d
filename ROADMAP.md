@@ -255,6 +255,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `propias.ts`, `casar.ts`: casa procedural con suelo que se aplana. Con casas, `ediciones.json` pasa a formato 3.
 - Sigue: manijas para estirar cada lado, carteles, galerías y balcones; después mover y agrandar edificios existentes.
 
+### Estirar la casa (v0.58.1, editor 0.6.1, hecho)
+- Manijas en cada pared y en el ala; carteles, galerías y balcones por frente. En curso: que el cerco acompañe al estirar, y mover y agrandar edificios existentes.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

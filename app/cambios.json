@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.58.1",
+    "fecha": "2026-12-25",
+    "titulo": "Carteles, galerías y balcones en las casas propias",
+    "cambios": [
+      "Las casas armadas con el editor pueden llevar cartel, galería y balcones en cada frente"
+    ]
+  },
+  {
     "version": "0.58.0",
     "fecha": "2026-12-25",
     "titulo": "Casas propias en cualquier lugar",
