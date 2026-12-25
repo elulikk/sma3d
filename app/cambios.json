@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.69.0",
+    "fecha": "2026-12-25",
+    "titulo": "Carteles a la vista",
+    "cambios": [
+      "18 carteles que quedaban tapados por aleros o torres ahora se leen enteros",
+      "Más detalle en la Policía, la plaza sobre Rosas, el edificio público de Pérez, Artesanías y el Registro Civil",
+      "La torre con reloj muestra el reloj entero, y las paradas y faroles ya no quedan pegados a los árboles"
+    ]
+  },
+  {
     "version": "0.68.0",
     "fecha": "2026-12-25",
     "titulo": "Más esquinas de la avenida San Martín",
