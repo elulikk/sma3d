@@ -318,7 +318,7 @@ for nombre in (AVENIDA,):
                     s += cada
 # Bancos de espaldas a la calle, macetas y más tachos en la avenida; tachos sueltos en las otras calles de comercios (cantidades a ojo de las fotos).
 # Siempre en la franja del cordón, donde ya están los árboles: el paso de la gente queda como estaba
-for nombre, cosas in {AVENIDA: (("banco", 30, 58, .75, .8), ("maceton", 8, 44, .6, .4), ("tacho", 60, 55, .5, .3)), **{c: (("tacho", 30, 80, .5, .3), ("banco", 55, 130, .75, .8)) for c in ("Teniente General Roca", "General Villegas", "Perito Moreno", "Eduardo Elordi", "Capit00e1n Adolfo Drury")}}.items():
+for nombre, cosas in {AVENIDA: (("banco", 30, 58, .75, .8), ("maceton", 8, 44, .6, .4), ("tacho", 60, 55, .5, .3)), **{c: (("tacho", 30, 80, .5, .3), ("banco", 55, 130, .75, .8)) for c in ("Teniente General Roca", "General Villegas", "Perito Moreno", "Eduardo Elordi", "Capitán Adolfo Drury")}}.items():
     if nombre not in calles:
         print("sin calle:", nombre)
     for lado in (1, -1):
