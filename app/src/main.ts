@@ -47,6 +47,7 @@ import { Jugador, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
 import { Aterrizaje } from './aterrizaje';
+import { campoVolando } from './poses';
 import { crearTrajeVuelo } from './vuelo';
 import { Motor, calidadRender, efectosRender } from './render';
 import { vigilarVersiones } from './actualizar';
@@ -157,7 +158,7 @@ async function iniciar() {
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
-  ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; });
+  ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; }); ajustes.registrar('propulsores', trajeVuelo.propulsores);
 
   const suelos = new Suelos(relieve, conNuevos, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   if (propias.planos.length) suelos.sumarCasas((capa.ed.casas ?? []).map((c) => contorno(c).flatMap(([u, v]) => aMundo(c, u, v))));
@@ -238,7 +239,10 @@ async function iniciar() {
   };
   const abrirCampo = (g: number) => { if (camara.fov !== g) { camara.fov = g; camara.updateProjectionMatrix(); } };
   let campoPegado = false; // el de una vista pegada dura hasta moverse. Con la pantalla parada, cerrarlo dejaría ver muy poco a los costados
-  const campoDe = () => (j.modo === 'caminar' && camara.aspect >= 1 ? ajustes.valores.campoPie : ajustes.valores.campo);
+  const campoDe = () => { // volando se abre con la velocidad; apenas toca el piso va al de caminar, mientras la cámara entra en los ojos
+    const { campo, campoPie, campoVelocidad } = ajustes.valores, aPie = j.modo === 'caminar' || (aterrizaje && aterrizaje.golpe >= 0);
+    return aPie && camara.aspect >= 1 ? campoPie : j.modo === 'volar' && campoVelocidad ? campoVolando(campo, j.vel) : campo;
+  };
   const vista = () => {
     const [lat, lon] = aGeo(j.x, j.z);
     return { lat, lon, rumbo: aRumbo(j.giro), inclinacion: T.MathUtils.radToDeg(j.cabeceo), ojo: j.y - j.suelo(), campo: camara.fov };
@@ -249,7 +253,7 @@ async function iniciar() {
     const v = pisando(), e = mirando(), t = textoVista(vista()) + (v ? ` · vereda ${v}` : '') + (e ? ` · edificio ${e.id}${e.nombre && ` (${e.nombre})`}` : '');
     return navigator.clipboard.writeText(t).then(() => avisar(`Copiado: ${t}`), () => avisar(t));
   };
-  for (const c of ['campo', 'campoPie'] as const) ajustes.registrar(c, () => { campoPegado = false; });
+  for (const c of ['campo', 'campoPie', 'campoVelocidad'] as const) ajustes.registrar(c, () => { campoPegado = false; });
   ajustes.registrar('relieve', usarRelieve);
   ajustes.registrar('banderines', usarBanderines);
   ajustes.registrar('calle', (si) => { usarCalle(si); motor.sombrasViejas(); });
@@ -375,7 +379,7 @@ async function iniciar() {
       if (aterrizaje && !aterrizaje.vale(j)) { aterrizaje = undefined; trajeVuelo.volver(); }
       if (!quieto) { if (!aterrizaje) j.paso(e, dt); else if (aterrizaje.paso(j, dt)) { aterrizaje = undefined; trajeVuelo.volver(); elegir('caminar'); } }
       if (j.vel > 0.5) campoPegado = false;
-      if (!campoPegado) { const g = campoDe(), d = g - camara.fov; abrirCampo(Math.abs(d) < 0.05 ? g : camara.fov + d * Math.min(1, dt * 7)); } // al cambiar de modo se cierra o se abre de a poco
+      if (!campoPegado) { const g = campoDe(), d = g - camara.fov; abrirCampo(Math.abs(d) < 0.05 ? g : camara.fov + (j.modo === 'volar' ? T.MathUtils.clamp(d * dt * 4, -60 * dt, 60 * dt) : d * Math.min(1, dt * 7))); } // al cambiar de modo se cierra o se abre de a poco
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
       const tres = j.modo === 'volar' && vueloTerceraPersona;
       trajeVuelo.grupo.visible = tres;
