@@ -26,7 +26,7 @@ import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
 import { conCaminos, cortesDe, losas, pisado } from './caminoPropio';
 import { Sendas } from './sendas';
-import { fotoCon, manchas } from './mapa';
+import { capaDelMapa, manchas } from './mapa';
 import { Mudados, planosDe } from './mudados';
 import { Propias, aMundo, contorno } from './propias';
 import { alcancePatio } from './patio';
@@ -271,7 +271,7 @@ async function iniciar() {
       left: `${((j.x - relieve.x0) / relieve.lado) * 100}%`, top: `${((j.z - relieve.z0) / relieve.lado) * 100}%`, transform: `rotate(${-j.giro}rad)`,
     });
     const i = mapa.querySelector('img')!; if (!i.src) { // la misma foto del terreno, sin bajarla de nuevo
-      i.src = URL.createObjectURL(foto); const l = manchas(capa.ed); if (l.length || nuevos.length) void fotoCon(l, imagen, relieve, nuevos).then((b) => { if (b) i.src = URL.createObjectURL(b); }, (e) => console.warn('mapa', e));
+      i.src = URL.createObjectURL(foto); const l = manchas(capa.ed); if (l.length || nuevos.length) try { i.after(capaDelMapa(l, nuevos, imagen, relieve)); } catch (e) { console.warn('mapa', e); }
     }
     abrir('dMapa'); acercarMapa(false);
   };

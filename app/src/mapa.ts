@@ -14,12 +14,13 @@ export function colores(p: number[], leer: (x: number, y: number, w: number, h: 
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const q = i >= M && j >= M && i < w - M && j < h - M ? a : i < M - 1 || j < M - 1 || i > w - M || j > h - M ? f : null; if (q) { for (let k = 0; k < 3; k++) q[k] += d[(j * w + i) * 4 + k]; q[3]++; } }
   const m = (q: number[]) => [0, 1, 2].map((k) => Math.round(q[k] / (q[3] || 1))) as Color; return { adentro: m(a), afuera: m(f) };
 }
-/** La foto del mapa con los edificios donde los dejó el editor. */
-export async function fotoCon(l: Mancha[], imagen: CanvasImageSource & { width: number; height: number }, m: { x0: number; z0: number; lado: number }, caminos: readonly CaminoPropio[] = []): Promise<Blob | null> {
-  const c = document.createElement('canvas'); c.width = imagen.width; c.height = imagen.height; const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return null; g.drawImage(imagen, 0, 0);
-  const k = c.width / m.lado, px = (a: number[]) => a.map((v, i) => (i % 2 ? -v - m.z0 : v - m.x0) * k), leer = (x: number, y: number, w: number, h: number) => g.getImageData(x, y, w, h).data;
-  const pinta = (p: number[], color: string, gordo: number) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fillStyle = g.strokeStyle = color; g.lineWidth = gordo; g.lineJoin = 'round'; g.fill(); if (gordo) g.stroke(); }, rgb = (q: Color) => `rgb(${q.join()})`;
-  const vistos = l.map((q) => (q.era ? colores(px(q.era), leer) : null)); l.forEach((q, i) => { if (q.era) pinta(px(q.era), rgb(vistos[i]!.afuera), 1.5); }); l.forEach((q, i) => { if (q.es) pinta(px(q.es), q.color ?? rgb(vistos[i]!.adentro), 0); });
-  for (const q of caminos) { const p = px(curva(q, 6).flatMap(([x, y]) => [x, y])); g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.lineCap = g.lineJoin = 'round'; g.lineWidth = Math.max(TIPOS_CAMINO[q.tipo].auto ? 1.6 : 1, q.ancho * k); g.strokeStyle = TIPOS_CAMINO[q.tipo].tipo ? '#a8957a' : '#77797c'; g.stroke(); }
-  return new Promise((bien) => c.toBlob(bien, 'image/jpeg', 0.92));
+/** Lo cambiado con el editor, para poner encima de la foto del mapa: medidas en metros, así no hay que rehacer la foto. `imagen`: la foto, de donde salen los colores. */
+export function capaDelMapa(l: Mancha[], caminos: readonly CaminoPropio[], imagen: CanvasImageSource & { width: number }, m: { x0: number; z0: number; lado: number }): SVGSVGElement {
+  const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), k = imagen.width / m.lado, c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: true });
+  s.setAttribute('viewBox', `0 0 ${m.lado} ${m.lado}`); s.setAttribute('aria-hidden', 'true'); const pon = (que: string, a: Record<string, string | number>) => { const e = document.createElementNS(NS, que); for (const [n, v] of Object.entries(a)) e.setAttribute(n, String(v)); s.append(e); };
+  const en = (a: number[]) => a.map((v, i) => Math.round((i % 2 ? -v - m.z0 : v - m.x0) * 10) / 10), rgb = (q: Color) => `rgb(${q.join()})`, leer = (x: number, y: number, w: number, h: number) => { c.width = w; c.height = h; g!.drawImage(imagen, -x, -y); return g!.getImageData(0, 0, w, h).data; };
+  const vistos = l.map((q) => (q.era ? colores(en(q.era).map((v) => v * k), leer) : null)), pinta = (p: number[], fill: string, gordo: number) => pon('polygon', { points: en(p).join(' '), fill, stroke: fill, 'stroke-width': gordo, 'stroke-linejoin': 'round' });
+  l.forEach((q, i) => { if (q.era) pinta(q.era, rgb(vistos[i]!.afuera), 5); }); l.forEach((q, i) => { if (q.es) pinta(q.es, q.color ?? rgb(vistos[i]?.adentro ?? [120, 115, 108]), 0); });
+  for (const q of caminos) { const { auto, tipo } = TIPOS_CAMINO[q.tipo]; pon('polyline', { points: en(curva(q, 6).flatMap(([x, y]) => [x, y])).join(' '), fill: 'none', stroke: tipo ? '#c9b591' : '#8b8d90', 'stroke-width': Math.max(auto ? 9 : 5, q.ancho), 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }); }
+  return s;
 }

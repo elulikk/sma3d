@@ -76,12 +76,13 @@ export class Mudador {
   /** Dónde va el tirador: el centro del rectángulo, el piso y el giro. */
   get ancla(): { en: Lugar; y: number; giro: number } | null { const t = this.lugar; if (!t) return null; const m = marco(t.era); return { en: llevar(m, { ...t, crece: undefined })(...m.centro), y: t.piso ?? this.quien!.piso, giro: t.giro ?? 0 }; }
 
-  /** Uno igual, en el primer lugar libre de al lado. Null si no hay. */
+  /** Uno igual, en el lugar libre más cercano: primero al lado, después también en diagonal y más lejos. Null si no hay. */
   duplicar(id: string): Ediciones | null {
     const q = this.quien!, t = this.lugar!, { mundo } = this.con, ed = this.con.ed(), ficha = ed.edificios[q.id], pisa = mundo.pisa(undefined, ed.cercos ?? []), l = paredes(t), m = marco(contornoMudado(t)), s: Terreno = { natural: (x, z) => mundo.relieve.natural(x, z), escalon: (x, z) => mundo.chunks.escalon(x, z) };
     const ancho = (k: number) => Math.abs((l[k].en[0] - m.centro[0]) * l[k].sale[0] + (l[k].en[1] - m.centro[1]) * l[k].sale[1]) * 2;
-    for (let aire = 1.5; aire < 60; aire += 1.5) for (const k of [1, 0, 3, 2]) {
-      const d = ancho(k) + aire, c = t.corre ?? [0, 0], n = asentar({ ...t, corre: [c[0] + l[k].sale[0] * d, c[1] + l[k].sale[1] * d] }, q, s); if (debajo(contornoMudado(n), pisa).size) continue;
+    const va = (k: number, aire: number): Lugar => { const d = ancho(k) + aire; return [l[k].sale[0] * d, l[k].sale[1] * d]; }, suma = (a: Lugar, b: Lugar): Lugar => [a[0] + b[0], a[1] + b[1]];
+    for (let aire = 1.5; aire < 220; aire += Math.max(1.5, aire * 0.12)) for (const p of [...[1, 0, 3, 2].map((k) => va(k, aire)), ...[[1, 3], [1, 2], [0, 3], [0, 2]].map(([a, b]) => suma(va(a, aire), va(b, aire)))]) {
+      const c = t.corre ?? [0, 0], n = asentar({ ...t, corre: [c[0] + p[0], c[1] + p[1]] }, q, s); if (debajo(contornoMudado(n), pisa).size) continue;
       return { ...ed, edificios: { ...ed.edificios, [id]: { en: q.en, ...(q.nombre ? { nombre: q.nombre } : {}), copia: ficha?.copia ?? q.id, cambios: { ...ficha?.cambios, lugar: n } } } };
     }
     return null;

@@ -77,9 +77,9 @@ export class Trazar {
   usar(si: boolean) { this.activa = si; this.puntos = []; this.dibuja = false; this.limpiar(); this.bandeja.hidden = !si; if (si) this.pintar(); this.con.dibujar(); }
   pintar() {
     const q = TIPOS_CAMINO[this.tipo], n = this.puntos.length;
-    this.bandeja.replaceChildren(
+    this.bandeja.replaceChildren(...(n ? [] : [ // mientras se dibuja, la bandeja se achica y deja ver el mapa
       hacer('div', { className: 'modos', role: 'group', ariaLabel: 'Cómo dibujarlo' }, ...MODOS.map(([m, t, , icono]) => { const b = hacer('button', { type: 'button', onclick: () => { this.modo = m; this.descartar(); } }); b.innerHTML = `<svg viewBox="0 0 44 40" aria-hidden="true">${icono}</svg>`; b.append(hacer('span', {}, t)); b.setAttribute('aria-pressed', String(m === this.modo)); return b; })),
-      tiposDeCamino(this.tipo, (t) => { this.tipo = t; this.ancho = TIPOS_CAMINO[t].ancho; this.pintar(); this.previa(); }), hacer('div', { className: 'ajuste' }, deslizador(this.ancho, q.min, q.max, (v) => { this.ancho = v; this.previa(); }, 'Ancho')),
+      tiposDeCamino(this.tipo, (t) => { this.tipo = t; this.ancho = TIPOS_CAMINO[t].ancho; this.pintar(); this.previa(); }), hacer('div', { className: 'ajuste' }, deslizador(this.ancho, q.min, q.max, (v) => { this.ancho = v; this.previa(); }, 'Ancho'))]),
       hacer('p', {}, n > 1 && this.modo === 'clic' ? `${Math.round(largoDe(curva(this.hecho())))} m dibujados. Doble clic o Enter termina; Retroceso saca el último.` : MODOS.find((m) => m[0] === this.modo)![2]),
       ...(n > 1 && !this.dibuja ? [hacer('div', { className: 'botones' }, hacer('button', { type: 'button', className: 'fuerte', textContent: 'Terminar', onclick: () => this.terminar() }), hacer('button', { type: 'button', textContent: 'Descartar', onclick: () => this.descartar() }))] : []));
   }
@@ -97,7 +97,7 @@ export class Trazar {
     p = this.unir(p, this.tipo); if (u && Math.hypot(p[0] - u[0], p[1] - u[1]) < 0.3) return this.puntos.length > 1 ? this.terminar() : undefined; this.puntos.push(p); this.pintar(); this.previa();
   }
   /** Empieza un trazo a mano alzada. */
-  empezar(x: number, y: number): boolean { if (!this.activa || this.modo !== 'mano') return false; const p = this.lugar(x, y); if (!p) return false; this.puntos = [this.unir(p, this.tipo)]; return this.dibuja = true; }
+  empezar(x: number, y: number): boolean { if (!this.activa || this.modo !== 'mano') return false; const p = this.lugar(x, y); if (!p) return false; this.puntos = [this.unir(p, this.tipo)]; this.dibuja = true; this.pintar(); return true; }
   get trazando() { return this.dibuja; }
   soltarTrazo(cancela = false) {
     if (!this.dibuja) return; this.dibuja = false; const l = this.puntos; if (cancela || largoDe(l) < 2) { this.descartar(); if (!cancela) this.con.avisar('Mantené apretado el botón y dibujá el recorrido.'); return; }

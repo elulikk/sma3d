@@ -5,7 +5,9 @@
       "Herramienta Caminos: dibujá un recorrido con un clic por curva o a mano alzada. Las curvas quedan suaves y la punta se une sola a la calle más cercana.",
       "Ocho tipos: asfalto, hormigón, ripio, huella con pasto en el medio, sendero, pisada, escalones y tablones.",
       "En la ladera, los caminos de autos cortan el terreno con su talud. Si los movés o los borrás, vuelve a como estaba.",
-      "Con las bolitas movés el recorrido, sumás curvas y cambiás el ancho en cada punto."
+      "Con las bolitas movés el recorrido, sumás curvas y cambiás el ancho en cada punto.",
+      "Al duplicar un edificio, si al lado no entra, la copia va al lugar libre más cercano.",
+      "El mapa del juego muestra también los caminos nuevos, y al instante."
     ]
   },
   {

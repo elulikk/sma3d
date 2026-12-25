@@ -93,8 +93,9 @@ function borrar() {
 function duplicar() {
   const p = elegido?.que === 'propia' && propiaDe(elegido.id); if (p) { const d = p.largo + 6, n: CasaPropia = alNivel({ ...p, id: nuevoId(), en: [redondo(p.en[0] + Math.cos(p.giro) * d), redondo(p.en[1] + Math.sin(p.giro) * d)] }, natural); elegido = { que: 'propia', id: n.id }; return cambiar(conCasa(historia.actual, n)); }
   if (elegido?.que === 'edificio') {
-    const s = elegido, q = mudador.quien; if (q?.id !== s.id) return avisar('Este edificio no se puede duplicar.'); const id = `${historia.actual.edificios[s.id]?.copia ?? s.id}c${nuevoId().slice(0, 4)}`, n = mudador.duplicar(id); if (!n) return avisar('No hay lugar libre cerca para otro igual.');
-    elegido = { que: 'edificio', id, en: q.en }; mudador.dejar(); cambiar(n); return avisar('Duplicado al lado. Movelo con las flechas.');
+    const s = elegido, q = mudador.quien; if (q?.id !== s.id) return avisar('Este edificio todavía se está preparando, o es un modelo hecho a mano. Probá de nuevo en un segundo.'); const id = `${historia.actual.edificios[s.id]?.copia ?? s.id}c${nuevoId().slice(0, 4)}`, n = mudador.duplicar(id); if (!n) return avisar('No hay lugar libre cerca para otro igual.');
+    elegido = { que: 'edificio', id, en: q.en }; const de = mudador.lugar?.corre ?? [0, 0], a = n.edificios[id].cambios.lugar!.corre!, lejos = Math.hypot(a[0] - de[0], a[1] - de[1]) > 45; mudador.dejar(); cambiar(n); if (lejos) void mostrando.then(enfocarElegido);
+    return avisar(lejos ? 'Al lado no entraba: quedó en el lugar libre más cercano. Movelo con las flechas.' : 'Duplicado al lado. Movelo con las flechas.');
   }
   if (elegido?.que !== 'cosa') return; const a = puestaDe(elegido); if (!a) return;
   const { de: _, sigue: __, ...base } = elegido.base, d = Math.max(1.5, (a.copa ?? 0) * 1.5); elegido = { que: 'cosa', base: { ...base, id: nuevoId() } }; poner({ ...a, en: [a.en[0] + d, a.en[1]] });
