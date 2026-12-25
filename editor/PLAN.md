@@ -63,3 +63,14 @@ Cortado acá por la cuota semanal, que se renueva el lunes 28 a las 15. Orden: A
 **A, edificios:** mover, girar, agrandar por pared y por pisos desde el edificio mismo; imanes a la vereda, al vecino y a la calle, y una tecla que los suelta; verde o rojo, y en rojo no se deja caer; el entorno se acomoda; borrar y duplicar. Ya sirve de los cercos: `app/editor/pisar.ts` (qué se pisa), las manijas de `app/editor/cercar.ts`, la barra de abajo, y `casa` y `en` en cada cerco para que siga al edificio.
 
 **De los cercos, sin probar con el mouse:** arrastrar el portón, apagar lados en el plano, reemplazar o sacar el cerco que ya traía una casa, y juntar varios con Mayúsculas.
+
+### Orden nuevo del usuario (25/12/2026, reemplaza al de arriba)
+Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, deshacer, recuperar un respaldo) y **sin correr nada de Python**. Entregas chicas, cada una con su aviso.
+
+1. **Publicar** (0.5.0): un botón sube a la web solo `ediciones.json`, con un resumen y una confirmación.
+2. **Casa propia:** arrastrarla desde la paleta a cualquier punto, también la montaña. Pisos 1 a 3; techo plano, dos aguas o faldones; base en rectángulo, L o T; manijas por lado y por ala; más largo es más ventanas. El suelo se aplana con margen, talud suave y muro de piedra donde el corte es alto; la altura del plano iguala corte y relleno; al moverla o borrarla el terreno vuelve. Avisa sin bloquear si pisa calle, agua u otro edificio. Se guardan datos, no geometría. El aplanado va general y en un archivo aparte de `relieve.ts`: sirve después para edificios y calles.
+3. **Mover y agrandar edificios** (A).
+4. **B1, caminos y senderos nuevos:** una línea con nodos (posición y ancho, curva suave). A mano alzada o clic a clic, empalme en las puntas. Asfalto, hormigón, ripio, tierra con huella; senderos de tierra, pisada en el pasto, ripio, escalones o tablones.
+5. **B2, calles existentes:** los mismos nodos para ancho y tipo; acompañan cordón, vereda, sendas, postes y árboles; límite y aviso si no entra.
+6. **B3, ríos y arroyos:** los mismos nodos; el agua siempre baja; el puente se alarga o se avisa. Esperar a que los puentes estén en main antes de tocar `arroyo.ts` y `12_arroyo.py`. El lago, afuera.
+7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.
