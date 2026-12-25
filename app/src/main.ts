@@ -26,6 +26,7 @@ import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
 import { conCaminos, cortesDe, losas, pisado } from './caminoPropio';
 import { Sendas } from './sendas';
+import { Pegados, buscador } from './pegados';
 import { capaDelMapa, manchas } from './mapa';
 import { Mudados, planosDe } from './mudados';
 import { Propias, aMundo, contorno } from './propias';
@@ -144,9 +145,11 @@ async function iniciar() {
   const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => relieve.piso(capa.chunk(k, await bajarChunk(k, h)))); chunks.rampas = relieve.rampas;
   chunks.alistar = (g) => portero.preparar(g);
   const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z), terreno.material); propias.editar(capa.ed.casas ?? []);
-  const mudados = new Mudados(materialesCasas, async (id, en) => { const k = capa.cuadradoDe(en), d = await bajarChunk(k, indice.chunks[k].huella), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen } : null; }, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), (x, z) => relieve.natural(x, z), (p) => propias.bordes(p));
+  const traerEdificio = async (id: string, en: [number, number]) => { const k = capa.cuadradoDe(en), d = await bajarChunk(k, indice.chunks[k].huella), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen } : null; };
+  const mudados = new Mudados(materialesCasas, traerEdificio, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), (x, z) => relieve.natural(x, z), (p) => propias.bordes(p));
   const planos = [...propias.planos, ...planosDe(capa.ed)], mudas = mudanzas(capa.ed); if (planos.length) { relieve.aplanar(planos); terreno.caminos.rehacer(); alCortar.push(() => { propias.apoyar(); mudados.apoyar(); }); }
   if (mudas.length) { chunks.vaciar(mudas.flatMap((m) => (m.era ? [m.era] : []))); void pedidos.seguir(mudados.editar(capa.ed)).then(() => motor.sombrasViejas(), (e) => console.warn('mudados', e)); }
+  const pegados = new Pegados(buscador({ ed: () => capa.ed, propias, mudados, traer: traerEdificio, casas: () => casas }), granito); pegados.editar(capa.ed); pegados.alArmar = () => motor.sombrasViejas();
   const sendas = new Sendas((x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); sendas.editar(nuevos); if (nuevos.length) alCortar.push(() => sendas.apoyar());
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
@@ -156,7 +159,7 @@ async function iniciar() {
   carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, propias.grupo, mudados.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, propias.grupo, mudados.grupo, sendas.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, propias.grupo, mudados.grupo, pegados.grupo, sendas.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
@@ -219,7 +222,7 @@ async function iniciar() {
     if (!si && !pidiendoCasas) hayCasas = true; // no van a llegar: el pasto no las espera
     if (!si || pidiendoCasas) return;
     pidiendoCasas = true;
-    pedidos.seguir(Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z), capa.ed)).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+    pedidos.seguir(Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z), capa.ed)).then((c) => { casas = c; pegados.apoyar(); suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
       (e) => { pidiendoCasas = false; hayCasas = true; console.warn(e); avisar('No se pudieron cargar las casas'); });
   };
   ajustes.registrar('edificiosLejanos', verCasas);
@@ -411,7 +414,7 @@ async function iniciar() {
     const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld();
-    vias.seguir(j.x, j.z, alto); sendas.actualizar(camara.position); terreno.actualizar(camara.position);
+    vias.seguir(j.x, j.z, alto); sendas.actualizar(camara.position); pegados.actualizar(camara.position.x, camara.position.z); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
     const plaza = !jugando && !carga.tapado, centro = jugando || !plaza ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas(); if (cercos.actualizar(camara.position.x, camara.position.z)) motor.sombrasViejas();

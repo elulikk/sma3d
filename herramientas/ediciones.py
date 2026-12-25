@@ -10,7 +10,7 @@ from zona import SALIDA
 TOLERANCIA = 1.5        # metros: igual que en ediciones.ts
 _f = SALIDA / "ediciones.json"
 EDICIONES = json.loads(_f.read_text(encoding="utf-8")) if _f.exists() else {"formato": 1, "edificios": {}, "cosas": []}
-assert EDICIONES["formato"] in (1, 2, 3, 4, 5, 6), "ediciones.json: formato desconocido"
+assert EDICIONES["formato"] in (1, 2, 3, 4, 5, 6, 7, 8), "ediciones.json: formato desconocido"
 
 
 def techo(e, forma):
@@ -44,8 +44,12 @@ def con_cambios(e):
         n["muro"] = c["muro"]; n["color"] = "#ffffff"; n["bajo"] = c["muro"] if e["bajo"] == e["muro"] else e["bajo"]
     if "color" in c:
         n["color"] = visto(c["color"])
-    if c.get("planta_baja", e["bajo"]) != e["bajo"]:
-        n["bajo"] = c["planta_baja"]; n.pop("color_bajo", None)
+    if "planta_baja" in c:      # también si es la que traía: las paredes pueden haberla arrastrado a su material nuevo
+        n["bajo"] = c["planta_baja"]
+        if c["planta_baja"] != e["bajo"]:
+            n.pop("color_bajo", None)
+        elif n["muro"] != e["muro"] and e["bajo"] == e["muro"]:
+            n.setdefault("color_bajo", e["color"])
     if "color_bajo" in c:
         n["color_bajo"] = visto(c["color_bajo"])
     if c.get("techo", e["techo"]) != e["techo"]:

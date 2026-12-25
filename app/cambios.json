@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.62.1",
+    "fecha": "2026-12-25",
+    "titulo": "Editor 0.10: objetos y materiales",
+    "cambios": [
+      "El juego muestra los objetos, los carteles de pared, los materiales y las baldosas que se pongan con el editor nuevo"
+    ]
+  },
+  {
     "version": "0.62.0",
     "fecha": "2026-12-25",
     "titulo": "La avenida San Martín, con detalle",

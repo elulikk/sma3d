@@ -4,22 +4,25 @@ import type { Edificio } from '../src/edificios';
 import { tramos } from '../src/cercos';
 import type { CaminoPropio } from '../src/caminoPropio';
 import type { CasaPropia } from '../src/casaPropia';
+import type { Pegado } from '../src/pegado';
 import type { ArbolPuesto, Cerco, Objeto } from '../src/ediciones';
 
 /* Qué hay debajo del cursor, con cuentas sobre los datos: los edificios se dibujan juntos por textura y no se pueden preguntar de a uno a three. */
-export type Blanco = { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa } | { que: 'cerco'; c: Cerco } | { que: 'propia'; c: CasaPropia } | { que: 'camino'; c: CaminoPropio };
+export type Blanco = { que: 'pegado'; p: Pegado } | { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa } | { que: 'cerco'; c: Cerco } | { que: 'propia'; c: CasaPropia } | { que: 'camino'; c: CaminoPropio };
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), P = new Vector3();
 
 /** Distancia hasta un edificio (paredes y techo), o null. */
-export function tocaEdificio(r: Ray, e: Edificio, [ox, oy]: [number, number]): number | null {
-  let t = Infinity; const alero = e.piso + e.pisos * e.alto;
-  const cara = (a: Vector3, b: Vector3, c: Vector3) => { if (r.intersectTriangle(a, b, c, false, P)) t = Math.min(t, P.distanceTo(r.origin)); };
+export const tocaEdificio = (r: Ray, e: Edificio, origen: [number, number]): number | null => tocaParte(r, e, origen)?.t ?? null;
+/** Lo mismo, y en qué pega. El triángulo de una punta, arriba del alero, es pared. */
+export function tocaParte(r: Ray, e: Edificio, [ox, oy]: [number, number]): { t: number; en: 'pared' | 'techo' } | null {
+  let t = Infinity, en = 'pared' as 'pared' | 'techo', ahora = en; const alero = e.piso + e.pisos * e.alto;
+  const cara = (a: Vector3, b: Vector3, c: Vector3) => { if (r.intersectTriangle(a, b, c, false, P)) { const d = P.distanceTo(r.origin); if (d < t) { t = d; en = ahora; } } };
   for (const q of e.anillos) for (let i = 0; i < q.length; i += 2) {
     const j = (i + 2) % q.length, x0 = q[i] + ox, z0 = -q[i + 1] - oy, x1 = q[j] + ox, z1 = -q[j + 1] - oy;
     cara(A.set(x0, e.fondo, z0), B.set(x1, e.fondo, z1), C.set(x1, alero, z1)); cara(A.set(x0, e.fondo, z0), B.set(x1, alero, z1), C.set(x0, alero, z0));
   }
-  for (const l of [e.tejado, e.cierre]) for (let i = 0; i + 8 < l.length; i += 9) cara(...([A, B, C].map((v, n) => v.set(l[i + n * 3] + ox, l[i + n * 3 + 2] + alero, -l[i + n * 3 + 1] - oy)) as [Vector3, Vector3, Vector3]));
-  return t < Infinity ? t : null;
+  for (const l of [e.tejado, e.cierre]) for (let i = 0; i + 8 < l.length; i += 9) ahora = l === e.tejado ? 'techo' : 'pared', cara(...([A, B, C].map((v, n) => v.set(l[i + n * 3] + ox, l[i + n * 3 + 2] + alero, -l[i + n * 3 + 1] - oy)) as [Vector3, Vector3, Vector3]));
+  return t < Infinity ? { t, en } : null;
 }
 /** Distancia hasta un cerco: un paño parado por tramo, de a dos metros para seguir el terreno. */
 export function tocaCerco(r: Ray, c: Cerco, suelo: (x: number, z: number) => number): number | null {
