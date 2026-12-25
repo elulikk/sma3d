@@ -13,6 +13,7 @@ AZUL = dict(color="#8a9096", fondo="#245a96", banda="#1b477a", letra="#eef0ec")
 VERDE = dict(color="#3c4a3a", fondo="#2f7a46", banda="#eef0ec", alto=0.55)
 
 LUGARES = {                                                         # (tipo, (E, N), rumbo, datos)
+    "La plaza, sobre Rosas": [*[("bolardo", q, 67, dict(color="#7a5334")) for q in ((129.2, 60), (127.5, 64), (125.8, 68), (122.4, 76), (120.7, 80), (119.05, 84), (117.35, 88), (115.65, 92), (113.95, 96))], ("farola", (126.75, 66), 67, None), ("farola", (116.6, 90), 67, None)],      # bolardos de madera y faroles altos
     "801 San Martín, la esquina": [("cartel-redondo", (115.0, 6.8), 300, dict(ancho=.95))],
     "San Martín y Emilio Frei": [
         ("tacho", (50.05, -0.95), 160, None),
@@ -125,6 +126,9 @@ PATIOS = {
         ("cartel-colgante", 4.2, 1.12, 0, dict(texto="PASEO DEL SOLAR", ancho=.5, alto=2.4, base=3)),
         *[("cartel-colgante", s, 1.12, 0, dict(alto=1, base=3, fondo=c)) for s, c in ((-7, "#b3402f"), (-4.2, "#d9a441"), (7, "#2f5f7e"))],      # banderolas en la baranda
     ]),
+    "Policía, sobre la avenida": dict(centro=(356.59, 112.68), mira=337, cosas=[
+        *[("farol-pared", s, .05, 0, None) for s in (-1.9, 1.9)], *[("cantero-rosas", s, 1.6, 0, None) for s in (2.6, 5)], ("murete", -6.03, 1.4, 0, dict(color="#9a5a42", largo=.5, alto=1.3)),      # el pilar de ladrillo, junto al portón
+    ]),
     "Nevada Ski Rental": dict(centro=(366.2, 134.95), mira=157, cosas=[("cantero-arbustos", 4.6, 2.2, 0, None), ("pizarra-blanca", -2.4, 1.6, 12, None), ("bolardo", -5, 2.6, 0, dict(color="#e0701f"))]),
     "Parques Nacionales, la esquina": dict(centro=(6.8, -16.9), mira=157, cosas=[
         *[("murete", s, -.4, 0, dict(largo=3.4, alto=h)) for s, h in ((-3.6, .5), (0, .42), (3.6, .55))],      # piedras sueltas, a distinto alto
@@ -186,7 +190,7 @@ PATIOS = {
         ("cantero-arbustos", 2.4, 1.9, 0, None),
     ]),
     "Artesanías Neuquinas": dict(centro=(145.2, 63.1), mira=248, cosas=[
-        ("busto", -4.3, 4.2, 0, None), ("cartel-tallado", 1.1, 4.4, 0, dict(texto="Artesanías|Neuquinas")),
+        ("busto", -4.3, 4.2, 0, None), ("cartel-tallado", 1.1, 4.4, 0, dict(texto="Artesanías|Neuquinas")), ("ligustro", 5.6, 3.8, 0, dict(largo=3.6)),
     ]),
     "775 San Martín": dict(centro=(167.1, 56.7), mira=158, cosas=[
         ("murete", 0.3, 3.2, 0, dict(largo=8.4, alto=.8)), ("ligustro", 0, 2.75, 0, dict(largo=7.6, alto=1.05)),
@@ -204,7 +208,7 @@ PATIOS = {
         ("cantero-arbustos", 5.7, 1.3, 0, None),
         ("cantero-arbustos", -3, 1.3, 0, None),
         ("cantero-arbustos", -5.2, 1.3, 0, None),
-        ("piedra", 8.6, 1.8, 20, None),
+        ("piedra", 8.6, 1.8, 20, None), ("parada", 1, 4.6, 0, None), ("parada", 7.5, 4.6, 0, None),
     ]),
     "815953961, Pérez": dict(centro=(126.6, -14.2), mira=248, cosas=[
         ("cantero-arbustos", -16, 1.6, 0, None),
