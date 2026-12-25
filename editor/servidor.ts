@@ -16,12 +16,14 @@ export const huella = (texto: string) => createHash('sha256').update(texto).dige
 /** Una línea por cambio: así se leen las diferencias en git. */
 export function escribir(e: Ediciones): string {
   const lista = (l: string[], a: string, b: string) => (l.length ? `${a}\n${l.map((x) => `    ${x}`).join(',\n')}\n  ${b}` : a + b);
-  const { cercos = [], casas = [], caminos = [], pegados = [], veredas = {}, calles = {} } = e, pisos = Object.entries(veredas), cuadras = Object.entries(calles), mudado = Object.values(e.edificios).some(({ cambios: c }) => c.lugar || c.fuera); // 2: tiene cercos; 3: casas; 4: edificios movidos o borrados; 5: duplicados; 6: caminos; 7: cosas pegadas a las paredes; 8: baldosas; 9: calles. Así un editor viejo, que no los conoce, no abre el archivo en vez de borrarlos al guardar
-  return `{\n  "formato": ${cuadras.length ? 9 : pisos.length ? 8 : pegados.length ? 7 : caminos.length ? 6 : Object.values(e.edificios).some((q) => q.copia) ? 5 : mudado ? 4 : casas.length ? 3 : cercos.length ? 2 : 1},\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}${cercos.length ? `,\n  "cercos": ${lista(cercos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${casas.length ? `,\n  "casas": ${lista(casas.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${caminos.length ? `,\n  "caminos": ${lista(caminos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${pegados.length ? `,\n  "pegados": ${lista(pegados.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${pisos.length ? `,\n  "veredas": ${lista(pisos.map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')}` : ''}${cuadras.length ? `,\n  "calles": ${lista(cuadras.map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')}` : ''}\n}\n`;
+  const { cercos = [], casas = [], caminos = [], pegados = [], veredas = {}, calles = {}, cauces = {}, arroyos = [] } = e, tramos = Object.entries(cauces), pisos = Object.entries(veredas), cuadras = Object.entries(calles), mudado = Object.values(e.edificios).some(({ cambios: c }) => c.lugar || c.fuera); // 2: tiene cercos; 3: casas; 4: edificios movidos o borrados; 5: duplicados; 6: caminos; 7: cosas pegadas a las paredes; 8: baldosas; 9: calles; 10: arroyos. Así un editor viejo, que no los conoce, no abre el archivo en vez de borrarlos al guardar
+  return `{\n  "formato": ${tramos.length || arroyos.length ? 10 : cuadras.length ? 9 : pisos.length ? 8 : pegados.length ? 7 : caminos.length ? 6 : Object.values(e.edificios).some((q) => q.copia) ? 5 : mudado ? 4 : casas.length ? 3 : cercos.length ? 2 : 1},\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}${cercos.length ? `,\n  "cercos": ${lista(cercos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${casas.length ? `,\n  "casas": ${lista(casas.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${caminos.length ? `,\n  "caminos": ${lista(caminos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${pegados.length ? `,\n  "pegados": ${lista(pegados.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${pisos.length ? `,\n  "veredas": ${lista(pisos.map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')}` : ''}${cuadras.length ? `,\n  "calles": ${lista(cuadras.map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')}` : ''}${tramos.length ? `,\n  "cauces": ${lista(tramos.map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')}` : ''}${arroyos.length ? `,\n  "arroyos": ${lista(arroyos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}\n}\n`;
 }
 
 export class Archivo {
   constructor(private ruta: string, private respaldos: string) {}
+  /** Lo guardado, tal cual está en el disco. */
+  crudo() { return existsSync(this.ruta) ? readFileSync(this.ruta, 'utf-8') : null; }
   leer(): { ediciones: Ediciones; huella: string } {
     if (!existsSync(this.ruta)) return { ediciones: VACIAS, huella: '' };
     const t = readFileSync(this.ruta, 'utf-8'); return { ediciones: validar(JSON.parse(t)), huella: huella(t) };
@@ -54,7 +56,9 @@ export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', ve
   const arranque = randomUUID(); // cambia cada vez que se abre: así la página sabe que ya contesta el nuevo
   return async (q: IncomingMessage, r: ServerResponse, seguir: () => void) => {
     alPedir();
-    const url = q.url?.split('?')[0]; if (!url?.startsWith('/api/')) return seguir();
+    const url = q.url?.split('?')[0]; // el mapa puede ser una copia, pero los cambios son siempre los del proyecto: así el juego local los ve
+    if (url === '/datos/ediciones.json' && (q.method === 'GET' || q.method === 'HEAD')) { const t = archivo.crudo(); if (t === null) return seguir(); r.statusCode = 200; r.setHeader('content-type', 'application/json; charset=utf-8'); r.setHeader('cache-control', 'no-store'); return void r.end(t); }
+    if (!url?.startsWith('/api/')) return seguir();
     const decir = (estado: number, x: unknown) => { r.statusCode = estado; r.setHeader('content-type', 'application/json; charset=utf-8'); r.setHeader('cache-control', 'no-store'); r.end(JSON.stringify(x)); };
     const host = q.headers.host ?? ''; if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return decir(403, { error: 'solo desde esta compu' });
     try {

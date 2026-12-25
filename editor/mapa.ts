@@ -3,6 +3,10 @@ import { join } from 'node:path';
 
 /** `formato`: el del mapa que hay en esa carpeta, o el que entiende este programa. `piezas`: lo que el editor lee sí o sí, y sus claves. */
 export interface FormatoMapa { formato: number; piezas: Record<string, string[]> }
+/** De dónde se lee el mapa: la copia que preparó el lanzador, o la carpeta del proyecto si no hay o si este programa no la entiende. */
+export function carpetaDelMapa(proyecto: string, copia: string | undefined, mio: FormatoMapa): string {
+  if (!copia || copia === 'proyecto') return proyecto; try { return JSON.parse(readFileSync(join(copia, 'editor/mapa.json'), 'utf-8')).formato === mio.formato && existsSync(join(copia, 'app/public/datos/mundo.json')) ? copia : proyecto; } catch { return proyecto; }
+}
 /**
  * Dice si este programa puede abrir el mapa del proyecto. Van por separado: el programa se actualiza solo y el mapa sale de la carpeta donde se
  * trabaja. Vacío si está todo bien; si no, qué pasa y qué hacer.

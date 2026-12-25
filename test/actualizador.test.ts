@@ -8,8 +8,8 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Actualizaciones } from '../editor/actualizaciones';
-import { Cancelada, descartar, editorEn, esMayor, instaladaEn, leerActual, preparar, primeraCopia, traer, type Publicada } from '../editor/actualizador';
-import { revisarMapa } from '../editor/mapa';
+import { Cancelada, descartar, editorEn, esMayor, copiarMapa, instaladaEn, leerActual, mapaPara, preparar, primeraCopia, traer, type Publicada } from '../editor/actualizador';
+import { carpetaDelMapa, revisarMapa } from '../editor/mapa';
 import mapa from '../editor/mapa.json';
 import { Archivo, atender } from '../editor/servidor';
 
@@ -25,7 +25,7 @@ if (existsSync(join(raiz, 'editor/rota-de-verdad')) && !process.env.EDITOR_REVIS
 const version = JSON.parse(readFileSync(join(raiz, 'editor/cambios.json'), 'utf8'))[0].version, carpeta = createHash('sha256').update(proyecto.toLowerCase()).digest('hex').slice(0, 16);
 createServer((q, r) => { const u = q.url.split('?')[0];
   if (u === '/fin') { r.end(); process.exit(0); }
-  if (u === '/api/quien') return r.end(JSON.stringify({ app: 'sma3d-editor', carpeta, version, arranque: id, pid: process.pid, raiz, mapa: '' }));
+  if (u === '/api/quien') return r.end(JSON.stringify({ app: 'sma3d-editor', carpeta, version, arranque: id, pid: process.pid, raiz, mira: process.env.EDITOR_MAPA || '', mapa: '' }));
   if (u === '/api/ediciones') return r.end(readFileSync(join(proyecto, 'app/public/datos/ediciones.json')));
   const f = join(raiz, 'app', u); if (!existsSync(f)) { r.statusCode = 500; return r.end('"message":"no existe ' + u + '"'); } r.end(readFileSync(f));
 }).listen(Number(process.env.EDITOR_PUERTO), '127.0.0.1');`;
@@ -120,10 +120,41 @@ describe('desde el servidor', () => {
   }, lento);
 });
 
+describe('la copia del mapa', () => {
+  const conMapa = (v: string, dato: string, formato = 1) => publicar(v, { 'editor/mapa.json': JSON.stringify({ formato, piezas: {} }), 'app/public/datos/mundo.json': `{"dato":"${dato}"}` }), programa = () => join(casa, 'versiones/0.4.0'), lee = (d: string) => readFileSync(join(d, 'app/public/datos/mundo.json'), 'utf-8');
+  const listo = async () => { conMapa('0.4.0', 'uno'); await traer(proyecto); await primeraCopia(casa, proyecto); };
+  it('es el mapa publicado entero, sin los cambios del usuario, y no se repite si solo se publicaron cambios', async () => {
+    await listo(); const d = await copiarMapa(casa, proyecto); expect(lee(d)).toContain('uno'); expect(readFileSync(join(d, 'app/public/datos/grande.bin'), 'utf-8')).toBe('mapa'); expect(existsSync(join(d, 'app/public/datos/ediciones.json'))).toBe(false); expect(existsSync(join(d, '.indice'))).toBe(false);
+    publicar('0.4.0', { 'app/public/datos/ediciones.json': '{"otra":1}' }); await traer(proyecto); expect(await copiarMapa(casa, proyecto)).toBe(d); expect(readdirSync(join(casa, 'mapas'))).toHaveLength(1);
+  }, lento);
+  it('al publicar otro mapa, el que se está mirando no cambia; al abrir se pasa al nuevo y queda uno de antes', async () => {
+    await listo(); const uno = await mapaPara(casa, proyecto, programa()); conMapa('0.4.0', 'dos'); await new Actualizaciones(programa(), proyecto, casa, () => {}).buscar(); expect(lee(uno)).toContain('uno'); expect(readdirSync(join(casa, 'mapas'))).toHaveLength(2);
+    const dos = await mapaPara(casa, proyecto, programa()); expect(lee(dos)).toContain('dos'); conMapa('0.4.0', 'tres'); await traer(proyecto); const tres = await mapaPara(casa, proyecto, programa()); expect(lee(tres)).toContain('tres'); expect(existsSync(uno)).toBe(false); expect(existsSync(dos)).toBe(true);
+  }, lento);
+  it('una copia rota o cortada a la mitad no se usa', async () => {
+    await listo(); const d = await mapaPara(casa, proyecto, programa()); unlinkSync(join(d, 'app/public/datos/grande.bin')); pon(casa, { 'mapas/.nueva-999999999/app/public/datos/mundo.json': '{' }); expect(await mapaPara(casa, proyecto, programa())).toBe(d); expect(existsSync(join(d, 'app/public/datos/grande.bin'))).toBe(true); expect(readdirSync(join(casa, 'mapas'))).toHaveLength(1);
+  }, lento);
+  it('si el publicado es de otro formato o no se puede copiar, sigue con la última buena; sin ninguna, la carpeta del proyecto', async () => {
+    await listo(); const d = await mapaPara(casa, proyecto, programa()); conMapa('0.5.0', 'raro', 2); await traer(proyecto); expect(await mapaPara(casa, proyecto, programa())).toBe(d); expect(await mapaPara(casa, join(casa, 'no está'), programa())).toBe(d);
+    writeFileSync(join(casa, 'nada'), ''); expect(await mapaPara(join(casa, 'nada'), proyecto, programa())).toBe(''); expect(carpetaDelMapa(proyecto, '', mapa)).toBe(proyecto); expect(carpetaDelMapa(proyecto, 'proyecto', mapa)).toBe(proyecto); expect(carpetaDelMapa(proyecto, d, { formato: 1, piezas: {} })).toBe(d); expect(carpetaDelMapa(proyecto, d, { formato: 2, piezas: {} })).toBe(proyecto);
+  }, lento);
+  it('una versión con otro formato de mapa se revisa con su propio mapa, y volver a la de antes encuentra el suyo', async () => {
+    await listo(); const viejo = await mapaPara(casa, proyecto, programa()); conMapa('0.5.0', 'nuevo', 2); await preparar({ casa, proyecto, publicada: await publicada(), enUso: '0.4.0' }); const nuevo = await mapaPara(casa, proyecto, join(casa, 'versiones/0.5.0')); expect(lee(nuevo)).toContain('nuevo'); expect(await mapaPara(casa, proyecto, programa())).toBe(viejo);
+  }, lento);
+  it('los cambios del usuario salen siempre de su carpeta', async () => {
+    const s = createServer((q, r) => void atender(new Archivo(join(proyecto, 'app/public/datos/ediciones.json'), casa))(q, r, () => { r.statusCode = 404; r.end(); })); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+    try { expect(await (await fetch(`${base}/datos/ediciones.json?v=1`)).text()).toBe(EDICIONES); expect((await fetch(`${base}/datos/ediciones.json`, { method: 'PUT', body: '{}' })).status).toBe(404); expect((await fetch(`${base}/datos/mundo.json`)).status).toBe(404); } finally { s.close(); s.closeAllConnections(); }
+  }, lento);
+});
+
 describe('el ícono', () => {
   const abre = async (...mas: string[]) => { const s = createServer(); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r)); const p = (s.address() as AddressInfo).port; await new Promise((r) => s.close(r)); return { p, lanza: () => spawnSync(process.execPath, [join(proyecto, 'editor/abrir.mjs'), '--sin-ventana', ...mas], { env: { ...process.env, EDITOR_PUERTO: String(p), EDITOR_CASA: casa }, encoding: 'utf-8' }) }; };
   const quien = async (p: number) => await (await fetch(`http://127.0.0.1:${p}/api/quien`)).json() as { version: string; raiz: string }, fin = async (p: number) => { await fetch(`http://127.0.0.1:${p}/fin`).catch(() => {}); };
   it('arma la copia la primera vez y abre desde ahí', async () => { const { p, lanza } = await abre(); try { const r = lanza(); expect(r.stderr).toBe(''); expect(r.status).toBe(0); expect(await quien(p)).toMatchObject({ version: '0.3.0', raiz: join(casa, 'versiones', '0.3.0') }); expect(lanza().status).toBe(0); } finally { await fin(p); } }, lento);
+  it('abre mirando la copia del mapa, y con EDITOR_MAPA=proyecto la carpeta', async () => {
+    publicar('0.4.0', { 'editor/mapa.json': '{"formato":1,"piezas":{}}', 'app/public/datos/mundo.json': '{}' }); await traer(proyecto); const { p, lanza } = await abre(), mira = async () => (await (await fetch(`http://127.0.0.1:${p}/api/quien`, { headers: { connection: 'close' } })).json() as { mira: string }).mira;
+    try { expect(lanza().status).toBe(0); expect(resolve(await mira(), '..')).toBe(join(casa, 'mapas')); await fin(p); process.env.EDITOR_MAPA = 'proyecto'; expect(lanza().status).toBe(0); expect(await mira()).toBe('proyecto'); } finally { delete process.env.EDITOR_MAPA; await fin(p); }
+  }, lento);
   it('si la nueva no abre, vuelve sola a la anterior y lo anota', async () => {
     await primeraCopia(casa, proyecto); publicar('0.4.0', { 'editor/rota-de-verdad': '' }); await preparar({ casa, proyecto, publicada: await publicada(), enUso: '0.3.0' }); expect(leerActual(casa).actual).toBe('0.4.0');
     const { p, lanza } = await abre(); try { expect(lanza().status).toBe(0); expect((await quien(p)).version).toBe('0.3.0'); expect(leerActual(casa)).toMatchObject({ actual: '0.3.0', fallida: { version: '0.4.0', motivo: expect.stringMatching(/se cae al abrir/) } }); } finally { await fin(p); }

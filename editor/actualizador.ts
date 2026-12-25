@@ -14,7 +14,8 @@ import { basename, dirname, join } from 'node:path';
  *   actual.json                  qué versión se usa, cuál es la anterior y cuál falló
  *   versiones/<versión>/         el programa, sin el mapa; `instalado.json` se escribe al final: sin él, está a medio hacer
  *   dependencias/<huella>/       node_modules, compartido por las versiones con el mismo package-lock.json
- * El mapa y ediciones.json siguen en la carpeta del proyecto. De ahí solo se usa git, y nunca su carpeta de trabajo, su rama ni su índice.
+ *   mapas/<huella>/              una copia completa del mapa publicado, que es la que se mira; `copia.json` dice qué tiene
+ * ediciones.json sigue en la carpeta del proyecto. De ahí solo se usa git, y nunca su carpeta de trabajo, su rama ni su índice.
  */
 export const PASOS = ['Bajar la versión nueva', 'Preparar las dependencias', 'Revisar que arranque', 'Instalar'] as const;
 const TOPES = [0.35, 0.7, 0.98, 1], REMOTA = 'refs/remotes/origin/main', PROGRAMA = ['app', 'editor', 'package.json', 'package-lock.json', 'tsconfig.json'];
@@ -90,7 +91,7 @@ async function borrar(carpeta: string) {
   const m = join(carpeta, 'node_modules'); try { if (lstatSync(m).isSymbolicLink()) try { unlinkSync(m); } catch { rmdirSync(m); } } catch { /* no hay enlace */ }
   await rm(carpeta, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
 }
-const vivo = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; } };
+const vivo = (pid: number) => { if (!pid) return false; try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; } };
 /** De a uno: dos ventanas abiertas a la vez no preparan la misma carpeta. */
 async function conTurno<R>(casa: string, hacer: () => Promise<R>, cancelar?: AbortSignal): Promise<R> {
   const t = join(casa, 'preparando'); mkdirSync(casa, { recursive: true });
@@ -108,6 +109,44 @@ async function sacar(proyecto: string, commit: string, destino: string, cancelar
   const lista = (await git(proyecto, ['ls-tree', '-r', '-z', '--name-only', commit, '--', ...PROGRAMA], { cancelar })).split('\0').filter((f) => f && !f.startsWith('app/public/')); if (!lista.length) throw new Error('la versión está vacía');
   await git(proyecto, ['read-tree', commit], { env, cancelar }); await git(proyecto, ['checkout-index', '--force', '-z', '--stdin', `--prefix=${destino.replace(/\\/g, '/')}/`], { env, cancelar, entrada: `${lista.join('\0')}\0`, segundos: 120 });
   quitar(indice); const falta = lista.find((f) => !existsSync(join(destino, f))); if (falta) throw new Error(`falta ${falta}`);
+}
+
+// ---------- el mapa
+/** `archivos`: cuánto pesa cada uno. Sirve para saber, al abrir, que la copia sigue entera. */
+interface Copia { commit: string; formato: number; cuando: string; archivos: Record<string, number> }
+const MAPA = ['app/public', 'editor/mapa.json', 'package.json'], EDICIONES = 'app/public/datos/ediciones.json';
+const formatoDe = (t: unknown) => Number((t as { formato?: number } | null)?.formato) || 0;
+async function entera(carpeta: string): Promise<Copia | null> {
+  const c: Copia | null = json(join(carpeta, 'copia.json')); if (!c?.archivos) return null;
+  try { for (const [f, n] of Object.entries(c.archivos)) if ((await stat(join(carpeta, f))).size !== n) return null; return c; } catch { return null; }
+}
+/**
+ * Deja una copia del mapa de un commit y dice dónde quedó. Si ya hay una igual, usa esa: publicar cambios del editor no obliga a copiar de nuevo.
+ * Se arma aparte y recién entera toma su nombre, así que a medio hacer no se usa nunca. No toca ninguna otra copia ni la carpeta del proyecto.
+ */
+export async function copiarMapa(casa: string, proyecto: string, ref = REMOTA, cancelar?: AbortSignal): Promise<string> {
+  const commit = (await git(proyecto, ['rev-parse', '--verify', `${ref}^{commit}`], { cancelar })).trim(), arbol = (await git(proyecto, ['ls-tree', '-r', '-z', commit, '--', ...MAPA], { cancelar })).split('\0').filter((l) => l && !l.endsWith(`\t${EDICIONES}`)), lista = arbol.map((l) => l.slice(l.indexOf('\t') + 1));
+  if (!lista.includes('app/public/datos/mundo.json') || !lista.includes('editor/mapa.json')) throw new Error('en ese commit no hay un mapa'); const mapas = join(casa, 'mapas'), destino = join(mapas, createHash('sha256').update(arbol.join('\n')).digest('hex').slice(0, 16)); if (await entera(destino)) return destino;
+  const nueva = join(mapas, `.nueva-${process.pid}`); await borrar(nueva); mkdirSync(nueva, { recursive: true });
+  try {
+    const indice = join(nueva, '.indice'), env = { GIT_INDEX_FILE: indice }; await git(proyecto, ['read-tree', commit], { env, cancelar }); await git(proyecto, ['checkout-index', '--force', '-z', '--stdin', `--prefix=${nueva.replace(/\\/g, '/')}/`], { env, cancelar, entrada: `${lista.join('\0')}\0`, segundos: 180 }); quitar(indice);
+    const archivos: Copia['archivos'] = {}; for (const f of lista) archivos[f] = (await stat(join(nueva, f))).size; // si falta uno, acá se corta
+    writeFileSync(join(nueva, 'copia.json'), JSON.stringify({ commit, formato: formatoDe(json(join(nueva, 'editor/mapa.json'))), cuando: new Date().toISOString(), archivos } satisfies Copia)); await borrar(destino);
+    for (let i = 0; ; i++) try { renameSync(nueva, destino); break; } catch (e) { if (i > 30) throw e; await esperar(100); } // el antivirus
+    return destino;
+  } catch (e) { await borrar(nueva).catch(() => {}); throw e; }
+}
+/**
+ * El mapa que tiene que mirar un programa: el último publicado que haya en esta compu; si no lo entiende o no se pudo copiar, la última copia buena.
+ * Vacío si no hay ninguna: ahí se mira la carpeta del proyecto. Se llama al abrir, sin ningún editor andando, y por eso puede borrar las viejas.
+ */
+export async function mapaPara(casa: string, proyecto: string, programa: string, commit?: string): Promise<string> {
+  const mio = formatoDe(json(join(programa, 'editor/mapa.json'))), mapas = join(casa, 'mapas'), sirve = async (d: string) => { const c = await entera(d); return c && c.formato === mio ? c : null; }; let elegida = '';
+  for (const ref of [REMOTA, commit]) { if (!ref || elegida) continue; try { if (formatoDe(JSON.parse(await git(proyecto, ['show', `${ref}:editor/mapa.json`]))) !== mio) continue; elegida = await copiarMapa(casa, proyecto, ref); } catch (e) { anotar(casa, `mapa: ${motivo(e)}`); } }
+  const todas = (existsSync(mapas) ? readdirSync(mapas) : []).map((f) => join(mapas, f)), hechas = todas.map((d) => ({ d, cuando: String(json(join(d, 'copia.json'))?.cuando ?? '') })).filter((x) => x.cuando && !basename(x.d).startsWith('.')).sort((a, b) => (a.cuando < b.cuando ? 1 : -1));
+  if (!elegida) for (const { d } of hechas) if (await sirve(d)) { elegida = d; break; }
+  if (elegida) { const quedan = [elegida, hechas.find((x) => x.d !== elegida)?.d]; for (const d of todas) if (!quedan.includes(d) && !vivo(Number(basename(d).match(/^\.nueva-(\d+)$/)?.[1]) || 0)) await borrar(d).catch(() => {}); } else anotar(casa, 'mapa: sin copia, se mira el de la carpeta del proyecto');
+  return elegida;
 }
 
 /** Copia de a poco, para que el servidor siga contestando. */
@@ -143,9 +182,9 @@ async function dependencias(casa: string, proyecto: string, destino: string, avi
 const puertoLibre = () => new Promise<number>((bien, mal) => { const s = createServer(); s.on('error', mal); s.listen(0, '127.0.0.1', () => { const { port } = s.address() as { port: number }; s.close(() => bien(port)); }); });
 export const orden = (raiz: string) => [join(raiz, 'node_modules/vite/bin/vite.js'), '--config', join(raiz, 'editor/vite.config.ts')];
 /** Levanta la versión nueva en otro puerto, sin permiso para guardar, y le pide todo su código: si algo no compila o no lee los cambios de ahora, no se instala. */
-async function revisar(casa: string, proyecto: string, destino: string, version: string, avisar: (detalle: string) => void, cancelar?: AbortSignal) {
+async function revisar(casa: string, proyecto: string, mapa: string, destino: string, version: string, avisar: (detalle: string) => void, cancelar?: AbortSignal) {
   const puerto = await puertoLibre(), base = `http://127.0.0.1:${puerto}`; let salida = '', cayo = false;
-  const { EDITOR_SE_CIERRA: _, ...env } = process.env, p = spawn(process.execPath, orden(destino), { cwd: destino, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, EDITOR_PUERTO: String(puerto), EDITOR_PROYECTO: proyecto, EDITOR_CASA: casa, EDITOR_REVISION: '1' } });
+  const { EDITOR_SE_CIERRA: _, EDITOR_MAPA: __, ...env } = process.env, p = spawn(process.execPath, orden(destino), { cwd: destino, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, EDITOR_PUERTO: String(puerto), EDITOR_PROYECTO: proyecto, EDITOR_CASA: casa, EDITOR_REVISION: '1', ...(mapa ? { EDITOR_MAPA: mapa } : {}) } });
   const lee = (b: Buffer) => { salida = (salida + b).slice(-3000); }, fin = new Promise<void>((r) => { p.on('close', () => { cayo = true; r(); }); p.on('error', (e) => { salida += e.message; cayo = true; r(); }); }), limite = Date.now() + SEG_ARRANQUE * 1000; p.stdout.on('data', lee); p.stderr.on('data', lee);
   const pedir = async (u: string) => {
     for (let i = 0; ; i++) { if (cancelar?.aborted) throw new Cancelada(); const r = await fetch(base + u, { signal: AbortSignal.timeout(60000) }), t = await r.text(); if (r.ok) return t; if (r.status !== 504 || i > 20) throw new Error(`${u.split('?')[0]}: ${(t.match(/"message":"([^"]{1,300})/)?.[1] ?? t).split(/\\n|\n/)[0].slice(0, 200) || r.status}`); await esperar(250); } // 504: Vite todavía prepara las dependencias
@@ -178,7 +217,7 @@ export async function preparar({ casa, proyecto, publicada, enUso, avisar = () =
       if (p.version === actual && instaladaEn(casa, actual)?.commit === p.commit) return p; // la preparó otra ventana mientras se esperaba el turno
       destino = carpetaDe(casa, p.version); await hacer('No se pudo preparar la versión nueva', () => sacar(proyecto, p.commit, destino, cancelar));
       paso = 1; va(0); const huella = await hacer('No se pudieron preparar las dependencias', () => dependencias(casa, proyecto, destino, (t) => va(0.2, t), cancelar));
-      paso = 2; va(0); let k = 0; await hacer('La versión nueva no arranca', () => revisar(casa, proyecto, destino, p.version, (t) => va(++k * 0.25, t), cancelar));
+      paso = 2; va(0); let k = 0; await hacer('La versión nueva no arranca', async () => revisar(casa, proyecto, process.env.EDITOR_MAPA === 'proyecto' ? '' : await copiarMapa(casa, proyecto, p.commit, cancelar).catch((e) => { if (e instanceof Cancelada) throw e; anotar(casa, `mapa: ${motivo(e)}`); return ''; }), destino, p.version, (t) => va(++k * 0.25, t), cancelar));
       paso = 3; va(0); await hacer('No se pudo instalar', async () => {
         writeFileSync(join(destino, 'instalado.json'), `${JSON.stringify({ version: p.version, commit: p.commit, dependencias: huella } satisfies Instalada, null, 2)}\n`);
         const antes = [enUso, actual, anterior].find((v) => v && v !== p.version && instaladaEn(casa, v)); await escribirActual(casa, { actual: p.version, ...(antes ? { anterior: antes } : {}) }); await limpiar(casa);

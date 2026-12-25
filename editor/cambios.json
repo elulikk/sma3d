@@ -1,5 +1,24 @@
 [
   {
+    "version": "0.13.0", "fecha": "2026-12-25", "titulo": "El mapa siempre se abre entero",
+    "cambios": [
+      "El editor ahora mira una copia completa del último mapa publicado. Si en la carpeta del proyecto se está rehaciendo el mapa, no se ve nada mezclado.",
+      "Un mapa nuevo aparece recién al volver a abrir el editor, nunca mientras estás trabajando.",
+      "Tus cambios se siguen guardando en el mismo archivo de siempre."
+    ]
+  },
+  {
+    "version": "0.12.0", "fecha": "2026-12-25", "titulo": "Los arroyos se mueven, se ensanchan y se dibujan",
+    "cambios": [
+      "Hacé clic en el agua de un arroyo: aparecen bolitas para moverlo, y podés ensancharlo o angostarlo entero o en un solo lugar. Si de un lado hay una vereda, crece para el otro.",
+      "Con Arroyos, en la barra de abajo, dibujás uno nuevo, con un clic por curva o a mano alzada. Corre solo para donde baja el terreno.",
+      "Cerca de otro arroyo, la punta se une sola. Donde lo cruza una calle queda un puente.",
+      "La orilla, los árboles y lo que hayas puesto al lado acompañan. Las casas, las calles y los puentes no se mueven.",
+      "Si algo no deja seguir, frena ahí y te dice qué es.",
+      "Cada cambio aparece en Cambios y se puede volver a como venía."
+    ]
+  },
+  {
     "version": "0.11.0", "fecha": "2026-12-25", "titulo": "Las calles del mapa cambian de ancho y de piso",
     "cambios": [
       "Hacé clic en una calle: se marca la cuadra y podés cambiarle el ancho y el piso, asfalto, hormigón o ripio.",
