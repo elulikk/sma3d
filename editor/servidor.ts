@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
+import type { Actualizaciones } from './actualizaciones';
 import { VACIAS, validar, type Ediciones } from '../app/src/ediciones';
 
 /*
@@ -36,19 +37,29 @@ export class Archivo {
   }
 }
 
-/** Atiende /api/ediciones. `alPedir` avisa que hay alguien usando el editor. */
-export function atender(archivo: Archivo, alPedir = () => {}, carpeta = '') {
+/** Lo que hace falta además del archivo. `soloLeer`: se está revisando si esta versión arranca, y no puede guardar ni actualizar. */
+export interface Servicio { alPedir?: () => void; carpeta?: string; version?: string; /** Por qué no se puede abrir el mapa, o vacío. */ mapa?: () => string; soloLeer?: boolean; actualizaciones?: Actualizaciones }
+/** Atiende /api/. */
+export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', version = '', mapa = () => '', soloLeer = false, actualizaciones }: Servicio = {}) {
+  const arranque = randomUUID(); // cambia cada vez que se abre: así la página sabe que ya contesta el nuevo
   return async (q: IncomingMessage, r: ServerResponse, seguir: () => void) => {
     alPedir();
     const url = q.url?.split('?')[0]; if (!url?.startsWith('/api/')) return seguir();
     const decir = (estado: number, x: unknown) => { r.statusCode = estado; r.setHeader('content-type', 'application/json; charset=utf-8'); r.setHeader('cache-control', 'no-store'); r.end(JSON.stringify(x)); };
     const host = q.headers.host ?? ''; if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return decir(403, { error: 'solo desde esta compu' });
     try {
-      if (url === '/api/quien') return decir(200, { app: 'sma3d-editor', carpeta: huella(carpeta.toLowerCase()) });
+      if (url === '/api/quien') return decir(200, { app: 'sma3d-editor', carpeta: huella(carpeta.toLowerCase()), version, arranque, mapa: mapa() });
+      const propia = q.headers.origin === `http://${host}` && !!q.headers['content-type']?.startsWith('application/json'); // que otra página abierta no pueda escribir ni actualizar
+      if (url === '/api/actualizar' && q.method === 'GET') return actualizaciones ? decir(200, actualizaciones.estado()) : decir(404, { error: 'no existe' });
+      const pide = url.match(/^\/api\/actualizar\/(buscar|empezar|cancelar|reiniciar|volver)$/)?.[1] as 'buscar' | undefined;
+      if (pide && actualizaciones) {
+        if (q.method !== 'POST') return decir(405, { error: 'no se puede' }); if (!propia) return decir(403, { error: 'solo desde el editor' });
+        const r = await actualizaciones[pide](); return (r as unknown) === false ? decir(409, { ...actualizaciones.estado(), error: 'Ahora no se puede.' }) : decir(200, actualizaciones.estado()); // lo que venga en el pedido ni se lee
+      }
       if (url !== '/api/ediciones') return decir(404, { error: 'no existe' });
       if (q.method === 'GET') return decir(200, archivo.leer());
       if (q.method !== 'PUT') return decir(405, { error: 'no se puede' });
-      if (q.headers.origin !== `http://${host}` || !q.headers['content-type']?.startsWith('application/json')) return decir(403, { error: 'solo desde el editor' }); // que otra página abierta no pueda escribir
+      if (!propia || soloLeer) return decir(403, { error: 'solo desde el editor' });
       const partes: Buffer[] = []; let n = 0; for await (const p of q) { n += (p as Buffer).length; if (n > TOPE) return decir(413, { error: 'demasiado grande' }); partes.push(p as Buffer); }
       const { base, ediciones } = JSON.parse(Buffer.concat(partes).toString('utf-8')), h = archivo.guardar(ediciones, base);
       return h === null ? decir(409, { error: 'el archivo cambió en el disco desde que se abrió' }) : decir(200, { huella: h });

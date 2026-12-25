@@ -29,7 +29,9 @@ node editor/abrir.mjs                                              # o abrirlo a
 Abre http://127.0.0.1:5203/editor.html (el juego con los cambios está en http://127.0.0.1:5203/). Guarda en
 `app/public/datos/ediciones.json`, con copia previa en `datos/respaldos/`. Ese archivo se aplica encima de los datos generados al cargar, en el
 juego y en el editor: ningún generador lo escribe, así que regenerar no borra nada. Después de cambiar pisos, techos o colores conviene correr
-`11_chunks.py`, que pasa el cambio a los volúmenes lejanos y avisa si alguno quedó sin dueño. `EDITOR_PUERTO=5204` levanta otro servidor para probar
+`11_chunks.py`, que pasa el cambio a los volúmenes lejanos y avisa si alguno quedó sin dueño. El programa corre desde una copia
+en `%USERPROFILE%/SMA3D-Editor` y se actualiza solo desde `origin/main`; `node editor/abrir.mjs --preparar` arma esa copia sin abrir nada.
+`EDITOR_PUERTO=5204` levanta otro servidor para probar
 sin cerrar el que está en uso. Las decisiones están en `editor/PLAN.md`.
 
 ## Datos

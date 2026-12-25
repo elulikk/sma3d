@@ -1,4 +1,10 @@
 [
+  { "version": "0.3.0", "fecha": "2026-12-25", "titulo": "Se actualiza solo", "cambios": [
+    "El editor busca versiones nuevas y avisa con un botón, sin cortar lo que estás haciendo.",
+    "Muestra las novedades y el avance, y al reiniciar volvés al mismo lugar del mapa.",
+    "Si la versión nueva no anda, seguís con la de siempre y te dice por qué.",
+    "Tus cambios guardados no se tocan nunca al actualizar."
+  ] },
   { "version": "0.2.0", "fecha": "2026-12-25", "titulo": "Agregar, buscar y más para cambiar", "cambios": [
     "Agregar: árboles por especie, bancos, faroles, tachos, carteles, canteros y más, con un clic en el suelo.",
     "Buscar por nombre, calle o tipo de cosa, y la cámara va hasta ahí.",

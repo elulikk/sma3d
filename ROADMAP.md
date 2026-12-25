@@ -338,7 +338,8 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - Hecho (0.2.0): paleta para agregar árboles y objetos, buscador por nombre, calle o tipo, cuadrado de tierra que sigue al árbol y cierra la baldosa,
   cartel, galería y balcones por frente, casas simples de las afueras, ayuda la primera vez y ventana chica.
 - Entrega 3: elegir y mover varios elementos a la vez.
-- Actualizaciones al estilo ERIK: el diseño y lo que falta decidir están en `editor/PLAN.md`; sin programar.
+- Hecho (0.3.0): actualizaciones al estilo ERIK, con copia propia en `%USERPROFILE%/SMA3D-Editor`. Se publica una versión sumándola a `editor/cambios.json`
+  en main. Quien cambie el formato del mapa suma 1 en `editor/mapa.json`.
 - Volumen lejano al día sin correr `11_chunks.py`.
 - Límites: los cables no siguen al poste que se mueve, y los edificios hechos a mano
   (`app/src/hitos.ts`) no se editan.
