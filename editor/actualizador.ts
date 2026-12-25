@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { appendFileSync, cpSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { appendFileSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFile, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -83,10 +84,11 @@ export async function editorEn(proyecto: string, ref = REMOTA): Promise<Publicad
 }
 
 // ---------- carpetas
-/** Borra una carpeta. El enlace a las dependencias se suelta antes: lo que hay del otro lado es de todas las versiones. */
-function borrar(carpeta: string) {
+const quitar = (f: string) => { try { unlinkSync(f); } catch { /* ya no está */ } };
+/** Borra una carpeta. El enlace a las dependencias se suelta antes: lo que hay del otro lado es de todas las versiones. `rmSync` y `cpSync` no: en Windows fallan callados si la ruta tiene tildes o eñes. */
+async function borrar(carpeta: string) {
   const m = join(carpeta, 'node_modules'); try { if (lstatSync(m).isSymbolicLink()) try { unlinkSync(m); } catch { rmdirSync(m); } } catch { /* no hay enlace */ }
-  rmSync(carpeta, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
+  await rm(carpeta, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 });
 }
 const vivo = (pid: number) => { try { process.kill(pid, 0); return true; } catch (e) { return (e as NodeJS.ErrnoException).code === 'EPERM'; } };
 /** De a uno: dos ventanas abiertas a la vez no preparan la misma carpeta. */
@@ -94,20 +96,25 @@ async function conTurno<R>(casa: string, hacer: () => Promise<R>, cancelar?: Abo
   const t = join(casa, 'preparando'); mkdirSync(casa, { recursive: true });
   for (let i = 0; ; i++) {
     try { writeFileSync(t, String(process.pid), { flag: 'wx' }); break; } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EEXIST' && (e as NodeJS.ErrnoException).code !== 'EPERM') throw e; }
-    let pid = 0; try { pid = Number(readFileSync(t, 'utf-8')); } catch { continue; } if (pid && !vivo(pid)) { rmSync(t, { force: true }); continue; }
+    let pid = 0; try { pid = Number(readFileSync(t, 'utf-8')); } catch { continue; } if (pid && !vivo(pid)) { quitar(t); continue; }
     if (cancelar?.aborted) throw new Cancelada(); if (i > 600) throw new ErrorActualizacion('Otra ventana del editor está preparando una versión.'); await esperar(500);
   }
-  try { return await hacer(); } finally { rmSync(t, { force: true }); }
+  try { return await hacer(); } finally { quitar(t); }
 }
 
 /** El programa de un commit en una carpeta, sin el mapa. Con un índice propio: el del proyecto no se toca. */
 async function sacar(proyecto: string, commit: string, destino: string, cancelar?: AbortSignal) {
-  borrar(destino); mkdirSync(destino, { recursive: true }); const indice = join(destino, '.indice'), env = { GIT_INDEX_FILE: indice };
+  await borrar(destino); mkdirSync(destino, { recursive: true }); const indice = join(destino, '.indice'), env = { GIT_INDEX_FILE: indice };
   const lista = (await git(proyecto, ['ls-tree', '-r', '-z', '--name-only', commit, '--', ...PROGRAMA], { cancelar })).split('\0').filter((f) => f && !f.startsWith('app/public/')); if (!lista.length) throw new Error('la versión está vacía');
   await git(proyecto, ['read-tree', commit], { env, cancelar }); await git(proyecto, ['checkout-index', '--force', '-z', '--stdin', `--prefix=${destino.replace(/\\/g, '/')}/`], { env, cancelar, entrada: `${lista.join('\0')}\0`, segundos: 120 });
-  rmSync(indice, { force: true }); const falta = lista.find((f) => !existsSync(join(destino, f))); if (falta) throw new Error(`falta ${falta}`);
+  quitar(indice); const falta = lista.find((f) => !existsSync(join(destino, f))); if (falta) throw new Error(`falta ${falta}`);
 }
 
+/** Copia de a poco, para que el servidor siga contestando. */
+async function copiar(de: string, a: string, cancelar?: AbortSignal) {
+  if (cancelar?.aborted) throw new Cancelada(); if (!(await stat(de)).isDirectory()) return copyFile(de, a);
+  await mkdir(a, { recursive: true }); for (const f of await readdir(de)) await copiar(join(de, f), join(a, f), cancelar);
+}
 const huellaLock = (texto: string) => createHash('sha256').update(texto.replace(/\r/g, '')).digest('hex').slice(0, 16);
 /** Si lo que hay en node_modules es lo que pide package-lock.json: puede haber quedado viejo. */
 function alDia(raiz: string): boolean {
@@ -118,13 +125,13 @@ function alDia(raiz: string): boolean {
 async function dependencias(casa: string, proyecto: string, destino: string, avisar: (detalle: string) => void, cancelar?: AbortSignal): Promise<string> {
   const huella = huellaLock(readFileSync(join(destino, 'package-lock.json'), 'utf-8')), d = join(casa, 'dependencias', huella), listo = join(d, 'listo');
   if (!existsSync(listo)) {
-    rmSync(d, { recursive: true, force: true, maxRetries: 8, retryDelay: 150 }); mkdirSync(d, { recursive: true }); const suyo = join(proyecto, 'package-lock.json');
+    await borrar(d); mkdirSync(d, { recursive: true }); const suyo = join(proyecto, 'package-lock.json');
     if (existsSync(suyo) && huellaLock(readFileSync(suyo, 'utf-8')) === huella && alDia(proyecto)) {
       avisar('Copiando las que ya están en esta compu'); const de = realpathSync(join(proyecto, 'node_modules')); let nada = true;
-      for (const f of readdirSync(de)) { if (cancelar?.aborted) throw new Cancelada(); if (f.startsWith('.') && f !== '.package-lock.json') continue; cpSync(join(de, f), join(d, 'node_modules', f), { recursive: true, dereference: true }); nada = false; await esperar(0); }
+      for (const f of readdirSync(de)) { if (f.startsWith('.') && f !== '.package-lock.json') continue; mkdirSync(join(d, 'node_modules'), { recursive: true }); await copiar(join(de, f), join(d, 'node_modules', f), cancelar); nada = false; }
       if (nada) throw new Error('la carpeta de dependencias está vacía');
     } else {
-      avisar('Bajando las que cambiaron'); for (const f of ['package.json', 'package-lock.json']) cpSync(join(destino, f), join(d, f));
+      avisar('Bajando las que cambiaron'); for (const f of ['package.json', 'package-lock.json']) copyFileSync(join(destino, f), join(d, f));
       const npm = process.env.EDITOR_NPM || join(dirname(process.execPath), 'node_modules/npm/bin/npm-cli.js'); if (!existsSync(npm)) throw new Error('no encontré npm junto a Node');
       await correr(process.execPath, [npm, 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd: d, segundos: SEG_NPM, cancelar });
     }
@@ -174,16 +181,16 @@ export async function preparar({ casa, proyecto, publicada, enUso, avisar = () =
       paso = 2; va(0); let k = 0; await hacer('La versión nueva no arranca', () => revisar(casa, proyecto, destino, p.version, (t) => va(++k * 0.25, t), cancelar));
       paso = 3; va(0); await hacer('No se pudo instalar', async () => {
         writeFileSync(join(destino, 'instalado.json'), `${JSON.stringify({ version: p.version, commit: p.commit, dependencias: huella } satisfies Instalada, null, 2)}\n`);
-        const antes = [enUso, actual, anterior].find((v) => v && v !== p.version && instaladaEn(casa, v)); await escribirActual(casa, { actual: p.version, ...(antes ? { anterior: antes } : {}) }); limpiar(casa);
+        const antes = [enUso, actual, anterior].find((v) => v && v !== p.version && instaladaEn(casa, v)); await escribirActual(casa, { actual: p.version, ...(antes ? { anterior: antes } : {}) }); await limpiar(casa);
       });
       va(1); return p;
-    } catch (e) { if (destino) try { if (!instaladaEn(casa, basename(destino)) || leerActual(casa).actual !== p.version) borrar(destino); } catch { /* sin instalado.json no se usa, y la próxima vez se pisa */ } throw e; }
+    } catch (e) { if (destino) try { if (!instaladaEn(casa, basename(destino)) || leerActual(casa).actual !== p.version) await borrar(destino); } catch { /* sin instalado.json no se usa, y la próxima vez se pisa */ } throw e; }
   }, cancelar);
 }
 /** Quedan la actual, la anterior y sus dependencias. Lo que no se pueda borrar porque está abierto queda para la próxima. */
-function limpiar(casa: string) {
+async function limpiar(casa: string) {
   const { actual, anterior } = leerActual(casa), quedan = [actual, anterior].filter((v): v is string => !!v), deps = new Set(quedan.map((v) => instaladaEn(casa, v)?.dependencias));
-  for (const [carpeta, sirve] of [['versiones', (f: string) => quedan.includes(f)], ['dependencias', (f: string) => deps.has(f)]] as const) { const d = join(casa, carpeta); if (existsSync(d)) for (const f of readdirSync(d)) if (!sirve(f)) try { borrar(join(d, f)); } catch { /* en uso */ } }
+  for (const [carpeta, sirve] of [['versiones', (f: string) => quedan.includes(f)], ['dependencias', (f: string) => deps.has(f)]] as const) { const d = join(casa, carpeta); if (existsSync(d)) for (const f of readdirSync(d)) if (!sirve(f)) try { await borrar(join(d, f)); } catch { /* en uso */ } }
 }
 /** La versión que falló deja de usarse y queda anotada, para no volver a ofrecerla. */
 export async function descartar(casa: string, version: string, porque: string) {

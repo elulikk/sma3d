@@ -10,7 +10,7 @@ const PRIMERA = 60e3, CADA = 3 * 3600e3;
 export class Actualizaciones {
   private raiz: string; private proyecto: string; private casa: string; private salir: () => void;
   private instalada: string; private enUso?: string; private publicada: Publicada | null = null; private fase: EstadoActualizacion['fase'] = 'nada'; private paso = 0; private avance = 0; private detalle = ''; private error = ''; private corte: AbortController | null = null; private buscando: Promise<void> | null = null;
-  constructor(raiz: string, proyecto: string, casa: string, salir = () => process.exit(0)) {
+  constructor(raiz: string, proyecto: string, casa: string, salir: () => void = () => process.exit(0)) {
     this.raiz = resolve(raiz); this.proyecto = resolve(proyecto); this.casa = casa; this.salir = salir; this.instalada = versionEn(raiz);
     if (this.raiz === resolve(join(casa, 'versiones', this.instalada))) this.enUso = this.instalada;
   }

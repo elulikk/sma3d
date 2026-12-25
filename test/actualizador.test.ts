@@ -1,6 +1,7 @@
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -46,7 +47,7 @@ beforeEach(() => {
   pon(proyecto, { 'node_modules/vite/bin/vite.js': VITE, 'node_modules/vite/package.json': '{"type":"module"}', 'node_modules/.package-lock.json': lock, 'app/src/a.ts': 'esto está a medio escribir', 'app/public/datos/ediciones.json': EDICIONES }); git(proyecto, 'add', 'app/src/a.ts'); antes = foto();
 });
 afterEach(() => { expect(readFileSync(join(proyecto, 'app/public/datos/ediciones.json'), 'utf-8')).toBe(EDICIONES); expect(foto()).toBe(antes); });
-afterAll(() => rmSync(T, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
+afterAll(() => rm(T, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 describe('preparar una versión', () => {
   it('compara versiones por número', () => { expect(esMayor('0.10.0', '0.9.9')).toBe(true); expect(esMayor('0.3.0', '0.3.0')).toBe(false); });
@@ -64,7 +65,7 @@ describe('preparar una versión', () => {
   }, lento);
   it('si cambiaron las dependencias, corre npm ci en la copia y no en el proyecto', async () => {
     await primeraCopia(casa, proyecto); publicar('0.4.0', { 'package-lock.json': JSON.stringify({ packages: { '': {}, 'node_modules/vite': { version: '2.0.0' } } }) });
-    const npm = join(casa, 'npm.mjs'), donde = join(casa, 'donde.txt'); writeFileSync(npm, `import { cpSync, writeFileSync } from 'node:fs'; cpSync(${JSON.stringify(join(proyecto, 'node_modules'))}, 'node_modules', { recursive: true }); writeFileSync(${JSON.stringify(donde)}, process.cwd() + '|' + process.argv.slice(2).join(' '));`);
+    const npm = join(casa, 'npm.mjs'), donde = join(casa, 'donde.txt'); writeFileSync(npm, `import { mkdirSync, copyFileSync, writeFileSync } from 'node:fs'; mkdirSync('node_modules/vite/bin', { recursive: true }); for (const f of ['vite/bin/vite.js', 'vite/package.json']) copyFileSync(${JSON.stringify(join(proyecto, 'node_modules'))} + '/' + f, 'node_modules/' + f); writeFileSync(${JSON.stringify(donde)}, process.cwd() + '|' + process.argv.slice(2).join(' '));`);
     process.env.EDITOR_NPM = npm; try { await preparar({ casa, proyecto, publicada: await publicada(), enUso: '0.3.0' }); } finally { delete process.env.EDITOR_NPM; }
     const [d, args] = readFileSync(donde, 'utf-8').split('|'); expect(resolve(d).startsWith(resolve(casa, 'dependencias'))).toBe(true); expect(args).toMatch(/^ci --ignore-scripts/); expect(readdirSync(join(casa, 'dependencias'))).toHaveLength(2);
   }, lento);
@@ -78,7 +79,7 @@ async function porHttp(cortar: () => boolean): Promise<{ url: string; s: Server;
     const u = new URL(q.url!, 'http://x'), p = spawn('git', ['http-backend'], { env: { ...process.env, GIT_PROJECT_ROOT: join(origen, '..'), GIT_HTTP_EXPORT_ALL: '1', PATH_INFO: u.pathname, QUERY_STRING: u.search.slice(1), REQUEST_METHOD: q.method!, CONTENT_TYPE: q.headers['content-type'] ?? '', HTTP_CONTENT_ENCODING: q.headers['content-encoding'] as string ?? '', GIT_PROTOCOL: q.headers['git-protocol'] as string ?? '' }, stdio: ['pipe', 'pipe', 'ignore'] });
     q.pipe(p.stdin); p.stdin.on('error', () => {}); let cabeza = Buffer.alloc(0), dentro = false, van = 0;
     p.stdout.on('data', (b: Buffer) => {
-      if (!dentro) { cabeza = Buffer.concat([cabeza, b]); const i = cabeza.indexOf('\r\n\r\n'); if (i < 0) return; dentro = true; for (const l of cabeza.subarray(0, i).toString().split('\r\n')) { const [k, v] = l.split(': '); if (k === 'Status') r.statusCode = parseInt(v); else r.setHeader(k, v); } b = cabeza.subarray(i + 4); }
+      if (r.destroyed) return; if (!dentro) { cabeza = Buffer.concat([cabeza, b]); const i = cabeza.indexOf('\r\n\r\n'); if (i < 0) return; dentro = true; for (const l of cabeza.subarray(0, i).toString().split('\r\n')) { const [k, v] = l.split(': '); if (k === 'Status') r.statusCode = parseInt(v); else r.setHeader(k, v); } b = cabeza.subarray(i + 4); }
       r.write(b); van += b.length; if (van > 1e6 && cortar()) { c++; r.destroy(); p.kill(); }
     }); p.on('close', () => r.end());
   }); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r)); return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}/origen/.git`, s, cortadas: () => c };
@@ -126,7 +127,7 @@ describe('el ícono', () => {
     const { p, lanza } = await abre(); try { expect(lanza().status).toBe(0); expect((await quien(p)).version).toBe('0.3.0'); expect(leerActual(casa)).toMatchObject({ actual: '0.3.0', fallida: { version: '0.4.0', motivo: expect.stringMatching(/se cae al abrir/) } }); } finally { await fin(p); }
   }, lento);
   it('sin ninguna copia posible abre el de la carpeta del proyecto', async () => { writeFileSync(casa, 'acá no se puede crear una carpeta'); const { p, lanza } = await abre(); try { expect(lanza().status).toBe(0); expect((await quien(p)).raiz).toBe(proyecto); } finally { await fin(p); } }, lento);
-  it('una copia a medio hacer no se usa', async () => { await primeraCopia(casa, proyecto); rmSync(join(casa, 'versiones/0.3.0/instalado.json')); expect(instaladaEn(casa, '0.3.0')).toBeNull(); const { p, lanza } = await abre(); try { expect(lanza().status).toBe(0); expect((await quien(p)).version).toBe('0.3.0'); expect(instaladaEn(casa, '0.3.0')).not.toBeNull(); } finally { await fin(p); } }, lento);
+  it('una copia a medio hacer no se usa', async () => { await primeraCopia(casa, proyecto); unlinkSync(join(casa, 'versiones/0.3.0/instalado.json')); expect(instaladaEn(casa, '0.3.0')).toBeNull(); const { p, lanza } = await abre(); try { expect(lanza().status).toBe(0); expect((await quien(p)).version).toBe('0.3.0'); expect(instaladaEn(casa, '0.3.0')).not.toBeNull(); } finally { await fin(p); } }, lento);
 });
 
 it('el mapa del proyecto es el que entiende este editor, y si no, lo dice', () => {
