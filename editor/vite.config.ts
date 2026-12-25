@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 import { Actualizaciones } from './actualizaciones';
 import { casaDelEditor, versionEn } from './actualizador';
 import { Publicador } from './publicar';
-import { carpetaDelMapa, revisarMapa } from './mapa';
+import { carpetaDelMapa, revisarMapa, sinCopia } from './mapa';
 import mapa from './mapa.json';
 import { Archivo, atender } from './servidor';
 
@@ -25,7 +25,7 @@ export default defineConfig({
   plugins: [{
     name: 'editor', apply: 'serve',
     configureServer(s) {
-      let visto = Date.now(); const casa = casaDelEditor(), actualizaciones = revisando ? undefined : new Actualizaciones(raiz, proyecto, casa); actualizaciones?.vigilar(Number(process.env.EDITOR_BUSCAR_MS) || undefined);
+      let visto = Date.now(); const casa = casaDelEditor(), actualizaciones = revisando ? undefined : new Actualizaciones(raiz, proyecto, casa, undefined, sinCopia(deMapa, proyecto, process.env.EDITOR_MAPA, aparte || !!process.env.EDITOR_SE_CIERRA)); actualizaciones?.vigilar(Number(process.env.EDITOR_BUSCAR_MS) || undefined);
       s.middlewares.use(atender(new Archivo(join(proyecto, 'app/public/datos/ediciones.json'), join(proyecto, 'datos/respaldos')), { alPedir: () => { visto = Date.now(); }, carpeta: proyecto, version: versionEn(raiz), mapa: () => revisarMapa(deMapa, mapa), soloLeer: revisando, actualizaciones, publicador: revisando ? undefined : new Publicador(raiz, proyecto, casa, process.env.EDITOR_WEB ? { web: process.env.EDITOR_WEB, api: '' } : {}) }));
       if (process.env.EDITOR_SE_CIERRA) setInterval(() => { if (Date.now() - visto > MINUTOS * 60000) process.exit(0); }, 30000).unref();
     },
