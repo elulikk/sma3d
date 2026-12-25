@@ -39,13 +39,13 @@ export function lotear(anillo: number[], pisa: Pisa): Lote {
     if (t !== 'pisa') sale[k] = g[k]; if (t) vivos.delete(k);
   }
   const p = esquinas(sale);
-  for (const k of [0, 1, 2, 3]) if (topes[k].calle < Infinity && sale[k] >= MINIMO) for (const j of [k, (k + 1) % 4]) { // cada esquina del frente avanza sola hasta la vereda: así sigue su línea
+  for (const k of [0, 1, 2, 3]) if (topes[k].calle < Infinity && sale[k] >= PASO) for (const j of [k, (k + 1) % 4]) { // cada esquina del frente avanza sola hasta la vereda: así sigue su línea
     for (let d = 0; d < 6; d += PASO) {
       const n: Lugar = [p[j][0] + afuera[k][0] * PASO, p[j][1] + afuera[k][1] * PASO], otra = p[j === k ? (k + 1) % 4 : k], costado = p[j === k ? (k + 3) % 4 : (k + 2) % 4];
       if (traba(n, otra) || traba(n, costado) === 'pisa') break; p[j] = n;
     }
   }
-  const sin = [0, 1, 2, 3].filter((k) => sale[k] < MINIMO), daCalle = [0, 1, 2, 3].filter((k) => topes[k].calle < Infinity && !sin.includes(k)).sort((a, b) => topes[a].calle - topes[b].calle);
+  const sin = [0, 1, 2, 3].filter((k) => sale[k] < (topes[k].calle < Infinity ? PASO : MINIMO)), daCalle = [0, 1, 2, 3].filter((k) => topes[k].calle < Infinity && !sin.includes(k)).sort((a, b) => topes[a].calle - topes[b].calle);
   return { puntos: p.map(([x, y]) => [r2(x), r2(y)]), sin, frente: daCalle[0] ?? null };
 }
 
