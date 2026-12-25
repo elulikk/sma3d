@@ -18,6 +18,7 @@ export interface Edificio {
   tejado: number[]; cierre: number[]; filo: number[];
   cerco?: [number, ...number[][]]; // casas sin ficha: tipo y tiras de x, y, altura del terreno (ver casas-rasgos.ts)
   obra?: number; // edificio sin terminar (ver obra.ts)
+  finales?: string[]; // colores de su ficha: en madera son el color que se quiere ver, no un tinte
   casa?: number[]; // casas sin ficha: lado de la puerta, metros desde su comienzo, rasgos (bits, ver casas-rasgos.ts) y lado de la leñera
 }
 /** Rasgos del frente. Los lados se nombran por su número en `caras`; las posiciones son metros desde el comienzo del lado. */
@@ -66,13 +67,14 @@ export const EXTRAS = { ver: true };
 /** Junta todas las caras que llevan la misma textura, para dibujar el barrio en pocas pasadas. */
 export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   const lotes = new Map<string, Lote>(), [ox, oy] = d.origen, c = new T.Color();
-  let v = { marco: 0, pilar: 0 }, tienda = false, suelo = 0, sumando = false; // la variante del edificio que se está armando
+  let v = { marco: 0, pilar: 0 }, tienda = false, suelo = 0, sumando = false, finales: string[] | undefined; // del edificio que se está armando
   const cara = (textura: string, color: string, pts: number[][], uvs: number[][]) => {
     const vidriera = textura === 'vidriera', corre = vidriera || textura.endsWith('-ventana') // ver variantes.ts
       ? PASO * (v.marco + 3 * v.pilar + (vidriera && tienda && pts.every((p) => p[2] < suelo + 2.45) ? 9 : 0)) : 0;
     let l = lotes.get(textura);
     if (!l) lotes.set(textura, (l = { pos: [], uv: [], col: [], basico: sumando ? 0 : undefined }));
     c.set(color);
+    if (finales?.includes(color) && /^(madera|tablas)/.test(textura)) aTinte(c);
     pts.forEach((p, i) => { l.pos.push(p[0] + ox, p[2], -p[1] - oy); l.uv.push(uvs[i][0] + corre, uvs[i][1]); l.col.push(c.r, c.g, c.b); });
   };
   const rasgos: Parameters<Cara>[] = []; // se suman al final
@@ -83,7 +85,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   for (const e of d.edificios) {
     // Los armados a mano (con su color de madera, sus ventanas o su modelo) quedan como están
     v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && ![e.nombre, e.detalle?.cartel?.[1]].some((n) => /^(banco|bbva|farmacia|casino)\b/i.test(n ?? '')); // un banco, una farmacia o un casino no muestran ropa
-    suelo = e.piso;
+    suelo = e.piso; finales = e.finales;
     if (e.obra) { armarObra(e, cara); continue; }
     if (e.detalle?.marco) v = { ...v, marco: e.detalle.marco };
     if (e.detalle) armarFrente(e, e.detalle, cara);
@@ -139,6 +141,14 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   v = { marco: 0, pilar: 0 }; tienda = false; // ningún rasgo usa las variantes
   for (const q of rasgos) cara(...q);
   return lotes;
+}
+
+/** El color medio de las fotos de madera y tablas (`medio` en edificios.json). */
+export const MADERA = '#a68260';
+const medio = new T.Color(MADERA), TOPE = 3; // más que esto, el grano de la foto se quema
+/** El tinte que, puesto sobre la madera, da el color `c`. En lineal; puede pasar de 1 (un azul sobre miel). */
+export function aTinte(c: T.Color) {
+  return c.setRGB(Math.min(TOPE, c.r / medio.r), Math.min(TOPE, c.g / medio.g), Math.min(TOPE, c.b / medio.b));
 }
 
 export type Cara = (textura: string, color: string, pts: number[][], uvs: number[][]) => void;

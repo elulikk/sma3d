@@ -119,6 +119,11 @@ casa = {n: promedio(TEXTURAS / "edificios" / f) for n, f in cat_casas["texturas"
 vereda = {n: promedio(TEXTURAS / "veredas" / t["archivo"]) for n, t in cat_veredas["texturas"].items()}
 vereda["comun"] = vereda["comun"] * np.array((.69, .55, .49))     # de lejos, el promedio de los tonos que le pone centro.ts
 ripio = promedio(TEXTURAS / "suelos/ripio.jpg")
+MADERA = hexa(cat_casas["fotos"]["madera"]["medio"])
+
+def tinte(e, muro, h):
+    """Como `aTinte` en edificios.ts: sobre madera, un color de ficha es el que se quiere ver."""
+    return np.minimum(hexa(h) / MADERA, 3) if muro in ("madera", "tablas") and h in e.get("finales", ()) else hexa(h)
 SUELOS = {"cordon": (.315, .315, .3025), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "umbria": (.0725, .07, .035), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
 
 
@@ -148,11 +153,11 @@ def volumen(m, e, base):
             pisos = []
             for p in range(e["pisos"]):
                 if p and p == e["pisos"] - 1 and e.get("ultimo"):
-                    c = casa.get(e["ultimo"] + ventana, casa[e["ultimo"]]) * hexa(e["color_ultimo"])
+                    c = casa.get(e["ultimo"] + ventana, casa[e["ultimo"]]) * tinte(e, e["ultimo"], e["color_ultimo"])
                 elif p:
-                    c = casa.get(e["muro"] + ventana, casa[e["muro"]]) * hexa(e["color"])
+                    c = casa.get(e["muro"] + ventana, casa[e["muro"]]) * tinte(e, e["muro"], e["color"])
                 else:
-                    c = casa["vidriera"] if ventana and cara == 2 else casa.get(bajo + ventana, casa[bajo]) * hexa(color_bajo)
+                    c = casa["vidriera"] if ventana and cara == 2 else casa.get(bajo + ventana, casa[bajo]) * tinte(e, bajo, color_bajo)
                 z0, z1 = (e["fondo"] if not p else e["piso"] + p * e["alto"]), e["piso"] + (p + 1) * e["alto"]
                 if pisos and np.allclose(pisos[-1][2], c, atol=.004):
                     pisos[-1][1] = z1
@@ -164,7 +169,7 @@ def volumen(m, e, base):
     alzar = lambda v, z: np.array(v, float).reshape(-1, 3) + (0, 0, z - base)
     m.suma(alzar(e["tejado"], alero + .06), casa[e["techo"]] * hexa(e["tinte"]))
     if e["cierre"]:
-        m.suma(alzar(e["cierre"], alero), casa["madera"] * hexa(e["color"] if e["muro"] == "madera" else "#e6cfb4"))
+        m.suma(alzar(e["cierre"], alero), casa["madera"] * (tinte(e, "madera", e["color"]) if e["muro"] == "madera" else hexa("#e6cfb4")))
 
 
 destino = SALIDA / "chunks"

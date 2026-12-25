@@ -4,7 +4,7 @@ El contorno es real (OpenStreetMap). Altura, techo y materiales: primero lo que 
 (app/public/texturas/edificios.json), después OSM, y si no hay nada, reglas fijas por tamaño y ubicación.
 El azar usa el identificador del edificio: siempre sale igual. Se corre después de 5_centro.py.
 """
-import json, math, random
+import json, math, random, re
 import numpy as np
 import shapely
 from shapely import STRtree
@@ -271,6 +271,19 @@ def pintar_casa(id_, p, muro, color, mat, tinte, fijo):
             break
     vistas.append((c, muro, color, tinte))
     return muro, color, tinte
+
+def colores_vistos(mano):
+    """Los colores que la ficha anota como se ven (la app los convierte en tinte donde van sobre madera). El blanco queda: es la madera tal cual."""
+    sale = set()
+    def juntar(v):
+        if isinstance(v, str):
+            if re.fullmatch("#[0-9a-fA-F]{6}", v) and v.lower() != "#ffffff":
+                sale.add(v)
+        elif isinstance(v, (list, dict)):
+            for x in (v.values() if isinstance(v, dict) else v):
+                juntar(x)
+    juntar({k: v for k, v in mano.items() if k not in ("color_techo", "galeria", "carteles", "cartel")})
+    return sorted(sale)
 
 def ocupado(g, id_):
     """¿Hay otra casa ahí?"""
@@ -579,7 +592,7 @@ for id_, t, p in lista:
                 extra.setdefault("vanos", []).extend([k, -n, 3.2, 1.2, 1.2, .9] for n in (1, 2, 3) if suelo < piso - n * PISO + .7)
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(piso), 2), fondo=round(float(min(zz)) - .6, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
-                    anillos=anillos, caras=caras, **({"obra": 1} if mano.get("obra") else {}), tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {}), **({"casa": propios} if propios else {}), **({"cerco": cerco} if cerco else {})))
+                    anillos=anillos, caras=caras, **({"obra": 1} if mano.get("obra") else {}), **({"finales": finales} if (finales := colores_vistos(mano)) else {}), tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {}), **({"casa": propios} if propios else {}), **({"cerco": cerco} if cerco else {})))
     for k in (forma, f"{pisos} pisos", muro):
         cuenta[k] = cuenta.get(k, 0) + 1
 
