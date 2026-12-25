@@ -10,7 +10,7 @@ import { Relieve, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 
 export const ruta = (f: string) => new URL(`../app/public/datos/${f}`, import.meta.url), json = (f: string) => JSON.parse(readFileSync(ruta(f), 'utf-8'));
 export const mundo: Mundo = json('mundo.json'), indice: IndiceChunks = json('chunks/indice.json'), crudo = readFileSync(ruta('terreno.bin'));
-export const r = new Relieve(Float32Array.from(new Uint16Array(crudo.buffer.slice(crudo.byteOffset, crudo.byteOffset + crudo.length)), (v) => v / 20), mundo.n, mundo.paso, mundo.x0, mundo.y1);
+export const r = new Relieve(Float32Array.from(new Uint16Array(crudo.buffer.slice(crudo.byteOffset, crudo.byteOffset + crudo.length)), (v) => v / 20), mundo.n, mundo.paso, mundo.x0, mundo.y1).conIsla();
 export const manzanas = new Manzanas(indice.manzanas, indice.alto, indice.tierra, indice.borde, indice.rampas), escalon = (x: number, z: number) => manzanas.escalon(x, z);
 const todos = Object.keys(indice.chunks).map((k) => json(`chunks/${k}.json`) as DatosChunk);
 export const cerca = (x: number, y: number) => todos.filter((d) => x > d.origen[0] - 60 && x < d.origen[0] + 310 && y < d.origen[1] + 60 && y > d.origen[1] - 310);

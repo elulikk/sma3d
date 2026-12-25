@@ -382,6 +382,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Apagado no gasta: el código de los sombreadores está detrás de `NUM_CLIPPING_PLANES`.
 - Tope: 16 cráteres o volcanes a la vez; las huellas de quemado en el suelo, 40.
 
+### La Islita (v0.80.0, hecho)
+
+- `isla.ts`: contornos de OpenStreetMap y la forma del terreno, de a 1,25 m; `islita.ts`: piso, agua clara, piedras y troncos; árboles en `ARBOLEDAS`.
+- Supuestos hasta tener fotos: alto de la loma (unos 6 m), piedra, hondo del paso (0,85 m) y qué hay en la playa. Falta: Playa Bonita, el islote de E -3653 N 167 y las demás islas del Lácar.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
@@ -497,7 +502,6 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
   (`app/src/hitos.ts`) no se editan.
 
 ## Pendientes sueltos
-- La Islita (lago Lácar): falta hacer la isla y la playa. El camino de acceso ya está en el mapa (E -3529 N 553). Pedir fotos antes.
 - Relieve más fino: buscar si el IGN tiene el modelo de 5 m para la zona.
 - Orilla del lago más suave (hoy se notan escalones en las barrancas).
 - Landing en el sitio de Tiniebla Studio.
