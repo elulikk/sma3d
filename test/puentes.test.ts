@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { Arroyos, conRampa, type DatosArroyos } from '../app/src/arroyo';
 import { leerCasas } from '../app/src/casas';
 import { leerLejos, type DatosChunk } from '../app/src/chunks';
-import { Jugador } from '../app/src/jugador';
+import { Jugador, PUENTE } from '../app/src/jugador';
 import { alzada, type Rampa } from '../app/src/rampas';
 import { Relieve, dentroDe } from '../app/src/relieve';
 import { escalon, indice, json, mundo, r as comun, ruta } from './suelo';
@@ -65,7 +65,7 @@ describe('puentes con rampa', () => {
   });
   it('en bici se cruzan de punta a punta, en los dos sentidos, sin saltos ni trabarse con las piedras de abajo', () => {
     for (const { rampa } of puentes) for (const ida of [true, false]) {
-      const p = eje(rampa, 6), camino = ida ? p : p.reverse(), j = new Jugador(r, mundo.lagos, escalon, (x, z) => arroyos.choca(x, z), (x, z, t) => arroyos.hondura(x, z, t));
+      const p = eje(rampa, 6), camino = ida ? p : p.reverse(), j: Jugador = new Jugador(r, mundo.lagos, escalon, (x, z, abajo): boolean => arroyos.choca(x, z, j.x, j.z, abajo), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
       j.modo = 'bici'; j.x = camino[0][0]; j.z = -camino[0][1]; let k = 0, y = NaN, pasos = 0;
       while (k < camino.length - 1 && pasos++ < 6000) {
         while (k < camino.length - 1 && Math.hypot(camino[k][0] - j.x, -camino[k][1] - j.z) < 1.5) k++;
@@ -75,6 +75,57 @@ describe('puentes con rampa', () => {
       expect(k, `${nombre(rampa)}: no llegó`).toBe(camino.length - 1);
     }
   });
+});
+
+describe('barandas', () => {
+  const nuevo = (modo: 'caminar' | 'bici', x: number, y: number) => {
+    const j: Jugador = new Jugador(r, mundo.lagos, escalon, (px, pz, abajo): boolean => arroyos.choca(px, pz, j.x, j.z, abajo), (px, pz, t, abajo) => arroyos.hondura(px, pz, t, abajo));
+    j.modo = modo; j.x = x; j.z = -y; j.cambiar(modo); return j;
+  };
+  const andar = (j: Jugador, x: number, y: number, cuadros: number, dt = 1 / 60) => { for (let i = 0; i < cuadros; i++) { j.giro = Math.atan2(-(x - j.x), y + j.z); j.paso({ adelante: 1, costado: 0, vertical: 0, rapido: true, saltar: i % 50 === 0 }, dt); } };
+  /** El medio de cada tramo largo de baranda, con la normal que apunta al tablero. */
+  const medios = d.puentes.flatMap((p, k) => p.lados.flatMap((l) => Array.from({ length: l.length / 2 - 1 }, (_, i) => {
+    const [ax, ay, bx, by] = l.slice(i * 2, i * 2 + 4), L = Math.hypot(bx - ax, by - ay), m = [(ax + bx) / 2, (ay + by) / 2], n = [-(by - ay) / L, (bx - ax) / L], s = arroyos.enTablero(m[0] + n[0] * 0.3, -m[1] - n[1] * 0.3) ? 1 : -1;
+    return { k, L, m, n: [n[0] * s, n[1] * s] };
+  }))).filter((q) => q.L > 3 && arroyos.enTablero(q.m[0] + q.n[0] * 1.5, -q.m[1] - q.n[1] * 1.5));
+  it('desde arriba no se pasa al agua, ni caminando, ni saltando, ni en bici a los tirones', () => {
+    expect(new Set(medios.map((q) => q.k)).size).toBeGreaterThan(15);
+    for (const { k, m, n } of medios) for (const modo of ['caminar', 'bici'] as const) for (const dt of [1 / 60, 1 / 12]) {
+      const j = nuevo(modo, m[0] + n[0] * 1.5, m[1] + n[1] * 1.5); andar(j, m[0] - n[0] * 6, m[1] - n[1] * 6, 3 / dt, dt);
+      expect((j.x - m[0]) * n[0] + (-j.z - m[1]) * n[1], `puente ${k}, ${modo}`).toBeGreaterThan(0);
+    }
+  });
+  it('el que quedó pegado a la baranda se puede ir', () => {
+    for (const { k, m, n } of medios) { const j = nuevo('caminar', m[0] + n[0] * 0.05, m[1] + n[1] * 0.05); andar(j, m[0] + n[0] * 1.4, m[1] + n[1] * 1.4, 60); expect(Math.hypot(j.x - m[0], -j.z - m[1]), `puente ${k}`).toBeGreaterThan(0.8); }
+  });
+  /** Camino por el cauce esquivando las piedras: puntos cada 40 cm, o nada si no hay por dónde. */
+  const porElCauce = ([ax, ay]: number[], [bx, by]: number[]) => {
+    const P = 0.4, clave = (i: number, j: number) => `${i}_${j}`, de = new Map<string, [number, number] | null>([[clave(0, 0), null]]), cola: [number, number][] = [[0, 0]], vistos = new Map<string, boolean>(), lejos = Math.hypot(bx - ax, by - ay) + 6;
+    const mirar = (x: number, z: number) => { const t = r.altura(x, z), h = arroyos.hondura(x, z, t, true); return h > (arroyos.enTablero(x, z) ? PUENTE.losa + PUENTE.libre + 0.05 : 0.5) && !arroyos.choca(x, z, x, z, true); };
+    const pasa = (i: number, j: number) => { const k = `${Math.round(i * 4)}_${Math.round(j * 4)}`; let s = vistos.get(k); if (s === undefined) vistos.set(k, (s = mirar(ax + i * P, -ay - j * P))); return s; };
+    for (const [i, j] of cola) {
+      if (Math.hypot(ax + i * P - bx, ay + j * P - by) < 0.8) { const l: number[][] = []; for (let q: [number, number] | null | undefined = [i, j]; q; q = de.get(clave(...q))) l.unshift([ax + q[0] * P, ay + q[1] * P]); return l; }
+      for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) { const k = clave(i + u, j + v); if (!de.has(k) && Math.hypot(i, j) * P < lejos && [0.25, 0.5, 0.75, 1].every((f) => pasa(i + u * f, j + v * f))) { de.set(k, [i, j]); cola.push([i + u, j + v]); } }
+    }
+    return [];
+  };
+  it('por el cauce se pasa agachado abajo de los doce, en los dos sentidos, sin subirse al tablero', () => {
+    let pasados = 0;
+    for (const p of puentes) for (const c of d.cauces) {
+      const medio = Array.from({ length: c.e.length / 7 }, (_, i) => c.e.slice(i * 7, i * 7 + 7)).map((q) => [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]), bajo = medio.map(([x, y]) => p.piso.some((_, i) => i % 6 === 0 && dentroDe([p.piso.slice(i, i + 6)], x, y)));
+      const i0 = bajo.indexOf(true), i1 = bajo.lastIndexOf(true); if (i0 < 4 || i1 > medio.length - 5) continue; pasados++;
+      for (const ida of [true, false]) {
+        const l = porElCauce(medio[i0 - 3], medio[i1 + 3]); expect(l.length, `${nombre(p.rampa)}: sin paso`).toBeGreaterThan(9); if (!ida) l.reverse(); const j = nuevo('caminar', l[0][0], l[0][1]); let k = 1, menos = 9, y = j.y;
+        for (let q = 0; q < 6000 && k < l.length; q++) {
+          if (Math.hypot(l[k][0] - j.x, l[k][1] + j.z) < 0.06) { k++; continue; }
+          j.giro = Math.atan2(-(l[k][0] - j.x), l[k][1] + j.z); j.paso({ adelante: 1, costado: 0, vertical: 0, rapido: false, saltar: false }, 1 / 60);
+          const abajo = arroyos.enTablero(j.x, j.z); if (abajo) expect(Math.abs(j.y - y), `${nombre(p.rampa)}: salto`).toBeLessThan(0.2); y = j.y; if (abajo) menos = Math.min(menos, r.altura(j.x, j.z) - 0.42 - j.y);
+        }
+        expect(k, `${nombre(p.rampa)}: no pasó`).toBe(l.length); expect(menos, `${nombre(p.rampa)}: la cabeza toca la losa`).toBeGreaterThan(0.1); expect(menos).toBeLessThan(9);
+      }
+    }
+    expect(pasados).toBeGreaterThanOrEqual(12);
+  }, 60000);
 });
 
 describe('lo que se apoya en la rampa', () => {
