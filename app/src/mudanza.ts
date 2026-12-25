@@ -68,6 +68,7 @@ export function mudar(e: Edificio, q: Mudanza, suelo?: (x: number, y: number) =>
     const d: Detalle = (n.detalle = { ...e.detalle }), pone = <K extends keyof Detalle>(k: K, f: (v: NonNullable<Detalle[K]>) => Detalle[K]) => { if (d[k]) d[k] = f(d[k] as NonNullable<Detalle[K]>); };
     pone('pasaje', enLado); pone('reloj', enLado); pone('cruz', enLado); pone('frontis', enLado);
     pone('carteles', (l) => l.map(enLado)); pone('hastiales', (l) => l.map(enLado)); pone('porches', (l) => l.map(enLado)); pone('torres', (l) => l.map(enLado)); pone('celosia', (l) => l.map(enLado));
+    const medio = <Q extends { lado: number; en?: number }>(l: Q[]) => l.map((v) => (v.en === undefined ? v : { ...v, en: metro(v.lado, v.en) })); pone('frentes', medio); pone('volumenes', (l) => l.map((v) => ({ ...v, en: metro(v.lado, v.en) })));
     pone('mastil', (l) => l.map((p) => tres(p, piso))); pone('portico', (l) => l.map((p) => tres(p, piso))); pone('cerco', (l) => l.map((t) => t.map((p) => tres(p, piso)))); pone('chimeneas', (l) => l.map((p) => tres(p)));
     pone('base', (l) => l.map(([k, z]) => [k, r3(z + sube)]));
   }

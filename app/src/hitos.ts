@@ -348,22 +348,33 @@ function banco(): Piezas {
   return p;
 }
 
-const MAMUSIA = 28; // largo sobre Moreno; en el modelo x = MAMUSIA es la izquierda (la esquina con la avenida)
+const MAMUSIA = 25.6; // largo sobre Moreno hasta la ochava; en el modelo x = MAMUSIA es la izquierda (la esquina con la avenida)
+/** La ochava de Mamusia, donde está la entrada: su medio (x, z), cuánto mide y el giro que lleva -z a mirar al cruce. */
+const OCHAVA = { x: MAMUSIA + 1.15, z: 1.13, ancho: 3.17, giro: -0.777 }, FRENTE = -0.36; // la cara, por delante del alero
 
-/** Mamusia: casa blanca de una planta y altillo, con un hastial de techo quebrado hacia la esquina. -z sale a Moreno. */
+/** Mamusia: casa blanca de una planta y altillo, con la entrada en la ochava bajo un hastial angosto de techo quebrado. -z sale a Moreno. */
 function mamusia(): Piezas {
-  const p = new Piezas(), L = MAMUSIA, cx = L - 4.1, y = 3.2;
-  const forma = (m: Material, q: number[][], z0: number, z1: number) => p.suma(m, new T.ExtrudeGeometry(new T.Shape(q.map(([i, j]) => new T.Vector2(i, j))), { depth: z1 - z0, bevelEnabled: false }).translate(cx, y, z0));
-  forma('blanco', [[-4, 0], [4, 0], [2.9, 2.2], [0, 3.35], [-2.9, 2.2]], -0.06, 9);
-  forma('marron', [[-4.45, -0.25], [-3.05, 2.35], [0, 3.62], [3.05, 2.35], [4.45, -0.25], [4.2, -0.35], [2.88, 2.15], [0, 3.36], [-2.88, 2.15], [-4.2, -0.35]], -0.5, 9.3);
-  abertura(p, 'madera', 'vidrio', cx, 3.55, 1.4, 1.35, -0.06, false, true);
-  abertura(p, 'madera', 'madera', cx, 0, 1.6, 2.3); p.caja('marron', 0.06, 2.3, 0.14, cx, 0, -0.06); // puerta doble
-  for (const s of [-1, 1]) p.caja('vidrio', 0.34, 0.5, 0.14, cx + s * 0.4, 1.5, -0.05);
-  p.caja('piedra', L, 1.05, 0.16, L / 2, -0.3, -0.04); p.caja('piedra', 0.16, 1.05, 9, L + 0.02, -0.3, 4.5);
-  for (const u of [10.2, 13.6, 17, 20.4]) abertura(p, 'madera', 'vidrio', L - u, 0.95, 1.2, 1.25, 0, false, true); // el cuerpo bajo
+  const p = new Piezas(), q = new Piezas(), L = MAMUSIA, m = OCHAVA.ancho / 2, av = L + 2.3;
+  const forma = (mat: Material, l: number[][], z0: number, z1: number) => q.suma(mat, new T.ExtrudeGeometry(new T.Shape(l.map(([i, j]) => new T.Vector2(i, j))), { depth: z1 - z0, bevelEnabled: false }).translate(0, 0, z0));
+  // el hastial, en los ejes de la ochava: x a lo largo, -z hacia el cruce
+  forma('blanco', [[-m, -0.8], [m, -0.8], [m, 3.2], [m - 0.2, 5.15], [0, 6.25], [0.2 - m, 5.15], [-m, 3.2]], FRENTE, 0.2);
+  forma('blanco', [[-m, 3.2], [m, 3.2], [m - 0.2, 5.15], [0, 6.25], [0.2 - m, 5.15]], 0.2, 5);
+  forma('marron', [[-m - 0.2, 3.05], [0.12 - m, 5.28], [0, 6.52], [m - 0.12, 5.28], [m + 0.2, 3.05], [m + 0.04, 3.05], [m - 0.24, 5.2], [0, 6.27], [0.24 - m, 5.2], [-m - 0.04, 3.05]], FRENTE - 0.42, 5.2);
+  abertura(q, 'madera', 'vidrio', 0, 3.85, 1.3, 1.25, FRENTE, false, true);
+  abertura(q, 'madera', 'madera', 0, 0, 1.15, 2.25, FRENTE); q.caja('marron', 0.05, 2.2, 0.14, 0, 0, FRENTE - 0.06);
+  for (const s of [-1, 1]) q.caja('vidrio', 0.32, 1.5, 0.14, s * 0.29, 0.5, FRENTE - 0.05);
+  for (const s of [-1, 1]) q.caja('piedra', m - 0.7, 1.05, 0.16, s * (m + 0.7) / 2, -0.3, FRENTE - 0.04);
+  for (const s of [-1, 1]) q.caja('piedra', 0.14, 1.05, 0.36, s * m, -0.3, FRENTE / 2);
+  q.caja('piedra', 1.7, 0.75, 0.6, 0, -0.75, FRENTE - 0.3); // umbral
+  for (const [mat, g] of q.juntas()) p.suma(mat, g.rotateY(OCHAVA.giro).translate(OCHAVA.x, 0, OCHAVA.z));
+
+  p.caja('piedra', L, 1.05, 0.16, L / 2, -0.3, -0.04); p.caja('piedra', 0.16, 1.05, 6.7, av + 0.02, -0.3, 5.65);
+  for (const u of [2.7, 6.2, 10.2, 13.6, 17, 20.4]) abertura(p, 'madera', 'vidrio', L - u, 0.95, 1.2, 1.25, 0, false, true); // el cuerpo bajo
   p.suma('tabla', new T.BoxGeometry(5, 0.14, 1.6).rotateX(-0.3).translate(2.8, 2.75, -0.7)); // alero del fondo
   for (const x of [0.5, 5]) p.caja('madera', 0.14, 2.5, 0.14, x, -0.1, -1.35);
-  for (const z of [2.5, 6.5]) { p.caja('madera', 0.12, 1.44, 1.34, L + 0.03, 0.86, z); p.caja('vidrio', 0.16, 1.2, 1.1, L + 0.03, 0.98, z); p.caja('madera', 0.2, 1.2, 0.07, L + 0.03, 0.98, z); }
+  for (const z of [4.4, 7.4]) { p.caja('madera', 0.12, 1.44, 1.34, av + 0.03, 0.86, z); p.caja('vidrio', 0.16, 1.2, 1.1, av + 0.03, 0.98, z); p.caja('madera', 0.2, 1.2, 0.07, av + 0.03, 0.98, z); }
+  p.caja('madera', 2, 1.15, 1.5, av - 1.35, 3.45, 5.6); p.caja('vidrio', 0.1, 0.8, 1.1, av - 0.34, 3.65, 5.6); p.caja('madera', 0.14, 0.8, 0.07, av - 0.33, 3.65, 5.6); // buhardilla sobre la avenida
+  p.suma('marron', new T.BoxGeometry(2.7, 0.12, 1.9).rotateZ(-0.18).translate(av - 1.25, 4.72, 5.6));
   return p;
 }
 
@@ -379,18 +390,19 @@ function ramo(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
 
 /** Cartel de borde calado, ramos a los lados de la puerta y guardas bajo el alero. */
 function mamusiaRotulos(): T.Object3D[] {
-  const cx = MAMUSIA - 4.1;
   const guarda = (x: number, ancho: number) => rotulo(x, 2.7, -0.09, ancho, 0.26, (c, w, h) => { for (let i = h / 2; i < w; i += h * 1.5) ramo(c, i, h / 2, h * 0.42); });
-  return [
-    rotulo(cx, 2.65, -0.22, 2.7, 0.6, (c, w, h) => {
+  const ochava = new T.Group(), av = new T.Group(); ochava.position.set(OCHAVA.x, 0, OCHAVA.z); ochava.rotation.y = OCHAVA.giro; av.position.set(MAMUSIA + 2.3, 0, 5.9); av.rotation.y = -Math.PI / 2;
+  ochava.add(
+    rotulo(0, 3.02, FRENTE - 0.2, 2.3, 0.85, (c, w, h) => {
       c.fillStyle = '#b57a3c'; c.fillRect(h * 0.12, h * 0.12, w - h * 0.24, h * 0.76);
       for (let i = h * 0.2; i < w - h * 0.1; i += h * 0.22) for (const j of [h * 0.13, h * 0.87]) { c.beginPath(); c.arc(i, j, h * 0.11, 0, Math.PI * 2); c.fill(); }
       c.strokeStyle = '#5a3418'; c.lineWidth = 4; c.strokeRect(h * 0.2, h * 0.22, w - h * 0.4, h * 0.56);
       c.fillStyle = '#a81f1f'; c.font = `bold italic ${h * 0.5}px Georgia, serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Mamusia', w / 2, h * 0.52);
     }),
-    ...[-1.55, 1.55].map((d) => rotulo(cx + d, 1.35, -0.09, 0.95, 1.4, (c, w, h) => { ramo(c, w / 2, h * 0.3, w * 0.4); ramo(c, w / 2, h * 0.72, w * 0.3); })),
-    guarda(cx, 7.4), guarda((MAMUSIA - 8.4) / 2, MAMUSIA - 9),
-  ];
+    ...[-1.13, 1.13].map((d) => rotulo(d, 1.5, FRENTE - 0.09, 0.72, 1.35, (c, w, h) => { ramo(c, w / 2, h * 0.3, w * 0.4); ramo(c, w / 2, h * 0.72, w * 0.3); })),
+  );
+  av.add(guarda(0, 5.4));
+  return [ochava, av, guarda(MAMUSIA / 2 + 2.6, MAMUSIA - 6)];
 }
 
 /** Estación YPF de Koessler y Curruhuinca: playa, alero blanco con filete azul, columnas y surtidores. El origen es la esquina
@@ -428,7 +440,7 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
   '815953971': { modelo: teatro, desde: 3, hasta: 2 },
   '451965883': { modelo: artesanias, rotulos: artesaniasRotulos, desde: 1, hasta: 0 },
-  '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 2, hasta: 1 },
+  '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 3, hasta: 2 },
   '815953964': { modelo: banco, desde: 4, hasta: 3 },
   'ypf-koessler': { modelo: estacion, rotulos: estacionRotulos, desde: 3, hasta: 2 },
   'mag-elordi-670': { modelo: mag, rotulos: magRotulos, desde: 0, hasta: 3 },

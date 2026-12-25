@@ -70,6 +70,13 @@ AMARILLOS = [
 # Entre los canteros y el cordón quedan más de 2,5 m para caminar, y el medio queda libre hasta la puerta.
 OSCURA = dict(color="#3a3430")         # mesa y sillas de madera oscura
 PATIOS = {
+    "836631011, San Martín y Mariano Moreno": dict(centro=(-23.8, -26.15), mira=102, cosas=[
+        ("cantero-madera", 1.6, .75, 0, dict(largo=2.6)), ("cartel-madera", -3.4, 3.2, 20, dict(color="#a8733f", ancho=0.8, alto=1.7, base=0.5)),
+        ("cartel-madera", 4.6, 3.4, -20, dict(color="#a8733f", ancho=0.8, alto=1.7, base=0.5)),
+    ]),
+    "Galería de 578 San Martín": dict(centro=(-45.25, -58.8), mira=338, cosas=[
+        ("banco", -3.6, -1.5, 90, None), ("banco", 3.6, -1.5, -90, None), ("cartel-madera", -3.2, 2.4, 0, dict(color="#2b2826", ancho=0.7, alto=1.3, base=0.4)),
+    ]),
     "Dublin, San Martín y Mariano Moreno": dict(centro=(-14.81, -52.40), mira=22.4, cosas=[
         ("mesa-bar", -3.1, 4.0, 8, dict(con="sombrilla")), ("mesa-bar", 3.1, 4.0, -6, dict(con="sombrilla")),
         ("mesa-bar", -2.8, 1.5, 0, OSCURA), ("mesa-bar", 2.8, 1.5, 0, None), ("mesa-bar", -5.6, 1.7, 4, dict(con="sombrilla")), ("mesa-bar", 5.6, 1.7, -4, OSCURA),

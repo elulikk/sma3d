@@ -83,6 +83,12 @@ for c in postes:
             b = np.array(nearest_points(a.boundary, Point(c[0]))[0].coords[0]); c[0][:] = b + (b - c[0]) / np.linalg.norm(b - c[0]) * .4; corridos += 1
 print("corridos a la vereda:", corridos)
 
+# Corridos a mano por la misma vereda, porque tapaban un frente en la ochava: de dónde salen y a dónde van (este, norte)
+A_MANO = [((-10.78, -42.91), (-13.32, -42.2)), ((322.07, 98.23), (317.83, 98.04)), ((209.39, 50.5), (206.65, 50.9))]      # Dublin, La Vieja Aldea y Tío Paco
+for de, a in A_MANO:
+    c = min(postes, key=lambda q: np.linalg.norm(q[0] - de)); assert np.linalg.norm(c[0] - de) < 2.5, f"no hay un poste cerca de {de}"
+    c[0][:] = a
+
 ind = lambda n: nombres.setdefault(n, len(nombres))
 sal = [[round(float(q[0]), 2), round(float(q[1]), 2), *(round(float(x), 3) for x in u), ind(nu), su, *(round(float(x), 3) for x in v), ind(nv), sv, hu, hv]
        for q, u, nu, su, v, nv, sv, hu, hv in postes]
