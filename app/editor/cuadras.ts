@@ -61,6 +61,10 @@ export class Cuadras {
     this.vias.forEach((q, i) => { const m = q.v[1] / 2 + 1; if (x < q.x0 - m || x > q.x1 + m || y < q.y0 - m || y > q.y1 + m) return; const s = lejos(q.p, x, y); if (s < m && s - (q.v[2] ? 0.5 : 0) < d) { d = s - (q.v[2] ? 0.5 : 0); mejor = i; } });
     if (mejor < 0) return null; let c: Cuadra | null = null, e = Infinity; for (const q of this.partes(mejor)) { const s = lejos(q.puntos, x, y); if (s < e) { e = s; c = q; } } return c;
   }
+  /** Para dónde va la calle más cercana, a menos de 150 m: radianes, del este al norte. */
+  rumbo([x, y]: Lugar): number | null {
+    let g: number | null = null, d = 150; for (const q of this.vias) if (x > q.x0 - d && x < q.x1 + d && y > q.y0 - d && y < q.y1 + d) for (let i = 1; i < q.p.length; i++) { const s = lejos([q.p[i - 1], q.p[i]], x, y); if (s < d) { d = s; g = Math.atan2(q.p[i][1] - q.p[i - 1][1], q.p[i][0] - q.p[i - 1][0]); } } return g;
+  }
   /** Todas las cuadras de una calle con nombre. */
   de(nombre: string): Cuadra[] { const m = new Map<string, Cuadra>(); if (nombre) this.vias.forEach((q, i) => { if (q.v[2] === nombre) for (const c of this.partes(i)) m.set(c.clave, c); }); return [...m.values()]; }
 }

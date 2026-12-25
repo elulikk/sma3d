@@ -30,6 +30,7 @@ import { Relieve, abrirAlturas, type Mundo as DatosMundo } from '../src/relieve'
 import { Motor, calidadRender, efectosRender } from '../src/render';
 import { cargarRipio } from '../src/ripio';
 import { Mudados, planosDe } from '../src/mudados';
+import { esLaMisma, huellaDeSenda, sendasDe, sobreMarca, type Marca, type Pintada } from '../src/marcas';
 import { Pegados, buscador, type Buscar } from '../src/pegados';
 import { panoDe } from '../src/pegado';
 import type { Plano } from '../src/planos';
@@ -184,6 +185,13 @@ export class Mundo {
     }
     return null;
   }
+  /** Las sendas del mapa que hay cerca, como vinieron. Una puede estar partida entre dos cuadrados. */
+  private sendasVinieron: { n: number; l: Pintada[] } = { n: -1, l: [] };
+  /** Lo pintado en la calle en un lugar: una marca del editor o una senda del mapa, donde la dejó su calle. */
+  marcaEn(p: Lugar): Marca | null {
+    const l = this.ed.marcas ?? [], ya = l.find((m) => m.a && sobreMarca(m.a, p)); if (ya) return ya; if (this.sendasVinieron.n !== this.crudosYa.size) this.sendasVinieron = { n: this.crudosYa.size, l: sendasDe([...this.crudosYa.values()]) };
+    const q = this.capa.correr.vuelta(p), s = this.sendasVinieron.l.find((s) => sobreMarca(s, q) && !l.some((m) => m.de && esLaMisma(s, m.de))); if (!s) return null; const [x, y] = this.capa.correr.ir(s.en); return { id: crypto.randomUUID().slice(0, 8), tipo: 'senda', de: huellaDeSenda(s), a: { ...s, en: [Math.round(x * 100) / 100, Math.round(y * 100) / 100] } };
+  }
   /** Por dónde pasa una vereda, o null si su cuadrado no está cargado. */
   lugarDeVereda(id: string): Lugar | null { for (const { origen, veredas } of this.crudosYa.values()) { const s = veredas.find((q) => q.id === id), i = s && Math.floor(s.v.length / 18) * 9; if (s && s.v.length) return [s.v[i!] + origen[0], s.v[i! + 1] + origen[1]]; } return null; }
   /** Un edificio con los cambios de `ed`, aunque en el mapa se esté viendo otra cosa. Null si su cuadrado no está cargado. */
@@ -250,6 +258,7 @@ export class Mundo {
       let esta = false; for (const k of alrededor(c.en!)) if ((await this.crudo(k)).edificios.some((q) => q.id === c.casa)) { esta = true; break; }
       if (!esta) { await this.conCasas; if (this.casas && !this.casas.cruda(c.casa)) falta.add(c.id); }
     }
+    for (const m of ed.marcas ?? []) if (m.de && !sendasDe(await Promise.all([...new Set(alrededor(m.de.en))].map((k) => this.crudo(k)))).some((s) => esLaMisma(s, m.de!))) falta.add(m.id);
     for (const [id, { en }] of Object.entries(ed.veredas ?? {})) if (!(await this.crudo(capa.cuadradoDe(en))).veredas.some((v) => v.id === id)) falta.add(id);
     for (const [id, c] of Object.entries(ed.cauces ?? {})) if (!this.tramos.sigue(c)) falta.add(id);
     for (const [id, c] of Object.entries(ed.calles ?? {})) { const n = c.puntos.length >> 1, [a, b] = [c.puntos[n - 1], c.puntos[n]]; if (this.cuadras.en([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])?.clave !== id) falta.add(id); } // el mapa cambió la calle

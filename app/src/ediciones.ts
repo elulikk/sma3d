@@ -13,6 +13,7 @@ import { LIMITES, PAREDES, type CasaPropia } from './casaPropia';
 import { FORMAS, armarTecho, type Forma } from './techos';
 import type { TipoCerco } from './cercos';
 import { datosSanos, type Pegado } from './pegado';
+import { despintar, marcaSana, triangulos, type Marca } from './marcas';
 import { contornoMudado, llevar, marco, type Traslado } from './mudanza';
 
 /*
@@ -42,7 +43,7 @@ export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; cap
  */
 export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
 const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1 };
-/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`; 6: trae `caminos`; 7: trae `pegados`; 8: trae `veredas`; 9: trae `calles`; 10: trae `cauces` o `arroyos`; 11: alguna calle con `nodos`; 12: trae `inicio`. Sin ninguno se guarda como 1, igual que antes. */
+/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`; 6: trae `caminos`; 7: trae `pegados`; 8: trae `veredas`; 9: trae `calles`; 10: trae `cauces` o `arroyos`; 11: alguna calle con `nodos`; 12: trae `inicio`; 13: trae `marcas`. Sin ninguno se guarda como 1, igual que antes. */
 /** `en`: dónde estaba al venir. `copia`: es uno nuevo, igual a ese edificio; su clave empieza con la del original. */
 export interface Cambiado { en: Lugar; nombre?: string; copia?: string; cambios: CambioEdificio }
 /** La baldosa de una vereda (una textura de veredas.json). `en`: el medio de su cuadrado. */
@@ -51,11 +52,11 @@ export interface Vereda { en: Lugar; baldosa: string }
 export interface Inicio { en: Lugar; giro: number; cabeceo: number; alto: number; modo?: 'caminar' | 'bici' | 'volar' }
 /** San Martín y Curruhuinca, frente a la YPF, mirando al centro. */
 export const INICIO: Inicio = { en: [912, 365], giro: (-233 * Math.PI) / 180, cabeceo: (-3 * Math.PI) / 180, alto: 3.3 };
-export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12; /** Si falta, INICIO. */ inicio?: Inicio; /** Tramos de arroyo corridos o con otro ancho. */ cauces?: Cauces; /** Los arroyos dibujados. */ arroyos?: ArroyoPropio[]; /** Las cuadras del mapa con otro ancho u otro piso. */ calles?: Calles; veredas?: Record<string, Vereda>; /** Lo pegado a las paredes. */ pegados?: Pegado[]; caminos?: CaminoPropio[]; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
+export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13; /** Lo pintado en la calle que se movió, se borró o es nuevo. */ marcas?: Marca[]; /** Si falta, INICIO. */ inicio?: Inicio; /** Tramos de arroyo corridos o con otro ancho. */ cauces?: Cauces; /** Los arroyos dibujados. */ arroyos?: ArroyoPropio[]; /** Las cuadras del mapa con otro ancho u otro piso. */ calles?: Calles; veredas?: Record<string, Vereda>; /** Lo pegado a las paredes. */ pegados?: Pegado[]; caminos?: CaminoPropio[]; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
 
 export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
 /** Si el mapa queda como vino. El inicio no cambia nada del mapa. */
-export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !e.casas?.length && !e.caminos?.length && !e.pegados?.length && !Object.keys(e.veredas ?? {}).length && !Object.keys(e.calles ?? {}).length && !Object.keys(e.cauces ?? {}).length && !e.arroyos?.length && !Object.keys(e.edificios).length;
+export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.marcas?.length && !e.cercos?.length && !e.casas?.length && !e.caminos?.length && !e.pegados?.length && !Object.keys(e.veredas ?? {}).length && !Object.keys(e.calles ?? {}).length && !Object.keys(e.cauces ?? {}).length && !e.arroyos?.length && !Object.keys(e.edificios).length;
 /** Metros que puede haberse corrido algo al regenerar y seguir siendo lo mismo. */
 export const TOLERANCIA = 1.5;
 export const MUROS = ['madera', 'tablas', 'revoque', 'piedra', 'bola', 'ladrillo', 'chapa'], TECHOS = ['chapa', 'tejuela'];
@@ -65,7 +66,7 @@ const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
 export function validar(x: unknown): Ediciones {
   const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
-  if (!objeto(x) || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].includes(x.formato)) return mal('formato desconocido');
+  if (!objeto(x) || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].includes(x.formato)) return mal('formato desconocido');
   if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
   const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
@@ -138,6 +139,8 @@ export function validar(x: unknown): Ediciones {
       || !objeto(c.era) || !num(c.era.ancho, 1, 40) || !tipo(c.era.tipo) || c.era.cordon !== undefined && c.era.cordon !== true || !num(c.ancho, ...ANCHOS) || !tipo(c.tipo)
       || c.nodos !== undefined && (!Array.isArray(c.nodos) || c.nodos.length < 2 || c.nodos.length > NODOS_CALLE || !c.nodos.every((n: unknown, i: number, l: { s: number }[]) => objeto(n) && num(n.s, 0, 5000) && num(n.ancho, ...ANCHOS) && (!i || (n.s as number) > l[i - 1].s)))) return mal(`calle ${id}`);
   }
+  if (x.marcas !== undefined && !Array.isArray(x.marcas)) return mal('`marcas`');
+  for (const c of x.marcas ?? []) { if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`marca ${objeto(c) ? c.id : '?'}`); vistos.add(c.id); if (!marcaSana(c)) return mal(`marca ${c.id}`); }
   if (x.inicio !== undefined && !(objeto(x.inicio) && lugar(x.inicio.en) && num(x.inicio.giro, -100, 100) && num(x.inicio.cabeceo, -1.55, 1.55) && num(x.inicio.alto, 2, 3000) && (x.inicio.modo === undefined || de(['caminar', 'bici', 'volar'])(x.inicio.modo)))) return mal('`inicio`');
   return x as unknown as Ediciones;
 }
@@ -235,6 +238,7 @@ function embaldosar(l: DatosChunk['veredas'], v: Ediciones['veredas']): DatosChu
   const suyas = v ? l.filter((s) => Object.hasOwn(v, s.id)) : []; if (!suyas.length) return l; const clave = suyas.map((s) => `${s.id} ${v![s.id].baldosa}`).join(), ya = baldosas.get(l); if (ya?.clave === clave) return ya.l;
   const n = l.map((s) => (Object.hasOwn(v!, s.id) ? { ...s, baldosa: v![s.id].baldosa } : s)); baldosas.set(l, { clave, l: n }); return n;
 }
+const pinturas = new WeakMap<DatosChunk, { clave: string; l: number[] }>(); // igual, con lo pintado en la calle
 const cercaDe = ([x, y]: Lugar, x0: number, y1: number, lado: number, m: number) => x >= x0 - m && x < x0 + lado + m && y <= y1 + m && y > y1 - lado - m;
 
 /** Un árbol ya ubicado, para el editor. */
@@ -275,6 +279,13 @@ export class Capa {
     const n = mudarPies(d, quitar, poner); pisos.set(d, { clave, d: n }); return n;
   }
 
+  /** Las sendas y marcas de un cuadrado: sin las que se sacaron y con las que le tocan. Si no cambia ninguna, las mismas. */
+  private pintado(k: string, d: DatosChunk): number[] {
+    const [ox, oy] = d.origen, l = this.ed.marcas ?? [], quitar = l.flatMap((m) => (m.de && cercaDe(m.de.en, ox, oy, this.d.lado, 40) ? [m.de] : [])), poner = l.flatMap((m) => (m.a && this.cuadradoDe(m.a.en) === k ? [m.a] : [])); if (!quitar.length && !poner.length) return d.cebra;
+    const puntos = poner.flatMap((p) => triangulos(p, [ox, oy], this.suelo, (q) => this.correr.vuelta(q))), clave = JSON.stringify([quitar, puntos]), ya = pinturas.get(d); if (ya?.clave === clave) return ya.l; // se pinta donde estaría sin las calles corridas: después se corre con el resto del piso
+    const n = [...despintar(d.cebra ?? [], [ox, oy], quitar), ...puntos]; pinturas.set(d, { clave, l: n }); return n;
+  }
+
   /** Un cuadrado con los cambios puestos. Si no le toca ninguno, el mismo objeto. */
   chunk(k: string, d: DatosChunk): DatosChunk { return estaVacia(this.ed) ? d : correrPiso(this.cambiado(k, d), this.correr, this.d.lado, this.suelo); }
   private cambiado(k: string, d: DatosChunk): DatosChunk {
@@ -285,6 +296,7 @@ export class Capa {
     if (n.edificios.some((e) => ed.edificios[e.id])) n = { ...n, edificios: n.edificios.map((e) => (ed.edificios[e.id] ? aplicarEdificio(e, ed.edificios[e.id].cambios, d.origen, this.enManzana) : e)) };
     const { lista, tocado, donde } = this.objetos(k, d), piso = this.piso(d, donde); if (piso !== d) n = { ...n, veredas: piso.veredas, pasto: piso.pasto, umbria: piso.umbria };
     const veredas = embaldosar(n.veredas, ed.veredas); if (veredas !== n.veredas) n = { ...n, veredas };
+    const cebra = this.pintado(k, d); if (cebra !== d.cebra) n = { ...n, cebra };
     if (!tocado) return n;
     const por = (capa: Capa3) => { const r: Record<string, Puesto[]> = {}; for (const o of lista) if (o.capa === capa) (r[o.tipo] ??= []).push(o.puesto); return r; };
     n = { ...n, puestos: por('puestos') }; const calle = por('calle'), arbolado = por('arbolado');

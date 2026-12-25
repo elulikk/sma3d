@@ -7,9 +7,7 @@
 <body>
 <header id="barra">
   <strong>SMA 3D Editor</strong>
-  <div class="grupo" role="group" aria-label="Herramienta">
-    <button data-modo="translate" title="Mover (W)">Mover</button><button data-modo="rotate" title="Girar (E)">Girar</button><button data-modo="scale" title="Tamaño (R)">Tamaño</button>
-  </div>
+  <button id="rumbo" aria-pressed="true" title="Las flechas van paralelas a la calle más cercana. Apagado, van de norte a sur (C)">Paralelo a la calle</button>
   <div class="grupo"><button id="deshacer" title="Ctrl+Z">Deshacer</button><button id="rehacer" title="Ctrl+Y">Rehacer</button></div>
   <div class="grupo" role="group" aria-label="Vista"><button id="iso" aria-pressed="false" title="Mirar desde arriba, como en un juego de estrategia (V)">Isométrica</button><button id="girarI" title="Girar un cuarto de vuelta (,)" aria-label="Girar la vista a la izquierda" hidden>↺</button><button id="girarD" title="Girar un cuarto de vuelta (.)" aria-label="Girar la vista a la derecha" hidden>↻</button><button id="bordes" aria-pressed="true" title="Correr el mapa llevando el cursor a los bordes" hidden>Bordes</button></div>
   <span class="aire"></span>

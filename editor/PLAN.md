@@ -113,6 +113,7 @@ Pedido del 25/12/2026. Va antes que B2.
 - **Las cuentas** están en `app/editor/materiales.ts`: `aplicar` devuelve el estado nuevo y qué parte cambia. La vista previa es el mapa mostrando ese estado; al soltar se guarda el mismo, en un solo paso.
 - **Paredes:** soltado arriba, cambia también la planta baja si se veía igual. Soltado abajo, cambia solo la planta baja.
 - **Casas simples:** no tienen texturas; toman el color del material.
+- **Lo pintado en la calle (0.19.0):** va en `marcas` (formato 13). `app/src/marcas.ts` arma las sendas juntando los triángulos de `cebra`; `de` es el rectángulo de la que se saca y `a`, las barras que se pintan. De lejos, hasta regenerar, se ve la original. Falta mover las líneas de las rutas (`rutas.json`).
 - **Baldosas:** van en `veredas` de `ediciones.json` (formato 8), por el id de la vereda. Una textura nueva en `veredas.json` aparece sola.
 - **No se puede:** los modelos hechos a mano, el último piso con material propio y los cercos que ya traía el mapa.
 

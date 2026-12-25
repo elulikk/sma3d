@@ -6,9 +6,10 @@ import { deFabrica, type Prop } from './catalogo';
 import { llano } from './buscar';
 import { conColor, materialDe } from '../src/piezas';
 import type { Datos } from '../src/sueltos';
+import { TIPOS_MARCA, type TipoMarca } from '../src/marcas';
 
 /** Algo que se puede agregar. Los objetos llevan `capa`; los árboles, alto y copa de ejemplar corriente. */
-export interface Planta { nombre: string; tipo: string; clase: 'objeto' | 'arbol' | 'pared'; capa?: Capa3; datos?: Datos; alto?: number; copa?: number }
+export interface Planta { nombre: string; tipo: string; clase: 'objeto' | 'arbol' | 'pared' | 'marca'; capa?: Capa3; datos?: Datos; alto?: number; copa?: number }
 const o = (nombre: string, tipo: string, datos?: Datos, capa: Capa3 = 'puestos'): Planta => ({ nombre, tipo, clase: 'objeto', capa, ...(datos ? { datos } : {}) });
 
 export const OBJETOS: [grupo: string, cosas: Planta[]][] = [
@@ -34,6 +35,8 @@ export function juntar(fijos: readonly Grupo[], nuevos: readonly Grupo[]): Grupo
 export function filtrar<P extends { nombre: string }>(grupos: readonly [string, P[]][], texto: string, solo = ''): [string, P[]][] {
   const t = llano(texto).split(' ').filter(Boolean); return grupos.filter(([g]) => !solo || g === solo).map(([g, l]): [string, P[]] => [g, l.filter((p) => { const c = llano(`${p.nombre} ${g}`); return t.every((q) => c.includes(q)); })]).filter(([, l]) => l.length);
 }
+/** Lo que se pinta en la calle, con su dibujito. */
+export const MARCAS: (Planta & { tipo: TipoMarca; dibujo: string })[] = (Object.keys(TIPOS_MARCA) as TipoMarca[]).map((tipo) => ({ tipo, nombre: TIPOS_MARCA[tipo].nombre, clase: 'marca', dibujo: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M2 4h44v40H2z" fill="#4c5356"/><path d="${{ senda: 'M6 12h4v24H6zM14 12h4v24h-4zM22 12h4v24h-4zM30 12h4v24h-4zM38 12h4v24h-4z', frenado: 'M6 21h36v6H6z', linea: 'M22.5 4h3v40h-3z', cortada: 'M22.5 6h3v9h-3zM22.5 20h3v9h-3zM22.5 34h3v9h-3z' }[tipo]}" fill="#e2e1da"/></svg>` }));
 /** Alto y radio de copa, en metros, de un ejemplar corriente del pueblo. */
 const PORTE: Record<string, [number, number]> = { lenga: [14, 3.5], coihue: [16, 4.5], nire: [5, 2], pino: [15, 3], ornamental: [8, 2.75], alamo: [16, 1.75], conifera: [10, 2.5], araucaria: [14, 3.5], maiten: [8, 3], ciruelo: [7, 2.25] };
 export const deArbolado = (l: { tipo: string; nombre: string }[]): Planta[] => l.map(({ tipo, nombre }) => { const [alto, copa] = PORTE[tipo] ?? [9, 2.5]; return { nombre, tipo, clase: 'arbol', alto, copa }; });

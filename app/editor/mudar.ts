@@ -99,7 +99,12 @@ export class Mudador {
   get tira() { return !!this.agarre; }
   agarrar(r: T.Ray): boolean { const o = this.sobre(r), desde = o && this.punto(r, o.position.y); if (!o || !desde) return false; this.empezar(); this.agarre = { t: this.lugar!, k: o.userData.que, desde, y: o.position.y }; return true; }
   /** Antes de arrastrar: qué hay alrededor, y qué pisaba ya. */
-  empezar() { const q = this.quien!; this.pisa = this.con.mundo.pisa(q.id, []); this.antes = debajo(contornoMudado(this.lugar!), this.pisa); this.ahora = null; }
+  empezar(copia = false) { const q = this.quien!; this.pisa = this.con.mundo.pisa(copia ? undefined : q.id, []); this.antes = copia ? new Set() : debajo(contornoMudado(this.lugar!), this.pisa); this.ahora = null; }
+  /** Termina de arrastrar una copia: el que estaba queda. Devuelve cómo quedan los cambios, o por qué no entra. */
+  largarCopia(id: string): Ediciones | string {
+    const n = this.ahora, q = this.quien, { mal } = this; this.ahora = null; this.mal = ''; this.esconder(); this.marcar(true); if (!n || !q) return ''; if (mal) return `${mal} No se duplicó.`;
+    const ed = this.con.ed(), ficha = ed.edificios[q.id]; return { ...ed, edificios: { ...ed.edificios, [id]: { en: q.en, ...(q.nombre ? { nombre: q.nombre } : {}), copia: ficha?.copia ?? q.id, cambios: { ...ficha?.cambios, lugar: n } } } };
+  }
   /** Tira de una pared. Devuelve qué mostrar. */
   tirar(r: T.Ray, suelto: boolean): string {
     const g = this.agarre, p = g && this.punto(r, g.y); if (!g || !p) return ''; const w = paredes(g.t)[g.k], m = marco(g.t.era), crece = [...(g.t.crece ?? [0, 0, 0, 0])], cuanto = Math.round(((p[0] - g.desde[0]) * w.sale[0] + (p[1] - g.desde[1]) * w.sale[1]) * 10) / 10;

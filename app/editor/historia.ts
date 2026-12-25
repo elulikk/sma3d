@@ -8,6 +8,7 @@ import { contornoMudado, marco } from '../src/mudanza';
 import { aCasa, aMundo, contorno } from '../src/propias';
 import { TOLERANCIA, type Frente, type Inicio } from '../src/ediciones';
 import type { Pegado } from '../src/pegado';
+import type { Marca } from '../src/marcas';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
 export class Historia {
@@ -33,6 +34,11 @@ export function conEdificio(ed: Ediciones, id: string, en: Lugar, nombre: string
   return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en: ed.edificios[id]?.en ?? en, ...(nombre ? { nombre } : {}), ...(copia ? { copia } : {}), cambios } } : otros };
 }
 export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: q, ...otros } = ed.edificios, n = { ...ed, edificios: otros }; return q?.copia ? sinPegadosDe(n, id) : n; };
+
+/** Pone o cambia algo pintado en la calle. */
+export const conMarca = (ed: Ediciones, m: Marca): Ediciones => ({ ...ed, marcas: (ed.marcas ?? []).some((q) => q.id === m.id) ? ed.marcas!.map((q) => (q.id === m.id ? m : q)) : [...(ed.marcas ?? []), m] });
+/** La deja como venía; si era nueva, la saca. */
+export function sinMarca(ed: Ediciones, id: string): Ediciones { const { marcas = [], ...n } = ed, l = marcas.filter((m) => m.id !== id); return l.length ? { ...n, marcas: l } : n; }
 
 /** Cambia dónde empieza el jugador; con null vuelve al de siempre. */
 export function conInicio(ed: Ediciones, inicio: Inicio | null): Ediciones { const { inicio: _, ...n } = ed; return inicio ? { ...n, inicio } : n; }
@@ -131,6 +137,7 @@ export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadra
     if (c.a) cuadrados.add(capa.cuadradoDe(c.a.en));
     if (c.de) for (const u of [-TOLERANCIA, TOLERANCIA]) for (const v of [-TOLERANCIA, TOLERANCIA]) cuadrados.add(capa.cuadradoDe([c.de[0] + u, c.de[1] + v]));
   }
+  const MA = new Set(a.marcas), MB = new Set(b.marcas); for (const m of [...MA, ...MB]) if (MA.has(m) !== MB.has(m)) { if (m.a) cuadrados.add(capa.cuadradoDe(m.a.en)); if (m.de) for (const u of [-40, 0, 40]) for (const v of [-40, 0, 40]) cuadrados.add(capa.cuadradoDe([m.de.en[0] + u, m.de.en[1] + v])); }
   const CP = new Set(a.casas), CQ = new Set(b.casas); // el suelo a nivel mueve lo que estaba apoyado
   for (const c of [...CP, ...CQ]) if (CP.has(c) !== CQ.has(c)) { arboles.push(c.en); for (const u of [-45, 0, 45]) for (const v of [-45, 0, 45]) cuadrados.add(capa.cuadradoDe([c.en[0] + u, c.en[1] + v])); }
   const VA = new Set(a.caminos), VB = new Set(b.caminos); // sobre un camino no hay árboles, y si corta la ladera se mueve lo que estaba apoyado

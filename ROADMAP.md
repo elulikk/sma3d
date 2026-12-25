@@ -485,6 +485,7 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
   en main. Quien cambie el formato del mapa suma 1 en `editor/mapa.json`.
 - Hecho (0.4.0): cercos de diez tipos para cualquier edificio o casa, de a uno, por cuadra o a mano.
 - Hecho (0.5.0): botón Publicar y guardados anteriores, para avanzar el mapa sin Claude.
+- Hecho (0.19.0): sendas y marcas de la calle que se agarran y se mueven (`ediciones.json` formato 13), y W A S D en la vista isométrica.
 - Sigue: casa propia con el suelo aplanado, mover y agrandar edificios (A), calles (B) y la interfaz nueva (C). El diseño está en `editor/PLAN.md`.
 - Volumen lejano al día sin correr `11_chunks.py`.
 - Límites: los cables no siguen al poste que se mueve, y los edificios hechos a mano

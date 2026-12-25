@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.19.0", "fecha": "2026-12-25", "titulo": "Sendas que se agarran y un tirador todo en uno",
+    "cambios": [
+      "Las sendas peatonales se eligen con un clic y se arrastran, se giran, se duplican, se borran y cambian de largo y de franjas.",
+      "Marcas de la calle, en Agregar: sendas nuevas, línea de frenado, línea continua y línea cortada. Se acomodan solas a la calle.",
+      "En la vista isométrica, W A S D corre el mapa.",
+      "Mover, girar y tamaño en un solo tirador: flechas, aro y cubito, sin cambiar de modo.",
+      "Paralelo a la calle: las flechas siguen a la calle más cercana en vez de ir de norte a sur. Se prende y se apaga arriba, o con la C.",
+      "Alt y arrastrar mueve una copia y deja el original. Para que un edificio no se pegue solo a la vereda, ahora es con Ctrl."
+    ]
+  },
+  {
     "version": "0.18.1", "fecha": "2026-12-25", "titulo": "Los mapas nuevos no traban al editor",
     "cambios": [
       "Si el mapa publicado es muy nuevo para el editor instalado, se abre la última copia que entiende, en lugar de quedar en «No se pudo abrir»."
