@@ -149,7 +149,7 @@ def cano(ps, rs, lados, mosaico):
             t = 2 * math.pi * i / lados; q = a * math.cos(t) + b * math.sin(t); v.append(p + q * rs[k]); n.append(q); uv.append((vueltas * i / lados, largo / mosaico / 2))
     for k in range(len(ps) - 1):
         for i in range(lados):
-            s = k * (lados + 1) + i; ca += [(s, s + lados + 1, s + 1), (s + 1, s + lados + 1, s + lados + 2)]
+            s = k * (lados + 1) + i; ca += [(s, s + 1, s + lados + 1), (s + 1, s + lados + 2, s + lados + 1)]      # mirando hacia afuera
     return np.array(v), np.array(n), np.array(uv), np.array(ca)
 
 

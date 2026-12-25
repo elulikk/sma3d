@@ -230,6 +230,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Corregido en `6_edificios.py`: los postes de esquina y el asfalto se comparaban en coordenadas corridas 81 y 72 m.
 - Falta en el editor: buscador, paleta para agregar cosas, balcones y carteles por frente, edificios hechos a mano y actualizaciones estilo ERIK.
 
+### Troncos del derecho (v0.54.1, hecho)
+- Las caras de la corteza miraban hacia adentro en los nueve modelos de árbol. Corregido en los archivos y en `arboles_realistas.py`, con prueba en `test/troncos.test.ts`.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

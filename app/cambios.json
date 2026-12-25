@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.54.1",
+    "fecha": "2026-12-25",
+    "titulo": "Troncos del derecho",
+    "cambios": [
+      "Los troncos y las ramas de todos los árboles estaban dibujados al revés, con la luz invertida: ahora se ven macizos y con la sombra del lado correcto"
+    ]
+  },
+  {
     "version": "0.54.0",
     "fecha": "2026-12-25",
     "titulo": "Veredas anchas de verdad",
