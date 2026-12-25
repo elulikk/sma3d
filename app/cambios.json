@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.58.0",
+    "fecha": "2026-12-25",
+    "titulo": "Casas propias en cualquier lugar",
+    "cambios": [
+      "El juego ya muestra las casas que se arman con el editor: de 1 a 3 pisos, con techo plano, a dos aguas o con faldones, y base rectangular, en L o en T",
+      "El suelo se acomoda debajo de cada casa, también en la montaña, con muro de piedra donde el corte es alto"
+    ]
+  },
+  {
     "version": "0.57.0",
     "fecha": "2026-12-25",
     "titulo": "Dublin en la esquina, puentes con rampa y cercos",
