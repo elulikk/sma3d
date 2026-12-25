@@ -23,6 +23,7 @@ import { BRUMA, LUZ, crearAgua, crearCielo, definir } from './ambiente';
 import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
+import { Cercos } from './cercos';
 import { Capa, VACIAS, validar, type Ediciones } from './ediciones';
 import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
@@ -126,8 +127,10 @@ async function iniciar() {
   carga.etapa('armar', 0.4); await respirar();
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const capa = new Capa(await ediciones, indice, (x, z) => chunks.escalon(x, z) > 0);
-  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z), async (k, h) => capa.chunk(k, await bajarChunk(k, h)));
+  const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
+  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => capa.chunk(k, await bajarChunk(k, h)));
   chunks.alistar = (g) => portero.preparar(g);
+  const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, LUZ, __VERSION__);
@@ -135,7 +138,7 @@ async function iniciar() {
   carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
@@ -168,7 +171,7 @@ async function iniciar() {
   ajustes.registrar('arbolesRealistas', (si) => arboles && pedidos.seguir(arboles.realistas(si)).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
   ajustes.registrar('arbolesRealistas', (si) => maleza && pedidos.seguir(maleza.realistas(si)).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z), (x, z, t) => arroyos.hondura(x, z, t));
   const pajaros = new Pajaros({
     suelo: (x, z) => j.suelo(x, z), copas: (...c) => arboles?.copas(...c),
     cesped: (x, z) => {
@@ -380,7 +383,7 @@ async function iniciar() {
     vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
     const plaza = !jugando && !carga.tapado, centro = jugando || !plaza ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
-    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas();
+    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas(); if (cercos.actualizar(camara.position.x, camara.position.z)) motor.sombrasViejas();
     if ((jugando && alto < 60) || carga.adelanta) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     singulares.actualizar(camara.position, ajustes.valores.detalleCasas);
