@@ -1,0 +1,127 @@
+import * as T from 'three';
+import { Piezas } from './piezas';
+import { azarDe } from './suelos';
+import { barra, enFila, letrero, rayas, tono, type Datos } from './sueltos';
+
+/*
+ * Props que nacieron con un edificio y quedaron sueltos para usarlos en cualquier lado (catálogo: texturas/props.json). Mismas reglas que sueltos.ts:
+ * apoyados en y = 0, el frente hacia -z, el largo en x, todo en `pintado`. Los que van contra una pared tienen la pared en z = 0 y `base` es a qué
+ * altura arrancan.
+ */
+
+type P3 = [number, number, number];
+/** Tabla o viga de sección a x b entre dos puntos. */
+function viga(p: Piezas, de: P3, a: P3, ancho: number, alto: number, color: string) {
+  const u = new T.Vector3(...de), v = new T.Vector3(...a), d = v.clone().sub(u), g = new T.BoxGeometry(ancho, alto, d.length());
+  p.suma('pintado', g.applyMatrix4(new T.Matrix4().lookAt(v, u, new T.Vector3(0, 1, 0))).translate((u.x + v.x) / 2, (u.y + v.y) / 2, (u.z + v.z) / 2), color);
+}
+const CELESTE = '#75aadb', BLANCO = '#f4f4f4', enPared = () => [];
+
+export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: (d: Datos) => number[][] }> = {
+  /** Sombrilla sola, con su pie. De cerca la reemplaza la de patio.ts. */
+  sombrilla: { radio: 0.3, modelo: ({ banda = '#234a80' }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', barra(0.023, 0, 2.8, 5), '#b98a52'); p.suma('pintado', new T.CylinderGeometry(0.27, 0.27, 0.07, 10).translate(0, 0.03, 0), '#3a3d40');
+    const lona = (g: () => T.BufferGeometry, y: number, k: number) => { p.suma('pintado', g().rotateY(-Math.PI / 2).translate(0, y, 0), tono(banda, k)); p.suma('pintado', g().scale(-0.995, 1, 0.995).rotateY(-Math.PI / 2).translate(0, y - 0.01, 0), tono(banda, k * 0.7)); };
+    lona(() => new T.ConeGeometry(1.42, 0.54, 8, 1, true), 2.47, 1); lona(() => new T.CylinderGeometry(1.42, 1.42, 0.15, 8, 1, true), 2.125, 0.88);
+    return p;
+  } },
+
+  /** Silla plegable de bar. El respaldo queda atrás. De cerca la reemplaza la de patio.ts. */
+  'silla-bar': { radio: 0.25, modelo: ({ color = '#a56a38' }: Datos = {}) => {
+    const p = new Piezas(), hierro = '#3b3d3f';
+    p.caja('pintado', 0.4, 0.02, 0.32, 0, 0.43, -0.05, color); p.caja('pintado', 0.4, 0.3, 0.02, 0, 0.54, 0.2, color);
+    for (const x of [-0.2, 0.2]) { p.suma('pintado', new T.BoxGeometry(0.02, 0.92, 0.024).rotateX(0.45).translate(x, 0.43, 0.04), hierro); p.suma('pintado', new T.BoxGeometry(0.02, 0.6, 0.024).rotateX(-0.75).translate(x, 0.21, 0.02), hierro); }
+    return p;
+  } },
+
+  /** Bandera en un palito inclinado que sale de la pared: `con: 'argentina'`, o lisa de `color`. */
+  'bandera-pared': { radio: 0, bultos: enPared, modelo: ({ con = 'argentina', color = '#b3261c', base = 3, largo = 1.15 }: Datos = {}) => {
+    const p = new Piezas(), k = 0.45, alto = largo * 0.15, en = (h: number): P3 => [0, base + h, -h * k - 0.03];
+    viga(p, en(0), en(largo), 0.025, 0.025, '#d8dadc');
+    for (let q = 0; q < 3; q++) { const c = con === 'argentina' ? [CELESTE, BLANCO, CELESTE][q] : color, a = en(largo * 0.5 + (q + 0.5) * alto); viga(p, [0.015, a[1], a[2]], [largo * 0.66, a[1] - 0.05, a[2]], alto, 0.012, c); }
+    return p;
+  } },
+
+  /** Bandera vertical colgada contra la pared, en tres franjas a lo alto. */
+  'bandera-colgante': { radio: 0, bultos: enPared, modelo: ({ con = 'argentina', color = '#b3261c', base = 2.6, ancho = 0.6, alto = 1.5 }: Datos = {}) => {
+    const p = new Piezas();
+    for (let q = 0; q < 3; q++) p.caja('pintado', ancho / 3, alto, 0.012, ((q - 1) * ancho) / 3, base, -0.06, con === 'argentina' ? [CELESTE, BLANCO, CELESTE][q] : color);
+    p.caja('pintado', ancho + 0.08, 0.03, 0.03, 0, base + alto, -0.06, '#8a8d8f');
+    return p;
+  } },
+
+  /** Cartel contra la pared. Sin texto es un tablero liso. */
+  'cartel-pared': { radio: 0, bultos: enPared, modelo: ({ texto, fondo = '#e9dfc8', letra = '#3a2a1e', marco = '#6b4a30', ancho = 2.4, alto = 0.6, base = 2.5, hondo = 0.08 }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', ancho, alto, hondo, 0, base, -hondo / 2 - 0.01, marco); p.caja('pintado', ancho - 0.1, alto - 0.1, 0.012, 0, base + 0.05, -hondo - 0.014, fondo);
+    if (texto) letrero(p, texto, (ancho - 0.1) * 0.88, (alto - 0.1) * 0.72, base + alto / 2, -hondo - 0.026, letra);
+    return p;
+  } },
+
+  /** Toldo de tela: baja `alto` desde `base` y sale `hondo`. `banda`: el segundo color, si es a rayas. */
+  toldo: { radio: 0, bultos: enPared, modelo: ({ color = '#22332c', banda, ancho = 3, base = 2.6, alto = 0.6, hondo = 1.2 }: Datos = {}) => {
+    const p = new Piezas(), n = banda ? Math.max(3, Math.round(ancho / 0.3)) : 1, a = ancho / n;
+    for (let i = 0; i < n; i++) {
+      const x = -ancho / 2 + (i + 0.5) * a, c = banda && i % 2 ? banda : color;
+      viga(p, [x, base + alto, -0.02], [x, base, -hondo], a, 0.02, c); p.caja('pintado', a, 0.2, 0.02, x, base - 0.2, -hondo, tono(c, 0.92));
+    }
+    for (const s of [-1, 1]) {
+      const f = new T.Shape([new T.Vector2(0.02, base), new T.Vector2(hondo, base), new T.Vector2(0.02, base + alto)]);
+      p.suma('pintado', new T.ExtrudeGeometry(f, { depth: 0.012, bevelEnabled: false }).rotateY(Math.PI / 2).translate(s * (ancho / 2) - 0.006, 0, 0), tono(color, 0.85));
+    }
+    return p;
+  } },
+
+  /** Pérgola a dos aguas de listones, sobre un paso: `alto` es el de las vigas de abajo. */
+  pergola: { radio: 0.15, bultos: ({ ancho = 5, hondo = 3 }) => [-1, 1].flatMap((s) => [-1, 1].map((t) => [(s * ancho) / 2, (t * hondo) / 2, 0.16])), modelo: ({ color = '#9a6038', ancho = 5, alto = 3, hondo = 3, base = 0.45 }: Datos = {}) => {
+    const p = new Piezas(), m = ancho / 2, sube = ancho * base, g = 0.2, claro = tono(color, 1.14); // `base`: cuánto sube la punta por metro de ancho
+    for (const z of [-hondo / 2, hondo / 2]) {
+      for (const s of [-1, 1]) { p.caja('pintado', g, alto + 0.1, g, s * m, -0.1, z, color); viga(p, [s * m, alto, z], [0, alto + sube, z], g, g, color); }
+      viga(p, [-m, alto, z], [m, alto, z], g, g, color); viga(p, [0, alto, z], [0.001, alto + sube, z], g * 0.8, g * 0.8, color);
+    }
+    const n = Math.max(4, Math.round(Math.hypot(m, sube) / 0.42));
+    for (const s of [-1, 1]) for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; p.caja('pintado', 0.13, 0.1, hondo + 0.8, s * m * (1 - t), alto + sube * t + g * 0.6, 0, claro); }
+    return p;
+  } },
+
+  /** Pórtico de entrada: dos postes, techito a dos aguas con cercha. La pared queda en z = 0. */
+  portico: { radio: 0.15, bultos: ({ ancho = 3, hondo = 1.8 }) => [-1, 1].map((s) => [(s * ancho) / 2, -hondo + 0.13, 0.17]), modelo: ({ color = '#a9743a', fondo = '#3f4349', ancho = 3, alto = 2.7, hondo = 1.8 }: Datos = {}) => {
+    const p = new Piezas(), m = ancho / 2, sube = ancho * 0.5, z = -hondo + 0.13;
+    for (const s of [-1, 1]) {
+      p.caja('pintado', 0.24, alto + 0.1, 0.24, s * m, -0.1, z, color); p.caja('pintado', 0.18, 0.2, hondo - 0.02, s * m, alto - 0.2, -hondo / 2, color);
+      viga(p, [s * m, alto, z], [0, alto + sube, z], 0.14, 0.2, color); viga(p, [s * m * 0.5, alto, z], [0, alto + sube * 0.5, z], 0.1, 0.12, tono(color, 0.9));
+      const largo = Math.hypot(m + 0.35, sube + 0.35), inc = Math.atan2(sube, m);
+      p.suma('pintado', new T.BoxGeometry(largo, 0.07, hondo + 0.2).rotateZ(-s * inc).translate((s * (m + 0.3)) / 2, alto + sube / 2 + 0.08, -hondo / 2 - 0.11), fondo);
+    }
+    p.caja('pintado', ancho, 0.2, 0.16, 0, alto - 0.2, z, color); p.caja('pintado', 0.12, sube, 0.12, 0, alto, z, color);
+    return p;
+  } },
+
+  /** Ligustro recortado, en un solo cerco verde. */
+  ligustro: { radio: 0.3, bultos: ({ largo = 2.4, ancho = 0.6 }) => enFila(largo, ancho / 2), modelo: ({ color = '#3a5324', largo = 2.4, ancho = 0.6, alto = 0.8 }: Datos = {}) => {
+    const p = new Piezas(), n = Math.max(2, Math.round(largo / 0.4)), a = largo / n;
+    for (let i = 0; i < n; i++) {
+      const x = -largo / 2 + (i + 0.5) * a, t = 0.05 * azarDe(i, 7), k = 0.88 + 0.24 * azarDe(i, 3);
+      p.caja('pintado', a, alto - 0.03 + t, ancho - 0.04 + t, x, -0.05, 0, tono(color, k)); p.caja('pintado', a, 0.06, ancho * 0.8, x, alto - 0.07 + t, 0, tono(color, k * 1.2));
+    }
+    return p;
+  } },
+
+  /** Busto sobre un pedestal de piedra. No es el retrato de nadie. */
+  busto: { radio: 0.42, modelo: ({ color = '#f0eee6', fondo = '#9a978c', alto = 1.1 }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', 0.76, 0.16, 0.76, 0, -0.06, 0, tono(fondo, 0.9)); p.caja('pintado', 0.58, alto - 0.18, 0.58, 0, 0.1, 0, fondo); p.caja('pintado', 0.68, 0.08, 0.68, 0, alto - 0.08, 0, tono(fondo, 1.08));
+    p.suma('pintado', new T.CylinderGeometry(0.13, 0.17, 0.1, 10).translate(0, alto + 0.05, 0), color);
+    p.suma('pintado', new T.SphereGeometry(0.24, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.95, 0.6).translate(0, alto + 0.1, 0), color); p.suma('pintado', new T.CylinderGeometry(0.065, 0.085, 0.16, 10).translate(0, alto + 0.35, 0), color);
+    p.suma('pintado', new T.SphereGeometry(0.13, 12, 9).scale(0.88, 1.16, 1).translate(0, alto + 0.53, -0.01), color); p.suma('pintado', new T.ConeGeometry(0.025, 0.07, 5).rotateX(-0.35).translate(0, alto + 0.52, -0.145), color);
+    return p;
+  } },
+
+  /** Cartel tallado de jardín, entre dos postes y con remate en punta. */
+  'cartel-tallado': { radio: 0.1, bultos: ({ ancho = 2.8 }) => enFila(ancho + 0.3, 0.1), modelo: ({ texto, color = '#a5622f', letra = '#f3dfb0', ancho = 2.8, alto = 0.8, base = 0.7 }: Datos = {}) => {
+    const p = new Piezas(), techo = base + alto, sube = ancho * 0.24;
+    for (const s of [-1, 1]) p.caja('pintado', 0.16, techo + 0.35, 0.16, s * (ancho / 2 - 0.05), -0.2, 0, tono(color, 0.8));
+    p.caja('pintado', ancho + 0.2, alto, 0.11, 0, base, 0, color); for (const y of [base, techo - 0.06]) p.caja('pintado', ancho + 0.24, 0.06, 0.15, 0, y, 0, tono(color, 0.65));
+    p.suma('pintado', new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-ancho * 0.4, 0), new T.Vector2(ancho * 0.4, 0), new T.Vector2(0, sube)]), { depth: 0.11, bevelEnabled: false }).translate(0, techo, -0.055), tono(color, 0.92));
+    for (const s of [-1, 1]) { p.suma('pintado', new T.BoxGeometry(sube * 0.34, sube * 0.34, 0.02).rotateZ(Math.PI / 4).translate(0, techo + sube * 0.4, s * 0.062), letra); if (texto) letrero(p, texto, ancho * 0.86, alto * 0.74, base + alto / 2, s * 0.062, letra); else rayas(p, 3, ancho * 0.7, base + alto * 0.72, alto * 0.22, s * 0.062, letra); }
+    return p;
+  } },
+};

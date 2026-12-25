@@ -5,6 +5,8 @@ import { alumbrar, vidrioDe } from './faroles';
 import { DE_PATIO, Patio, type Lugar } from './patio';
 import { Piezas, conColor, materialDe, type Material } from './piezas';
 import { azarDe } from './suelos';
+import { ADORNOS } from './adornos';
+import { resolver } from './props';
 import { SUELTOS, type Datos } from './sueltos';
 
 /** Muebles de un cuadrado (los ubica herramientas/9_muebles.py). Cada puesto: este y norte relativos a `origen`, giro, escala y, si el tipo los toma, sus datos. */
@@ -114,6 +116,7 @@ function puestoFeria(mantel: number, corrida: number): Piezas {
 /** Modelo de cada mueble: apoyado en y = 0 y mirando hacia -z. Y radio que no se puede atravesar, o los círculos (x, z, radio) de lo que es largo. */
 export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: number[][] | ((d: Datos) => number[][]) }> = {
   ...SUELTOS,
+  ...ADORNOS,
   banco: { radio: 0.7, modelo: () => {
     const p = new Piezas();
     for (const s of [-1, 1]) { p.caja('techo', 0.07, 0.42, 0.45, s * 0.7, 0, 0); p.caja('techo', 0.07, 0.5, 0.07, s * 0.7, 0.4, 0.22); }
@@ -213,7 +216,7 @@ export class Muebles {
     armar(d.puestos, d.origen, piso, granito, this.grupo, this.bultos);
     if (d.calle) {
       const g = new T.Group(); g.name = 'calle';
-      const patio: Lugar[] = [], simple = new T.Group(), de = (si: boolean) => Object.fromEntries(Object.entries(d.calle!.puestos).filter(([t]) => DE_PATIO.has(t) === si));
+      const patio: Lugar[] = [], simple = new T.Group(), de = (si: boolean) => Object.fromEntries(Object.entries(d.calle!.puestos).filter(([t]) => DE_PATIO.has(resolver(t).tipo) === si));
       armar(de(false), d.origen, piso, granito, g, this.bultosCalle); armar(de(true), d.origen, piso, granito, simple, this.bultosCalle, patio);
       if (patio.length) g.add((this.patio = new Patio(patio, simple)).grupo);
       if (d.calle.cables.length) g.add(mallaCables(d.calle.cables, d.origen, piso));
@@ -245,9 +248,10 @@ type Bulto = { x: number; z: number; r: number };
 function armar(puestos: Record<string, Puesto[]>, [ox, oy]: [number, number], piso: (x: number, z: number) => number, granito: T.Texture, grupo: T.Group, bultos: Bulto[], lugares?: Lugar[]) {
   const m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), ladeo = new T.Quaternion(), adelante = new T.Vector3(0, 0, 1), costado = new T.Vector3(1, 0, 0);
   const juntos = new Map<Material, T.BufferGeometry[]>(), repetidos = new Map<string, { juntas: ReturnType<Piezas['juntas']>; lugares: T.Matrix4[] }>();
-  for (const [tipo, lista] of Object.entries(puestos)) {
-    const def = MUEBLES[tipo]; if (!def) continue;
-    for (const [x, y, g, e, datos] of lista) {
+  for (const [que, lista] of Object.entries(puestos)) {
+    const { tipo } = resolver(que), def = MUEBLES[tipo]; if (!def) continue;
+    for (const [x, y, g, e, propios] of lista) {
+      const { datos } = resolver(que, propios);
       const X = x + ox, Z = -y - oy;
       let Y = piso(X, Z); giro.setFromAxisAngle(arriba, g);
       if (tipo === 'cordon-amarillo') { // en las rampas la pintura sigue la pendiente del cordón, de una punta a la otra del tramo

@@ -27,6 +27,7 @@ import { Cercos } from './cercos';
 import { Mudados, planosDe } from './mudados';
 import { Propias, aMundo, contorno } from './propias';
 import { alcancePatio } from './patio';
+import { usarCatalogo, type Catalogo } from './props';
 import { Capa, VACIAS, mudanzas, validar, type Ediciones } from './ediciones';
 import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
@@ -72,10 +73,11 @@ type Extra = [IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, D
 /** Todo lo que hace falta para armar el mundo. Lo que falla se reintenta solo (ver `traer`). */
 async function bajar(alAvanzar: (p: number) => void) {
   const lista: [string, number][] = [[dato('terreno.z'), 1.16e6], [dato(FOTO), CHICA ? 1.24e6 : 4.06e6], [dato('mundo.json'), 0.76e6], [dato('chunks/indice.json'), 0.3e6],
-    [`./texturas/veredas.json?v=${__VERSION__}`, 5e3], [`./texturas/edificios.json?v=${__VERSION__}`, 2e4], [dato('carteles.json'), 7e4], [dato('arroyos.json'), 2.3e5]];
+    [`./texturas/veredas.json?v=${__VERSION__}`, 5e3], [`./texturas/edificios.json?v=${__VERSION__}`, 2e4], [dato('carteles.json'), 7e4], [dato('arroyos.json'), 2.3e5], [`./texturas/props.json?v=${__VERSION__}`, 1e4]];
   const leidos = lista.map(() => 0), total = lista.reduce((n, [, p]) => n + p, 0);
   const [t, s, ...json] = await Promise.all(lista.map(([u, peso], i) => traer(u, { alLlegar: (n) => { leidos[i] = Math.min(n, peso); alAvanzar(leidos.reduce((a, b) => a + b) / total); } })));
-  const [mundo, ...extra] = await Promise.all(json.map(async (b) => JSON.parse(await b.text()))) as [Mundo, ...Extra];
+  const [mundo, ...extra] = await Promise.all(json.map(async (b) => JSON.parse(await b.text()))) as [Mundo, ...Extra, Catalogo];
+  usarCatalogo(extra.pop() as Catalogo);
   const alturas = abrirAlturas(new Uint8Array(await new Response(t.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), mundo.n);
   const foto = new Blob([s], { type: CHICA ? 'image/webp' : 'image/jpeg' });
   return { mundo, extra, alturas, foto, imagen: await createImageBitmap(foto) };

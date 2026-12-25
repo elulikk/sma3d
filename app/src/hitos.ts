@@ -209,26 +209,28 @@ function teatro(): Piezas {
 
 /** Artesanías Neuquinas: sobre el techo bajo asoma una lucerna corrida de tablas claras. -z sale a Rosas y a la plaza. */
 function artesanias(): Piezas {
-  const p = new Piezas(), A = 9.9, F = 21.7, a = 5, f = 15.5, cx = A / 2, cz = F / 2, y = 3;
-  p.caja('madera', a, 2.7, f, cx, y, cz);
-  for (let z = cz - f / 2 + 0.2; z < cz + f / 2; z += 0.42) for (const s of [-1, 1]) p.caja('tronco', 0.08, 1.15, 0.17, cx + s * a / 2, y + 1.45, z);
-  for (let x = cx - a / 2 + 0.2; x < cx + a / 2; x += 0.42) for (const s of [-1, 1]) p.caja('tronco', 0.17, 1.15, 0.08, x, y + 1.45, cz + s * f / 2);
-  p.suma('techo', new T.BoxGeometry(a + 1.8, 0.24, f + 1.8).rotateZ(0.07).translate(cx, y + 2.9, cz));
-  for (const x of [0.2, 3.4, 6.5, 9.7]) p.caja('barniz', 0.22, 3, 0.22, x, -0.1, -0.85); // postes bajo el alero
-  // frontón tallado sobre la entrada
-  p.suma('barniz', new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-2.6, 0), new T.Vector2(2.6, 0), new T.Vector2(0, 1.7)]), { depth: 0.2, bevelEnabled: false }).translate(cx, 2.85, -1.0));
-  for (const [dx, h] of [[-1.3, 0.3], [-0.65, 0.65], [0, 0.95], [0.65, 0.65], [1.3, 0.3]]) p.caja('marron', 0.14, h, 0.06, cx + dx, 3.02, -1.03);
-  // busto blanco sobre su pedestal, a la izquierda del que mira
-  p.caja('piedra', 0.6, 1.1, 0.6, A - 0.6, -0.1, -3.2); p.caja('blanco', 0.5, 0.35, 0.3, A - 0.6, 1.0, -3.2);
-  p.suma('blanco', new T.SphereGeometry(0.19, 12, 10).translate(A - 0.6, 1.55, -3.2));
-  for (const x of [1.2, 3.6]) p.caja('tronco', 0.12, 1.3, 0.12, x, -0.1, -3); // patas del cartel
+  const p = new Piezas(), A = 9.9, F = 21.7, L = 3.1, y = 3, alto = 5.7; // L: el cuerpo de piedra de la entrada, a la derecha del que mira
+  // planta alta retirada, con la fila de ventanas de madera
+  p.caja('marron', A - L, alto - y, F - 2.6, (A + L) / 2, y, 2.6 + (F - 2.6) / 2); p.caja('techo', A - L + 0.9, 0.2, F - 1.9, (A + L) / 2 + 0.2, alto, 2.3 + (F - 1.9) / 2);
+  p.caja('barniz', A - L - 0.3, 1.5, 0.12, (A + L) / 2, 3.95, 2.56);
+  for (let k = 0; k < 5; k++) p.caja('vidrio', 1.1, 1.26, 0.16, L + 0.75 + k * 1.33, 4.07, 2.54);
+  // cuerpo de piedra de dos niveles, con la entrada vidriada
+  p.caja('piedra', L, alto + 0.25, 5, L / 2, -0.1, 3.7); p.caja('techo', L + 0.3, 0.16, 5.4, L / 2, alto + 0.15, 3.7);
+  p.caja('barniz', L - 0.3, 2.6, 0.14, L / 2, 0, -0.06); for (const x of [0.62, 1.55, 2.48]) p.caja('vidrio', 0.76, 2.3, 0.18, x, 0.14, -0.07);
+  p.caja('barniz', L - 0.5, 1.2, 0.12, L / 2, 3.35, 1.18); p.caja('vidrio', L - 0.8, 0.96, 0.16, L / 2, 3.47, 1.16);
+  // planta baja: vidrieras de madera miel entre pilares
+  p.caja('barniz', A - L - 0.5, 2.05, 0.12, (A + L) / 2, 0.5, -0.05); for (let k = 0; k < 4; k++) p.caja('vidrio', 1.36, 1.8, 0.16, L + 1.03 + k * 1.58, 0.62, -0.07);
+  // alero de chapa que baja de la planta alta hasta la vereda, con sus postes
+  const z0 = -1.9, y0 = 2.6, z1 = 2.6, y1 = 3.95, hondo = Math.hypot(z1 - z0, y1 - y0);
+  p.suma('techo', new T.BoxGeometry(A - L + 0.9, 0.1, hondo).rotateX(-Math.atan2(y1 - y0, z1 - z0)).translate((A + L) / 2 + 0.25, (y0 + y1) / 2 + 0.06, (z0 + z1) / 2));
+  p.caja('barniz', A - L + 0.7, 0.24, 0.14, (A + L) / 2 + 0.25, y0 - 0.22, z0 + 0.2);
+  for (let k = 0; k < 4; k++) p.caja('barniz', 0.2, 2.5, 0.2, L + 0.2 + k * 2.2, -0.1, z0 + 0.25);
+  // frontón tallado sobre el alero
+  const cx = (A + L) / 2;
+  p.suma('barniz', new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-1.9, 0), new T.Vector2(1.9, 0), new T.Vector2(0, 1.35)]), { depth: 0.2, bevelEnabled: false }).translate(cx, 2.75, z0 - 0.05));
+  for (const s of [-1, 1]) p.suma('techo', new T.BoxGeometry(2.5, 0.09, 2.2).rotateZ(-s * Math.atan2(1.35, 1.9)).translate(cx + s * 1, 3.5, z0 + 0.95));
+  for (const [dx, h] of [[-0.95, 0.2], [-0.48, 0.5], [0, 0.75], [0.48, 0.5], [0.95, 0.2]]) p.caja('marron', 0.12, h, 0.06, cx + dx, 2.9, z0 - 0.08);
   return p;
-}
-
-function artesaniasRotulos(): T.Object3D[] {
-  return [rotulo(2.4, 1.0, -3.08, 3, 0.7, (c, w, h) => {
-    c.fillStyle = '#7a4a28'; c.fillRect(0, 0, w, h); c.fillStyle = '#f3dfb0'; c.font = `bold ${h * 0.34}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Artesanías', w / 2, h * 0.3); c.fillText('Neuquinas', w / 2, h * 0.72);
-  })];
 }
 
 /** Cartel pintado en el momento, mirando a la calle. `x`,`y` son el centro dentro del modelo. */
@@ -439,7 +441,7 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
   '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
   '815953971': { modelo: teatro, desde: 3, hasta: 2 },
-  '451965883': { modelo: artesanias, rotulos: artesaniasRotulos, desde: 1, hasta: 0 },
+  '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
   '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 3, hasta: 2 },
   '815953964': { modelo: banco, desde: 4, hasta: 3 },
   'ypf-koessler': { modelo: estacion, rotulos: estacionRotulos, desde: 3, hasta: 2 },

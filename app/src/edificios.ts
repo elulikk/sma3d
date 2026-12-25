@@ -406,14 +406,6 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     };
     const A = [x0, y0, z + alto], B = [x1, y1, z + alto], C = [mx, my, z + alto + L * 0.45];
     for (const [p, zz] of [[A, z0], [B, z1]] as [number[], number][]) { viga([p[0] - 0.01, p[1], p[2]], [p[0] + 0.01, p[1], p[2]], p[2] - zz); paño('madera', '#9a6038', [p[0] - nx, p[1] - ny, zz], [p[0] + nx, p[1] + ny, zz], [p[0] + nx, p[1] + ny, p[2]], [p[0] - nx, p[1] - ny, p[2]], 0.1, 2); paño('madera', '#9a6038', [p[0] - ny, p[1] + nx, zz], [p[0] + ny, p[1] - nx, zz], [p[0] + ny, p[1] - nx, p[2]], [p[0] - ny, p[1] + nx, p[2]], 0.1, 2); }
-    // la pérgola: otro par de cabios 3 m adentro del pasaje, y listones de uno a otro
-    const F = 3 / 0.14, adentro = (p: number[], k = 1, dz = 0) => [p[0] - nx * F * k, p[1] - ny * F * k, p[2] + dz], [A2, B2, C2] = [A, B, C].map((p) => adentro(p));
-    viga(A2, B2, 0.3); viga(A2, C2, 0.3); viga(C2, B2, 0.3);
-    for (const p of [A, B]) for (let i = 1; i <= 8; i++) {
-      const t = (i - 0.5) / 8, m = [p[0] + (C[0] - p[0]) * t, p[1] + (C[1] - p[1]) * t, p[2] + (C[2] - p[2]) * t + 0.12], w = 0.07, ux = nx / 0.14, uy = ny / 0.14, lx = -uy * w, ly = ux * w, e0 = adentro(m, -0.15), e1 = adentro(m, 1.1);
-      for (const [dz, s] of [[0, 1], [-0.1, -1]]) paño('madera', '#b0713f', [e0[0] - lx * s, e0[1] - ly * s, e0[2] + dz], [e0[0] + lx * s, e0[1] + ly * s, e0[2] + dz], [e1[0] + lx * s, e1[1] + ly * s, e1[2] + dz], [e1[0] - lx * s, e1[1] - ly * s, e1[2] + dz], 0.1, 1.5);
-      paño('madera', '#b0713f', [e0[0] - lx, e0[1] - ly, e0[2] - 0.1], [e0[0] + lx, e0[1] + ly, e0[2] - 0.1], [e0[0] + lx, e0[1] + ly, e0[2]], [e0[0] - lx, e0[1] - ly, e0[2]], 0.1, 0.1);
-    }
     viga(A, B, 0.3); viga(A, C, 0.3); viga(C, B, 0.3); viga([mx - 0.1 * (x1 - x0) / L, my - 0.1 * (y1 - y0) / L, C[2]], [mx + 0.1 * (x1 - x0) / L, my + 0.1 * (y1 - y0) / L, C[2]], C[2] - A[2]);
   }
   for (const tramo of f.cerco ?? []) for (let i = 0; i + 1 < tramo.length; i++) { // muro bajo de piedra y reja negra

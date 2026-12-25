@@ -24,7 +24,7 @@ const LETRAS: Record<string, string> = {
 const limpia = (s: string) => s.toUpperCase().replace(/[ÁÉÍÓÚÜ]/g, (c) => c.normalize('NFD')[0]);
 
 /** Texto centrado en (0, y), de a lo sumo `ancho` x `alto` metros, sobre la cara que está en z = `z` (negativa: el frente). */
-function letrero(p: Piezas, texto: string, ancho: number, alto: number, y: number, z: number, color: string) {
+export function letrero(p: Piezas, texto: string, ancho: number, alto: number, y: number, z: number, color: string) {
   const lineas = renglones(texto).map(limpia), u = Math.min(ancho / Math.max(...lineas.map((l) => 3 * l.length - 1)), alto / (5.5 * lineas.length)), grueso = u * 0.6;
   lineas.forEach((linea, k) => {
     const x0 = -u * (3 * linea.length - 1) / 2, y0 = y + u * 5.5 * ((lineas.length - 1) / 2 - k) - 2 * u;
@@ -39,19 +39,19 @@ function letrero(p: Piezas, texto: string, ancho: number, alto: number, y: numbe
 }
 
 /** Renglones de mentira: sugieren texto sin decir nada. */
-function rayas(p: Piezas, n: number, ancho: number, arriba: number, paso: number, z: number, color: string) {
+export function rayas(p: Piezas, n: number, ancho: number, arriba: number, paso: number, z: number, color: string) {
   for (let i = 0; i < n; i++) {
     const a = ancho * (0.55 + 0.45 * azarDe(i, ancho * 31)), g = new T.PlaneGeometry(a, paso * 0.36).translate((ancho - a) / -2, arriba - i * paso, Math.abs(z));
     p.suma('pintado', z < 0 ? g.rotateY(Math.PI) : g, color);
   }
 }
 
-const tono = (color: string, k: number) => '#' + new T.Color(color).multiplyScalar(k).getHexString();
+export const tono = (color: string, k: number) => '#' + new T.Color(color).multiplyScalar(k).getHexString();
 const torno = (perfil: number[][], lados: number) => new T.LatheGeometry(perfil.map(([x, y]) => new T.Vector2(x, y)), lados);
-const barra = (r: number, desde: number, hasta: number, lados = 8) => new T.CylinderGeometry(r, r, hasta - desde, lados).translate(0, (desde + hasta) / 2, 0);
+export const barra = (r: number, desde: number, hasta: number, lados = 8) => new T.CylinderGeometry(r, r, hasta - desde, lados).translate(0, (desde + hasta) / 2, 0);
 
 /** Círculos (x, z, radio) a lo largo de algo largo. */
-const enFila = (largo: number, r: number) => { const n = Math.max(1, Math.ceil((largo - 2 * r) / (r * 1.6))); return Array.from({ length: n + 1 }, (_, i) => [(i / n - 0.5) * Math.max(0, largo - 2 * r), 0, r]); };
+export const enFila = (largo: number, r: number) => { const n = Math.max(1, Math.ceil((largo - 2 * r) / (r * 1.6))); return Array.from({ length: n + 1 }, (_, i) => [(i / n - 0.5) * Math.max(0, largo - 2 * r), 0, r]); };
 
 /** Las cuatro sillas de una mesa de bar: hacia dónde queda cada una, algo corridas, y a cuántos metros del centro. Las usa también patio.ts. */
 export const LEJOS_SILLA = 0.7, giroSilla = (i: number) => (i * Math.PI) / 2 + (azarDe(i, 5) - 0.5) * 0.3;

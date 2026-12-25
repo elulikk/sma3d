@@ -185,7 +185,7 @@ export function armarOchava(e: Edificio, f: FrenteOchava, cara: Cara, pilar: num
  * Cuerpo que se suma al edificio, con techo de una sola caída: `en`, su centro en metros desde el comienzo del lado; sale `sale` de la pared y entra
  * `hondo`; va de `desde` a `alto` metros sobre el piso, y `atras` es la altura del fondo.
  */
-export interface Volumen { lado: number; en: number; ancho: number; sale: number; hondo: number; desde: number; alto: number; atras: number; muro: string; color: string; techo?: string }
+export interface Volumen { lado: number; en: number; ancho: number; sale: number; hondo: number; desde: number; alto: number; atras: number; muro: string; color: string; techo?: string; ventanas?: { s: number; z: number; ancho: number; alto: number }[]; marco?: string }
 export function armarVolumen(e: Edificio, v: Volumen, cara: Cara) {
   const l = ladoDe(e, v.lado), m = v.ancho / 2, z0 = v.desde ? e.piso + v.desde : e.fondo, z1 = e.piso + v.alto, z2 = e.piso + v.atras, w = v.ancho / MODULO, h = v.sale + v.hondo, g = h / MODULO, y = (z: number) => (z - z0) / PISO;
   const q = (s: number, o: number, z: number) => l.p(v.en + s, o, z), cuatro = (t: string, color: string, P: number[][], uv: number[][]) => cara(t, color, [0, 1, 2, 0, 2, 3].map((i) => P[i]), [0, 1, 2, 0, 2, 3].map((i) => uv[i]));
@@ -194,6 +194,11 @@ export function armarVolumen(e: Edificio, v: Volumen, cara: Cara) {
   for (const s of [-m, m]) cuatro(v.muro, v.color, [q(s, v.sale, z0), q(s, -v.hondo, z0), q(s, -v.hondo, z2), q(s, v.sale, z1)], [[0, 0], [g, 0], [g, y(z2)], [0, y(z1)]]);
   const b = 0.18, k = ((z2 - z1) / h) * b, T = [q(-m - b, v.sale + b, z1 - k + 0.05), q(m + b, v.sale + b, z1 - k + 0.05), q(m + b, -v.hondo, z2 + 0.05), q(-m - b, -v.hondo, z2 + 0.05)];
   cuatro('chapa', v.techo ?? e.tinte, T, [[0, 0], [w, 0], [w, g], [0, g]]); cuatro('chapa', v.techo ?? e.tinte, [T[0], T[1], T[1], T[0]].map((r, i) => (i < 2 ? [r[0], r[1], r[2] - 0.16] : r)), [[0, 0], [w, 0], [w, 0.05], [0, 0.05]]);
+  for (const { s, z, ancho, alto } of v.ventanas ?? []) { // al frente; `s`, desde el centro; `z`, sobre el piso del edificio
+    const a = ancho / 2, y0 = e.piso + z, y1 = y0 + alto, n = Math.max(1, Math.round(ancho)), r = 0.08, { u0, u1, v0, v1 } = PAÑO, plano = (t: string, color: string, s0: number, s1: number, o: number, h0: number, h1: number, uv: number[][]) => cuatro(t, color, [q(s0, o, h0), q(s1, o, h0), q(s1, o, h1), q(s0, o, h1)], uv);
+    plano('madera', v.marco ?? e.detalle?.madera ?? '#c4935c', s - a - r, s + a + r, v.sale + 0.03, y0 - r, y1 + r, [[0, 0], [ancho / MODULO, 0], [ancho / MODULO, alto / PISO], [0, alto / PISO]]);
+    for (let i = 0; i < n; i++) plano('vidriera', '#ffffff', s - a + (i * ancho) / n + 0.03, s - a + ((i + 1) * ancho) / n - 0.03, v.sale + 0.05, y0, y1, [[i + u0, v0], [i + u1, v0], [i + u1, v1], [i + u0, v1]]);
+  }
   if (v.desde) cuatro(v.muro, v.color, [q(-m, -v.hondo, z0), q(m, -v.hondo, z0), q(m, v.sale, z0), q(-m, v.sale, z0)], [[0, 0], [w, 0], [w, g], [0, g]]);
 }
 
