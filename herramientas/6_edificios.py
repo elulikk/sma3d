@@ -238,6 +238,58 @@ for e in elementos:
         por_nombre.setdefault(e["tags"]["name"], []).append(LineString(linea(e["geometry"])))
 calles = [shapely.union_all(v) for v in por_nombre.values()]     # los frentes hechos a mano fuera de la avenida miran a su calle más cercana
 
+# ---------- casas chicas sin ficha: rasgos de casa de barrio (los dibuja edificios.ts). Siempre los mismos para la misma casa.
+CALLES = STRtree([LineString(linea(e["geometry"])) for e in elementos if e["type"] == "way" and e.get("tags", {}).get("highway") in ("primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service", "pedestrian")])
+# (porche, chimenea de piedra, caño de estufa, zócalo de piedra, buhardilla, leñera): cuánto se repite cada cosa según el barrio
+RASGOS = {"centro": (.5, .45, .1, .55, .25, .05), "barrio": (.45, .3, .35, .35, .18, .25), "tierra": (.3, .2, .55, .2, .08, .4)}
+CHAPAS = ["#484e56", "#484e56", "#3a3f46", "#5f7a63", "#8a3f34", "#96594a", "#b4b9bd", "#46607c", "#6a4a3a"]
+vistas = []      # (centro, muro, color, tinte) de las casas ya armadas: dos vecinas no salen iguales
+
+def pintar_casa(id_, p, muro, color, mat, tinte):
+    """Color y chapa distintos de los de las casas de al lado."""
+    q = random.Random(id_ + "c"); c = p.centroid
+    cerca = [v for v in vistas if abs(v[0].x - c.x) < 30 and abs(v[0].y - c.y) < 30 and v[0].distance(c) < 22]
+    for _ in range(8):
+        if mat == "chapa":
+            tinte = q.choice(CHAPAS)
+        if not any(v[1:] == (muro, color, tinte) or v[2:] == (color, tinte) for v in cerca):
+            break
+        color = q.choice(MUROS[muro])
+    vistas.append((c, muro, color, tinte))
+    return color, tinte
+
+def rasgos_casa(id_, p, lados, caras, muro, barrio):
+    """[lado de la puerta, metros desde su comienzo, rasgos (bits), lado de la leñera o -1]; None si no hay un frente libre."""
+    n = len(p.exterior.coords) - 1; opciones = []
+    for k, u, v, nor, _ in lados[:n]:
+        L = float(np.linalg.norm(v - u))
+        if L < 2.2 or not caras[k]:
+            continue
+        m = Point((u + v) / 2 + nor); via = CALLES.geometries[CALLES.nearest(m)]
+        d = via.distance(m); mira = via.distance(Point((u + v) / 2 + nor * 3)) < d
+        opciones.append((d + (0 if mira else 60) - min(L, 6) * .4, k, L, u, v, nor))
+    if not opciones:
+        return None
+    _, k, L, u, v, nor = min(opciones, key=lambda o: o[0])
+    q = random.Random(id_ + "r")
+    mods = max(1, round(L / 3))      # la puerta cae entre dos ventanas de la textura
+    s = L / mods * q.randrange(1, mods) if mods > 1 else L - .6
+    porche, chimenea, cano, zocalo, buhardilla, lenera = RASGOS[barrio]
+    chico = p.area < 55
+    bits = sum(b for b, prob in ((1, porche), (2, chimenea * (.4 if chico else 1)), (4, cano), (8, zocalo if muro != "piedra" else 0), (16, 0 if chico else buhardilla), (32, lenera)) if q.random() < prob)
+    if bits & 2 and bits & 4:
+        bits -= 4 if q.random() < .5 else 2
+    kl = -1
+    if bits & 32:
+        libres = [(j, a, b, m_) for j, a, b, m_, _ in lados[:n] if j != k and caras[j] and np.linalg.norm(b - a) > 2.8
+                  and not any(lista[i][2].distance(Point((a + b) / 2 + m_ * 1.3)) < .2 for i in arbol.query(Point((a + b) / 2 + m_ * 1.3).buffer(.3)) if lista[i][0] != id_)
+                  and not asfalto.intersects(Point((a + b) / 2 + m_ * 1.3))]
+        if libres:
+            kl = q.choice(libres)[0]
+        else:
+            bits -= 32
+    return [k, round(s, 2), bits, kl]
+
 sal, cuenta = [], {}
 for id_, t, p in lista:
     r = random.Random(id_); mano = catalogo.get(id_, {})
@@ -279,7 +331,12 @@ for id_, t, p in lista:
         pend = min(math.tan(math.radians(g.choice([42, 45, 48, 50]))), 6 / (W / 2))
         if "roof:colour" not in t:
             mat, tinte = "chapa", g.choice(hastiales.TONOS)
+    casa = not mano and not comercio and not publico and not nave and not t.get("name") and 30 < p.area < 260 and pisos <= 2 and t["building"] not in ("garage", "garages", "shed", "roof", "carport", "greenhouse", "church", "chapel", "school") and "amenity" not in t and "shop" not in t
+    if casa:
+        color, tinte = pintar_casa(id_, p, muro, color, mat, tinte)
     pend = mano.get("pendiente", pend); vuelo = mano.get("alero", (PEGADO if vecinos else NAVE["alero"]) if nave else None)
+    if casa and not vecinos and random.Random(id_ + "l").random() < .3:
+        vuelo = .7      # alero largo
     techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, [min(W / 2 - .25, 5.2 / pend)] if zona and W / 2 - .25 > 4 else ()) if forma == "faldones" else None
     enAlas = None       # plantas grandes o en L, U y T: un techo por ala (estimado). Con foto, solo si el catálogo lo pide
     if techo and nave:
@@ -374,6 +431,11 @@ for id_, t, p in lista:
         x, y = mano["mastil"]; extra["mastil"] = [[round(x - ox, 2), round(y - oy, 2), round(float(del_juego(x, y)), 2)]]
     if mano.get("portico"):     # [[este, norte], [este, norte]]: pórtico de vigas a dos aguas sobre la boca de un pasaje
         extra["portico"] = [[round(x - ox, 2), round(y - oy, 2), round(float(del_juego(x, y)), 2)] for x, y in mano["portico"]]
+    propios = None
+    if casa and bajo != "vidriera" and alto >= PISO and not extra.get("cartel"):
+        propios = rasgos_casa(id_, p, lados, caras, muro, "tierra" if p.distance(bordes_tierra) < 40 else "centro" if p.centroid.distance(Point(ox, oy)) < 600 else "barrio")
+        if propios:
+            cuenta["casas con rasgos"] = cuenta.get("casas con rasgos", 0) + 1
     local = bajo == "vidriera" or extra.get("galeria") or extra.get("porches")
     frente = [altura(*(u + (v - u) * s)) for k, u, v, _, al in lados if al and k < len(p.exterior.coords) - 1 for s in (0, .5, 1)] if local else []
     piso = ladera.nivel(float(np.mean(z)), float(min(zz)), max(zz), pisos * alto, max(frente) if frente else None)
@@ -391,7 +453,7 @@ for id_, t, p in lista:
                 extra.setdefault("vanos", []).extend([k, -n, 3.2, 1.2, 1.2, .9] for n in (1, 2, 3) if suelo < piso - n * PISO + .7)
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(piso), 2), fondo=round(float(min(zz)) - .6, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
-                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {})))
+                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {}), **({"casa": propios} if propios else {})))
     for k in (forma, f"{pisos} pisos", muro):
         cuenta[k] = cuenta.get(k, 0) + 1
 

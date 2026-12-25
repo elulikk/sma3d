@@ -5,6 +5,7 @@ import { dentroDe } from './relieve';
 import { darRelieve } from './normales';
 import { darFoto, type Foto } from './fotos';
 import { PASO, darVariantes, variante } from './variantes';
+import { armarCasa } from './casas-rasgos';
 
 /** Lo que arma herramientas/6_edificios.py y reparte 11_chunks.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
 export interface Edificio {
@@ -14,6 +15,7 @@ export interface Edificio {
   color_bajo?: string; ultimo?: string; color_ultimo?: string; // material del último piso, si es distinto
   detalle?: Detalle;
   tejado: number[]; cierre: number[]; filo: number[];
+  casa?: number[]; // casas sin ficha: lado de la puerta, metros desde su comienzo, rasgos (bits, ver casas-rasgos.ts) y lado de la leñera
 }
 /** Rasgos del frente. Los lados se nombran por su número en `caras`; las posiciones son metros desde el comienzo del lado. */
 export interface Detalle {
@@ -54,20 +56,24 @@ export interface CatalogoEdificios {
 }
 
 const MODULO = 3, PISO = 2.9; // metros que abarca cada textura
-interface Lote { pos: number[]; uv: number[]; col: number[] }
+interface Lote { pos: number[]; uv: number[]; col: number[]; basico?: number } // `basico`: cuántos vértices hay sin los rasgos de las casas
+/** Con la calidad baja, los rasgos de las casas sin ficha no se dibujan: van al final de cada malla (graficos.ts). */
+export const EXTRAS = { ver: true };
 
 /** Junta todas las caras que llevan la misma textura, para dibujar el barrio en pocas pasadas. */
 export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   const lotes = new Map<string, Lote>(), [ox, oy] = d.origen, c = new T.Color();
-  let v = { marco: 0, pilar: 0 }, tienda = false, suelo = 0; // la variante del edificio que se está armando
+  let v = { marco: 0, pilar: 0 }, tienda = false, suelo = 0, sumando = false; // la variante del edificio que se está armando
   const cara = (textura: string, color: string, pts: number[][], uvs: number[][]) => {
     const vidriera = textura === 'vidriera', corre = vidriera || textura.endsWith('-ventana') // ver variantes.ts
       ? PASO * (v.marco + 3 * v.pilar + (vidriera && tienda && pts.every((p) => p[2] < suelo + 2.45) ? 9 : 0)) : 0;
     let l = lotes.get(textura);
-    if (!l) lotes.set(textura, (l = { pos: [], uv: [], col: [] }));
+    if (!l) lotes.set(textura, (l = { pos: [], uv: [], col: [], basico: sumando ? 0 : undefined }));
     c.set(color);
     pts.forEach((p, i) => { l.pos.push(p[0] + ox, p[2], -p[1] - oy); l.uv.push(uvs[i][0] + corre, uvs[i][1]); l.col.push(c.r, c.g, c.b); });
   };
+  const rasgos: Parameters<Cara>[] = []; // se suman al final
+  const despues: Cara = (...q) => { rasgos.push(q); };
   const muro = (t: string, color: string, a: number[], b: number[], z0: number, z1: number, u1: number, v1: number) =>
     cara(t, color, [[...a, z0], [...b, z0], [...b, z1], [...a, z0], [...b, z1], [...a, z1]], [[0, 0], [u1, 0], [u1, v1], [0, 0], [u1, v1], [0, v1]]);
 
@@ -77,6 +83,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     suelo = e.piso;
     if (e.detalle?.marco) v = { ...v, marco: e.detalle.marco };
     if (e.detalle) armarFrente(e, e.detalle, cara);
+    if (e.casa) armarCasa(e, e.casa, despues);
     const alero = e.piso + e.pisos * e.alto, bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo;
     const colorBajo = e.color_bajo ?? (bajo === e.muro ? e.color : '#ffffff');
     let k = 0;
@@ -122,10 +129,14 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
       cara('madera', '#7a5a44', [A, B, b, A, b, a], [[0, 0], [l, 0], [l, 0.08], [0, 0], [l, 0.08], [0, 0.08]]);
     }
   }
+  for (const l of lotes.values()) l.basico = l.pos.length / 3;
+  sumando = true;
+  v = { marco: 0, pilar: 0 }; tienda = false; // ningún rasgo usa las variantes
+  for (const q of rasgos) cara(...q);
   return lotes;
 }
 
-type Cara = (textura: string, color: string, pts: number[][], uvs: number[][]) => void;
+export type Cara = (textura: string, color: string, pts: number[][], uvs: number[][]) => void;
 interface Lado { a: number[]; largo: number; p: (s: number, o: number, z: number) => number[] }
 
 /** Un lado del contorno como regla: metros a lo largo, metros hacia la calle y altura. */
@@ -452,6 +463,8 @@ export class Edificios {
       g.setAttribute('color', new T.Float32BufferAttribute(l.col, 3)); g.computeVertexNormals();
       const m = new T.Mesh(g, materiales.de(nombre));
       m.castShadow = m.receiveShadow = true; m.name = nombre; this.grupo.add(m);
+      const basico = l.basico!;
+      if (basico < l.pos.length / 3) m.onBeforeRender = () => g.setDrawRange(0, EXTRAS.ver ? Infinity : basico);
     }
     this.carteles = armarCarteles(d); if (this.carteles) this.grupo.add(this.carteles);
     this.cajas = d.edificios.map((e) => ({ e, ...cajaDe(e.anillos[0]) }));
