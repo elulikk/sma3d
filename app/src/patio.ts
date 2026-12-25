@@ -11,7 +11,7 @@ import { giroSilla, LEJOS_SILLA, type Datos } from './sueltos';
  */
 
 /** Los tipos de sueltos.ts que tienen versión de cerca. */
-export const DE_PATIO = new Set(['mesa-bar', 'cantero-madera', 'barril', 'pizarra']);
+export const DE_PATIO = new Set(['mesa-bar', 'cantero-madera', 'barril', 'pizarra', 'sombrilla', 'silla-bar']);
 /** Metros desde los que se ve lo detallado, y cuánto antes se lo va a buscar. En calidad baja, más cerca (main.ts). */
 let alcance = 45;
 export const alcancePatio = (m: number) => { alcance = m; };
@@ -53,6 +53,12 @@ function bajar(): Promise<Modelos> {
 }
 
 const OSCURA = new T.Color(0.34, 0.31, 0.3), COMUN = new T.Color(1, 1, 1);
+/** El tinte que lleva la madera de un modelo, que vino de color `era`, para verse de `color`. */
+function tinte(color: string | undefined, era: string) {
+  if (!color || color === era) return COMUN; if (color === '#3a3430') return OSCURA;
+  const a = new T.Color(color), b = new T.Color(era); return new T.Color(a.r / b.r, a.g / b.g, a.b / b.b);
+}
+const AZUL = '#234a80', deLona = (color = AZUL) => (color === AZUL ? 'sombrilla' : `sombrilla ${color}`);
 /** Qué modelo va en cada lugar, y dónde. Los largos se arman repitiendo tramos. */
 export function repartir(lugares: Lugar[]): Map<string, { m: T.Matrix4; color: T.Color }[]> {
   const sale = new Map<string, { m: T.Matrix4; color: T.Color }[]>();
@@ -61,14 +67,16 @@ export function repartir(lugares: Lugar[]): Map<string, { m: T.Matrix4; color: T
     if (!sale.has(n)) sale.set(n, []); sale.get(n)!.push({ m, color });
   };
   lugares.forEach(({ tipo, m, datos = {} }, k) => {
-    if (tipo === 'barril') { pon('barril', m, 0, 0, 0, k * 2.1); pon(datos.con === 'flores' ? 'flor' : 'mata', m, 0, 0.886, 0, k * 1.3); }
+    if (tipo === 'barril') { pon('barril', m, 0, 0, 0, k * 2.1, undefined, tinte(datos.color, '#5f3a27')); pon(datos.con === 'flores' ? 'flor' : 'mata', m, 0, 0.886, 0, k * 1.3); }
     else if (tipo === 'pizarra') pon(datos.fondo ? 'blanca' : 'negra', m);
     else if (tipo === 'mesa-bar') {
-      const color = datos.color ? OSCURA : COMUN; pon('mesa', m, 0, 0, 0, 0, undefined, color); if (datos.con === 'sombrilla') pon('sombrilla', m);
+      const color = tinte(datos.color, '#a56a38'); pon('mesa', m, 0, 0, 0, 0, undefined, color); if (datos.con === 'sombrilla') pon(deLona(datos.banda), m);
       for (let i = 0; i < 4; i++) { const g = giroSilla(i); pon('silla', m, Math.sin(g) * LEJOS_SILLA, 0, Math.cos(g) * LEJOS_SILLA, g, undefined, color); }
-    } else if (tipo === 'cantero-madera') {
+    } else if (tipo === 'sombrilla') pon(deLona(datos.banda), m);
+    else if (tipo === 'silla-bar') pon('silla', m, 0, 0, 0, 0, undefined, tinte(datos.color, '#a56a38'));
+    else if (tipo === 'cantero-madera') {
       const { largo = 3.2 } = datos, n = Math.max(1, Math.round(largo / 1.6)), s = Math.max(1, Math.round(largo - 0.2)), kx = largo / n / 1.252;
-      for (let i = 0; i < n; i++) pon('cantero', m, ((i + 0.5) / n - 0.5) * largo, 0, 0, i % 2 ? Math.PI : 0, new T.Vector3(kx, 1.15, 1.22));
+      for (let i = 0; i < n; i++) pon('cantero', m, ((i + 0.5) / n - 0.5) * largo, 0, 0, i % 2 ? Math.PI : 0, new T.Vector3(kx, 1.15, 1.22), tinte(datos.color, '#a9743a'));
       for (let i = 0; i < s; i++) pon('seto', m, ((i + 0.5) / s - 0.5) * (largo - 0.2), 0.43, 0, i % 2 ? Math.PI : 0, new T.Vector3((largo - 0.2) / s, 1, 1.02));
     }
   });
@@ -98,7 +106,7 @@ export class Patio {
       if (this.suelto) return;
       const g = new T.Group(); g.name = 'patio-cerca';
       for (const [n, l] of repartir(this.lugares)) {
-        const { g: forma, m } = modelos[n], malla = new T.InstancedMesh(forma, m, l.length), tenida = l.some((q) => q.color !== COMUN);
+        const { g: forma, m } = (modelos[n] ??= { g: sombrilla(n.split(' ')[1]), m: modelos.sombrilla.m }), malla = new T.InstancedMesh(forma, m, l.length), tenida = l.some((q) => q.color !== COMUN);
         l.forEach((q, i) => { malla.setMatrixAt(i, q.m); if (tenida) malla.setColorAt(i, q.color); }); malla.castShadow = malla.receiveShadow = true; malla.name = n; g.add(malla);
       }
       this.cerca = g; this.grupo.add(g); g.visible = false;

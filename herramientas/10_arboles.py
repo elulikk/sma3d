@@ -86,6 +86,9 @@ for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edi
         p, q = lados[k]; d = (q - p) / np.linalg.norm(q - p); m = (p + q) / 2 if en is None else p + d * en; puertas.append(LineString([m, m + np.array([d[1], -d[0]]) * 5]))
     if "galeria" in f:
         galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in f["galeria"]]
+    for g in f.get("frentes", []):
+        if g.get("puerta") or g.get("portico"):
+            p, q = lados[g["lado"]]; d = (q - p) / np.linalg.norm(q - p); m = p + d * g["en"]; puertas.append(LineString([m, m + np.array([d[1], -d[0]]) * 5]))
     if "frente_ochava" in f:
         p, q = lados[f["frente_ochava"]["lado"]]; d = (q - p) / np.linalg.norm(q - p) * 1.5; n = np.array([d[1], -d[0]]) * 9; patios.append(Polygon([p - d, p - d + n, q + d + n, q + d]))
 prohibido = edificios + calles + centro_a_mano + galerias + patios + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py

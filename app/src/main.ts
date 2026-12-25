@@ -11,7 +11,7 @@ import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
-import { Relieve, abrirAlturas, calleCercana, type Mundo } from './relieve';
+import { Relieve, abrirAlturas, type Mundo } from './relieve';
 import type { DatosCaminos } from './caminos';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
@@ -31,6 +31,7 @@ import { capaDelMapa, manchas } from './mapa';
 import { Mudados, planosDe } from './mudados';
 import { Propias, aMundo, contorno } from './propias';
 import { alcancePatio } from './patio';
+import { usarCatalogo, type Catalogo } from './props';
 import { Capa, VACIAS, mudanzas, validar, type Ediciones } from './ediciones';
 import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
@@ -44,10 +45,11 @@ import { Casas, usarDetalleCasas } from './casas';
 import { Pasto } from './pasto';
 import { Maleza } from './maleza';
 import { Suelos } from './suelos';
-import { Jugador, type Modo } from './jugador';
+import { DESPEGUE, Jugador, suave, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
 import { Aterrizaje } from './aterrizaje';
+import { campoVolando } from './poses';
 import { crearTrajeVuelo } from './vuelo';
 import { Motor, calidadRender, efectosRender } from './render';
 import { vigilarVersiones } from './actualizar';
@@ -76,10 +78,11 @@ type Extra = [IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, D
 /** Todo lo que hace falta para armar el mundo. Lo que falla se reintenta solo (ver `traer`). */
 async function bajar(alAvanzar: (p: number) => void) {
   const lista: [string, number][] = [[dato('terreno.z'), 1.16e6], [dato(FOTO), CHICA ? 1.24e6 : 4.06e6], [dato('mundo.json'), 0.76e6], [dato('chunks/indice.json'), 0.3e6],
-    [`./texturas/veredas.json?v=${__VERSION__}`, 5e3], [`./texturas/edificios.json?v=${__VERSION__}`, 2e4], [dato('carteles.json'), 7e4], [dato('arroyos.json'), 2.3e5]];
+    [`./texturas/veredas.json?v=${__VERSION__}`, 5e3], [`./texturas/edificios.json?v=${__VERSION__}`, 2e4], [dato('carteles.json'), 7e4], [dato('arroyos.json'), 2.3e5], [`./texturas/props.json?v=${__VERSION__}`, 1e4]];
   const leidos = lista.map(() => 0), total = lista.reduce((n, [, p]) => n + p, 0);
   const [t, s, ...json] = await Promise.all(lista.map(([u, peso], i) => traer(u, { alLlegar: (n) => { leidos[i] = Math.min(n, peso); alAvanzar(leidos.reduce((a, b) => a + b) / total); } })));
-  const [mundo, ...extra] = await Promise.all(json.map(async (b) => JSON.parse(await b.text()))) as [Mundo, ...Extra];
+  const [mundo, ...extra] = await Promise.all(json.map(async (b) => JSON.parse(await b.text()))) as [Mundo, ...Extra, Catalogo];
+  usarCatalogo(extra.pop() as Catalogo);
   const alturas = abrirAlturas(new Uint8Array(await new Response(t.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), mundo.n);
   const foto = new Blob([s], { type: CHICA ? 'image/webp' : 'image/jpeg' });
   return { mundo, extra, alturas, foto, imagen: await createImageBitmap(foto) };
@@ -160,7 +163,7 @@ async function iniciar() {
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
-  ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; });
+  ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; }); ajustes.registrar('propulsores', trajeVuelo.propulsores);
 
   const suelos = new Suelos(relieve, conNuevos, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   if (propias.planos.length) suelos.sumarCasas((capa.ed.casas ?? []).map((c) => contorno(c).flatMap(([u, v]) => aMundo(c, u, v))));
@@ -201,7 +204,7 @@ async function iniciar() {
     },
   });
   escena.add(pajaros.grupo); ajustes.registrar('pajaros', (si) => { pajaros.activos = si; });
-  const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
+  const salida = { x: 912, z: -365, giro: T.MathUtils.degToRad(-233), cabeceo: T.MathUtils.degToRad(-3) }; // San Martín y Curruhuinca, frente a YPF, mirando al centro: lo primero que se ve
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
@@ -226,7 +229,9 @@ async function iniciar() {
   ajustes.registrar('detalleCasas', (si) => { usarDetalleCasas(si); alcancePatio(si ? 45 : 20); });
 
   // ---------- interfaz
+  let despega = 1; // de 0 a 1: al echar a volar, la cámara sale de los ojos y se va atrás del traje
   const elegir = (m: Modo) => {
+    if (m === 'volar' && j.modo !== m && jugando) { despega = 0; trajeVuelo.volver(); }
     j.cambiar(m); bici.grupo.visible = m === 'bici';
     document.querySelectorAll('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.modo === m)));
     document.body.dataset.modo = m;
@@ -234,12 +239,16 @@ async function iniciar() {
   /** Pone al que mira donde arranca cada modo. Todavía no se ve ni se maneja nada: falta preparar ese lugar. */
   const colocar = (m: Modo) => {
     jugando = true;
-    if (m === 'volar') { j.modo = m; j.ir(-2600, 700); j.y = 1080; j.giro = -1.25; j.cabeceo = -0.16; }
-    else { j.x = salida.x; j.z = salida.z; j.giro = salida.giro; j.cabeceo = 0.02; }
+    j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' ? salida.cabeceo : 0.02;
     elegir(m);
     if (pedida && m === 'volar' && j.ir(pedida[0], -pedida[1])) { j.y = j.suelo() + Math.max(2, pedida[2]); j.giro = pedida[3]; j.cabeceo = pedida[4]; }
   };
   const abrirCampo = (g: number) => { if (camara.fov !== g) { camara.fov = g; camara.updateProjectionMatrix(); } };
+  let campoPegado = false; // el de una vista pegada dura hasta moverse. Con la pantalla parada, cerrarlo dejaría ver muy poco a los costados
+  const campoDe = () => { // volando se abre con la velocidad; apenas toca el piso va al de caminar, mientras la cámara entra en los ojos
+    const { campo, campoPie, campoVelocidad } = ajustes.valores, aPie = j.modo === 'caminar' || (aterrizaje && aterrizaje.golpe >= 0);
+    return aPie && camara.aspect >= 1 ? campoPie : j.modo === 'volar' && campoVelocidad ? campoVolando(campo, j.vel) : campo;
+  };
   const vista = () => {
     const [lat, lon] = aGeo(j.x, j.z);
     return { lat, lon, rumbo: aRumbo(j.giro), inclinacion: T.MathUtils.radToDeg(j.cabeceo), ojo: j.y - j.suelo(), campo: camara.fov };
@@ -250,7 +259,7 @@ async function iniciar() {
     const v = pisando(), e = mirando(), t = textoVista(vista()) + (v ? ` · vereda ${v}` : '') + (e ? ` · edificio ${e.id}${e.nombre && ` (${e.nombre})`}` : '');
     return navigator.clipboard.writeText(t).then(() => avisar(`Copiado: ${t}`), () => avisar(t));
   };
-  ajustes.registrar('campo', abrirCampo);
+  for (const c of ['campo', 'campoPie', 'campoVelocidad'] as const) ajustes.registrar(c, () => { campoPegado = false; });
   ajustes.registrar('relieve', usarRelieve);
   ajustes.registrar('banderines', usarBanderines);
   ajustes.registrar('calle', (si) => { usarCalle(si); motor.sombrasViejas(); });
@@ -292,7 +301,7 @@ async function iniciar() {
   };
   const viajar = (x: number, z: number) => {
     if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; }
-    abrirCampo(ajustes.valores.campo);
+    campoPegado = false;
     $<HTMLDialogElement>('dMapa').close();
     return true;
   };
@@ -324,7 +333,7 @@ async function iniciar() {
     if (!viajar(...aLocal(c.lat, c.lon)) || c.rumbo === undefined) return;
     j.giro = aGiro(c.rumbo); j.cabeceo = T.MathUtils.degToRad(c.inclinacion ?? 0);
     if (j.modo === 'volar') j.y = j.suelo() + c.ojo!;
-    if (c.campo) abrirCampo(Math.min(100, Math.max(15, c.campo))); // vuelve al normal al moverse
+    if (c.campo) { campoPegado = true; abrirCampo(Math.min(100, Math.max(15, c.campo))); } // vuelve al normal al moverse
   };
 
   // ---------- nombres
@@ -375,13 +384,16 @@ async function iniciar() {
       const e = control.leer(), quieto = carga.tapado || !!document.querySelector('dialog[open]');
       if (aterrizaje && !aterrizaje.vale(j)) { aterrizaje = undefined; trajeVuelo.volver(); }
       if (!quieto) { if (!aterrizaje) j.paso(e, dt); else if (aterrizaje.paso(j, dt)) { aterrizaje = undefined; trajeVuelo.volver(); elegir('caminar'); } }
-      if (j.vel > 0.5) abrirCampo(ajustes.valores.campo);
+      if (j.vel > 0.5) campoPegado = false;
+      if (!campoPegado) { const g = campoDe(), d = g - camara.fov; abrirCampo(Math.abs(d) < 0.05 ? g : camara.fov + (j.modo === 'volar' ? T.MathUtils.clamp(d * dt * 4, -60 * dt, 60 * dt) : d * Math.min(1, dt * 7))); } // al cambiar de modo se cierra o se abre de a poco
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
       const tres = j.modo === 'volar' && vueloTerceraPersona;
-      trajeVuelo.grupo.visible = tres;
+      if (j.modo === 'volar') despega = Math.min(1, despega + dt / DESPEGUE.dura);
+      const atras = aterrizaje ? aterrizaje.lejos : suave(despega);
+      trajeVuelo.grupo.visible = tres && atras > 0.2; // más cerca, la cámara está adentro del casco
       if (tres) {
         if (aterrizaje && aterrizaje.resta < 1) trajeVuelo.aterrizar(j.x, j.y, j.z, j.giro, aterrizaje.resta, aterrizaje.golpe, aterrizaje.lejos, aterrizaje.fuerza); else trajeVuelo.actualizar(j.x, j.y, j.z, j.giro, j.cabeceo, j.inclinacion, dt);
-        trajeVuelo.seguir(camara, j, aterrizaje?.lejos); camara.position.y = Math.max(camara.position.y, relieve.altura(camara.position.x, camara.position.z) + 0.6);
+        trajeVuelo.seguir(camara, j, atras); camara.position.y = Math.max(camara.position.y, relieve.altura(camara.position.x, camara.position.z) + 0.6);
       } else {
         camara.position.set(j.x, j.y + pie, j.z);
         camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
