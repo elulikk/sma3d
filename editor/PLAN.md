@@ -55,6 +55,17 @@ Orden pedido: cercos, después edificios (A), calles (B) e interfaz (C). Cada un
 - **Falta para la entrega A:** que el cerco acompañe al edificio al moverlo (ya guarda `casa` y `en`).
 - **Herramienta:** «Cercos» en la barra de abajo, con tres modos: un edificio, la cuadra, a mano. Con Mayúsculas se juntan varios. En el panel, un plano chico para prender y apagar lados; en el mapa, manijas para correr cada lado y el portón.
 
+## Publicar (0.5.0, hecho)
+- **Qué sube:** un commit sobre `origin/main` que toca solo `ediciones.json`. Antes de subirlo se comprueba que no toque otra cosa. Nunca fuerza.
+- **Dónde lo arma:** `%USERPROFILE%/SMA3D-Editor/publicar.git`, un repositorio propio sin carpeta de trabajo y con lo mínimo bajado. De la carpeta del proyecto solo se leen `ediciones.json`, la dirección de `origin` y el nombre para el commit.
+- **Confirmar vale para lo que se mostró:** el resumen lleva un sello con la huella de lo guardado y de lo publicado. Si cualquiera de los dos cambia, no sube y vuelve a preguntar. Si main avanzó con otra cosa, lo trae y reintenta, hasta 3 veces.
+- **Freno:** si el editor en uso es más nuevo que el de main, no publica: el juego de la web podría no entender el archivo.
+- **Cuándo está:** compara el `ediciones.json` de la página con lo subido, hasta 15 minutos, y cada minuto pregunta a GitHub si falló el armado.
+- **El juego:** `version.json` lleva la huella de `ediciones.json`. Con la misma versión y otra huella ofrece «Actualizar», que recarga. Al abrir, siempre pregunta si `ediciones.json` cambió.
+- **Queda pendiente:** la carpeta del proyecto no recibe ese commit sola. Al traer main ahí, git puede avisar que `ediciones.json` tiene cambios locales; son los mismos.
+- **Guardados anteriores:** los respaldos de `datos/respaldos/`, desde la ficha Cambios. Elegir uno es un cambio más: se deshace, y queda recién al guardar.
+- **Para probar:** `EDITOR_WEB` dice qué página mirar, y `EDITOR_PROYECTO` y `EDITOR_CASA` otras carpetas. Nunca contra el origin real.
+
 ## Por dónde seguir (25/12/2026)
 Cortado acá por la cuota semanal, que se renueva el lunes 28 a las 15. Orden: A edificios, B calles, C interfaz; cada una con su commit, su versión en `cambios.json` y su aviso.
 
@@ -67,7 +78,7 @@ Cortado acá por la cuota semanal, que se renueva el lunes 28 a las 15. Orden: A
 ### Orden nuevo del usuario (25/12/2026, reemplaza al de arriba)
 Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, deshacer, recuperar un respaldo) y **sin correr nada de Python**. Entregas chicas, cada una con su aviso.
 
-1. **Publicar** (0.5.0): un botón sube a la web solo `ediciones.json`, con un resumen y una confirmación.
+1. **Publicar** (0.5.0, hecho): un botón sube a la web solo `ediciones.json`, con un resumen y una confirmación.
 2. **Casa propia:** arrastrarla desde la paleta a cualquier punto, también la montaña. Pisos 1 a 3; techo plano, dos aguas o faldones; base en rectángulo, L o T; manijas por lado y por ala; más largo es más ventanas. El suelo se aplana con margen, talud suave y muro de piedra donde el corte es alto; la altura del plano iguala corte y relleno; al moverla o borrarla el terreno vuelve. Avisa sin bloquear si pisa calle, agua u otro edificio. Se guardan datos, no geometría. El aplanado va general y en un archivo aparte de `relieve.ts`: sirve después para edificios y calles.
 3. **Mover y agrandar edificios** (A).
 4. **B1, caminos y senderos nuevos:** una línea con nodos (posición y ancho, curva suave). A mano alzada o clic a clic, empalme en las puntas. Asfalto, hormigón, ripio, tierra con huella; senderos de tierra, pisada en el pasto, ripio, escalones o tablones.
