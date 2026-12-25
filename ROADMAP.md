@@ -189,6 +189,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - 16 fichas en Roca y Villegas y 7 en Sarmiento, con fotos libres; Roca 796, 797, 806 y Remises son aproximados.
 - Falta: las paralelas y transversales por fuera de Roca y Villegas, Rohde a fondo y la obra junto a Don Queso.
 
+### Perito Moreno y Obeid (v0.46, hecho)
+- 10 fichas en Perito Moreno y 9 en Obeid; qué casa de la foto corresponde a cada edificio es estimado.
+- Falta: unas 250 casas sin ficha al norte de Roca (los árboles tapan las fotos; conviene mejorar el armado automático), Obeid de Rohde a Moreno y de Belgrano a Sarmiento, Banco Provincia y la obra junto a Don Queso.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

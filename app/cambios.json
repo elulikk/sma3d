@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.46.0",
+    "fecha": "2026-12-24",
+    "titulo": "Casas de Perito Moreno y Obeid",
+    "cambios": [
+      "Perito Moreno, entre Pérez y Drury: ocho casas nuevas y dos retocadas, con balcones, porches y madera",
+      "Obeid, de Moreno a Belgrano: chalets de madera y piedra, una torre de piedra y el local negro de Naldo",
+      "El edificio verde de Villegas y Belgrano ya no es tan chillón, y el local rojo de Roca se ve rojo de verdad"
+    ]
+  },
+  {
     "version": "0.45.0",
     "fecha": "2026-12-24",
     "titulo": "General Roca completa y la calle Sarmiento",
