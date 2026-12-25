@@ -287,6 +287,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Los 37 objetos del catálogo en Agregar, con sus opciones; los de pared van con el edificio. Materiales para arrastrar a paredes, techos, cercos, veredas y caminos.
 - `ediciones.json` pasa a formato 8 al guardar. Sigue: ancho y tipo de las calles existentes, y ríos.
 
+### Rutas fuera del pueblo (v0.63.0, hecho)
+- Líneas, banquina de ripio y alambrado en RN 40, RP 62, RP 48 y RP 1; se arman por pedazos al acercarse.
+- El mapa se puede regenerar en GitHub Actions (`mapa.yml`) y sacar capturas (`pruebas.yml`).
+- Falta: mostrarlas en el editor; en Potato la entrada sur se ve trepada a la ladera porque esa calidad apaga «Caminos de montaña».
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

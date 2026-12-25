@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.63.0",
+    "fecha": "2026-12-25",
+    "titulo": "Rutas de verdad fuera del pueblo",
+    "cambios": [
+      "Las rutas fuera del casco céntrico y los barrios tienen línea blanca en los bordes y amarilla al medio, continua o cortada según la curva",
+      "Banquina de ripio a los costados del asfalto",
+      "Alambrado de campo con postes y varillas donde hay campo abierto",
+      "Dos ajustes nuevos en Paisaje: «Líneas de las rutas» y «Alambrados de las rutas», para apagarlos si la compu va justa"
+    ]
+  },
+  {
     "version": "0.62.1",
     "fecha": "2026-12-25",
     "titulo": "Editor 0.10: objetos y materiales",
