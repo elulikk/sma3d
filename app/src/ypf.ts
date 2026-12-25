@@ -7,11 +7,13 @@ import type { Lugar, Obra, Suelo } from './singulares';
 // x corre a la derecha del que la mira desde Koessler (hacia el cruce) y +z va hacia la calle. El local del fondo lo arma edificios.ts ('ypf-koessler').
 export const YPF: Lugar = { en: [909.4, 344.3], frente: 349.6 };
 /** Media planta del techo a lo largo, su fondo, la altura de abajo y la de la cenefa. */
-export const ALERO = { medio: 12.5, fondo: 8.6, bajo: 4.9, cenefa: 1.15 };
+export const ALERO = { medio: 12.5, fondo: 15.6, bajo: 4.9, cenefa: 1.15 };
 /** La playa de hormigón: del cordón de Koessler al frente del local. */
 export const PLAYA = { x0: -16, x1: 13, z0: -14, z1: 4 };
 /** El frente del local, en z, y sus dos puntas en x. */
 export const LOCAL = { z: -14, x0: -10, x1: 10 };
+/** El tótem chico: dónde va y a qué altura arranca la tabla. */
+export const TOTEM = { x: -14.6, z: 3, alto: 4.6 };
 const COLUMNAS = [-8.6, -3.3, 2, 7.3], FILAS = [-1.7, -6.9];
 const AZUL = 0x1c4fa3, BLANCO = 0xf1f0ea, AMARILLO = 0xe0b423, GRIS = 0x8f9499, OSCURO = 0x23272b;
 
@@ -59,7 +61,7 @@ export function ypf(suelo: Suelo): Obra {
 
   // techo: cielorraso con sus luces, cenefa en paños con la franja azul arriba y cubierta de chapa en pirámide truncada
   caja(g, 0xe9e8e2, medio * 2 - 0.1, 0.16, fondo - 0.1, 0, bajo + 0.12, -fondo / 2);
-  for (const x of [-10.5, -6, -1, 4.6, 9.8]) for (const z of [-1.6, -4.3, -7]) { caja(f, 0xc9c8c1, 0.62, 0.04, 0.62, x, bajo + 0.09, z); caja(f, 0xffffff, 0.48, 0.04, 0.48, x, bajo + 0.07, z); }
+  for (const x of [-10.5, -6, -1, 4.6, 9.8]) for (const z of [-1.6, -4.3, -7, -11.5]) { caja(f, 0xc9c8c1, 0.62, 0.04, 0.62, x, bajo + 0.09, z); caja(f, 0xffffff, 0.48, 0.04, 0.48, x, bajo + 0.07, z); }
   const faja = (color: number, y: number, alto: number, sale: number) => {
     for (const z of [0, -fondo]) caja(g, color, medio * 2 + 2 * sale, alto, 0.12, 0, y, z + (z ? -1 : 1) * (sale - 0.06));
     for (const s of [-1, 1]) caja(g, color, 0.12, alto, fondo + 2 * sale - 0.24, s * (medio + sale - 0.06), y, -fondo / 2);
@@ -70,7 +72,7 @@ export function ypf(suelo: Suelo): Obra {
   const cubierta = new T.CylinderGeometry(0.5, 1, 1, 4, 1).rotateY(Math.PI / 4), q = cubierta.getAttribute('position'), c = Math.SQRT1_2;
   for (let i = 0; i < q.count; i++) { // de la caja unidad a la planta: abajo metida 60 cm, arriba queda la meseta
     const arriba = q.getY(i) > 0, r = arriba ? 0.5 : 1, u = q.getX(i) / (c * r), w = q.getZ(i) / (c * r);
-    q.setXYZ(i, u * (arriba ? medio - 4 : medio - 0.6), arriba ? tope + 0.75 : tope - 0.3, w * (arriba ? 0.5 : fondo / 2 - 0.6) - fondo / 2);
+    q.setXYZ(i, u * (arriba ? medio - 6 : medio - 0.6), arriba ? tope + 0.7 : tope - 0.3, w * (arriba ? 1.8 : fondo / 2 - 0.6) - fondo / 2);
   }
   cubierta.computeVertexNormals(); g.suma('pintado', cubierta, 0x9aa1a6);
   for (const [x, z] of [[-9.4, -2.6], [-9, -2.6], [2.4, -3.2], [2.8, -3.2]]) { tubo(f, GRIS, 0.055, 1.5, x, tope - 0.2, z, 6); tubo(f, GRIS, 0.1, 0.08, x, tope + 1.3, z, 6); }
@@ -88,6 +90,14 @@ export function ypf(suelo: Suelo): Obra {
   }
   for (const [x, z] of [[medio - 0.45, -0.45], [medio - 0.45, -fondo + 0.45], [-medio + 0.45, -0.45], [-medio + 0.45, -fondo + 0.45]]) { const y = suelo(x, z); tubo(g, BLANCO, 0.11, bajo + 0.1 - y, x, y, z, 10); } // los parantes finos de las puntas
   { const x = medio - 0.45; defensa(g, x, suelo(x, 0.5) + 0.05, 0.4, 1.1); defensa(g, x + 1.1, suelo(x + 1.1, -1.2) + 0.05, -1.2, 0.9); }
+
+  // la senda del costado, sobre Curruhuinca; los bolardos sueltos de la punta y la columna de precios
+  for (let z = -13; z < -1.5; z += 1.12) manto(g, 0xe2e1da, suelo, 10.4, 12.7, z, z + 0.52, 0.09, 1.2);
+  for (const [x, z] of [[12.4, 3.2], [14.5, -0.6], [14.2, -5.4]]) { const y = suelo(x, z) + 0.1; tubo(g, AMARILLO, 0.075, 1.1, x, y, z); tubo(f, 0xf1f0ea, 0.08, 0.1, x, y + 0.86, z); }
+  { const x = 10.1, z = 0.25, y = suelo(x, z) + 0.08; caja(g, 0x1b2f63, 0.95, 2.5, 0.3, x, y, z); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { caja(f, OSCURO, 0.62, 0.34, 0.02, x, y + 0.62 + i * 0.46, z + s * 0.16); caja(f, 0xdfe6ea, 0.4, 0.14, 0.02, x + 0.06, y + 0.72 + i * 0.46, z + s * 0.17); } }
+  // el tótem chico, del lado de la avenida, y el cartel de no girar contra el poste de la esquina
+  { const { x, z } = TOTEM, y = suelo(x, z); tubo(g, 0x9aa1a6, 0.09, TOTEM.alto, x, y, z, 10); caja(g, AZUL, 1.9, 0.75, 0.24, x, y + TOTEM.alto, z); }
+  { const x = 16.98, z = -0.3, y = suelo(x, z) + 2.2; caja(g, 0xf4f4f0, 0.03, 1.1, 0.8, x, y, z); f.suma('pintado', new T.TorusGeometry(0.27, 0.045, 6, 20).rotateY(Math.PI / 2).translate(x + 0.03, y + 0.7, z), 0xc8281e); caja(f, OSCURO, 0.02, 0.07, 0.3, x + 0.03, y + 0.68, z); caja(f, OSCURO, 0.02, 0.06, 0.5, x + 0.03, y + 0.18, z); }
 
   // el local: vidriera del café hacia el este y las bocas de los boxes hacia el cruce
   const zl = LOCAL.z + 0.06, y0 = suelo(0, LOCAL.z) + 0.1;
@@ -112,5 +122,5 @@ export function cartelesYpf(suelo: Suelo): T.Group {
     m.position.set(x, y, z); m.castShadow = true; return m;
   };
   const y0 = suelo(0, LOCAL.z) + 0.1;
-  return new T.Group().add(texto('YPF', 2.7, 1.05, -7, ALERO.bajo + ALERO.cenefa / 2 - 0.02, 0.12), texto('BOXES', 2.6, 0.5, 4.8, y0 + 3.36, LOCAL.z + 0.3));
+  return new T.Group().add(texto('YPF', 1.7, 0.6, TOTEM.x, suelo(TOTEM.x, TOTEM.z) + TOTEM.alto + 0.375, TOTEM.z + 0.06), texto('YPF', 2.7, 1.05, -7, ALERO.bajo + ALERO.cenefa / 2 - 0.02, 0.12), texto('BOXES', 2.6, 0.5, 4.8, y0 + 3.36, LOCAL.z + 0.3));
 }

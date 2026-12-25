@@ -332,6 +332,7 @@ zona = unary_union(manzanas + list(aceras.values())).buffer(14)
 bordes = unary_union([m.boundary.buffer(.3) for m in solidos] + esquinas).intersection(asfaltada.buffer(3))
 asfalto = limpio(zona.intersection(asfaltada.union(bordes)).difference(unary_union([m.buffer(-.3) for m in solidos] + [l.buffer(-.3) for l in lotes])))
 
+CRUCE_ASFALTO = Point(900, 345)     # San Martín, Koessler y Curruhuinca: el mapa dice hormigón, pero en las capturas de la calle es asfalto viejo sin juntas
 def hormigonados():
     """Los tramos de calle que OpenStreetMap marca como de hormigón (surface=concrete): (e1, n1, e2, n2, ancho), en el orden en que
     se pintan los paños, así en los cruces sigue de largo el de la calle más importante: la avenida, y después la más ancha y larga."""
@@ -346,7 +347,7 @@ def hormigonados():
             # las vías vienen simplificadas (la avenida, en un tramo de 1 km): se miran de a 20 m y se juntan las seguidas
             a, b = np.array(a), np.array(b); n = math.ceil(np.linalg.norm(b - a) / 20) or 1
             cortes = [a + (b - a) * k / n for k in range(n + 1)]
-            vale = [t.intersects(zona) and t.intersection(marcadas).length > .6 * t.length for t in map(LineString, zip(cortes, cortes[1:]))]
+            vale = [t.distance(CRUCE_ASFALTO) > 60 and t.intersects(zona) and t.intersection(marcadas).length > .6 * t.length for t in map(LineString, zip(cortes, cortes[1:]))]
             desde = None
             for k, si in enumerate([*vale, False]):
                 if si and desde is None:
