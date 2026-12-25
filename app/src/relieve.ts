@@ -1,4 +1,5 @@
 import { Cortes, PARTES, type DatosCaminos } from './caminos';
+import { Aplanado, type Corte, type Plano } from './planos';
 
 export interface Lago { nombre: string; cota: number; area: number[][][] }
 export interface Mundo {
@@ -22,7 +23,8 @@ export function abrirAlturas(b: Uint8Array, n: number): Float32Array {
 /** Alturas en grilla regular. `altura` sigue los mismos triángulos que se dibujan, para no flotar ni hundirse. */
 export class Relieve {
   readonly x0: number; readonly z0: number; readonly lado: number;
-  cortes?: Cortes;
+  /** Todo lo que mueve el terreno: los caminos y, encima, los planos. */
+  cortes?: Corte; private caminos?: Cortes; private planos: readonly Plano[] = [];
   constructor(readonly h: Float32Array, readonly n: number, readonly paso: number, x0: number, y1: number) {
     this.x0 = x0; this.z0 = -y1; this.lado = (n - 1) * paso;
   }
@@ -56,7 +58,9 @@ export class Relieve {
     this.cortes!.en(c, x, z, this.base(x, z)); return Math.abs(this.cortes!.tierra);
   }
   /** Corta la ladera en los caminos, para todo el que pregunte la altura; sin datos, vuelve a la del modelo. */
-  cortar(d?: DatosCaminos) { this.cortes = d && new Cortes(this, d); }
+  cortar(d?: DatosCaminos) { this.caminos = d && new Cortes(this, d); this.aplanar(this.planos); }
+  /** Pone a nivel esos pedazos de suelo, en lugar de los que hubiera (ver planos.ts). */
+  aplanar(l: readonly Plano[]) { this.planos = l; this.cortes = l.length ? new Aplanado(this, this.caminos, l) : this.caminos; }
   adentro(x: number, z: number, margen = 0): boolean {
     return x > this.x0 + margen && z > this.z0 + margen && x < this.x0 + this.lado - margen && z < this.z0 + this.lado - margen;
   }
