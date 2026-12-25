@@ -5,7 +5,7 @@ import type { DatosSuelo } from './centro';
  * Lo mismo que hace herramientas/11_chunks.py con los originales, sobre los datos ya cortados.
  */
 /** Metros relativos al cuadrado (este, norte), giro del borde y metros de lado. */
-export interface Pie { en: [number, number]; giro: number; lado: number }
+export interface Pie { en: [number, number]; giro: number; lado: number; /** Dónde estaba: si ahí había pasto y no tierra, sigue con pasto. */ de?: [number, number] }
 const HUNDE = 0.05, CERCA = 0.98, CHICO = 5e-5; // cuánto baja la tierra; hasta dónde llegan los triángulos de un cuadrado de 1,3 m; m² de un triángulo que no vale la pena
 type Punto = [number, number, number];
 /** Las veredas que se cortan: ni caminos de lote ni plazas. */
@@ -49,14 +49,14 @@ function separar(v: number[], lugares: [number, number][]): [resto: number[], su
 /** El piso de un cuadrado de 250 m con unos cuadrados de tierra cerrados (`quitar`) y otros abiertos (`poner`). Si ninguno cae en sus veredas, el mismo objeto. */
 export function mudarPies<D extends DatosSuelo>(d: D, quitar: [number, number][], poner: Pie[]): D {
   if (!quitar.length && !poner.length) return d;
-  let veredas = d.veredas, pasto = d.pasto, umbria = d.umbria ?? [], cambio = false;
+  let veredas = d.veredas, pasto = d.pasto, umbria = d.umbria ?? [], cambio = false; const conPasto = (pie: Pie) => !!pie.de && separar(d.pasto, [pie.de])[1].length > 0;
   if (quitar.length) {
     veredas = veredas.map((s) => { if (!s.tapa || !conCuadrados(s.id)) return s; const [resto, suyos] = separar(s.tapa, quitar); if (!suyos.length) return s; cambio = true; return { ...s, v: [...s.v, ...suyos], tapa: resto }; });
     const [p, ap] = separar(pasto, quitar), [u, au] = separar(umbria, quitar); if (ap.length || au.length) { cambio = true; pasto = p; umbria = u; }
   }
   for (const pie of poner) veredas = veredas.map((s) => {
     if (!conCuadrados(s.id)) return s; const r = recortar(s.v, pie); if (!r) return s;
-    cambio = true; umbria = [...umbria, ...r.sale.map((q, i) => (i % 3 === 2 ? q - HUNDE : q))]; return { ...s, v: r.queda, tapa: [...(s.tapa ?? []), ...r.sale] };
+    const tierra = r.sale.map((q, i) => (i % 3 === 2 ? q - HUNDE : q)); cambio = true; if (conPasto(pie)) pasto = [...pasto, ...tierra]; else umbria = [...umbria, ...tierra]; return { ...s, v: r.queda, tapa: [...(s.tapa ?? []), ...r.sale] };
   });
   return cambio ? { ...d, veredas, pasto, umbria } : d;
 }

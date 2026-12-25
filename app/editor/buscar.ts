@@ -7,11 +7,15 @@ export const llano = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\
 const SOBRAN = new Set(['y', 'de', 'del', 'la', 'el', 'los', 'las', 'en', 'sobre', 'calle', 'avenida', 'av']);
 export const palabras = (s: string) => { const l = llano(s).split(' ').filter(Boolean), utiles = l.filter((p) => !SOBRAN.has(p)); return utiles.length ? utiles : l; };
 
+/** La forma en singular, para que «bancos» o «faroles» encuentren lo mismo que «banco» y «farol». */
+const singular = (p: string) => (p.length < 5 ? p : p.replace(/([lrndj])es$/, '$1').replace(/ces$/, 'z').replace(/([aeiou])s$/, '$1'));
+
 /** Los que tienen todas las palabras: primero los que empiezan así, y entre iguales el más cercano a `desde`. */
 export function buscar(sitios: Iterable<Sitio>, texto: string, [x, y]: Lugar): Sitio[] {
   const l = palabras(texto), todo = l.join(' '); if (!l.length) return [];
-  const nota = (s: Sitio) => { const t = palabras(s.titulo).join(' '); return t === todo ? 0 : t.startsWith(todo) ? 1 : l.every((p) => ` ${t}`.includes(` ${p}`)) ? 2 : 3; };
-  return [...sitios].filter((s) => { const c = ` ${s.clave}`; return l.every((p) => c.includes(` ${p}`)); })
+  const esta = (c: string, p: string) => c.includes(` ${p}`) || c.includes(` ${singular(p)}`);
+  const nota = (s: Sitio) => { const t = palabras(s.titulo).join(' '); return t === todo ? 0 : t.startsWith(todo) ? 1 : l.every((p) => esta(` ${t}`, p)) ? 2 : 3; };
+  return [...sitios].filter((s) => { const c = ` ${s.clave}`; return l.every((p) => esta(c, p)); })
     .map((s) => ({ s, n: nota(s) + s.peso, d: Math.hypot(s.en[0] - x, s.en[1] - y) })).sort((a, b) => a.n - b.n || a.d - b.d).map((q) => q.s);
 }
 

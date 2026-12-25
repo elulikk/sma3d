@@ -173,7 +173,7 @@ export class Capa {
   /** El piso con los cuadrados de tierra donde quedaron. Una vereda puede salirse de su cuadrado: se miran todos los de alrededor. */
   private piso(d: DatosChunk, donde: Map<string, Lugar>): DatosChunk {
     const [ox, oy] = d.origen, { lado } = this.d, cerca = (q: Lugar) => cercaDe(q, ox, oy, lado, lado), rel = (q: Lugar): Lugar => [redondo(q[0] - ox), redondo(q[1] - oy)], pies = this.ed.cosas.filter((c) => c.tipo === 'alcorque');
-    const quitar = pies.filter((c) => c.de && cerca(c.de)).map((c) => rel(donde.get(c.id) ?? c.de!)), poner = pies.filter((c) => c.a && cerca(c.a.en)).map((c): Pie => ({ en: rel(c.a!.en), giro: c.a!.giro, lado: c.a!.escala ?? 1 }));
+    const quitar = pies.filter((c) => c.de && cerca(c.de)).map((c) => rel(donde.get(c.id) ?? c.de!)), poner = pies.filter((c) => c.a && cerca(c.a.en)).map((c): Pie => ({ en: rel(c.a!.en), giro: c.a!.giro, lado: c.a!.escala ?? 1, ...(c.de ? { de: rel(donde.get(c.id) ?? c.de) } : {}) }));
     if (!quitar.length && !poner.length) return d;
     const clave = JSON.stringify([quitar, poner]), ya = pisos.get(d); if (ya?.clave === clave) return ya.d;
     const n = mudarPies(d, quitar, poner); pisos.set(d, { clave, d: n }); return n;

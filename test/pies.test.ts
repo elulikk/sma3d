@@ -4,7 +4,7 @@ import { conArbol, conFrente, sinCosa } from '../app/editor/historia';
 import { leerCasas } from '../app/src/casas';
 import type { DatosChunk, IndiceChunks } from '../app/src/chunks';
 import { Capa, VACIAS, aplicarCasa, aplicarEdificio, ladosDe, validar, type Cosa, type Ediciones, type Puesta } from '../app/src/ediciones';
-import { conCuadrados, recortar } from '../app/src/pies';
+import { conCuadrados, mudarPies, recortar } from '../app/src/pies';
 import { inflateSync } from 'node:zlib';
 
 const base = new URL('../app/public/datos/', import.meta.url), json = (f: string) => JSON.parse(readFileSync(new URL(f, base), 'utf-8'));
@@ -32,6 +32,11 @@ describe('cuadrado de tierra', () => {
     expect(ed.cosas).toHaveLength(2); expect(ed.cosas[1]).toMatchObject({ sigue: 'a1', de: en, a: { en: corrido, escala: pie[3] } }); expect(() => validar(JSON.parse(JSON.stringify(ed)))).not.toThrow();
     expect(baldosa(n)).toBeCloseTo(baldosa(d), 1); expect(n.veredas).not.toBe(d.veredas); expect(capa({ ...ed }).chunk(k, d).veredas).toBe(n.veredas); // el piso no se rehace si no cambió
     expect(sinCosa(ed, 'a1').cosas).toHaveLength(0);
+  });
+  it('el que tenía pasto sigue con pasto', () => {
+    const [x, y] = [100, -100], v = [90, -110, 5, 110, -110, 5, 110, -90, 5, 90, -110, 5, 110, -90, 5, 90, -90, 5], pie = { en: [x, y] as [number, number], giro: 0, lado: 1 }, uno = { ...d, veredas: [{ ...d.veredas[0], id: 'v', v, tapa: [] }], pasto: [] as number[], umbria: [] as number[] };
+    const conTierra = mudarPies(uno, [], [pie]); expect(area(conTierra.umbria)).toBeCloseTo(1, 5); expect(conTierra.pasto).toHaveLength(0);
+    const dePasto = { ...conTierra, pasto: conTierra.umbria, umbria: [] as number[] }, movido = mudarPies(dePasto, [[x, y]], [{ ...pie, en: [x + 5, y], de: [x, y] }]); expect(area(movido.pasto)).toBeCloseTo(1, 5); expect(movido.umbria).toHaveLength(0); expect(area(movido.veredas[0].v)).toBeCloseTo(399, 4);
   });
   it('fuera de una vereda no queda cuadrado, y al volver a una reaparece', () => {
     const pasto = conArbol(VACIAS, arbol, { ...puesta, en: [en[0] + 30, en[1]] }, en, hallado, null); expect(pasto.cosas[1].a).toBeNull();

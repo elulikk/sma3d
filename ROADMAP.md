@@ -332,11 +332,12 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 ## 7. SMA 3D Editor
 - Hecho (0.1.0): cámara libre, elegir con resaltado, edificios (pisos, techo, paredes, planta baja, vidriera, balcones, cartel), mover, girar,
   escalar, duplicar y borrar árboles y objetos, deshacer, guardar, volver a como venía y ver en el juego.
-- Entrega 2: buscador por nombre, calle o tipo, con salto al lugar, y paleta para agregar árboles y objetos.
-- Entrega 3: balcones y carteles por frente, casas simples de fuera de la zona con detalle, varios elementos a la vez.
-- Actualizaciones al estilo ERIK: aviso de versión nueva y botón «Actualizar» con las novedades.
+- Hecho (0.2.0): paleta para agregar árboles y objetos, buscador por nombre, calle o tipo, cuadrado de tierra que sigue al árbol y cierra la baldosa,
+  cartel, galería y balcones por frente, casas simples de las afueras, ayuda la primera vez y ventana chica.
+- Entrega 3: elegir y mover varios elementos a la vez.
+- Actualizaciones al estilo ERIK: el diseño y lo que falta decidir están en `editor/PLAN.md`; sin programar.
 - Volumen lejano al día sin correr `11_chunks.py`.
-- Límites: los cables no siguen al poste que se mueve, el hueco de la baldosa queda donde estaba el árbol, y los edificios hechos a mano
+- Límites: los cables no siguen al poste que se mueve, y los edificios hechos a mano
   (`app/src/hitos.ts`) no se editan.
 
 ## Pendientes sueltos

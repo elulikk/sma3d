@@ -84,7 +84,7 @@ function volver(id: string, edificio: boolean) {
 }
 
 // ---------- la marca de lo elegido y los tiradores
-const MARCA = 0xff7a3c, vidrio = new T.MeshBasicMaterial({ color: MARCA, transparent: true, opacity: 0.24, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }), fuerte = new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.45, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }), linea = new T.LineBasicMaterial({ color: MARCA, toneMapped: false, fog: false });
+const MARCA = 0xff7a3c, vidrio = new T.MeshBasicMaterial({ color: MARCA, transparent: true, opacity: 0.24, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }), fuerte = new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }), linea = new T.LineBasicMaterial({ color: MARCA, toneMapped: false, fog: false });
 const marca = new T.Group(), ancla = new T.Object3D(); mundo.encima.add(marca, ancla);
 let tirador: TransformControls | undefined, arrastra = false, desde: Puesta | null = null;
 const modelos = new Map<string, { g: T.BufferGeometry[]; caja: T.Box3 }>();
@@ -232,7 +232,7 @@ function pintarBarra() {
   $('guardar').textContent = guardando ? 'Guardando…' : historia.sucio ? 'Guardar' : 'Guardado'; document.title = `${historia.sucio ? '• ' : ''}SMA 3D Editor`;
 }
 function pintarLista() {
-  const { edificios, cosas } = historia.actual, n = Object.keys(edificios).length + cosas.length; $('cuantos').textContent = n ? String(n) : '';
+  const { edificios } = historia.actual, cosas = historia.actual.cosas.filter((c) => !c.sigue || sueltos.has(c.id)), n = Object.keys(edificios).length + cosas.length; $('cuantos').textContent = n ? String(n) : '';
   const fila = (id: string, titulo: string, que: string, ir: () => void, edificio: boolean) => { const falta = sueltos.has(id), b = hacer('button', { onclick: ir, className: falta ? 'falta' : '' }, titulo, hacer('small', {}, falta ? 'Sin dueño: ya no está en el mapa, o cambió su contorno' : que)); return hacer('li', {}, b, hacer('button', { textContent: '↺', title: 'Volver a como venía', ariaLabel: `Volver ${titulo} a como venía`, onclick: () => volver(id, edificio) })); };
   $('lista').replaceChildren(...Object.entries(edificios).map(([id, { en, nombre, cambios }]) => fila(id, nombre || (casaDe(id) ? 'Casa' : 'Edificio'), Object.keys(cambios).map((k) => ETIQUETAS[k as keyof CambioEdificio]).join(', '), () => { ladoElegido = null; elegido = { que: 'edificio', id, en }; enfocar(en, 5, 32, id); marcar(); pintarPanel(); }, true)),
     ...cosas.map((c) => fila(c.id, c.clase === 'arbol' ? nombreDeArbol(c.tipo) : nombreDe(c.tipo), !c.a ? 'borrado' : c.de ? 'cambiado' : 'agregado', () => { const { a, ...base } = c; elegido = a ? { que: 'cosa', base } : null; enfocar((a?.en ?? c.de)!, a?.alto ?? 1, a?.alto ? a.alto * 2.2 : 10); marcar(); pintarPanel(); }, false)),
@@ -357,7 +357,7 @@ const RUMBOS = ['este', 'noreste', 'norte', 'noroeste', 'oeste', 'suroeste', 'su
 /** Cartel, galería y balcones, de a un frente por vez: se elige en la lista o haciendo clic en la pared. */
 function pintarFrentes(e: Edificio, origen: Lugar, c: CambioEdificio, cambia: (n: CambioEdificio) => void): HTMLElement[] {
   const l = mundo.lados(e, origen); if (!l.length) return []; const total = ladosDe(e), f = l.find((q) => q.lado === ladoElegido) ?? l[0], k = f.lado; if (ladoElegido !== k) { ladoElegido = k; marcar(); }
-  const nombre = (q: typeof f) => { const calle = q.calle ? mundo.calles.de([q.en[0] + q.afuera[0] * 7, q.en[1] + q.afuera[1] * 7], 25) : ''; return `${calle ? `Sobre ${calle}` : `Al ${RUMBOS[(Math.round(Math.atan2(q.afuera[1], q.afuera[0]) / (Math.PI / 4)) + 8) % 8]}`} · ${q.largo.toFixed(0)} m`; };
+  const nombre = (q: typeof f) => { const calle = q.calle ? mundo.calles.de([q.en[0] + q.afuera[0] * 7, q.en[1] + q.afuera[1] * 7], 25) : ''; return `${calle || `Al ${RUMBOS[(Math.round(Math.atan2(q.afuera[1], q.afuera[0]) / (Math.PI / 4)) + 8) % 8]}`} · ${q.largo.toFixed(0)} m`; };
   const cual = hacer('select', { onchange: () => { ladoElegido = +cual.value; marcar(); pintarPanel(); pedirDibujo(); } }, ...l.map((q) => hacer('option', { value: String(q.lado), textContent: nombre(q), selected: q === f })));
   const d = e.detalle, tocado = c.frentes?.lados === total ? c.frentes.de[k] : undefined, pon = (n: Parameters<typeof conFrente>[3]) => cambia(conFrente(c, total, k, n));
   const texto = d?.cartel?.[0] === k ? d.cartel[1] : d?.carteles?.find((q) => q[0] === k)?.[2] ?? '', sale = d?.galeria?.find((q) => q[0] === k)?.[1] ?? 0, balcones = new Set((d?.balcon ?? []).filter((q) => q[0] === k).map((q) => q[1]));
@@ -402,9 +402,9 @@ async function iniciar() {
   document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => (b.onclick = () => abrirPestania(b.dataset.ficha as typeof pestania))); let tecleo = 0; $('busca').oninput = () => { clearTimeout(tecleo); tecleo = window.setTimeout(() => void pintarBusqueda(), 150); };
   $('busca').onkeydown = (e) => { if (e.key === 'Enter') $('hallados').querySelector('button')?.click(); };
   addEventListener('beforeunload', (e) => { if (historia.sucio) e.preventDefault(); }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
-  let antes = performance.now(), tapado = true, conArboles = false; const inicio = antes;
+  let antes = performance.now(), tapado = true, conArboles = false, conCasas = false; const inicio = antes;
   const cuadro = (ahora: number) => {
-    const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol
+    const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conCasas && mundo.casas) { conCasas = true; pintarLista(); } if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol
     if (tapado) { $('estado').textContent = 'Armando el pueblo…'; if ((!mundo.chunks.faltan && mundo.arboles && ahora - inicio > 1500) || ahora - inicio > 25000) { tapado = false; $('carga').hidden = true; presentar(); } }
     if (!sucio && !faltan) return; if (sucio) sucio--; if (faltan) pedirDibujo(3); // quieto y con todo listo no se dibuja: la placa descansa
     mundo.dibujar(); if (!(paso++ % 6)) { const c = mundo.camara.position; $('donde').textContent = `E ${c.x.toFixed(0)} · N ${(-c.z).toFixed(0)} · ${(c.y - mundo.suelo(c.x, c.z)).toFixed(0)} m de alto`; }

@@ -18,7 +18,7 @@ from shapely.geometry.polygon import orient
 from PIL import Image
 import lector_osm
 from lector_osm import *
-import ladera
+import ladera, ediciones
 
 LADO, PISO = 1000, 2.9
 if len(sys.argv) > 1:
@@ -141,3 +141,4 @@ for celda in sorted(cuadrados):
 encabezado = json.dumps({"lado": LADO, "esquina": [X0, Y0], "paleta": paleta, "cuadrados": orden}, separators=(",", ":")).encode()
 (SALIDA / "casas.bin").write_bytes(zlib.compress(len(encabezado).to_bytes(4, "little") + encabezado + cuerpo, 9))
 print(dict(cuenta), "|", len(orden), "cuadrados |", len(paleta), "colores |", round((SALIDA / "casas.bin").stat().st_size / 1e3), "kB")
+ediciones.avisar("edificio", sorted(set(ediciones.EDICIONES["edificios"]) - ya - ediciones.casas_simples()))
