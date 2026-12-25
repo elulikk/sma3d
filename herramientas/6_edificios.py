@@ -163,7 +163,7 @@ def detalle(via, mano, t, p, lados):
     if mano.get("pasaje"):
         d["pasaje"] = [*lugar(mano["pasaje"]["en"]), mano["pasaje"]["ancho"]]
     if mano.get("reloj"):
-        d["reloj"] = [*sitio(mano["reloj"]), mano["reloj"]["alto"]]
+        d["reloj"] = [*sitio(mano["reloj"]), mano["reloj"]["alto"], *([mano["reloj"]["radio"]] if "radio" in mano["reloj"] else [])]
     propio = t.get("name") if any(k in t for k in ("shop", "amenity", "tourism", "office")) else None
     nombre = mano.get("cartel", None if mano.get("frontis") else propio or next((n for q, n in comercios if q.distance(p) < 2 and q.distance(via) < 40), None))
     if nombre:
