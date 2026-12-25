@@ -123,3 +123,13 @@ Poco: una entrega chica, parecida a la de carteles por frente.
 - En el editor, el borde y la vista previa marcarían un solo lado; ya se sabe en cuál se hizo clic.
 - De lejos seguiría viéndose el color general.
 - **Conviene esperar:** `edificios.ts` lo está cambiando la sesión de edificios.
+
+## El mapa que mira el editor (0.13.0)
+Antes lo leía en vivo de la carpeta del proyecto, y mientras se regeneraba quedaba mezclado.
+- **Leer:** de `%USERPROFILE%/SMA3D-Editor/mapas/<huella>/`, sacado de `origin/main` con git. La huella no cuenta `ediciones.json`: publicar cambios no obliga a copiar otra vez. Se arma aparte y recién entera toma su nombre; al abrir se revisa el peso de cada archivo.
+- **Guardar:** donde siempre, `app/public/datos/ediciones.json` del proyecto. El servidor contesta `/datos/ediciones.json` desde ahí, así que el juego local ve lo guardado.
+- **Cuándo cambia:** al abrir (`mapaPara`, desde `abrir.mjs`). El buscador de versiones deja copiado el mapa nuevo cada 3 h, sin tocar el que se mira. Quedan el actual y el anterior.
+- **Si falla:** la última copia buena que este programa entienda; sin ninguna, la carpeta del proyecto, como antes. El motivo queda en `actualizar.log`.
+- **Para ver algo sin publicar:** `EDITOR_MAPA=proyecto`. Una copia de trabajo abierta con Vite directo sigue leyendo sus propios archivos.
+- **Empieza a andar** cuando la carpeta del proyecto tiene el `abrir.mjs` nuevo y el editor instalado es 0.13.0 o más.
+- **Falta:** avisar en pantalla cuando no hay copia y se mira la carpeta del proyecto.

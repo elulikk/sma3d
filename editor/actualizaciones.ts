@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
-import { Cancelada, ErrorActualizacion, PASOS, anotar, descartar, editorEn, esMayor, instaladaEn, leerActual, preparar, traer, versionEn, type Novedad, type Publicada } from './actualizador';
+import { Cancelada, ErrorActualizacion, PASOS, anotar, copiarMapa, descartar, editorEn, esMayor, instaladaEn, leerActual, preparar, traer, versionEn, type Novedad, type Publicada } from './actualizador';
 
 /** Lo que ve la página. `lista`: está instalada y falta reiniciar. `fallida`: una que no abrió, y por eso se usa la de siempre. */
 export interface EstadoActualizacion { instalada: string; fase: 'nada' | 'hay' | 'trabajando' | 'lista'; nueva: string; novedades: Novedad[]; pasos: readonly string[]; paso: number; avance: number; detalle: string; error: string; fallida: { version: string; motivo: string } | null; puedeVolver: boolean; /** La última búsqueda no llegó a origin/main. */ sinRespuesta: boolean }
@@ -24,7 +24,8 @@ export class Actualizaciones {
     if (this.fase === 'trabajando') return Promise.resolve();
     return this.buscando ??= (async () => {
       try {
-        await traer(this.proyecto); this.sinRespuesta = false; const p = await editorEn(this.proyecto), { actual, fallida } = leerActual(this.casa); if ((this.fase as string) === 'trabajando') return;
+        await traer(this.proyecto); this.sinRespuesta = false; if (process.env.EDITOR_MAPA !== 'proyecto') await copiarMapa(this.casa, this.proyecto).catch((e) => anotar(this.casa, `mapa: ${e instanceof Error ? e.message : e}`)); // queda listo para la próxima vez que se abra; el que se está mirando no cambia
+        const p = await editorEn(this.proyecto), { actual, fallida } = leerActual(this.casa); if ((this.fase as string) === 'trabajando') return;
         if (!p || !esMayor(p.version, this.instalada) || p.commit === fallida?.commit) { this.fase = 'nada'; return; }
         this.publicada = p; this.fase = actual && instaladaEn(this.casa, actual) && !esMayor(p.version, actual) ? 'lista' : 'hay';
       } catch (e) { this.sinRespuesta = true; anotar(this.casa, `buscar: ${e instanceof Error ? e.message : e}`); }

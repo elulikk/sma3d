@@ -22,6 +22,8 @@ export function escribir(e: Ediciones): string {
 
 export class Archivo {
   constructor(private ruta: string, private respaldos: string) {}
+  /** Lo guardado, tal cual está en el disco. */
+  crudo() { return existsSync(this.ruta) ? readFileSync(this.ruta, 'utf-8') : null; }
   leer(): { ediciones: Ediciones; huella: string } {
     if (!existsSync(this.ruta)) return { ediciones: VACIAS, huella: '' };
     const t = readFileSync(this.ruta, 'utf-8'); return { ediciones: validar(JSON.parse(t)), huella: huella(t) };
@@ -54,7 +56,9 @@ export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', ve
   const arranque = randomUUID(); // cambia cada vez que se abre: así la página sabe que ya contesta el nuevo
   return async (q: IncomingMessage, r: ServerResponse, seguir: () => void) => {
     alPedir();
-    const url = q.url?.split('?')[0]; if (!url?.startsWith('/api/')) return seguir();
+    const url = q.url?.split('?')[0]; // el mapa puede ser una copia, pero los cambios son siempre los del proyecto: así el juego local los ve
+    if (url === '/datos/ediciones.json' && (q.method === 'GET' || q.method === 'HEAD')) { const t = archivo.crudo(); if (t === null) return seguir(); r.statusCode = 200; r.setHeader('content-type', 'application/json; charset=utf-8'); r.setHeader('cache-control', 'no-store'); return void r.end(t); }
+    if (!url?.startsWith('/api/')) return seguir();
     const decir = (estado: number, x: unknown) => { r.statusCode = estado; r.setHeader('content-type', 'application/json; charset=utf-8'); r.setHeader('cache-control', 'no-store'); r.end(JSON.stringify(x)); };
     const host = q.headers.host ?? ''; if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return decir(403, { error: 'solo desde esta compu' });
     try {
