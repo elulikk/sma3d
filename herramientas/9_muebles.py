@@ -102,9 +102,20 @@ for tipo, puntos, datos, tramo in RECORRIDOS:
         t = b - a; n = math.ceil(np.linalg.norm(t) / tramo); largo = round(float(np.linalg.norm(t) / n), 2); t = t / np.linalg.norm(t)
         for k in range(n):
             poner(tipo, a + t * (k + .5) * largo - O, (t[1], -t[0]), datos={**(datos or {}), "largo": largo})
+# Isletas del cruce de San Martín y Curruhuinca, por foto: matas redondas y piedras adentro
+en_o = lambda a: Polygon([(x - O[0], y - O[1]) for x, y in zip(a[::2], a[1::2])])
+isletas = [en_o(a) for a in centro["isletas"]]
+for m in isletas:
+    x0, y0, x1, y1 = m.bounds; dentro = m.buffer(-.75); puestas = []
+    for _ in range(400):
+        p = azar.uniform(x0, x1), azar.uniform(y0, y1); tam = azar.uniform(.65, 1.05)
+        if dentro.contains(Point(p)) and all(math.dist(p, q) > .62 * (tam + t) for q, t in puestas):
+            puestas.append((p, tam)); poner("arbusto" if azar.random() < .7 else "piedra", p, (azar.uniform(-1, 1), azar.uniform(-1, 1)), tam)
 manzanas = [Polygon([(x - O[0], y - O[1]) for x, y in zip(m[::2], m[1::2])]) for m in centro["manzanas"]]
-for punto, radio in AMARILLOS:
-    q = Point(np.array(punto) - O); m = min(manzanas, key=lambda m: m.exterior.distance(q)); l = m.exterior
+a_pintar = [(min(manzanas, key=lambda m: m.exterior.distance(q)), q, radio) for punto, radio in AMARILLOS for q in [Point(np.array(punto) - O)]]
+a_pintar += [(m, m.centroid, 1e3) for m in isletas] + [(en_o(centro["separador"]), Point(np.array((899, 353)) - O), 45)]      # el separador, solo cerca del cruce
+for m, q, radio in a_pintar:
+    l = m.exterior
     for s in np.arange(.2, l.length, .35):                        # tramos cortos, para que sigan la curva
         p = l.interpolate(s)
         if p.distance(q) < radio:
