@@ -249,10 +249,11 @@ def pintar_casa(id_, p, muro, color, mat, tinte):
     """Color y chapa distintos de los de las casas de al lado."""
     q = random.Random(id_ + "c"); c = p.centroid
     cerca = [v for v in vistas if abs(v[0].x - c.x) < 30 and abs(v[0].y - c.y) < 30 and v[0].distance(c) < 22]
-    for _ in range(8):
+    techos = {v[3] for v in cerca if v[0].distance(c) < 18}       # ni el mismo color de techo que la de al lado
+    for _ in range(12):
         if mat == "chapa":
             tinte = q.choice(CHAPAS)
-        if not any(v[1:] == (muro, color, tinte) or v[2:] == (color, tinte) for v in cerca):
+        if not (tinte in techos and mat == "chapa") and not any(v[1:] == (muro, color, tinte) or v[2:] == (color, tinte) for v in cerca):
             break
         color = q.choice(MUROS[muro])
     vistas.append((c, muro, color, tinte))
@@ -289,6 +290,68 @@ def rasgos_casa(id_, p, lados, caras, muro, barrio):
         else:
             bits -= 32
     return [k, round(s, 2), bits, kl]
+
+# ---------- cercos: por el borde del lote. No hay datos de lotes: se estima entre la casa y la vereda o la calle, con la entrada libre.
+# No frenan al caminar. (nada, tablas altas, tablas bajas, postes con alambre, ligustro): según lo visto en fotos de cada barrio
+CERCOS = {"centro": (50, 15, 20, 0, 15), "barrio": (30, 40, 12, 8, 10), "tierra": (30, 30, 5, 30, 5)}
+ANCHO_CALLE = {"primary": 5, "secondary": 4.5, "tertiary": 4.5, "residential": 4, "unclassified": 4, "living_street": 3.5, "service": 2.5, "pedestrian": 3, "footway": 1, "path": .8, "steps": 1, "cycleway": 1.2, "track": 2.5}
+_suelo = [Polygon([(v[i + k] + ox, v[i + k + 1] + oy) for k in (0, 3, 6)]) for s in centro["veredas"] for v in [s["v"]] for i in range(0, len(v), 9)]
+_suelo += [Polygon(list(zip(a[0][::2], a[0][1::2])), [list(zip(q[::2], q[1::2])) for q in a[1:]]).buffer(0) for a in ([[[c + (ox if k % 2 == 0 else oy) for k, c in enumerate(r)] for r in a] for a in centro["asfalto"]])]
+_suelo += [LineString(linea(e["geometry"])).buffer(ANCHO_CALLE[e["tags"]["highway"]]) for e in elementos if e["type"] == "way" and e.get("tags", {}).get("highway") in ANCHO_CALLE]
+_suelo += [LineString(linea(e["geometry"])).buffer(3) for e in elementos if e["type"] == "way" and "waterway" in e.get("tags", {})]
+def _aros(g):
+    return [g] if g and isinstance(g[0], (int, float)) else [a for q in g for a in _aros(q)]
+_suelo += [Polygon(list(zip(q[::2], q[1::2]))).buffer(1) for q in _aros(mundo["rios"] + [g["area"] for g in mundo["lagos"]]) if len(q) >= 6]
+_suelo = [g for g in _suelo if not g.is_empty]; PISADO = STRtree(_suelo)
+_a = np.load(CRUDO / "arboles.npy", mmap_mode="r")
+_c = np.array([p.centroid.coords[0] for _, _, p in lista]); _lo, _hi = _c.min(0) - 30, _c.max(0) + 30
+TRONCOS = STRtree(shapely.points(np.array(_a[(_a[:, 0] > _lo[0]) & (_a[:, 0] < _hi[0]) & (_a[:, 1] > _lo[1]) & (_a[:, 1] < _hi[1]), :2])))
+puestos_cerco = {}        # casillero de 0,8 m -> casa que ya puso cerco ahí, para que dos vecinas no lo dupliquen
+
+def pisado(g):
+    return len(PISADO.query(g, predicate="intersects")) > 0
+
+def cerco_de(id_, p, lados, frente, barrio):
+    """[tipo, tira de x, y, z, ...]: las tiras de cerco de la casa; None si no lleva."""
+    q = random.Random(id_ + "f"); tipo = q.choices(range(5), CERCOS[barrio])[0]
+    if not tipo:
+        return None
+    k, s = frente[0], frente[1]; _, u, v, n, _ = lados[k]; L = float(np.linalg.norm(v - u)); d = (v - u) / L; puerta = u + d * s
+    hondo = 4.5
+    for t in np.arange(1.2, 11, .25):
+        if pisado(Point(puerta + n * t)):
+            hondo = min(t - .35, 6.0)
+            break
+    if hondo < 1.6:
+        return None
+    a, b, costado = u - d * 1.2, v + d * 1.2, q.uniform(.8, 1.4)
+    caminos = [[a + n * .2, a + n * hondo], [a + n * hondo, puerta - d * costado + n * hondo], [puerta + d * costado + n * hondo, b + n * hondo], [b + n * hondo, b + n * .2]]
+    tiras = []
+    for i, f in caminos:
+        largo = float((f - i) @ (f - i)) ** .5
+        if largo < .8 or (i is caminos[1][0] and (f - i) @ d < 0) or (i is caminos[2][0] and (f - i) @ d < 0):
+            continue
+        paso = math.ceil(largo / 1.5); pts = [i + (f - i) * j / paso for j in range(paso + 1)]
+        tira = []
+        for j in range(paso):
+            tramo = LineString([pts[j], pts[j + 1]]); m = tramo.interpolate(.5, normalized=True); celda = (int(m.x / .8), int(m.y / .8))
+            libre = not pisado(tramo) and puestos_cerco.get(celda, id_) == id_ and not len(TRONCOS.query(tramo, predicate="dwithin", distance=.7)) \
+                and not any(lista[h_][2].distance(tramo) < (.1 if lista[h_][0] == id_ else .35) for h_ in arbol.query(tramo.buffer(.4)))
+            if not libre:
+                tiras.append(tira); tira = []
+                continue
+            puestos_cerco[celda] = id_
+            if not tira:
+                tira = [pts[j]]
+            tira.append(pts[j + 1])
+        tiras.append(tira)
+    sale = []
+    for t_ in tiras:
+        if len(t_) < 3:        # un tramito suelto no parece un cerco
+            continue
+        cada = t_[::2] + ([t_[-1]] if len(t_) % 2 == 0 else [])       # un punto cada 3 m
+        sale.append([c for q_ in cada for c in (round(float(q_[0]) - ox, 1), round(float(q_[1]) - oy, 1), round(float(del_juego(*q_)), 1))])
+    return [tipo, *sale] if sale else None
 
 sal, cuenta = [], {}
 for id_, t, p in lista:
@@ -431,10 +494,16 @@ for id_, t, p in lista:
         x, y = mano["mastil"]; extra["mastil"] = [[round(x - ox, 2), round(y - oy, 2), round(float(del_juego(x, y)), 2)]]
     if mano.get("portico"):     # [[este, norte], [este, norte]]: pórtico de vigas a dos aguas sobre la boca de un pasaje
         extra["portico"] = [[round(x - ox, 2), round(y - oy, 2), round(float(del_juego(x, y)), 2)] for x, y in mano["portico"]]
-    propios = None
+    propios = cerco = None
     if casa and bajo != "vidriera" and alto >= PISO and not extra.get("cartel"):
-        propios = rasgos_casa(id_, p, lados, caras, muro, "tierra" if p.distance(bordes_tierra) < 40 else "centro" if p.centroid.distance(Point(ox, oy)) < 600 else "barrio")
+        barrio = "tierra" if p.distance(bordes_tierra) < 40 else "centro" if p.centroid.distance(Point(ox, oy)) < 600 else "barrio"
+        propios = rasgos_casa(id_, p, lados, caras, muro, barrio)
         if propios:
+            if muro == "revoque" and forma == "dos-aguas" and random.Random(id_ + "t2").random() < .4:
+                propios[2] += 64      # testero forrado en madera
+            cerco = cerco_de(id_, p, lados, propios, barrio)
+            if cerco:
+                cuenta["cercos"] = cuenta.get("cercos", 0) + 1
             cuenta["casas con rasgos"] = cuenta.get("casas con rasgos", 0) + 1
     local = bajo == "vidriera" or extra.get("galeria") or extra.get("porches")
     frente = [altura(*(u + (v - u) * s)) for k, u, v, _, al in lados if al and k < len(p.exterior.coords) - 1 for s in (0, .5, 1)] if local else []
@@ -453,7 +522,7 @@ for id_, t, p in lista:
                 extra.setdefault("vanos", []).extend([k, -n, 3.2, 1.2, 1.2, .9] for n in (1, 2, 3) if suelo < piso - n * PISO + .7)
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(piso), 2), fondo=round(float(min(zz)) - .6, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
-                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {}), **({"casa": propios} if propios else {})))
+                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {}), **({"casa": propios} if propios else {}), **({"cerco": cerco} if cerco else {})))
     for k in (forma, f"{pisos} pisos", muro):
         cuenta[k] = cuenta.get(k, 0) + 1
 
