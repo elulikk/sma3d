@@ -16,8 +16,8 @@ export const huella = (texto: string) => createHash('sha256').update(texto).dige
 /** Una línea por cambio: así se leen las diferencias en git. */
 export function escribir(e: Ediciones): string {
   const lista = (l: string[], a: string, b: string) => (l.length ? `${a}\n${l.map((x) => `    ${x}`).join(',\n')}\n  ${b}` : a + b);
-  const { cercos = [], casas = [] } = e, mudado = Object.values(e.edificios).some(({ cambios: c }) => c.lugar || c.fuera); // 2: tiene cercos; 3: casas; 4: edificios movidos o borrados. Así un editor viejo, que no los conoce, no abre el archivo en vez de borrarlos al guardar
-  return `{\n  "formato": ${mudado ? 4 : casas.length ? 3 : cercos.length ? 2 : 1},\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}${cercos.length ? `,\n  "cercos": ${lista(cercos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${casas.length ? `,\n  "casas": ${lista(casas.map((c) => JSON.stringify(c)), '[', ']')}` : ''}\n}\n`;
+  const { cercos = [], casas = [], caminos = [] } = e, mudado = Object.values(e.edificios).some(({ cambios: c }) => c.lugar || c.fuera); // 2: tiene cercos; 3: casas; 4: edificios movidos o borrados; 5: duplicados; 6: caminos. Así un editor viejo, que no los conoce, no abre el archivo en vez de borrarlos al guardar
+  return `{\n  "formato": ${caminos.length ? 6 : Object.values(e.edificios).some((q) => q.copia) ? 5 : mudado ? 4 : casas.length ? 3 : cercos.length ? 2 : 1},\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}${cercos.length ? `,\n  "cercos": ${lista(cercos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${casas.length ? `,\n  "casas": ${lista(casas.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${caminos.length ? `,\n  "caminos": ${lista(caminos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}\n}\n`;
 }
 
 export class Archivo {

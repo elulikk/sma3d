@@ -24,6 +24,9 @@ import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
+import { conCaminos, cortesDe, losas, pisado } from './caminoPropio';
+import { Sendas } from './sendas';
+import { capaDelMapa, manchas } from './mapa';
 import { Mudados, planosDe } from './mudados';
 import { Propias, aMundo, contorno } from './propias';
 import { alcancePatio } from './patio';
@@ -117,7 +120,7 @@ async function iniciar() {
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
-  const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, indice.hormigon, datosArroyos.huecos, 8, conRampa(datosArroyos)), terreno = new Terreno(relieve, satelite, vias, ripio);
+  const ripio = cargarRipio(__VERSION__), nuevos = (await ediciones).caminos ?? [], conNuevos = conCaminos(mundo, nuevos), vias = new Vias(conNuevos, indice.asfalto, indice.hormigon, datosArroyos.huecos, 8, [...conRampa(datosArroyos), ...nuevos.flatMap(losas)]), terreno = new Terreno(relieve, satelite, vias, ripio);
   let datosCaminos = await caminos, pidiendoCaminos = false;
   const alCortar: (() => void)[] = []; // lo que ya estaba apoyado en el suelo se vuelve a apoyar
   const verCaminos = (si: boolean) => {
@@ -128,7 +131,7 @@ async function iniciar() {
       return;
     }
     if (si === relieve.conCaminos) return;
-    relieve.cortar(si ? datosCaminos! : undefined); terreno.caminos.rehacer(); terreno.rampas.rehacer(); for (const f of alCortar) f();
+    relieve.cortar(si ? datosCaminos! : undefined); if (si && nuevos.length) relieve.cortar({ tramos: [...datosCaminos!.tramos, ...cortesDe(nuevos, relieve, mundo.vias)] }); terreno.caminos.rehacer(); terreno.rampas.rehacer(); for (const f of alCortar) f();
   };
   ajustes.registrar('caminos', verCaminos);
   carga.etapa('armar', 0.4); await respirar();
@@ -140,7 +143,8 @@ async function iniciar() {
   const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z), terreno.material); propias.editar(capa.ed.casas ?? []);
   const mudados = new Mudados(materialesCasas, async (id, en) => { const k = capa.cuadradoDe(en), d = await bajarChunk(k, indice.chunks[k].huella), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen } : null; }, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), (x, z) => relieve.natural(x, z), (p) => propias.bordes(p));
   const planos = [...propias.planos, ...planosDe(capa.ed)], mudas = mudanzas(capa.ed); if (planos.length) { relieve.aplanar(planos); terreno.caminos.rehacer(); alCortar.push(() => { propias.apoyar(); mudados.apoyar(); }); }
-  if (mudas.length) { chunks.vaciar(mudas.map((m) => m.era)); void pedidos.seguir(mudados.editar(capa.ed)).then(() => motor.sombrasViejas(), (e) => console.warn('mudados', e)); }
+  if (mudas.length) { chunks.vaciar(mudas.flatMap((m) => (m.era ? [m.era] : []))); void pedidos.seguir(mudados.editar(capa.ed)).then(() => motor.sombrasViejas(), (e) => console.warn('mudados', e)); }
+  const sendas = new Sendas((x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); sendas.editar(nuevos); if (nuevos.length) alCortar.push(() => sendas.apoyar());
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
@@ -149,13 +153,13 @@ async function iniciar() {
   carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, propias.grupo, mudados.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, propias.grupo, mudados.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, propias.grupo, mudados.grupo, sendas.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
   ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; });
 
-  const suelos = new Suelos(relieve, mundo, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
+  const suelos = new Suelos(relieve, conNuevos, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   if (propias.planos.length) suelos.sumarCasas((capa.ed.casas ?? []).map((c) => contorno(c).flatMap(([u, v]) => aMundo(c, u, v))));
   if (mudas.length) suelos.sumarCasas(mudas.flatMap((m) => (m.es ? [m.es] : [])));
   suelos.sumarCasas(contornos(indice.estaciones));
@@ -175,7 +179,7 @@ async function iniciar() {
   let pidiendo = false;
   const traerArboles = () => {
     pidiendo = true;
-    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z), ajustes.valores.arbolesRealistas, capa)).then((a) => {
+    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z) || pisado(nuevos, x, -z), ajustes.valores.arbolesRealistas, capa)).then((a) => {
       arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
@@ -266,7 +270,9 @@ async function iniciar() {
     Object.assign($('yo').style, {
       left: `${((j.x - relieve.x0) / relieve.lado) * 100}%`, top: `${((j.z - relieve.z0) / relieve.lado) * 100}%`, transform: `rotate(${-j.giro}rad)`,
     });
-    const i = mapa.querySelector('img')!; if (!i.src) i.src = URL.createObjectURL(foto); // la misma foto del terreno, sin bajarla de nuevo
+    const i = mapa.querySelector('img')!; if (!i.src) { // la misma foto del terreno, sin bajarla de nuevo
+      i.src = URL.createObjectURL(foto); const l = manchas(capa.ed); if (l.length || nuevos.length) try { i.after(capaDelMapa(l, nuevos, imagen, relieve)); } catch (e) { console.warn('mapa', e); }
+    }
     abrir('dMapa'); acercarMapa(false);
   };
   const mapa = $('mapa'), visor = $('visor');
@@ -393,7 +399,7 @@ async function iniciar() {
     const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld();
-    vias.seguir(j.x, j.z, alto); terreno.actualizar(camara.position);
+    vias.seguir(j.x, j.z, alto); sendas.actualizar(camara.position); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
     const plaza = !jugando && !carga.tapado, centro = jugando || !plaza ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas(); if (cercos.actualizar(camara.position.x, camara.position.z)) motor.sombrasViejas();

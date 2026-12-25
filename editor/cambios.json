@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.8.0", "fecha": "2026-12-25", "titulo": "Caminos y senderos",
+    "cambios": [
+      "Herramienta Caminos: dibujá un recorrido con un clic por curva o a mano alzada. Las curvas quedan suaves y la punta se une sola a la calle más cercana.",
+      "Ocho tipos: asfalto, hormigón, ripio, huella con pasto en el medio, sendero, pisada, escalones y tablones.",
+      "En la ladera, los caminos de autos cortan el terreno con su talud. Si los movés o los borrás, vuelve a como estaba.",
+      "Con las bolitas movés el recorrido, sumás curvas y cambiás el ancho en cada punto.",
+      "Al duplicar un edificio, si al lado no entra, la copia va al lugar libre más cercano.",
+      "El mapa del juego muestra también los caminos nuevos, y al instante."
+    ]
+  },
+  {
+    "version": "0.7.1", "fecha": "2026-12-25", "titulo": "Duplicá edificios",
+    "cambios": [
+      "Con Duplicar o Ctrl+D aparece otro edificio igual en el primer lugar libre de al lado, listo para mover.",
+      "El mapa del juego muestra los edificios donde los dejaste."
+    ]
+  },
+  {
     "version": "0.7.0", "fecha": "2026-12-25", "titulo": "Mové y agrandá los edificios del mapa",
     "cambios": [
       "Elegí cualquier edificio o casa: las flechas lo mueven, Girar lo gira y las bolitas amarillas agrandan o achican cada pared.",

@@ -49,7 +49,7 @@ export function iman({ en: [x, y], sale: [u, v] }: { en: Lugar; sale: Lugar }, p
 
 /** Guarda dónde quedó un edificio, y lleva con él su cerco. `t` quieto: vuelve a como vino. */
 export function conLugar(ed: Ediciones, id: string, en: Lugar, nombre: string, t: Traslado, repasa: (c: Cerco) => Cerco = (c) => c): Ediciones {
-  const de = ed.edificios[id]?.cambios.lugar ?? { era: t.era }, n = conEdificio(ed, id, en, nombre, { lugar: quieto(t) ? undefined : t, fuera: undefined }); if (!ed.cercos?.some((c) => c.casa === id && c.puntos.length)) return n;
+  const de = ed.edificios[id]?.cambios.lugar ?? { era: t.era }, n = conEdificio(ed, id, en, nombre, { lugar: quieto(t) && !ed.edificios[id]?.copia ? undefined : t, fuera: undefined }); if (!ed.cercos?.some((c) => c.casa === id && c.puntos.length)) return n;
   const va = acompanar(marco(t.era), de, t); return { ...n, cercos: ed.cercos.map((c) => (c.casa === id && c.puntos.length ? repasa({ ...c, puntos: c.puntos.map(va) }) : c)) };
 }
 
@@ -68,13 +68,25 @@ export class Mudador {
   /** Trae el edificio como vino. Devuelve si se puede mover. */
   async usar(id: string, en: Lugar, nombre: string): Promise<boolean> {
     if (this.quien?.id === id) return true; const { mundo } = this.con; if (mundo.indice.hitos.edificios.some((h) => h.id === id)) { this.dejar(); return false; }
-    en = this.con.ed().edificios[id]?.en ?? en; const casa = mundo.casas?.cruda(id); if (casa) { this.quien = { id, en, nombre, era: casa.anillo.map(r2), piso: casa.piso, fondo: casa.fondo, casa }; return true; }
-    const q = await mundo.crudoDe(id, en); if (!q) return false; const [ox, oy] = q.origen; this.quien = { id, en, nombre, era: q.e.anillos[0].map((v, i) => r2(v + (i % 2 ? oy : ox))), piso: q.e.piso, fondo: q.e.fondo, e: q.e, origen: q.origen }; return true;
+    const ficha = this.con.ed().edificios[id], de = ficha?.copia ?? id; en = ficha?.en ?? en; const casa = mundo.casas?.cruda(de); if (casa) { this.quien = { id, en, nombre, era: casa.anillo.map(r2), piso: casa.piso, fondo: casa.fondo, casa }; return true; }
+    const q = await mundo.crudoDe(de, en); if (!q) return false; const [ox, oy] = q.origen; this.quien = { id, en, nombre, era: q.e.anillos[0].map((v, i) => r2(v + (i % 2 ? oy : ox))), piso: q.e.piso, fondo: q.e.fondo, e: q.e, origen: q.origen }; return true;
   }
   dejar() { this.quien = null; this.marcar(false); this.esconder(); }
   get lugar(): Traslado | null { const q = this.quien; return q && (this.con.ed().edificios[q.id]?.cambios.lugar ?? { era: q.era }); }
   /** Dónde va el tirador: el centro del rectángulo, el piso y el giro. */
   get ancla(): { en: Lugar; y: number; giro: number } | null { const t = this.lugar; if (!t) return null; const m = marco(t.era); return { en: llevar(m, { ...t, crece: undefined })(...m.centro), y: t.piso ?? this.quien!.piso, giro: t.giro ?? 0 }; }
+
+  /** Uno igual, en el lugar libre más cercano: primero al lado, después también en diagonal y más lejos. Null si no hay. */
+  duplicar(id: string): Ediciones | null {
+    const q = this.quien!, t = this.lugar!, { mundo } = this.con, ed = this.con.ed(), ficha = ed.edificios[q.id], pisa = mundo.pisa(undefined, ed.cercos ?? []), l = paredes(t), m = marco(contornoMudado(t)), s: Terreno = { natural: (x, z) => mundo.relieve.natural(x, z), escalon: (x, z) => mundo.chunks.escalon(x, z) };
+    const ancho = (k: number) => Math.abs((l[k].en[0] - m.centro[0]) * l[k].sale[0] + (l[k].en[1] - m.centro[1]) * l[k].sale[1]) * 2;
+    const va = (k: number, aire: number): Lugar => { const d = ancho(k) + aire; return [l[k].sale[0] * d, l[k].sale[1] * d]; }, suma = (a: Lugar, b: Lugar): Lugar => [a[0] + b[0], a[1] + b[1]];
+    for (let aire = 1.5; aire < 220; aire += Math.max(1.5, aire * 0.12)) for (const p of [...[1, 0, 3, 2].map((k) => va(k, aire)), ...[[1, 3], [1, 2], [0, 3], [0, 2]].map(([a, b]) => suma(va(a, aire), va(b, aire)))]) {
+      const c = t.corre ?? [0, 0], n = asentar({ ...t, corre: [c[0] + p[0], c[1] + p[1]] }, q, s); if (debajo(contornoMudado(n), pisa).size) continue;
+      return { ...ed, edificios: { ...ed.edificios, [id]: { en: q.en, ...(q.nombre ? { nombre: q.nombre } : {}), copia: ficha?.copia ?? q.id, cambios: { ...ficha?.cambios, lugar: n } } } };
+    }
+    return null;
+  }
 
   // ---------- las manijas
   marcar(si: boolean, t = this.lugar) {

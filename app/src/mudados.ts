@@ -29,13 +29,13 @@ export class Mudados {
     this.ed = ed; const va = (c?: CambioEdificio) => (c?.lugar && !c.fuera ? c : undefined);
     for (const [id, h] of this.hechos) if (va(ed.edificios[id]?.cambios) !== h.c) this.sacar(h);
     const l = planosDe(ed); if (l.length !== this.planos.length || l.some((p, i) => p !== this.planos[i])) { this.planos = l; this.apoyar(); }
-    await Promise.all(Object.entries(ed.edificios).map(async ([id, { en, cambios }]) => {
-      if (!va(cambios) || this.hechos.has(id)) return; const q = await this.traer(id, en); if (!q || this.ed!.edificios[id]?.cambios !== cambios || this.hechos.has(id)) return;
+    await Promise.all(Object.entries(ed.edificios).map(async ([id, { en, cambios, copia }]) => {
+      if (!va(cambios) || this.hechos.has(id)) return; const q = await this.traer(copia ?? id, en); if (!q || this.ed!.edificios[id]?.cambios !== cambios || this.hechos.has(id)) return;
       const h = this.armar(id, cambios, q); this.hechos.set(id, h); this.grupo.add(h.grupo);
     }));
   }
   armar(id: string, c: CambioEdificio, { e, origen }: { e: Edificio; origen: Lugar }): Mudado {
-    const [ox, oy] = origen, t = c.lugar!, n = mudar(aplicarEdificio(e, c, origen, this.enManzana), t, (x, y) => this.suelo(x + ox, -y - oy)), m = marco(n.anillos[0]), obra = new Edificios({ origen, edificios: [n] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo);
+    const [ox, oy] = origen, t = c.lugar!, n = mudar(aplicarEdificio({ ...e, id }, c, origen, this.enManzana), t, (x, y) => this.suelo(x + ox, -y - oy)), m = marco(n.anillos[0]), obra = new Edificios({ origen, edificios: [n] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo);
     return { id, c, e: n, origen, centro: [m.centro[0] + ox, m.centro[1] + oy], radio: Math.hypot(m.S, m.T) + 3, obra, grupo };
   }
   soltar(h: Mudado) { this.grupo.remove(h.grupo); h.obra.soltar(); }

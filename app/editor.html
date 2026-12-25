@@ -23,7 +23,8 @@
 <main id="centro"><canvas id="lienzo" tabindex="0"></canvas><div id="abajo"><p id="aviso" role="status" hidden></p><div id="bandeja" hidden></div>
 <nav id="herramientas" aria-label="Herramientas"><button data-herramienta="elegir" aria-pressed="true"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M13 4v28l7-7 5 11 5-2-5-11h10z"/></svg><span>Seleccionar</span></button>
 <button data-herramienta="casa" aria-pressed="false" title="Tocala, o arrastrala al mapa"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M3 20L22 4l19 16h-5v16H26V25h-8v11H8V20z"/></svg><span>Casa</span></button>
-<button data-herramienta="cercos" aria-pressed="false"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M5 12l4-5 4 5v23H5zM18 12l4-5 4 5v23h-8zM31 12l4-5 4 5v23h-8z"/><path d="M2 18h40M2 28h40" class="t"/></svg><span>Cercos</span></button></nav></div><div id="carga"><b>SMA 3D Editor</b><span id="estado">Abriendo…</span><small>Tiniebla Studio · San Martín de los Andes, Argentina</small></div></main>
+<button data-herramienta="cercos" aria-pressed="false"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M5 12l4-5 4 5v23H5zM18 12l4-5 4 5v23h-8zM31 12l4-5 4 5v23h-8z"/><path d="M2 18h40M2 28h40" class="t"/></svg><span>Cercos</span></button>
+<button data-herramienta="caminos" aria-pressed="false"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M10 37C4 24 34 22 24 3" class="t"/><path d="M30 37C22 26 46 20 34 3" class="t"/></svg><span>Caminos</span></button></nav></div><div id="carga"><b>SMA 3D Editor</b><span id="estado">Abriendo…</span><small>Tiniebla Studio · San Martín de los Andes, Argentina</small></div></main>
 <aside id="panel" aria-label="Propiedades"></aside>
 <footer id="pie"><span id="donde"></span><span class="aire"></span><span>Botón derecho: mirar · con W A S D Q E: moverse · rueda: acercarse · F: enfocar · Supr: borrar · Ctrl+D: duplicar</span></footer>
 <dialog id="dAyuda"><h2>Cómo se usa</h2>
@@ -31,6 +32,7 @@
 <li><b>Cambiar algo:</b> hacele clic. Sus opciones aparecen en Propiedades, y las flechas de colores lo mueven.</li>
 <li><b>Sumar o encontrar cosas:</b> están en Agregar y en Buscar.</li>
 <li><b>Casa:</b> arrastrala desde la barra de abajo a cualquier lugar, también la montaña. Mientras la llevás, R la gira. Después, las bolitas amarillas estiran cada pared. El suelo se pone plano solo, y vuelve a como estaba si la movés o la borrás.</li>
+<li><b>Caminos:</b> dibujá calles y senderos con un clic por curva o a mano alzada. Cerca de otra calle, la punta se une sola. Después, las bolitas corrigen el recorrido y el ancho.</li>
 <li><b>Si te equivocás:</b> Ctrl+Z deshace. Nada cambia en el mapa hasta que tocás Guardar, y en Cambios están los guardados anteriores.</li>
 <li><b>Mostrarlo:</b> Publicar sube a la web lo que guardaste. Antes te dice qué va a cambiar.</li></ul>
 <form method="dialog"><button class="fuerte">Empezar</button></form></dialog>
