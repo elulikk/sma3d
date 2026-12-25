@@ -64,3 +64,20 @@ AMARILLOS = [
     ((99.7, 4.9), 7.0),                                             # Coronel Pérez
     ((-99.9, -65.5), 8.0),                                          # el hotel de Rivadavia
 ]
+
+# Patios de bar en la vereda, frente por frente. Los lee 10_calle.py. `centro`: el medio de la pared (E, N); `mira`: hacia dónde da, en grados.
+# Cada cosa: (tipo, metros a la derecha de quien mira el frente, metros hacia la calle, giro sobre `mira`, datos). Todo estimado a ojo.
+# Entre los canteros y el cordón quedan más de 2,5 m para caminar, y el medio queda libre hasta la puerta.
+OSCURA = dict(color="#3a3430")         # mesa y sillas de madera oscura
+PATIOS = {
+    "Dublin, San Martín y Mariano Moreno": dict(centro=(-14.81, -52.40), mira=22.4, cosas=[
+        ("mesa-bar", -3.1, 4.0, 8, dict(con="sombrilla")), ("mesa-bar", 3.1, 4.0, -6, dict(con="sombrilla")),
+        ("mesa-bar", -2.8, 1.5, 0, OSCURA), ("mesa-bar", 2.8, 1.5, 0, None), ("mesa-bar", -5.6, 1.7, 4, dict(con="sombrilla")), ("mesa-bar", 5.6, 1.7, -4, OSCURA),
+        ("cantero-madera", -3.0, 5.8, 0, dict(largo=3.2)), ("cantero-madera", 3.0, 5.8, 0, dict(largo=3.2)),
+        ("barril", -2.8, 9.0, 0, None), ("barril", 3.5, 9.2, 0, dict(con="flores")), ("barril", -3.95, 8.4, 0, dict(con="flores")),
+        ("pizarra", -5.3, 5.3, -12, None), ("pizarra", 5.3, 5.2, 12, dict(fondo="#dad7cb", letra="#3c434b")),
+        ("cartel-madera", -7.5, 1.5, 0, dict(color="#a8733f", ancho=0.9, alto=0.5, base=0.4)), ("cartel-madera", 7.5, 1.5, 0, dict(color="#a8733f", ancho=0.9, alto=0.5, base=0.4)),
+        ("farola", 5.1, 8.3, -45, None),                             # la de brazo curvo, a la derecha de la esquina
+        ("parada", -4.45, 7.8, 45, None),                            # y la parada, a la izquierda, sobre Moreno
+    ]),
+}

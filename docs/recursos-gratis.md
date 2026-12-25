@@ -112,3 +112,16 @@ Modelos de Poly Haven en glTF 1K. Salvo el banco, conviene reducirles triángulo
 - Las `*-ventana.jpg` hay que volver a armarlas con la textura nueva de fondo.
 - Para que los mapas de normales se vean, el código tiene que usarlos en los materiales.
 - Las fotos de Google Maps quedan solo como referencia, nunca como textura.
+
+## Patio de Dublin (bajado el 25/12/2026, con aprobación)
+
+Los originales (glTF de 1K) quedan en `datos/crudo/modelos-patio`, fuera del repo. `herramientas/modelos_patio.py` los pasa a versiones livianas en `app/public/texturas/patio/`.
+
+| Modelo | Sitio | Licencia | Triángulos: original / publicado | Cambios |
+|---|---|---|---|---|
+| [Wine Barrel 01](https://polyhaven.com/a/wine_barrel_01) | Poly Haven | CC0 | 10.820 / 3.530 | Marrón rojizo, aros oscuros, sin las caras de adentro; planta hecha por código |
+| [Outdoor Table Chair Set 01](https://polyhaven.com/a/outdoor_table_chair_set_01) | Poly Haven | CC0 | mesa 2.324 / 918, silla 3.752 / 1.261 | Madera menos naranja, herrajes oscuros; algunas teñidas de oscuro |
+| [Standing Chalkboard 01](https://polyhaven.com/a/standing_chalkboard_01) | Poly Haven | CC0 | 2.372 / 1.188 | Remate curvo, tiza ilegible y una versión blanca |
+| [Planter Box 02](https://polyhaven.com/a/planter_box_02) | Poly Haven | CC0 | 10.944 / 2.353 | Madera a miel; el seto recortado es por código |
+
+No se usó "Parasol" de Zsky (poly.pizza, CC-BY 3.0): 160 vértices, sin faldón ni varillas. La sombrilla está hecha por código en `app/src/patio.ts`.

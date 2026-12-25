@@ -129,7 +129,7 @@ def detalle(via, mano, t, p, lados):
     vereda = lambda a, b: round(min([2.4, asfalto.distance(LineString([a, b])) - .3, *(q.distance(LineString([a, b])) - .5 for q in postes)]), 2)     # hasta dónde puede salir un techo
     d = {}
     if mano.get("galeria"):
-        d["galeria"] = [[k, vereda(a, b)] for k, a, b, _, calle in lados
+        d["galeria"] = [[k, vereda(a, b)] for k, a, b, _, calle in lados if k in mano["galeria_en"]] if "galeria_en" in mano else [[k, vereda(a, b)] for k, a, b, _, calle in lados
                         if (calle or k in [f[0] for f in frente]) and vereda(a, b) > .5 and np.linalg.norm(b - a) > 1 and via.distance(Point((a + b) / 2)) < justo + 14]
         d["color_galeria"] = mano["galeria"] if isinstance(mano["galeria"], str) else "#484e56"
     for q in ("hastiales", "porches"):
@@ -494,6 +494,10 @@ for id_, t, p in lista:
         extra["madera"] = mano["madera"]
     if mano.get("marco"):       # "miel" o "blanco": los marcos de ventanas y vidrieras
         extra["marco"] = {"miel": 1, "blanco": 2}[mano["marco"]]
+    if mano.get("pilar"):       # "tablas" o "revoque": los pilares de las vidrieras, en vez de piedra
+        extra["pilar"] = {"tablas": 1, "revoque": 2}[mano["pilar"]]
+    if mano.get("frente_ochava"):       # el frente principal en la esquina cortada: ver app/src/ochava.ts
+        extra["frente_ochava"] = mano["frente_ochava"]
     if mano.get("cerco"):       # muro con reja por el borde de la vereda (puntos en metros este, norte), cortado donde hay casa
         extra["cerco"] = []
         for tramo in mano["cerco"]:

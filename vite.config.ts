@@ -15,7 +15,7 @@ export default defineConfig({
     name: 'version',
     apply: 'build',
     generateBundle(_, paquete) {
-      const datos = ['datos', 'texturas', 'texturas/veredas', 'texturas/suelos', 'texturas/edificios', 'texturas/arboles'].flatMap((d) => readdirSync(new URL(`./app/public/${d}`, import.meta.url), { withFileTypes: true })
+      const datos = ['datos', 'texturas', 'texturas/veredas', 'texturas/suelos', 'texturas/edificios', 'texturas/arboles', 'texturas/patio'].flatMap((d) => readdirSync(new URL(`./app/public/${d}`, import.meta.url), { withFileTypes: true })
         .filter((f) => f.isFile() && !/\.md$|-n\.jpg$|^terreno\.bin$/.test(f.name)).map((f) => `./${d}/${f.name}?v=${version}`));
       // terreno.bin es para las herramientas: la app baja terreno.z.
       // Los mapas de normales (-n.jpg) se bajan solos al acercarse (ver normales.ts).

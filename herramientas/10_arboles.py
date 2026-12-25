@@ -77,14 +77,17 @@ postes_xy = [q[:2] for q in json.loads((SALIDA / "carteles.json").read_text(enco
 postes = [Point(q).buffer(1.2) for q in postes_xy]
 entradas = [Point(31.4 + ox, 64.8 + oy).buffer(3.6), Point(-65 + ox, -30.5 + oy).buffer(4.5)]
 centro_a_mano = [g for g in partes(shapely.union_all([g.buffer(.02) for g in pisos if g.area > 1e-3])) if g.area > .5] + muebles + postes + entradas
-galerias, puertas = [], []       # techos sobre la vereda, de 6_edificios.py; y el paso a cada entrada: donde hay porche o cartel de comercio
+galerias, puertas, patios = [], [], []       # patios: lo que hay delante de un frente en ochava, hasta el cordón, sin árboles.
+# techos sobre la vereda, de 6_edificios.py; y el paso a cada entrada: donde hay porche o cartel de comercio
 for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]:
     f = e.get("detalle", {}); lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
     for k, en in [(q[0], q[1]) for q in f.get("porches", [])] + [(q[0], None) for q in [f.get("cartel")] if q] + [(q[0], q[1]) for q in f.get("carteles", [])]:
         p, q = lados[k]; d = (q - p) / np.linalg.norm(q - p); m = (p + q) / 2 if en is None else p + d * en; puertas.append(LineString([m, m + np.array([d[1], -d[0]]) * 5]))
     if "galeria" in f:
         galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in f["galeria"]]
-prohibido = edificios + calles + centro_a_mano + galerias + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py
+    if "frente_ochava" in f:
+        p, q = lados[f["frente_ochava"]["lado"]]; d = (q - p) / np.linalg.norm(q - p) * 1.5; n = np.array([d[1], -d[0]]) * 9; patios.append(Polygon([p - d, p - d + n, q + d + n, q + d]))
+prohibido = edificios + calles + centro_a_mano + galerias + patios + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py
 indice = STRtree(prohibido)
 espacios = verdes(osm)
 manzanas = shapely.union_all([pol([m]) for m in centro["manzanas"]]).buffer(12)
