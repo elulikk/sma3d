@@ -13,6 +13,7 @@ AZUL = dict(color="#8a9096", fondo="#245a96", banda="#1b477a", letra="#eef0ec")
 VERDE = dict(color="#3c4a3a", fondo="#2f7a46", banda="#eef0ec", alto=0.55)
 
 LUGARES = {                                                         # (tipo, (E, N), rumbo, datos)
+    "801 San Martín, la esquina": [("cartel-poste", (115.0, 6.8), 300, dict(color="#e9e7e0", fondo="#f4f2ec", banda="#f4f2ec", ancho=.8, alto=.8, base=2.2))],
     "San Martín y Emilio Frei": [
         ("tacho", (50.05, -0.95), 160, None),
         ("cartel-poste", (54.3, 9.8), 115, INFORMATIVO),
@@ -77,7 +78,7 @@ PATIOS = {
         ("ligustro", -5.6, 1.2, 0, dict(largo=3.4, alto=1.3)), ("ligustro", 5.6, 1.2, 0, dict(largo=3.4, alto=1.3)), ("maceton", -1.7, .7, 0, None), ("maceton", 1.7, .7, 0, None),
     ]),
     "Merken, San Martín y Rivadavia": dict(centro=(-128.5, -97.25), mira=23, cosas=[
-        ("maceton", -1.5, .7, 0, None), ("maceton", 1.5, .7, 0, None), ("cartel-pared", 0, .05, 0, dict(fondo="#3a4a5c", marco="#26292b", ancho=3.4, alto=1.8, base=3.4)),
+        ("maceton", -1.5, .7, 0, None), ("maceton", 1.5, .7, 0, None), ("cartel-pared", 0, .05, 0, dict(fondo="#3a4a5c", marco="#26292b", ancho=4, alto=2.5, base=3.2)),
     ]),
     "Merken, sobre la avenida": dict(centro=(-132.4, -97.15), mira=338, cosas=[("mesa-sombrilla", -.4, 1.7, 0, dict(banda="#ece8dc"))]),
     "836631006, San Martín": dict(centro=(-144.55, -80.75), mira=158, cosas=[("cruz-pared", 2.4, .05, 0, None), ("cantero-arbustos", -5, 1.7, 0, None)]),
@@ -92,7 +93,17 @@ PATIOS = {
     "Frente al 1301, la esquina": dict(centro=(787.5, 292.5), mira=300, cosas=[
         ("cartel-madera", 0, -1.6, 0, dict(ancho=3, alto=1.5, base=.55)), *[("piedra", s, o, g, None) for s, o, g in ((-1.9, -.7, 20), (-.6, -.5, 75), (.9, -.6, 140), (2, -.8, 200))],
     ]),
-    "Frente al 1301, sobre la avenida": dict(centro=(803.0, 299.4), mira=336, cosas=[("seto-variado", s, -.7, 0, dict(largo=6, alto=a)) for s, a in ((9.5, 1.8), (3.5, 2), (-2.5, 1.9), (-8.5, 2.05), (-14.5, 1.8))]),
+    "Frente al 1301, sobre la avenida": dict(centro=(803.0, 299.4), mira=336, cosas=[("seto-variado", s, -.7, 0, dict(largo=6, alto=a)) for s, a in ((9.5, 1.8), (3.5, 2), (-2.5, 1.9), (-8.5, 2.05), (-14.5, 1.8))] + [
+        ("parada", 6, 4.6, 0, None), *[("seto-variado", s, .5, 0, dict(largo=1.6, ancho=.8, alto=.9, color="#7a3a30")) for s in (11, 1, -10)],      # matas rojas al pie del cerco
+    ]),
+    "Escuela de 1201, la esquina": dict(centro=(640.0, 253.6), mira=157, cosas=[("refugio", 0, 4.3, 0, None), ("cartelera", 7.5, .9, 0, None)]),
+    "815953944, la entrada": dict(centro=(346.05, 91.94), mira=249, cosas=[("pergola", .4, 1.05, 0, dict(ancho=3.4, alto=2.75, hondo=1.7)), ("maceton", -2.2, .8, 0, None), ("maceton", 3, .8, 0, None)]),
+    "801 San Martín, sobre Pérez": dict(centro=(126.6, -14.2), mira=248, cosas=[
+        ("maceton", -21.5, 1.3, 0, dict(color="#e6e3da", ancho=.9)),
+    ]),
+    "Merken, sobre Rivadavia": dict(centro=(-123.5, -105.65), mira=68, cosas=[
+        *[("mesa-sombrilla", s, 7.7, 0, dict(banda="#ece8dc")) for s in (-3.4, 0, 3.4)], ("maceton", -5.6, 7.5, 0, None), ("maceton", 5.6, 7.5, 0, None),
+    ]),
     "Frente al 1301, sobre el costado": dict(centro=(792.1, 281.4), mira=247.5, cosas=[("seto-variado", s, -.7, 0, dict(largo=5.5, alto=a)) for s, a in ((5.2, 1.9), (-.3, 2), (-5.8, 1.8))]),
     "1398 San Martín, la puerta": dict(centro=(888.0, 364.2), mira=208, cosas=[
         ("ligustro", -3, 1.7, 0, dict(largo=4.4, ancho=.9, alto=.95)), ("cantero-pasto", -3, 3.1, 0, dict(largo=4.2)), ("ligustro", 4.7, 1.9, -14, dict(largo=2.4, ancho=1.3, alto=1.2)),
@@ -132,6 +143,7 @@ PATIOS = {
     "815953944, sobre Belgrano": dict(centro=(346.05, 92.05), mira=249, cosas=[
         ("bandera-pared", 9, 0.05, 0, dict(base=3.1)),
     ]),
+    "Mamuschka, sobre la avenida": dict(centro=(311.23, 111.68), mira=157, cosas=[("muneca-rusa", 0, .62, 0, dict(base=3.75, alto=1.05))]),
     "Mamuschka, sobre Belgrano": dict(centro=(312.0, 123.65), mira=67, cosas=[
         ("muneca-rusa", 0.43, 0.62, 0, dict(base=3.55, alto=1.25)), ("cantero-rosas", -6.3, .8, 0, dict(largo=2.6)), ("cantero-rosas", 6.6, .8, 0, dict(largo=2.6)),
         *[("reja-cantero", s, .8, 0, dict(color="#c4302a", largo=2.8, ancho=.8, alto=.42)) for s in (-6.3, 6.6)],
