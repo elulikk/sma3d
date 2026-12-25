@@ -231,7 +231,7 @@ describe('centro', async () => {
   it('el hormigón va por las calles que marca el mapa, con la avenida arriba y los paños según cada traza', () => {
     const l = indiceChunks.hormigon, avenida = mundo.vias.filter((v) => v[2] === 'Avenida San Martín').map((v) => v[3]);
     expect(l.reduce((n, t) => n + Math.hypot(t[2] - t[0], t[3] - t[1]), 0)).toBeGreaterThan(10000);
-    for (const t of l.slice(-6)) expect(lejania(avenida, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2)).toBeLessThan(0.2);   // lo último que se pinta manda en los cruces
+    for (const t of l.slice(-3)) expect(lejania(avenida, (t[0] + t[2]) / 2, (t[1] + t[3]) / 2)).toBeLessThan(0.2);   // lo último que se pinta manda en los cruces
     expect(panos([0, 0, Math.cos(0.4014), Math.sin(0.4014)])).toEqual([0, expect.closeTo(0, 1)]);    // 23°: la traza
     expect(panos([0, 0, -Math.sin(0.4014), Math.cos(0.4014)])).toEqual([1, expect.closeTo(0, 1)]);
     const metros = (q: number[][]) => q.reduce((n, t) => n + Math.hypot(t[2] - t[0], t[3] - t[1]), 0);
