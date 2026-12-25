@@ -96,7 +96,7 @@ Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, de
    - **Ancho:** si de un lado hay una vereda o una casa, crece para el otro; donde no entra, cada nodo llega hasta donde puede.
    - **Uniones:** en los dibujados, la orilla de cada uno se abre donde entra el otro (`otros` y `Cauce.en` en `arroyo.ts`). En las que ya trae el mapa todavía cruza la orilla de uno por adentro del otro: no se tocó, porque cambia cómo se ve el juego sin ediciones.
    - **Falta:** mover los puentes y las desembocaduras; las líneas celestes chicas de los cerros no se cambian; un arroyo nuevo no puede cruzar a otro ni entrar en una manzana del centro.
-7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.
+7. **Ayuda:** hecha en 0.14.0. Los temas están en `app/editor/ayuda.ts`; lo que se sume al editor se suma ahí, y una prueba avisa si una herramienta no tiene tema.
 
 ## Objetos del catálogo (0.9.0)
 Pedido del 25/12/2026: lo que se hace para un edificio queda guardado y se usa en el editor. Va antes que B2.
@@ -132,4 +132,4 @@ Antes lo leía en vivo de la carpeta del proyecto, y mientras se regeneraba qued
 - **Si falla:** la última copia buena que este programa entienda; sin ninguna, la carpeta del proyecto, como antes. El motivo queda en `actualizar.log`.
 - **Para ver algo sin publicar:** `EDITOR_MAPA=proyecto`. Una copia de trabajo abierta con Vite directo sigue leyendo sus propios archivos.
 - **Empieza a andar** cuando la carpeta del proyecto tiene el `abrir.mjs` nuevo y el editor instalado es 0.13.0 o más.
-- **Falta:** avisar en pantalla cuando no hay copia y se mira la carpeta del proyecto.
+- **Sin copia (0.14.0):** una franja lo avisa y ofrece prepararla (`Actualizaciones.copiar`); también se prepara sola con la primera búsqueda. Se usa al reiniciar. No aparece con `EDITOR_MAPA=proyecto` ni abriendo Vite directo.

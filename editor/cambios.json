@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.14.0", "fecha": "2026-12-25", "titulo": "Ayuda completa y aviso del mapa",
+    "cambios": [
+      "Ayuda, arriba a la derecha o con F1, explica todo lo que se puede hacer: un tema por herramienta, con dibujo, pasos y teclas. Se abre en el tema de lo que estás haciendo.",
+      "Si el editor abre sin una copia estable del mapa, una franja arriba lo avisa. Con un botón la prepara y con otro reinicia en el mismo lugar."
+    ]
+  },
+  {
     "version": "0.13.0", "fecha": "2026-12-25", "titulo": "El mapa siempre se abre entero",
     "cambios": [
       "El editor ahora mira una copia completa del último mapa publicado. Si en la carpeta del proyecto se está rehaciendo el mapa, no se ve nada mezclado.",

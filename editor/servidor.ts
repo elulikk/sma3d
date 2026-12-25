@@ -65,7 +65,7 @@ export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', ve
       if (url === '/api/quien') return decir(200, { app: 'sma3d-editor', carpeta: huella(carpeta.toLowerCase()), version, arranque, mapa: mapa() });
       const propia = q.headers.origin === `http://${host}` && !!q.headers['content-type']?.startsWith('application/json'); // que otra página abierta no pueda escribir ni actualizar
       if (url === '/api/actualizar' && q.method === 'GET') return actualizaciones ? decir(200, actualizaciones.estado()) : decir(404, { error: 'no existe' });
-      const pide = url.match(/^\/api\/actualizar\/(buscar|empezar|cancelar|reiniciar|volver)$/)?.[1] as 'buscar' | undefined;
+      const pide = url.match(/^\/api\/actualizar\/(buscar|empezar|cancelar|reiniciar|volver|copiar)$/)?.[1] as 'buscar' | undefined;
       if (pide && actualizaciones) {
         if (q.method !== 'POST') return decir(405, { error: 'no se puede' }); if (!propia) return decir(403, { error: 'solo desde el editor' });
         const r = await actualizaciones[pide](); return (r as unknown) === false ? decir(409, { ...actualizaciones.estado(), error: 'Ahora no se puede.' }) : decir(200, actualizaciones.estado()); // lo que venga en el pedido ni se lee

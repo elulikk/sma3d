@@ -13,6 +13,7 @@ import { esColor, fichaDe, leerCatalogo, valorDe, type Prop } from './catalogo';
 import { alLado, apuntar, asentar, huellaDe } from './pegar';
 import { FORMAS } from '../src/techos';
 import { conectar, lugarGuardado, ofrecerVolver } from './actualizar';
+import { abrirAyuda, temaDe } from './ayuda';
 import { conectarPublicar } from './publicar';
 import { buscar, llano, type Sitio } from './buscar';
 import { ladoCercano, tocaArbol, tocaCasa, tocaCerco, tocaEdificio, tocaParte, tocaForma, tocaSuelo, type Blanco } from './elegir';
@@ -353,6 +354,7 @@ function manejar(lienzo: HTMLCanvasElement) {
     const r = rayoEn(e.clientX, e.clientY), t = Math.min(blancos(r)[0]?.t ?? Infinity, tocaSuelo(r, (a, b) => mundo.suelo(a, b)) ?? 400); mundo.camara.position.addScaledVector(r.direction, e.deltaY < 0 ? Math.max(0.3, t * 0.16) : -Math.max(0.6, t * 0.2)); posarCamara();
   }, { passive: false });
   addEventListener('keydown', (e) => {
+    if (e.key === 'F1') { e.preventDefault(); if (!document.querySelector('dialog[open]')) ayudar(); return; }
     alt = trazar.alt = regar.alt = e.altKey; if (e.key === 'Alt') e.preventDefault(); if (regar.arrastra) { e.preventDefault(); if (e.code === 'Escape') regar.soltar(true); return; } if (trazar.arrastra) { e.preventDefault(); if (e.code === 'Escape') trazar.soltar(true); return; } if (mudador.tira) { e.preventDefault(); if (e.code === 'Escape') dejarDeMudar(true); return; } if (casar.tira) { e.preventDefault(); if (e.code === 'Escape') dejarDeTirar(true); return; } corriendo = e.shiftKey; const campo = (e.target as HTMLElement).closest?.('input,select,dialog'), k = e.code;
     if (e.ctrlKey || e.metaKey) {
       if (k === 'KeyS') { e.preventDefault(); void guardar(); return; } if (campo) return;
@@ -776,8 +778,10 @@ async function verEnElJuego() {
   const { x, y, z } = mundo.camara.position, u = `./?${Date.now()}#ver=${[x, -z, y - mundo.suelo(x, z), giro.y, giro.x].map((q) => redondo(q)).join()}`; if (v) v.location.href = new URL(u, location.href).href; else avisar('El navegador bloqueó la ventana del juego. Permitila y probá de nuevo.');
 }
 
+/** La Ayuda, en el tema de lo que se está haciendo. */
+function ayudar() { const h = document.querySelector<HTMLElement>('[data-herramienta][aria-pressed=true]')?.dataset.herramienta; abrirAyuda($<HTMLDialogElement>('dAyuda'), temaDe(brocha ? 'materiales' : poniendo ? (poniendo.clase === 'pared' ? 'pared' : 'objetos') : elegido?.que ?? h ?? '')); }
 /** La primera vez, cómo se usa. Después queda en el botón Ayuda. */
-function presentar() { try { if (localStorage.getItem('sma3d-editor-ayuda')) return; localStorage.setItem('sma3d-editor-ayuda', '1'); } catch { /* sin memoria, se muestra siempre */ } $<HTMLDialogElement>('dAyuda').showModal(); }
+function presentar() { try { if (localStorage.getItem('sma3d-editor-ayuda')) return; localStorage.setItem('sma3d-editor-ayuda', '1'); } catch { /* sin memoria, se muestra siempre */ } abrirAyuda($<HTMLDialogElement>('dAyuda')); }
 
 async function iniciar() {
   const q = await (await fetch('./api/quien')).json(); if (q.mapa) throw new Error(q.mapa);
@@ -788,7 +792,7 @@ async function iniciar() {
   casar.armar(); armarTirador(lienzo); manejar(lienzo); const medir = () => { mundo.medir(centro.clientWidth, centro.clientHeight); pedirDibujo(); }; new ResizeObserver(medir).observe(centro); medir();
   giro.y = -0.6; enfocar([60, 40], 4, 95); const vuelta = lugarGuardado(); if (vuelta) { mundo.camara.position.set(vuelta[0], vuelta[1], vuelta[2]); [, , , giro.y, giro.x] = vuelta; } /* después de actualizar, el mismo lugar */ pintarBarra(); pintarLista(); pintarPanel(); void revisar();
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => ponerModo(b.dataset.modo as 'translate')));
-  $('deshacer').onclick = deshacer; $('rehacer').onclick = rehacer; $('guardar').onclick = () => void guardar(); $('juego').onclick = () => void verEnElJuego(); $('acerca').onclick = () => $<HTMLDialogElement>('dAcerca').showModal(); $('ayuda').onclick = () => $<HTMLDialogElement>('dAyuda').showModal();
+  $('deshacer').onclick = deshacer; $('rehacer').onclick = rehacer; $('guardar').onclick = () => void guardar(); $('juego').onclick = () => void verEnElJuego(); $('acerca').onclick = () => $<HTMLDialogElement>('dAcerca').showModal(); $('ayuda').onclick = ayudar;
   document.querySelector<HTMLElement>('[data-herramienta=casa]')!.onpointerdown = traerCasa;
   document.querySelectorAll<HTMLElement>('[data-herramienta]').forEach((b) => (b.onclick = () => usarHerramienta(b.dataset.herramienta!)));
   document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => (b.onclick = () => abrirPestania(b.dataset.ficha as typeof pestania))); let tecleo = 0; $('busca').oninput = () => { clearTimeout(tecleo); tecleo = window.setTimeout(() => void pintarBusqueda(), 150); };

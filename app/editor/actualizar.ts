@@ -6,16 +6,27 @@ const boton = (texto: string, alTocar: () => void, fuerte = false) => { const b 
 const esperar = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** Lo que el actualizador necesita saber de la página. `soltar`: que cerrar no vuelva a preguntar por los cambios. */
 export interface Pagina { sucio(): boolean; guardar(): Promise<boolean>; lugar(): number[]; soltar(): void; avisar(t: string, ms?: number): void }
-let estado: EstadoActualizacion | null = null, pagina: Pagina | null = null, preguntando = false, mudando = '', reloj = 0, dicho = false;
+let estado: EstadoActualizacion | null = null, pagina: Pagina | null = null, preguntando = false, mudando = '', reloj = 0, dicho = false, despues = '';
 
 async function pedir(que = ''): Promise<EstadoActualizacion | null> {
   try { const r = await fetch(`./api/actualizar${que && `/${que}`}`, que ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' } : {}); if (r.status === 404) return null; const x = await r.json(); return x.pasos ? x : estado; } catch { return estado; } // sin servidor no hay nada que contar
 }
 async function mirar(que = '') {
-  clearTimeout(reloj); estado = await pedir(que); pintar(); reloj = window.setTimeout(() => void mirar(), estado?.fase === 'trabajando' ? 500 : 30000);
+  clearTimeout(reloj); estado = await pedir(que); pintar(); reloj = window.setTimeout(() => void mirar(), estado?.fase === 'trabajando' || estado?.mapa === 'copiando' ? 500 : 30000);
+}
+/** Lo que dice la franja de arriba cuando no hay copia del mapa, y qué ofrece. */
+export const AVISO_MAPA: Record<Exclude<EstadoActualizacion['mapa'], ''>, [texto: string, boton?: string]> = {
+  falta: ['Estás viendo el mapa de la carpeta del proyecto, sin copia estable. Si justo se está rehaciendo, puede verse mezclado o incompleto. Tus cambios se guardan igual.', 'Preparar la copia'],
+  copiando: ['Preparando la copia estable del mapa. Podés seguir editando.'],
+  lista: ['La copia estable del mapa está lista. Al reiniciar el editor volvés a este mismo lugar, ya con ella.', 'Reiniciar'],
+  fallo: ['No se pudo preparar la copia estable del mapa. Fijate que haya internet y unos 100 MB libres en el disco, y probá de nuevo. Mientras tanto podés seguir: tus cambios se guardan igual.', 'Probar de nuevo'],
+};
+function pintarMapa(que: EstadoActualizacion['mapa']) {
+  const c = $('sinCopia'), clave = !que || que === despues ? '' : que; if (c.dataset.que === clave) return; c.dataset.que = clave; c.hidden = !clave; if (!que || !clave) return; const [texto, t] = AVISO_MAPA[que];
+  c.replaceChildren(hacer('p', texto), ...(t ? [boton(t, () => { if (que !== 'lista') return void mirar('copiar'); preguntando = false; $<HTMLDialogElement>('dActualizar').showModal(); void reiniciar(); }, true)] : []), ...(que === 'copiando' ? [] : [boton('Ahora no', () => { despues = que; pintarMapa(que); })]));
 }
 function pintar() {
-  const e = estado; $('actualizar').hidden = !e || e.fase === 'nada'; if (!e) return; $('actualizar').textContent = e.fase === 'trabajando' ? `Actualizando ${Math.round(e.avance * 100)} %` : e.fase === 'lista' ? `Reiniciar para usar la ${e.nueva}` : `Actualizar ${NOMBRE}`;
+  const e = estado; $('actualizar').hidden = !e || e.fase === 'nada'; if (!e) return; pintarMapa(e.mapa); $('actualizar').textContent = e.fase === 'trabajando' ? `Actualizando ${Math.round(e.avance * 100)} %` : e.fase === 'lista' ? `Reiniciar para usar la ${e.nueva}` : `Actualizar ${NOMBRE}`;
   const caida = e.fallida ? `La versión ${e.fallida.version} no abrió y seguís con la ${e.instalada}. ${e.fallida.motivo}` : ''; $('caida').textContent = caida; $('caida').hidden = !caida; if (caida && pagina && !dicho) { dicho = true; pagina.avisar(`La versión ${e.fallida!.version} no abrió. Seguís con la ${e.instalada}, y tus cambios están igual.`, 9000); }
   if (!$<HTMLDialogElement>('dActualizar').open) return; const caja = $('cuerpoActualizar'), l: Node[] = [], cerrar = () => { preguntando = false; $<HTMLDialogElement>('dActualizar').close(); };
   const botones = (...b: Node[]) => { const d = hacer('div', '', ...b); d.className = 'botones'; l.push(d); };
