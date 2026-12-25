@@ -22,20 +22,20 @@ OJO, ENFRENTE, TAPADO = 1.7, 17, .35      # alto de la vista, metros hasta la ve
 
 
 def carteles(edificios, ox, oy):
-    """(nombre, centro, hacia afuera, ancho) de cada cartel de comercio. Van entre 2,1 y 3 m del piso (armarCarteles, en edificios.ts)."""
+    """(nombre, centro, hacia afuera, ancho) de cada cartel de comercio. Van entre 2,5 y 3,3 m del piso (lugarCartel, en edificios.ts)."""
     out = []
     for e in edificios:
         f = e.get("detalle", {}); lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
         for k, s, nombre in [(q[0], None, q[1]) for q in [f.get("cartel")] if q] + [(q[0], q[1], q[2]) for q in f.get("carteles", [])]:
             p, q = lados[k]; largo = np.linalg.norm(q - p); d = (q - p) / largo; n = np.array([d[1], -d[0]])
             sale = next((g[1] for g in f.get("galeria", []) if g[0] == k), next((g[3] for g in f.get("porches", []) if g[0] == k), 0)) + .15
-            out.append((nombre, p + d * (largo / 2 if s is None else s) + n * sale, n, min(largo - .3, 4)))
+            out.append((nombre, p + d * (largo / 2 if s is None else s) + n * sale, n, min(largo - .3, 5)))
     return out
 
 
 def tapa(c, x, y, alto, copa):
     """Qué parte de un cartel tapa un árbol, mirando de frente desde la vereda opuesta. La copa, como un huevo que empieza a 2,6 m."""
-    _, p, n, ancho = c; t = np.array([-n[1], n[0]]); ojo = p + n * ENFRENTE; medio, media = (2.6 + alto) / 2, (alto - 2.6) / 2; mal = 0; puntos = [(u, z) for u in np.linspace(-.45, .45, 9) for z in (2.3, 2.8)]
+    _, p, n, ancho = c; t = np.array([-n[1], n[0]]); ojo = p + n * ENFRENTE; medio, media = (2.6 + alto) / 2, (alto - 2.6) / 2; mal = 0; puntos = [(u, z) for u in np.linspace(-.45, .45, 9) for z in (2.7, 3.1)]
     for u, z in puntos:
         a = p + t * ancho * u; v = ojo - a; s = np.clip(((x - a[0]) * v[0] + (y - a[1]) * v[1]) / (v @ v), 0, 1); lado = np.hypot(*(a + v * s - (x, y))); h = z + (OJO - z) * s
         mal += 0 < s < 1 and (lado < .03 * alto or lado < copa and h > medio - media * np.sqrt(1 - (lado / copa) ** 2))
