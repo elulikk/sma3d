@@ -32,7 +32,7 @@ describe('pasto', () => {
       return sembrado.find(([n]) => n === lugar)![1].filter((m) => m.clase === c).length / area;
     };
     expect(m2('sarmiento', CLASE.umbria)).toBeLessThan(m2('plaza', CLASE.pasto) * 0.7); // bajo los maitenes hay poco pasto
-    expect(max(de(CLASE.pasto))).toBeLessThan(0.12); expect(max(de(CLASE.lote))).toBeGreaterThan(0.3); expect(max(de(CLASE.terreno))).toBeGreaterThan(0.3); expect(max(de(CLASE.terreno))).toBeLessThan(0.6);
+    expect(max(de(CLASE.pasto))).toBeLessThan(0.12); expect(max(de(CLASE.lote))).toBeGreaterThan(0.3); expect(max(de(CLASE.terreno))).toBeGreaterThan(0.3); expect(max(de(CLASE.terreno))).toBeLessThan(1.2);
   }, 20000);
   it('no sale en paredones ni en la cumbre', () => {
     const chapelco = mundo.lugares.find((l) => l[1] === 'Cerro Chapelco Grande')!; expect(matas(chapelco[2], -chapelco[3], 40)).toEqual([]);

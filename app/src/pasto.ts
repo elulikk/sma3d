@@ -37,10 +37,10 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
     const [px, pz] = r.pendiente(x, z, 0.5), cuesta = Math.hypot(px, pz);
     if (cuesta > 0.55 + a2 * 0.25) continue; // de ahí para arriba asoma la roca
 
-    const m = manchon(x, z), lejos = suave(3, 14, sitio.casa);
+    const m = manchon(x, z), lejos = suave(3, 14, sitio.casa), verde = suelos.frondoso ? sitio.ribera(x, z) : 0; // contra los arroyos crece alto
     const alto = clase === CLASE.pasto || clase === CLASE.umbria ? 0.055 + 0.035 * m + 0.029 * a1 // cortado, pero no con regla
-      : clase === CLASE.terreno ? (0.1 + 0.3 * m * m) * (0.6 + 0.8 * a1)
-      : (0.08 + 0.06 * m + 0.22 * m * lejos) * (0.65 + 0.7 * a1);
+      : clase === CLASE.terreno ? (0.1 + 0.3 * m * m + 0.3 * verde * (0.4 + m)) * (0.6 + 0.8 * a1)
+      : (0.08 + 0.06 * m + 0.22 * m * lejos + 0.26 * verde * lejos) * (0.65 + 0.7 * a1);
     const o = n * 4, norma = 127 / Math.hypot(px, 1, pz);
     s.pos[o] = x; s.pos[o + 1] = piso + suelos.escalon(x, z); s.pos[o + 2] = z; s.pos[o + 3] = alto * (0.45 + 0.55 * vigor);
     s.dat[o] = a2 * 255; s.dat[o + 1] = clase; s.dat[o + 3] = resto(a3 * 5.3 + 0.35 * m) * 255;

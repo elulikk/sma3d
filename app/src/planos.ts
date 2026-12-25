@@ -51,11 +51,11 @@ export function alturaPareja(p: Omit<Plano, 'y'>, base: (x: number, z: number) =
 
 /** Los planos, encima de los cortes de los caminos si los hay. Donde no llega ninguno, no cambia nada ni cuesta. */
 export class Aplanado implements Corte {
-  readonly cual: Uint16Array; readonly celdas: number; influencia = 0; tierra = 0;
+  readonly cual: Uint32Array; readonly celdas: number; influencia = 0; tierra = 0;
   private de: number[][] = []; private antes: number; private cerca: Rampa[][];
   constructor(r: Relieve, private caminos: Cortes | undefined, private planos: readonly Plano[]) {
     this.cerca = planos.map((p) => (r.rampas?.lista ?? []).filter((q) => q.eje.some((_, i) => !(i % 3) && distancia(p, q.eje[i], -q.eje[i + 1]) < ALCANCE + 40)));
-    const { n } = r; this.cual = caminos ? caminos.cual.slice() : new Uint16Array(n * n); let celdas = this.antes = caminos?.celdas ?? 0;
+    const { n } = r; this.cual = caminos ? caminos.cual.slice() : new Uint32Array(n * n); let celdas = this.antes = caminos?.celdas ?? 0;
     planos.forEach((p, q) => { for (const k of celdasDe(r, p)) { const c = (this.cual[k] ||= ++celdas); (this.de[c] ??= []).push(q); } });
     if (celdas > 65535) throw new Error('demasiadas celdas de terreno cambiadas'); this.celdas = celdas;
   }

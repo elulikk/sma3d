@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.77.0",
+    "fecha": "2026-12-25",
+    "titulo": "Arroyos frondosos",
+    "cambios": [
+      "Los arroyos tienen árboles en las dos orillas, con las copas sobre el agua, más arbustos y pasto alto",
+      "Los árboles de la orilla salen solos también en los arroyos que corras o dibujes en el editor",
+      "Los caminos de tierra son planos y la montaña quiebra en el borde, más empinada; ahora también en las calles de los barrios",
+      "En Ajustes se pueden apagar las orillas frondosas"
+    ]
+  },
+  {
     "version": "0.76.0",
     "fecha": "2026-12-25",
     "titulo": "Salpicaduras en el lago",

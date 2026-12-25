@@ -58,6 +58,7 @@ const conCaja = (l: number[][][]): Fijo[] => l.map((a) => ({ a, ...cajaDe(a[0]) 
 export class Suelos {
   private vias: (Caja & { tipo: number; medio: number; p: number[] })[];
   private agua: (Fijo & { cota: number })[];
+  /** Si las orillas de los arroyos van más tupidas (ajuste "Orillas frondosas"). */ frondoso = true;
   private asfalto: Fijo[]; private manzanas: Fijo[]; private huecos: Fijo[]; private casas: Fijo[] = [];
   /** `escalon`: cuánto se levanta el piso sobre el relieve. `huecos`: polígonos donde el terreno está sacado (los cauces de arroyo.ts). `rutas`: en su banquina tampoco crece nada. */
   constructor(readonly r: Relieve, m: Mundo, d: Pick<IndiceChunks, 'manzanas' | 'asfalto'>, readonly escalon: (x: number, z: number) => number, huecos: number[][][] = [], rutas?: DatosRutas) {
@@ -77,11 +78,11 @@ export class Suelos {
     const tramo = (l: number[], ax: number, ay: number, bx: number, by: number, medio: number, tipo: number, m: number) => {
       if (Math.min(ax, bx) < c.x1 + m && Math.max(ax, bx) > c.x0 - m && Math.min(ay, by) < c.y1 + m && Math.max(ay, by) > c.y0 - m) l.push(ax, ay, bx - ax, by - ay, medio, tipo);
     };
-    for (const v of cerca(this.vias, 20)) for (let k = 0; k + 3 < v.p.length; k += 2) {
+    for (const v of cerca(this.vias, 24)) for (let k = 0; k + 3 < v.p.length; k += 2) {
       tramo(t.tramos, v.p[k], v.p[k + 1], v.p[k + 2], v.p[k + 3], v.medio, v.tipo, v.medio + 2);
-      if (v.tipo === 2) tramo(t.costas, v.p[k], v.p[k + 1], v.p[k + 2], v.p[k + 3], v.medio, 2, v.medio + ORILLA);
+      if (v.tipo === 2) tramo(t.costas, v.p[k], v.p[k + 1], v.p[k + 2], v.p[k + 3], v.medio, 2, v.medio + RIBERA);
     }
-    for (const q of [...cerca(this.agua, ORILLA), ...cerca(this.huecos, ORILLA)]) for (const a of q.a) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) tramo(t.costas, a[j], a[j + 1], a[i], a[i + 1], 0, 2, ORILLA);
+    for (const q of [...cerca(this.agua, RIBERA), ...cerca(this.huecos, RIBERA)]) for (const a of q.a) for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) tramo(t.costas, a[j], a[j + 1], a[i], a[i + 1], 0, 'cota' in q && q.cota !== Infinity ? 3 : 2, RIBERA);
     const ancha = { x0: c.x0 - 1, y0: c.y0 - 1, x1: c.x1 + 1, y1: c.y1 + 1 };
     for (const { a, ...q } of cerca(this.casas, 16)) t.casas.push({ ...q, l: toca(q, c, 1) ? lados(a, ancha) : [] });
     yield;
@@ -111,6 +112,8 @@ export class Suelos {
 
 /** Hasta cuántos metros del agua se considera orilla. */
 export const ORILLA = 8;
+/** Hasta cuántos metros de un arroyo o un río la vegetación es más tupida. En los lagos, no. */
+export const RIBERA = 13;
 
 /** Lo que hay en una caja. Después de `en`, quedan acá los datos del punto. */
 export class Sitio {
@@ -153,6 +156,8 @@ export class Sitio {
     return true;
   }
   /** Metros a la orilla de agua más cercana, hasta ORILLA. */
+  /** De 0, lejos de todo arroyo, a 1 en la orilla. */
+  ribera(x: number, z: number) { let d = RIBERA; for (let q = 0; q < this.costas.length; q += 6) if (this.costas[q + 5] === 2) d = Math.min(d, Math.abs(aTramo(this.costas, q, x, -z))); return 1 - suave(4, RIBERA, d); }
   orilla(x: number, z: number) { let d = ORILLA; for (let q = 0; q < this.costas.length; q += 6) d = Math.min(d, Math.abs(aTramo(this.costas, q, x, -z))); return d; }
 }
 

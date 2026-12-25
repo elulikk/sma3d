@@ -15,6 +15,7 @@ export interface Valores {
   /** Alcance de los árboles: 0 = sin árboles, 1 = modelos hasta 260 m y copas hasta 2.200. */ arboles: number;
   /** Con ramas y hojas; si no, los de formas simples. */ arbolesRealistas: boolean;
   /** Copas de los cerros, más allá de los modelos. */ bosqueLejano: boolean;
+  /** Árboles, matas y pasto alto a los lados de los arroyos. */ orillas: boolean;
   /** Cantidad de arbustos, 0 a 1. */ arbustos: number;
   /** Cantidad de pasto, 0 a 1. */ pasto: number;
   /** Fuerza del viento: 0 = nada se mueve, 1 = lo normal. */ viento: number;
@@ -54,19 +55,19 @@ type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'dura
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
     resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, caminos: false, vueloTerceraPersona: false, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
-    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false, calle: false, lineasRuta: 1, alambrados: false,
+    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, orillas: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false, calle: false, lineasRuta: 1, alambrados: false,
   },
   baja: {
     resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, caminos: true, vueloTerceraPersona: true, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
-    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true, calle: true, lineasRuta: 1, alambrados: true,
+    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, orillas: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true, calle: true, lineasRuta: 1, alambrados: true,
   },
   media: {
     resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
+    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, orillas: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
   alta: {
     resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
+    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, orillas: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
 const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, nombres: true, cuadros: false };
@@ -110,6 +111,7 @@ export const CONTROLES: Control[] = [
   { clave: 'detalleCasas', grupo: 'Paisaje', nombre: 'Ventanas y texturas en los barrios', ayuda: 'En las casas simples', tipo: 'si' },
   { clave: 'arboles', grupo: 'Paisaje', nombre: 'Árboles', ayuda: 'En cero no se baja ninguno', tipo: 'rango', min: 0, max: 1.6, paso: 0.1, decir: (v) => metros(v * 260) },
   { clave: 'arbolesRealistas', grupo: 'Paisaje', nombre: 'Árboles y arbustos realistas', ayuda: 'Con ramas y hojas; si no, de formas simples', tipo: 'si' },
+  { clave: 'orillas', grupo: 'Paisaje', nombre: 'Orillas frondosas', ayuda: 'Árboles, matas y pasto alto junto a los arroyos', tipo: 'si' },
   { clave: 'bosqueLejano', grupo: 'Paisaje', nombre: 'Bosque lejano', ayuda: 'El monte tupido de los cerros', tipo: 'si' },
   { clave: 'arbustos', grupo: 'Paisaje', nombre: 'Arbustos, yuyos y piedras', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },
   { clave: 'pasto', grupo: 'Paisaje', nombre: 'Pasto', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },

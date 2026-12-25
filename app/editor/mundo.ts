@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { Ribera } from '../src/ribera';
 import { Arboles, leerTesela, type IndiceArboles } from '../src/arboles';
 import { crearAgua, crearCielo, BRUMA, LUZ } from '../src/ambiente';
 import { Arroyos, conRampa, type DatosArroyos } from '../src/arroyo';
@@ -89,13 +90,14 @@ export class Mundo {
     // Lo que llega después
     pedidos.seguir(cargarLejos(__VERSION__)).then((b) => { this.chunks.ponerLejos(b); this.motor.sombrasViejas(); }, console.warn);
     this.conCasas = pedidos.seguir(Casas.cargar(dato('casas.bin'), altura, ed)).then((c) => { c.editar(this.ed); this.casas = c; this.escena.add(c.grupo); this.motor.sombrasViejas(); }, console.warn);
-    pedidos.seguir(Arboles.cargar(relieve, escalon, satelite, __VERSION__, (x, z) => this.arroyos.enHueco(x, z) || this.propias.ocupa(x, z) || this.mudados.ocupa(x, z) || pisado(this.ed.caminos ?? [], x, -z), true, this.capa, true)).then((a) => {
-      this.arboles = a; a.editar(this.capa, []); this.escena.add(a.grupo); this.motor.bosque = a.grupo; this.motor.soloSombra.push(a.sombras); this.motor.entorno.copas = (...c) => a.copas(...c);
+    pedidos.seguir(Arboles.cargar(relieve, escalon, satelite, __VERSION__, (x, z) => this.arroyos.enHueco(x, z) || this.propias.ocupa(x, z) || this.mudados.ocupa(x, z) || pisado(this.ed.caminos ?? [], x, -z), true, this.capa, true, this.ribera())).then((a) => {
+      this.arboles = a; a.ponerRibera(this.ribera()); a.editar(this.capa, []); this.escena.add(a.grupo); this.motor.bosque = a.grupo; this.motor.soloSombra.push(a.sombras); this.motor.entorno.copas = (...c) => a.copas(...c);
     }, console.warn);
   }
 
   /** Las calles como vinieron, de a una cuadra. */
   cuadras!: Cuadras; private rutas!: Rutas; private datosRutas!: DatosRutas; private vino!: DatosMundo; private manzanas!: Manzanas; private callesDe?: CallesCambiadas;
+  private ribera() { return new Ribera(conCaminos(this.datos, this.ed.caminos ?? []), this.arroyos.d.cauces, this.relieve); }
   private nuevosSuelos() { this.suelos = new Suelos(this.datos, this.enManzana, (x, z) => this.arroyos.enHueco(x, z), (x, z) => (this.propias.en(x, z, 0.15) ?? this.mudados.en(x, z, 0.15) ?? this.chunks.edificioEn(x, z, 0.15) ?? this.casas?.en(x, z, 0.15))?.id ?? null); }
   /** Baja lo que hay alrededor de una cuadra, para poder medirla. */
   async traerCuadra(c: Pick<Cuadra, 'puntos'>) { const { lado, esquina: [ex, ey] } = this.indice; await Promise.all([...new Set(c.puntos.flatMap(([x, y]) => [-25, 25].flatMap((u) => [-25, 25].map((v) => `${Math.floor((x + u - ex) / lado)}_${Math.floor((ey - y - v) / lado)}`))))].filter((k) => k in this.indice.chunks).map(async (k) => { const d = await this.crudo(k); this.crudosYa.set(k, d); })); await this.conCasas; }
@@ -226,7 +228,7 @@ export class Mundo {
   /** Muestra otro estado de las ediciones: rearma solo lo que cambió. */
   async mostrar(ed: Ediciones) {
     const { cuadrados, arboles } = diferencias(this.ed, ed, this.capa); this.ed = ed; const capa = this.capa = this.nuevaCapa(ed);
-    const cortado = this.ponerCaminos(ed), movido = this.ponerCasas(ed) || cortado, mudan = this.mudar(ed); this.casas?.editar(ed); this.cercos.editar(ed.cercos ?? []); if (movido) { this.sendas.apoyar(); this.rutas.apoyar(); } this.sendas.editar(ed.caminos ?? []); if (cortado) this.cercos.apoyar(); if (arboles.length) this.arboles?.editar(capa, arboles);
+    const { riosDe: rioAntes } = this, cortado = this.ponerCaminos(ed), movido = this.ponerCasas(ed) || cortado, mudan = this.mudar(ed); this.casas?.editar(ed); this.cercos.editar(ed.cercos ?? []); if (movido) { this.sendas.apoyar(); this.rutas.apoyar(); } this.sendas.editar(ed.caminos ?? []); if (cortado) this.cercos.apoyar(); if (this.riosDe !== rioAntes) { this.arboles?.ponerRibera(this.ribera()); arboles.push(...cambiados(rioAntes, ed)); } if (arboles.length) this.arboles?.editar(capa, arboles);
     await Promise.all([...cuadrados].map(async (k) => {
       const d = this.crudosYa.get(k) ?? await this.crudo(k); this.crudosYa.set(k, d);
       if (this.capa === capa) this.chunks.renovar(k, this.relieve.piso(capa.chunk(k, d)), movido); // si mientras tanto hubo otro cambio, ese ya se ocupa
@@ -290,4 +292,11 @@ export class Mundo {
     const { render } = this, limpia = render.autoClear; render.autoClear = false; render.setRenderTarget(null); render.clearDepth(); render.render(this.encima, camara); render.autoClear = limpia;
     cola.empezar(8); this.portero.seguir(); cola.correr();
   }
+}
+
+/** Un lugar de cada arroyo que cambió, para replantar sus orillas. */
+function cambiados(a: Pick<Ediciones, 'cauces' | 'arroyos'>, b: Pick<Ediciones, 'cauces' | 'arroyos'>): Lugar[] {
+  const l: Lugar[] = [], cada = (p: readonly (readonly number[])[]) => p.filter((_, i) => i % 40 === 0 || i === p.length - 1).map((q): Lugar => [q[0], q[1]]);
+  for (const k of new Set([...Object.keys(a.cauces ?? {}), ...Object.keys(b.cauces ?? {})])) { const u = a.cauces?.[k], v = b.cauces?.[k]; if (u !== v) l.push(...cada((v ?? u)!.eje)); }
+  const A = a.arroyos ?? [], B = b.arroyos ?? []; for (const q of [...A.filter((x) => !B.includes(x)), ...B.filter((x) => !A.includes(x))]) l.push(...q.puntos.map((p): Lugar => [p[0], p[1]])); return l;
 }

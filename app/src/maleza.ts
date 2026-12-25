@@ -53,13 +53,13 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
     const a1 = azarDe(k + 0.21, h1 * 83), a2 = azarDe(k + 0.77, h2 * 61), a3 = resto(a1 * 91.7 + a2 * 17.3), a4 = resto(a1 * 37.1 + a2 * 53.9);
     const x = x0 + resto(h1 + k * 0.7548776662466927 + a1 * 0.03) * LADO, z = z0 + resto(h2 + k * 0.5698402909980532 + a2 * 0.03) * LADO;
     if (!sitio.en(x, z) || sitio.clase === CLASE.pasto || sitio.clase === CLASE.umbria) continue; // la plaza y los canteros están cuidados
-    const { clase, vigor, casa } = sitio, m = manchon(x / 2.6, z / 2.6), orilla = 1 - suave(1, ORILLA, sitio.orilla(x, z)), abierto = clase === CLASE.terreno ? 1 : 0.2 + 0.8 * suave(4, 14, casa);
+    const { clase, vigor, casa } = sitio, m = manchon(x / 2.6, z / 2.6), orilla = 1 - suave(1, ORILLA, sitio.orilla(x, z)), verde = suelos.frondoso ? sitio.ribera(x, z) : 0, abierto = clase === CLASE.terreno ? 1 : 0.2 + 0.8 * suave(4, 14, casa);
     const [px, pz] = r.pendiente(x, z, 2), cuesta = Math.hypot(px, pz); if (cuesta > 0.85) continue;
     const alta = 1 - suave(1450, 1700, sitio.piso), banquina = clase === CLASE.borde || vigor < 1 ? 1 : 0;
-    const pArbusto = (0.02 + 0.2 * m * m + 0.1 * orilla) * abierto * alta * (banquina ? 0.35 : 1), pYuyo = (0.08 + 0.26 * m + 0.2 * orilla + 0.12 * banquina) * abierto * alta, pPiedra = (0.09 + 0.2 * (1 - m) * suave(0.1, 0.5, cuesta) + 0.24 * orilla + 0.08 * banquina + 0.1 * (1 - alta)) * abierto;
+    const pArbusto = (0.02 + 0.2 * m * m + 0.1 * orilla + 0.34 * verde) * abierto * alta * (banquina ? 0.35 : 1), pYuyo = (0.08 + 0.26 * m + 0.2 * orilla + 0.26 * verde + 0.12 * banquina) * abierto * alta, pPiedra = (0.09 + 0.2 * (1 - m) * suave(0.1, 0.5, cuesta) + 0.24 * orilla + 0.08 * banquina + 0.1 * (1 - alta)) * abierto;
     const que: Clase | null = a3 < pArbusto ? 'arbusto' : a3 < pArbusto + pYuyo ? 'yuyo' : a3 < pArbusto + pYuyo + pPiedra ? 'piedra' : null; if (!que) continue;
     const modelo = DE[que][Math.floor(a4 * DE[que].length)], { ancho, alto: [de, a, raro] } = MODELOS[NOMBRES[modelo]];
-    const alto = (de + (a - de) * a1 ** raro) * (que === 'piedra' ? 1 : 0.7 + 0.3 * m) * (banquina && que === 'piedra' ? 0.5 : 1), gordo = 0.85 + 0.4 * a2, radio = alto * ancho * gordo;
+    const alto = (de + (a - de) * a1 ** (que === 'piedra' ? raro : raro * (1 - 0.6 * verde))) * (que === 'piedra' ? 1 : 0.7 + 0.3 * m) * (banquina && que === 'piedra' ? 0.5 : 1), gordo = 0.85 + 0.4 * a2, radio = alto * ancho * gordo;
     // Tiene que entrar entero: ni una rama sobre la vereda, la calle, el agua o adentro de una casa
     const vueltas = radio < 0.2 ? 4 : 10; let entra = casa > radio + 0.3, bajo = sitio.piso + suelos.escalon(x, z); const y = bajo;
     for (let q = 0; q < vueltas && entra; q++) {

@@ -13,7 +13,7 @@ from zona import SALIDA
 
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8")); PASO, N, X0, Y1 = mundo["paso"], mundo["n"], mundo["x0"], mundo["y1"]
 h = np.fromfile(SALIDA / "terreno.bin", "<u2").reshape(N, N) / 20
-CLASES = ("primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "track")  # en este orden mandan en los cruces
+CLASES = ("primary", "primary_link", "secondary", "secondary_link", "tertiary", "tertiary_link", "unclassified", "track", "residential", "living_street", "service")  # en este orden mandan en los cruces
 ALCANCE, CADA, PUNTOS = 14.0, 2.0, 12.0  # metros: hasta dónde llega el talud, cada cuánto se mide y cada cuánto se guarda
 
 def altura(x, y):
@@ -48,7 +48,7 @@ def alisar(v, metros):
 suave = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 tramos, hechos, celdas = [], [], {}  # hechos: (x, y, altura, medio ancho) de lo ya resuelto, en celdas de 12 m, para que el que viene después empalme
 km = kmc = 0
-for via in sorted((v for v in mundo["vias"] if v[4] in CLASES and not v[5]), key=lambda v: CLASES.index(v[4])):
+for via in sorted((v for v in mundo["vias"] if v[4] in CLASES and not v[5] and (v[0] == 1 or CLASES.index(v[4]) < 8)), key=lambda v: CLASES.index(v[4])):
     p = np.array(pares(via[3])); largos = np.hypot(*np.diff(p, axis=0).T); p = p[np.r_[True, largos > 0.05]]
     if len(p) < 2: continue
     s = np.r_[0, np.hypot(*np.diff(p, axis=0).T).cumsum()]; total = s[-1]
@@ -80,11 +80,11 @@ for via in sorted((v for v in mundo["vias"] if v[4] in CLASES and not v[5]), key
             if b < len(kk): suma[k] += cc[b] * (1 - suave(0, r, (kk[b] - k) * CADA))
         z = z + suma
     for k in range(len(q)): celdas.setdefault((int(x[k] // 12), int(y[k] // 12)), []).append((x[k], y[k], z[k], medio))
-    # Lo que no se toca: el talud termina 3 m antes. Si no entra, el camino queda como estaba
+    # Lo que no se toca: el talud termina 2,4 m antes. Si no entra, el camino queda como estaba
     puntos = [Point(a) for a in zip(x, y)]; lejos = np.full(len(q), 60.0); a, b = fijo.query(puntos, "dwithin", 40)
     for i, j in zip(a, b): lejos[i] = min(lejos[i], puntos[i].distance(quieto[j]))
-    alcance = np.clip(nd.minimum_filter1d(lejos, 5) - medio - 1 - 3, 0, ALCANCE)
-    corta = (suave(2, 8, alcance) * suave(0.07, 0.15, cuesta)) > 0
+    alcance = np.clip(nd.minimum_filter1d(lejos, 5) - medio - 1.3 - 2.4, 0, ALCANCE)
+    corta = (suave(1, 3.5, alcance) * suave(0.04, 0.1, cuesta)) > 0
     km += total / 1000; kmc += corta.sum() * CADA / 1000
     # Se guardan los puntos del camino y otros intermedios, solo de lo que corta (con uno de más en cada punta, que es donde se apaga)
     s_todo = np.unique(np.concatenate([np.linspace(a, b, max(2, int(np.ceil((b - a) / PUNTOS)) + 1)) for a, b in zip(s[:-1], s[1:])]).round(3))

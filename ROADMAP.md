@@ -359,6 +359,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Ajuste «Reflejo del lago», de fábrica en 55 %.
 - Editor 0.17: punto de inicio. Se guarda en `ediciones.json` como `inicio` (formato 12).
 
+### Orillas y corte de los caminos (v0.77, hecho)
+
+- `app/src/ribera.ts`: árboles por regla a los lados de cada arroyo, con los cambios del editor. `datos/ocupado.bin` (`17_ocupado.py`) dice dónde hay casas y veredas.
+- `14_caminos.py` corta también las calles de tierra de los barrios; el talud quiebra al borde de la banquina.
+- Falta, de lo automático: puentes al dibujar una calle, muro donde no entra el talud, y veredas que corren los edificios.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

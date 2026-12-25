@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { cola } from './cola';
+import { Ocupado, Ribera, sumar } from './ribera';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
 import { definir } from './ambiente';
@@ -75,18 +76,19 @@ export class Arboles {
   private material: T.Material;
   private base = volumen(); private uColores = { value: [] as T.Color[] };
 
-  private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean, private capa?: Capa, private editable = false) {
+  private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean, private capa?: Capa, private editable = false, private ribera?: Ribera) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
     alcanceManto(ALCANCE.lejos); this.grupo.add(this.sombras);
     this.material = materialLejano(this.tipos, satelite, r, this.uColores); this.colorear(false);
   }
 
   /** Se carga aparte: la app arranca sin esperarlos, y si algo falla queda sin árboles. */
-  static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string, agua: (x: number, z: number) => boolean = () => false, realistas = false, capa?: Capa, editable = false) {
+  static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string, agua: (x: number, z: number) => boolean = () => false, realistas = false, capa?: Capa, editable = false, ribera?: Ribera) {
     const json = async (u: string) => { const a = await fetch(`${u}?v=${version}`); if (!a.ok) throw new Error(`${u}: ${a.status}`); return a.json(); };
     const [indice, catalogo] = await Promise.all([json('./datos/arboles/indice.json'), json('./texturas/arboles.json')]) as [IndiceArboles, CatalogoArboles];
-    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, agua, capa, editable);
-    await a.realistas(realistas);
+    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, agua, capa, editable, ribera);
+    const orillas = !ribera || ribera.ocupado ? null : fetch(`./datos/ocupado.bin?v=${version}`).then(async (f) => { if (!f.ok || !f.body) throw new Error(`ocupado.bin: ${f.status}`); ribera.ocupado = new Ocupado(new Uint8Array(await new Response(f.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())); }).catch((e) => console.warn('orillas', e));
+    await Promise.all([a.realistas(realistas), orillas]);
     return a;
   }
 
@@ -206,7 +208,20 @@ export class Arboles {
     } finally { this.bajando--; }
   }
 
-  private plantar(a: Arbolado, i: number, j: number): Cuadro[] {
+  /** Si se plantan las orillas de los arroyos (ajuste "Orillas frondosas"). */
+  verOrillas(si: boolean) { if (si === this.orillas) return; this.orillas = si; for (const [k, t] of this.teselas) if (typeof t !== 'string') { for (const c of t.cuadros) this.arrancar(c); this.teselas.delete(k); } this.cambio = true; }
+  private orillas = true;
+  /** Los arroyos cambiaron (editor). */
+  ponerRibera(r: Ribera) { r.ocupado = this.ribera?.ocupado ?? null; this.ribera = r; }
+  /** Los de la tesela con los de la orilla, que van al final. */
+  private conOrillas(a: Arbolado, i: number, j: number): Arbolado {
+    if (!this.ribera || !this.orillas) return a; const { lado, tipos } = this.indice, x0 = this.r.x0 + i * lado, z0 = this.r.z0 + j * lado;
+    const hay = Array.from({ length: a.n }, (_, k) => [x0 + a.este[k], -z0 - a.sur[k]] as [number, number]);
+    return sumar(a, this.ribera.de(x0, -z0 - lado, lado, hay, (x, y) => this.agua(x, -y)), tipos, x0, z0);
+  }
+
+  private plantar(vino: Arbolado, i: number, j: number): Cuadro[] {
+    const a = this.conOrillas(vino, i, j);
     const { r } = this, { lado } = this.indice, c = lado / CUADRO, x0 = r.x0 + i * lado, z0 = r.z0 + j * lado;
     const listas: number[][] = Array.from({ length: c * c }, () => []);
     for (let k = 0; k < a.n; k++) if (!this.agua(x0 + a.este[k], z0 + a.sur[k])) listas[Math.floor(a.sur[k] / CUADRO) * c + Math.floor(a.este[k] / CUADRO)].push(k);
@@ -217,7 +232,8 @@ export class Arboles {
       for (let k = l.length - 1; k > 0; k--) { const o = Math.floor(azar() * (k + 1)); [l[k], l[o]] = [l[o], l[k]]; }
       const pos = new Float32Array(l.length * 4), dat = new Float32Array(l.length * 4), limpio = new Float32Array(l.length), caja = new T.Box3(), v = new T.Vector3(), puestos: ArbolPuesto[] = [];
       l.forEach((k, o) => {
-        const de: [number, number] = [x0 + a.este[k], -z0 - a.sur[k]], en = this.capa?.correr.ir(de) ?? de, x = en[0], z = -en[1], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
+        const de: [number, number] = [x0 + a.este[k], -z0 - a.sur[k]], en = (k < vino.n && this.capa?.correr.ir(de)) || de, // los de la orilla ya salen del arroyo corrido
+           x = en[0], z = -en[1], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
         pos.set([x, y, z, a.alto[k]], o * 4); const s = azar(), h = a.alto[k], p = (limpio[o] = a.podado[k] ? limpioDe(h, s) : 0), vs = this.modelos[a.tipo[k]].media, m = vs[p ? varianteDe(vs, a.copa[k] / h, s) : 0], R = (m.radio * h) / m.alto; // el mismo ancho que va a tener de cerca
         dat.set([anchoDe(a.copa[k], R, p ? ANGOSTO : undefined) * R, a.tipo[k], s, o / l.length], o * 4);
         caja.expandByPoint(v.set(x, y, z)); caja.expandByPoint(v.set(x, y + a.alto[k], z));
@@ -276,7 +292,7 @@ export class Arboles {
   /** Si ya se cargó la tesela de un lugar, para saber si un cambio encontró su árbol. */
   hallados(): Set<string> {
     const s = new Set<string>(), { lado } = this.indice;
-    for (const [k, t] of this.teselas) if (typeof t !== 'string' && t.a) { const [i, j] = k.split('_').map(Number); for (const c of this.capa?.arboles(t.a, this.indice.tipos, this.r.x0 + i * lado, this.r.z0 + j * lado, lado, () => false, k)?.quitar.values() ?? []) s.add(c.id); }
+    for (const [k, t] of this.teselas) if (typeof t !== 'string' && t.a) { const [i, j] = k.split('_').map(Number); for (const c of this.capa?.arboles(this.conOrillas(t.a, i, j), this.indice.tipos, this.r.x0 + i * lado, this.r.z0 + j * lado, lado, () => false, k)?.quitar.values() ?? []) s.add(c.id); }
     return s;
   }
 

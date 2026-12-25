@@ -15,7 +15,7 @@ const suave = (a: number, b: number, v: number) => { const t = Math.min(1, Math.
  */
 export class Cortes {
   /** Por celda del relieve, su número de celda cortada; 0 si no la toca ningún camino. */
-  readonly cual: Uint16Array;
+  readonly cual: Uint32Array;
   readonly celdas: number;
   private s: Float32Array; private desde: Uint32Array; private lista: Uint32Array;
   /** Lo que dejó la última cuenta de `en`: cuánto manda el corte (0 a 1) y cuánta tierra asoma (positivo cavado, negativo relleno). */
@@ -29,7 +29,7 @@ export class Cortes {
       const dx = x - ax, dz = z - az, l = dx * dx + dz * dz, R0 = p[k - 2] / 10, R1 = p[k + 3] / 10, c0 = p[k - 1] / 100;
       if (l > 1e-4 && Math.max(R0, R1) > 0) s.push(ax, az, dx, dz, l, medio / 10 + BANQUINA, ay, y - ay, R0, R1 - R0, c0, p[k + 4] / 100 - c0, Math.max(R0, R1));
     }
-    this.s = Float32Array.from(s); this.cual = new Uint16Array(n * n);
+    this.s = Float32Array.from(s); this.cual = new Uint32Array(n * n);
     const toca: number[] = []; let celdas = 0; // de a pares: celda, tramo
     for (let q = 0; q < s.length; q += CAMPOS) {
       const hasta = s[q + 5] + s[q + 12], cel = (v: number, o: number) => Math.min(n - 2, Math.max(0, Math.floor((v - o) / paso)));
@@ -40,7 +40,6 @@ export class Cortes {
         const k = j * n + i; toca.push((this.cual[k] ||= ++celdas), q);
       }
     }
-    if (celdas > 65535) throw new Error('caminos.json: demasiadas celdas');
     this.celdas = celdas; this.desde = new Uint32Array(celdas + 2); this.lista = new Uint32Array(toca.length / 2);
     for (let k = 0; k < toca.length; k += 2) this.desde[toca[k] + 1]++;
     for (let k = 1; k < this.desde.length; k++) this.desde[k] += this.desde[k - 1];
@@ -57,9 +56,9 @@ export class Cortes {
       const q = lista[k], px = x - s[q], pz = z - s[q + 1], t = Math.min(1, Math.max(0, (px * s[q + 2] + pz * s[q + 3]) / s[q + 4]));
       const ex = px - s[q + 2] * t, ez = pz - s[q + 3] * t, d = Math.sqrt(ex * ex + ez * ez), a = s[q + 5], R = s[q + 8] + s[q + 9] * t, e = d - a;
       if (e >= R || R <= 0) continue;
-      const y = s[q + 6] + s[q + 7] * t, cuesta = s[q + 10] + s[q + 11] * t, vale = suave(2, 8, R) * suave(0.07, 0.15, cuesta), f = e > 0 ? 1 - suave(R * 0.6, R, e) : 1;
-      // El talud sube o baja parejo hasta encontrar la ladera: más parado cuanto más empinada es
-      const hasta = e <= 0 ? y : base > y ? Math.min(base, y + e * (0.75 + 1.05 * cuesta)) : Math.max(base, y - e * (0.45 + cuesta));
+      const y = s[q + 6] + s[q + 7] * t, cuesta = s[q + 10] + s[q + 11] * t, vale = suave(1, 3.5, R) * suave(0.04, 0.1, cuesta), f = e > 0 ? 1 - suave(R * 0.6, R, e) : 1;
+      // La calzada es plana y en el borde la ladera quiebra: el talud sube bien parado hasta encontrarla. Para abajo, el relleno se tiende un poco más
+      const hasta = e <= 0 ? y : base > y ? Math.min(base, y + e * (1.7 + 0.9 * cuesta)) : Math.max(base, y - e * (0.9 + cuesta));
       const u = (d * d) / (a * a) + 0.05, fuera = e > 0 ? e * e * 9 : 0, w = f / (u * u * (1 + fuera)); // sobre la calzada, casi nada de los vecinos
       suma += w * (hasta - base) * f * vale; pesos += w; manda = Math.max(manda, vale * (1 - suave(0, 2.5, e)));
     }
