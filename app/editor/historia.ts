@@ -1,5 +1,8 @@
 import type { CambioEdificio, Capa, Cerco, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
 import type { CasaPropia } from '../src/casaPropia';
+import { lado } from '../src/cercos';
+import { contornoMudado, marco } from '../src/mudanza';
+import { aCasa, aMundo, contorno } from '../src/propias';
 import { TOLERANCIA, type Frente } from '../src/ediciones';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
@@ -23,7 +26,7 @@ export class Historia {
 /** Suma cambios a un edificio; `undefined` saca ese cambio. */
 export function conEdificio(ed: Ediciones, id: string, en: Lugar, nombre: string, c: CambioEdificio): Ediciones {
   const cambios = Object.fromEntries(Object.entries({ ...ed.edificios[id]?.cambios, ...c }).filter(([, v]) => v !== undefined)) as CambioEdificio, { [id]: _, ...otros } = ed.edificios;
-  return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en, ...(nombre ? { nombre } : {}), cambios } } : otros };
+  return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en: ed.edificios[id]?.en ?? en, ...(nombre ? { nombre } : {}), cambios } } : otros };
 }
 export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: _, ...otros } = ed.edificios; return { ...ed, edificios: otros }; };
 /** Pone, cambia o (con `a` null) borra una cosa. Lo agregado que se borra no deja rastro. */
@@ -64,6 +67,22 @@ export function sinCerco(ed: Ediciones, id: string): Ediciones { const { cercos 
 
 /** Pone o cambia una casa propia. */
 export const conCasa = (ed: Ediciones, c: CasaPropia): Ediciones => ({ ...ed, casas: (ed.casas ?? []).some((q) => q.id === c.id) ? ed.casas!.map((q) => (q.id === c.id ? c : q)) : [...(ed.casas ?? []), c] });
+/**
+ * Cambia las medidas de una casa propia, y su cerco acompaña: cada lado queda a la misma distancia de la pared que tenía cerca, con sus lados apagados y su
+ * portón. `repasa`: vuelve a buscar qué pisa el cerco en su lugar nuevo.
+ */
+export function ajustarCasa(ed: Ediciones, c: CasaPropia, repasa: (q: Cerco) => Cerco = (q) => q): Ediciones {
+  const de = ed.casas?.find((q) => q.id === c.id), n = conCasa(ed, c); if (!de || !ed.cercos?.some((q) => q.casa === c.id && q.puntos.length)) return n;
+  if (c.giro !== de.giro) return ajustarCasa(llevarCasa(ed, { ...de, giro: c.giro }), c, repasa);
+  const caja = (q: CasaPropia) => { const l = contorno(q).map((p) => aCasa(de, ...aMundo(q, ...p))); return [0, 1].map((i) => [Math.min(...l.map((p) => p[i])), Math.max(...l.map((p) => p[i]))]); }, A = caja(de), B = caja(c);
+  if (c.en[0] === de.en[0] && c.en[1] === de.en[1] && A.every((a, i) => a.every((v, j) => Math.abs(v - B[i][j]) < 0.005))) return n;
+  const corre = (v: number, [a, b]: number[], [p, q]: number[]) => (v <= a ? v + p - a : v >= b ? v + q - b : p + ((v - a) / (b - a)) * (q - p)), r = (v: number) => Math.round(v * 100) / 100;
+  const va = (p: Lugar): Lugar => { const [u, v] = aCasa(de, ...p), [x, y] = aMundo(de, corre(u, A[0], B[0]), corre(v, A[1], B[1])); return [r(x), r(y)]; };
+  return { ...n, cercos: ed.cercos!.map((q) => {
+    if (q.casa !== c.id || !q.puntos.length) return q; const m: Cerco = { ...q, puntos: q.puntos.map(va), en: c.en };
+    if (q.porton) { const p = lado(q, q.porton.lado), s = lado(m, q.porton.lado); m.porton = { ...q.porton, en: r((q.porton.en / p.largo) * s.largo) }; } return repasa(m);
+  }) };
+}
 /** Mueve o gira una casa propia, y con ella su cerco. */
 export function llevarCasa(ed: Ediciones, c: CasaPropia): Ediciones {
   const de = ed.casas?.find((q) => q.id === c.id), n = conCasa(ed, c); if (!de || !ed.cercos?.some((q) => q.casa === c.id)) return n;
@@ -77,6 +96,8 @@ export function sinCasa(ed: Ediciones, id: string): Ediciones { const { casas = 
 export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadradoDe'>): { cuadrados: Set<string>; arboles: Lugar[] } {
   const cuadrados = new Set<string>(), arboles: Lugar[] = [], cosas = (e: Ediciones) => new Map(e.cosas.map((c) => [c.id, c])), A = cosas(a), B = cosas(b);
   for (const id of new Set([...Object.keys(a.edificios), ...Object.keys(b.edificios)])) if (a.edificios[id] !== b.edificios[id]) cuadrados.add(capa.cuadradoDe((b.edificios[id] ?? a.edificios[id]).en));
+  const mudas = new Set([...Object.keys(a.edificios), ...Object.keys(b.edificios)].filter((id) => a.edificios[id]?.cambios.lugar !== b.edificios[id]?.cambios.lugar)); // dejan libre un lugar y tapan otro
+  for (const id of mudas) for (const l of [a, b].map((e) => e.edificios[id]?.cambios.lugar)) if (l) for (const c of [marco(l.era).centro, marco(contornoMudado(l)).centro]) { arboles.push(c); if (l.plano !== undefined) for (const u of [-45, 0, 45]) for (const v of [-45, 0, 45]) cuadrados.add(capa.cuadradoDe([c[0] + u, c[1] + v])); }
   const cercadas = (e: Ediciones) => new Map((e.cercos ?? []).filter((c) => c.casa).map((c) => [c.casa!, c.en!])), CA = cercadas(a), CB = cercadas(b);
   for (const [x, y] of [[CA, CB], [CB, CA]]) for (const [id, en] of x) if (!y.has(id)) cuadrados.add(capa.cuadradoDe(en)); // aparece o desaparece el que venía del mapa
   for (const id of new Set([...A.keys(), ...B.keys()])) if (A.get(id) !== B.get(id)) for (const c of [A.get(id), B.get(id)]) {

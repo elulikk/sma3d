@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conCasa, diferencias, llevarCasa, sinCasa } from '../app/editor/historia';
+import { ajustarCasa, conCasa, diferencias, llevarCasa, sinCasa } from '../app/editor/historia';
 import { ESTILO, cambiada, encima, estirar, lados, orientar, type Lado } from '../app/editor/casar';
 import { VACIAS, type Capa, type Cerco } from '../app/src/ediciones';
 import { aMundo, alNivel, contorno, enMedida, type CasaPropia } from '../app/src/propias';
@@ -10,6 +10,15 @@ describe('poner y cambiar casas', () => {
     const cerco = { id: 'c', casa: 'k', en: [10, 20], puntos: [[10, 30], [20, 20]], tipo: 'tablas', alto: 1, color: '#ffffff' } as unknown as Cerco, otro = { ...cerco, id: 'o', casa: 'z' }, ed = { ...conCasa(VACIAS, casa), cercos: [cerco, otro] };
     const n = llevarCasa(ed, { ...casa, en: [110, 20], giro: Math.PI / 2 }); expect(n.cercos![0].puntos).toEqual([[100, 20], [110, 30]]); expect(n.cercos![1]).toBe(otro); expect(ed.cercos[0]).toBe(cerco);
     expect(sinCasa(ed, 'k')).toEqual({ ...VACIAS, cercos: [otro] }); expect(sinCasa(conCasa(VACIAS, casa), 'k')).toEqual(VACIAS);
+  });
+  it.each(['rect', 'L', 'T'] as const)('al estirarla en %s, su cerco la sigue rodeando a la misma distancia', (base) => {
+    const c = alNivel(enMedida({ ...casa, base, giro: 0.7, largo: 14, fondo: 8, ala: { ancho: 5, largo: 5, corre: 1 } }), ladera), caja = (q: CasaPropia) => { const l = contorno(q); return [0, 1].flatMap((i) => [Math.min(...l.map((p) => p[i])), Math.max(...l.map((p) => p[i]))]); };
+    const [a, b, d, e] = caja(c), cerco: Cerco = { id: 'c', casa: 'k', en: c.en, cerrado: true, sin: [2], porton: { lado: 0, en: 5, ancho: 1.1, hoja: true }, puntos: [[a - 2, d - 3], [b + 2, d - 3], [b + 2, e + 1], [a - 2, e + 1]].map((p) => aMundo(c, p[0], p[1])), tipo: 'piedra', alto: 1.2, color: '#778899' }, ed = { ...conCasa(VACIAS, c), cercos: [cerco] };
+    for (const l of lados(c)) for (const m of [-2, 3]) {
+      const q = estirar(c, l.que, l.sale[0] * m, l.sale[1] * m, ladera), n = ajustarCasa(ed, q).cercos![0], [a2, b2, d2, e2] = caja(q); [[a2 - 2, d2 - 3], [b2 + 2, d2 - 3], [b2 + 2, e2 + 1], [a2 - 2, e2 + 1]].forEach((p, i) => { const w = aMundo(q, p[0], p[1]); expect(Math.hypot(w[0] - n.puntos[i][0], w[1] - n.puntos[i][1])).toBeLessThan(0.03); });
+      expect(n).toMatchObject({ id: 'c', tipo: 'piedra', alto: 1.2, color: '#778899', sin: [2], cerrado: true, en: q.en }); expect(n.porton).toMatchObject({ lado: 0, ancho: 1.1, hoja: true });
+    }
+    let veces = 0; expect(ajustarCasa(ed, { ...c, color: '#000000' }, (q) => { veces++; return q; }).cercos).toBe(ed.cercos); ajustarCasa(ed, estirar(c, 'derecha', 2, 0, ladera), (q) => { veces++; return q; }); expect(veces).toBe(1);
   });
   it('si cambia la base, el suelo busca su altura y respeta lo que se subió a mano', () => {
     const alta = cambiada(casa, { y: casa.y + 1 }, ladera); expect(alta.y).toBeCloseTo(casa.y + 1); const l = cambiada(alta, { base: 'L', largo: 16 }, ladera); expect(l.ala).toBeTruthy(); expect(l.y).toBeCloseTo(alNivel(l, ladera).y + 1, 1); expect(cambiada(l, { base: 'rect' }, ladera).ala).toBeUndefined(); expect(cambiada(casa, { color: '#112233' }, ladera).y).toBe(casa.y);

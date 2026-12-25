@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.7.0", "fecha": "2026-12-25", "titulo": "Mové y agrandá los edificios del mapa",
+    "cambios": [
+      "Elegí cualquier edificio o casa: las flechas lo mueven, Girar lo gira y las bolitas amarillas agrandan o achican cada pared.",
+      "Se pega solo a la vereda y al vecino; con Alt apretado, no. El borde verde dice que entra; en rojo no se deja caer.",
+      "Las ventanas y el techo se rehacen, el suelo se acomoda en las laderas, y el cartel, el porche y el cerco van con él.",
+      "También se pueden borrar. En Cambios, la flecha los devuelve a como venían."
+    ]
+  },
+  {
+    "version": "0.6.2", "fecha": "2026-12-25", "titulo": "El cerco acompaña a la casa",
+    "cambios": [
+      "Al estirar una casa cercada, o cambiarle la base, el cerco se acomoda alrededor y ya no la cruza."
+    ]
+  },
+  {
     "version": "0.6.1", "fecha": "2026-12-25", "titulo": "Estirá la casa con el mouse",
     "cambios": [
       "Tirando de las bolitas amarillas se agranda o achica cada lado de la casa, y también el ala.",

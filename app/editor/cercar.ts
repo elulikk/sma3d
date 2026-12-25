@@ -178,7 +178,8 @@ export class Cercar {
     const g = this.agarre; this.agarre = null; this.limpiar(); if (!g) return; if (!g.movio) { if (typeof g.que === 'number') this.alternar(g.c, g.que); return; }
     this.guardar(g.que === 'porton' ? g.ahora : this.rehuecar(g.ahora)); if (typeof g.que === 'number' && g.ahora.puntos.length && !armable(this.rehuecar(g.ahora))) this.con.avisar('Ahí el cerco no entra: todo cae sobre la calle o un edificio.');
   }
-  private rehuecar(c: Cerco) { const [x, y] = c.en ?? c.puntos[0]; return conHuecos(c, this.con.mundo.pisa(c.casa, (this.con.ed().cercos ?? []).filter((q) => q.id !== c.id)), this.troncos(x, y, 60)); }
+  /** Vuelve a buscar qué pisa un cerco. */
+  rehuecar(c: Cerco) { const [x, y] = c.en ?? c.puntos[0]; return conHuecos(c, this.con.mundo.pisa(c.casa, (this.con.ed().cercos ?? []).filter((q) => q.id !== c.id)), this.troncos(x, y, 60)); }
   guardar(c: Cerco, clave = '') { this.con.cambiar(conCercos(this.con.ed(), [c]), clave && `${c.id} ${clave}`); }
   alternar(c: Cerco, k: number) { const sin = new Set(c.sin); sin.has(k) ? sin.delete(k) : sin.add(k); const { sin: _, ...n } = c; this.guardar(sin.size ? { ...n, sin: [...sin].sort((a, b) => a - b) } : n); }
   porton(c: Cerco, como: 'no' | 'abierto' | 'cerrado') {

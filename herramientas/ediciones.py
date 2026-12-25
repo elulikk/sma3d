@@ -10,7 +10,7 @@ from zona import SALIDA
 TOLERANCIA = 1.5        # metros: igual que en ediciones.ts
 _f = SALIDA / "ediciones.json"
 EDICIONES = json.loads(_f.read_text(encoding="utf-8")) if _f.exists() else {"formato": 1, "edificios": {}, "cosas": []}
-assert EDICIONES["formato"] in (1, 2, 3), "ediciones.json: formato desconocido"
+assert EDICIONES["formato"] in (1, 2, 3, 4), "ediciones.json: formato desconocido"
 
 
 def techo(e, forma):
@@ -22,6 +22,11 @@ def techo(e, forma):
         import shapely
         t = [[[x, y, 0] for x, y in list(k.exterior.coords)[:3]] for k in shapely.constrained_delaunay_triangles(p).geoms], [], []
     return [[float(v) for k in q for punto in k for v in punto] for q in t[:3]]
+
+
+def se_fue(e):
+    """Movido o borrado con el editor: su cuadrado ya no lo dibuja, tampoco de lejos (mudados.ts dibuja los movidos a cualquier distancia)."""
+    c = EDICIONES["edificios"].get(e["id"], {}).get("cambios", {}); return "lugar" in c or "fuera" in c
 
 
 def con_cambios(e):
