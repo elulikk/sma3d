@@ -53,8 +53,8 @@ export function lotear(anillo: number[], pisa: Pisa): Lote {
 export function conHuecos(c: Cerco, pisa: Pisa, troncos: readonly [number, number, number][]): Cerco {
   const huecos: [number, number, number][] = [];
   for (let k = 0; k < lados(c); k++) {
-    const l = lado(c, k), n = Math.max(1, Math.ceil(l.largo / PASO)); let desde = -1, que = '';
-    const cierra = (i: number) => { if (desde < 0) return; const a = Math.max(0, (desde - 0.5) / n * l.largo), b = Math.min(l.largo, (i - 0.5) / n * l.largo); if (que !== 'cerco' || b - a >= 1) huecos.push([k, r2(a), r2(b)]); desde = -1; }; // cruzarse con otro cerco no corta nada
+    const l = lado(c, k), n = Math.max(1, Math.ceil(l.largo / 0.1)); let desde = -1, que = '';
+    const cierra = (i: number) => { if (desde < 0) return; const a = Math.max(0, (desde - 1) / n * l.largo), b = Math.min(l.largo, i / n * l.largo); if (que !== 'cerco' || b - a >= 1.2) huecos.push([k, r2(a), r2(b)]); desde = -1; }; // cruzarse con otro cerco no corta nada
     for (let i = 0; i <= n; i++) { const [x, y] = l.en(l.largo * i / n), q = pisa(x, y); if (q !== que || !q) { cierra(i); que = q; } if (q && desde < 0) desde = i; }
     cierra(n + 1);
     for (const [x, y, r] of troncos) {
