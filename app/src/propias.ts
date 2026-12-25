@@ -1,19 +1,11 @@
 import * as T from 'three';
 import { RASGO } from './casas-rasgos';
 import { Edificios, type Edificio, type MaterialesEdificios } from './edificios';
+import { LIMITES, type CasaPropia, type Lugar } from './casaPropia';
 import { alturaPareja, distancia, muroDe, type Plano } from './planos';
 
-export type Lugar = [number, number];
-export type FormaBase = 'rect' | 'L' | 'T';
-export type FormaTecho = 'plano' | 'dos-aguas' | 'faldones';
-/**
- * Una casa armada con el editor. Se guardan las medidas y no el dibujo: paredes, ventanas, puerta y techo salen de acá, y el suelo se pone a nivel solo.
- * `en`: el centro del cuerpo. `giro`: hacia dónde corre el largo, en radianes de este a norte. El ala sale del frente; `corre` es cuánto se aparta del centro.
- * `y`: altura del suelo, en metros sobre el mar.
- */
-export interface CasaPropia { id: string; en: Lugar; giro: number; base: FormaBase; largo: number; fondo: number; ala?: { ancho: number; largo: number; corre: number }; pisos: number; techo: FormaTecho; muro: string; color: string; cubierta: string; color_cubierta: string; y: number }
+export * from './casaPropia';
 
-export const LIMITES = { largo: [5, 30], fondo: [4.5, 16], ala: [3.5, 16], sale: [2, 16], pisos: [1, 3] } as const;
 const ALTO = 2.9, CUESTA = 0.7, ALERO = 0.5, MARGEN = 2.2, ESCALON = 0.18; // metros; MARGEN: suelo a nivel alrededor
 const entre = (v: number, a: number, b: number) => Math.min(Math.max(a, b), Math.max(a, v)), cm = (v: number) => Math.round(v * 100) / 100;
 

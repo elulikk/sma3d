@@ -16,8 +16,8 @@ export const huella = (texto: string) => createHash('sha256').update(texto).dige
 /** Una línea por cambio: así se leen las diferencias en git. */
 export function escribir(e: Ediciones): string {
   const lista = (l: string[], a: string, b: string) => (l.length ? `${a}\n${l.map((x) => `    ${x}`).join(',\n')}\n  ${b}` : a + b);
-  const { cercos = [] } = e; // 2: tiene cercos. Así un editor viejo, que no los conoce, no abre el archivo en vez de borrarlos al guardar
-  return `{\n  "formato": ${cercos.length ? 2 : 1},\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}${cercos.length ? `,\n  "cercos": ${lista(cercos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}\n}\n`;
+  const { cercos = [], casas = [] } = e; // 2: tiene cercos; 3: casas. Así un editor viejo, que no los conoce, no abre el archivo en vez de borrarlos al guardar
+  return `{\n  "formato": ${casas.length ? 3 : cercos.length ? 2 : 1},\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}${cercos.length ? `,\n  "cercos": ${lista(cercos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}${casas.length ? `,\n  "casas": ${lista(casas.map((c) => JSON.stringify(c)), '[', ']')}` : ''}\n}\n`;
 }
 
 export class Archivo {

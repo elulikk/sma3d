@@ -5,6 +5,7 @@ import type { Detalle, Edificio } from './edificios';
 import type { Puesto } from './muebles';
 import type { Datos } from './sueltos';
 import { mudarPies, type Pie } from './pies';
+import { LIMITES, type CasaPropia } from './casaPropia';
 import { FORMAS, armarTecho, type Forma } from './techos';
 import type { TipoCerco } from './cercos';
 
@@ -34,11 +35,11 @@ export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; cap
  */
 export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
 const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1 };
-/** `formato` 2: trae `cercos`. Sin ninguno se guarda como 1, igual que antes. */
-export interface Ediciones { formato: 1 | 2; edificios: Record<string, { en: Lugar; nombre?: string; cambios: CambioEdificio }>; cosas: Cosa[]; cercos?: Cerco[] }
+/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor. Sin ninguno se guarda como 1, igual que antes. */
+export interface Ediciones { formato: 1 | 2 | 3; casas?: CasaPropia[]; edificios: Record<string, { en: Lugar; nombre?: string; cambios: CambioEdificio }>; cosas: Cosa[]; cercos?: Cerco[] }
 
 export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
-export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !Object.keys(e.edificios).length;
+export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !e.casas?.length && !Object.keys(e.edificios).length;
 /** Metros que puede haberse corrido algo al regenerar y seguir siendo lo mismo. */
 export const TOLERANCIA = 1.5;
 export const MUROS = ['madera', 'tablas', 'revoque', 'piedra', 'bola', 'ladrillo', 'chapa'], TECHOS = ['chapa', 'tejuela'];
@@ -48,7 +49,7 @@ const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
 export function validar(x: unknown): Ediciones {
   const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
-  if (!objeto(x) || x.formato !== 1 && x.formato !== 2) return mal('formato desconocido');
+  if (!objeto(x) || ![1, 2, 3].includes(x.formato)) return mal('formato desconocido');
   if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
   const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
@@ -78,6 +79,12 @@ export function validar(x: unknown): Ediciones {
     if (n < 0 || n > 200 || n === 1 || !n && !c.casa || !c.puntos.every(lugar) || c.casa !== undefined && (typeof c.casa !== 'string' || !lugar(c.en)) || !Object.hasOwn(TIPOS_CERCO, c.tipo) || !num(c.alto, 0.3, 4) || !color(c.color)
       || c.sin !== undefined && !(Array.isArray(c.sin) && c.sin.every((k: unknown) => entero(k, 200))) || c.huecos !== undefined && !(Array.isArray(c.huecos) && c.huecos.every((h: unknown) => Array.isArray(h) && h.length === 3 && entero(h[0], 200) && num(h[1], 0) && num(h[2], 0)))
       || p !== undefined && !(objeto(p) && entero(p.lado, 200) && num(p.en, 0) && num(p.ancho, 0.7, 12))) return mal(`cerco ${c.id}`);
+  }
+  if (x.casas !== undefined && !Array.isArray(x.casas)) return mal('`casas`');
+  for (const c of x.casas ?? []) {
+    if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`casa ${objeto(c) ? c.id : '?'}`); vistos.add(c.id); const a = c.ala, L = LIMITES;
+    if (!lugar(c.en) || !num(c.giro, -100, 100) || !['rect', 'L', 'T'].includes(c.base) || !num(c.largo, ...L.largo) || !num(c.fondo, ...L.fondo) || !Number.isInteger(c.pisos) || !num(c.pisos, ...L.pisos) || !de(FORMAS)(c.techo) || !de(MUROS)(c.muro) || !color(c.color) || !de(TECHOS)(c.cubierta) || !color(c.color_cubierta) || !num(c.y, 0, 7000)
+      || (c.base === 'rect' ? a !== undefined : !objeto(a) || !num(a.ancho, ...L.ala) || !num(a.largo, ...L.sale) || !num(a.corre, -20, 20))) return mal(`casa ${c.id}`);
   }
   return x as unknown as Ediciones;
 }

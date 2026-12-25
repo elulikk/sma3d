@@ -61,6 +61,9 @@ export class Relieve {
   cortar(d?: DatosCaminos) { this.caminos = d && new Cortes(this, d); this.aplanar(this.planos); }
   /** Pone a nivel esos pedazos de suelo, en lugar de los que hubiera (ver planos.ts). */
   aplanar(l: readonly Plano[]) { this.planos = l; this.cortes = l.length ? new Aplanado(this, this.caminos, l) : this.caminos; }
+  get conCaminos() { return !!this.caminos; }
+  /** La altura con los caminos y sin los planos. */
+  natural(x: number, z: number): number { const c = this.cortes; this.cortes = this.caminos; const h = this.altura(x, z); this.cortes = c; return h; }
   adentro(x: number, z: number, margen = 0): boolean {
     return x > this.x0 + margen && z > this.z0 + margen && x < this.x0 + this.lado - margen && z < this.z0 + this.lado - margen;
   }
