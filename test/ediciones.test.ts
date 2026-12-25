@@ -123,8 +123,8 @@ describe('guardar en el disco', () => {
     a.guardar({ ...a.leer().ediciones, cercos: [] }, h); expect(JSON.parse(readFileSync(f, 'utf-8'))).toEqual(VACIAS);
   });
   it('guarda las casas propias con formato 3 y rechaza las imposibles', () => {
-    const casa = { id: 'k', en: [10, 20], giro: 0.5, base: 'L', largo: 12, fondo: 8, ala: { ancho: 5, largo: 4, corre: 3.5 }, pisos: 2, techo: 'dos-aguas', muro: 'madera', color: '#a68260', cubierta: 'chapa', color_cubierta: '#7a2f2a', y: 700 }, e = { ...VACIAS, casas: [casa] } as unknown as Ediciones, a = new Archivo(join(dir, 'e.json'), dir);
-    a.guardar(e, ''); expect(a.leer().ediciones).toEqual({ ...e, formato: 3 }); for (const m of [{ pisos: 9 }, { largo: NaN }, { base: 'Z' }, { ala: undefined }, { muro: 'oro' }, { y: 'x' }, { color: 'rojo' }]) expect(() => validar({ ...e, casas: [{ ...casa, ...m }] })).toThrow(/casa k/);
+    const casa = { id: 'k', en: [10, 20], giro: 0.5, base: 'L', largo: 12, fondo: 8, ala: { ancho: 5, largo: 4, corre: 3.5 }, pisos: 2, techo: 'dos-aguas', muro: 'madera', color: '#a68260', cubierta: 'chapa', color_cubierta: '#7a2f2a', y: 700, frentes: { ala: { cartel: 'Hola', galeria: 2, balcon: [1] } } }, e = { ...VACIAS, casas: [casa] } as unknown as Ediciones, a = new Archivo(join(dir, 'e.json'), dir);
+    a.guardar(e, ''); expect(a.leer().ediciones).toEqual({ ...e, formato: 3 }); for (const m of [{ pisos: 9 }, { largo: NaN }, { base: 'Z' }, { ala: undefined }, { muro: 'oro' }, { y: 'x' }, { color: 'rojo' }, { frentes: { techo: {} } }, { frentes: { ala: { galeria: 99 } } }]) expect(() => validar({ ...e, casas: [{ ...casa, ...m }] })).toThrow(/casa k/);
   });
   it('muestra los guardados anteriores y no lee otra cosa', () => {
     const d = join(dir, 'c'), a = new Archivo(join(dir, 'e.json'), d); expect(a.copias()).toEqual([]); const h = a.guardar(ed, '')!; a.guardar(VACIAS, h); const [c] = a.copias();

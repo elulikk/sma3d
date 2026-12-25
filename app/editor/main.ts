@@ -11,7 +11,7 @@ import { conectarPublicar } from './publicar';
 import { buscar, llano, type Sitio } from './buscar';
 import { ladoCercano, tocaArbol, tocaCasa, tocaCerco, tocaEdificio, tocaForma, tocaSuelo, type Blanco } from './elegir';
 import { Casar, cambiada, detalles, encima as queEncima, principales } from './casar';
-import { alNivel, type CasaPropia } from '../src/propias';
+import { alNivel, paredes, type CasaPropia } from '../src/propias';
 import { conCasa, llevarCasa, sinCasa, Historia, conArbol, conCosa, conCercos, conEdificio, conFrente, sinCerco, sinCosa, sinEdificio } from './historia';
 import { CLASES } from '../src/cercos';
 import { Cercar, deslizador, estiloDe, muestras, plano, tarjetas, type Cercable } from './cercar';
@@ -108,6 +108,11 @@ function modeloDe(tipo: string, datos?: Puesta['datos']) {
   return m;
 }
 const contorno = (caja: T.Box3) => { const c = caja.getSize(new T.Vector3()), l = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(c.x, c.y, c.z)), linea); caja.getCenter(l.position); return l; };
+/** El lado que muestra el panel. */
+function marcarPared(e: Edificio, [ox, oy]: Lugar, suma: (o: T.Object3D) => void) {
+  if (ladoElegido === null || ladoElegido >= ladosDe(e)) return; const alero = e.piso + e.pisos * e.alto, l = ladoDe(e, ladoElegido), p = (a: number, z: number) => { const r = l.p(a, 0.12, z); return [r[0] + ox, z, -r[1] - oy]; }, [A, B, C, D] = [p(0, e.piso), p(l.largo, e.piso), p(l.largo, alero), p(0, alero)];
+  suma(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([A, B, C, A, C, D].flat(), 3)), fuerte));
+}
 function marcar() {
   for (const o of marca.children) (o as T.Mesh).userData.propia && (o as T.Mesh).geometry.dispose(); marca.clear(); marca.position.set(0, 0, 0); marca.rotation.set(0, 0, 0); marca.scale.setScalar(1);
   const cerco = elegido?.que === 'cerco' ? cercoDe(elegido.id) : undefined; cercar.marcar(cerco ?? null); casar.marcar(null); if (elegido?.que === 'cerco') { tirador?.detach(); return; }
@@ -120,15 +125,12 @@ function marcar() {
     suma(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)), vidrio));
     const alero = e.piso + e.pisos * e.alto, v: number[] = []; for (const r of e.anillos) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length, a = [r[i] + ox, -r[i + 1] - oy], b = [r[j] + ox, -r[j + 1] - oy]; for (const y of [e.piso, alero]) v.push(a[0], y, a[1], b[0], y, b[1]); v.push(a[0], e.piso, a[1], a[0], alero, a[1]); }
     suma(new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(v, 3)), linea));
-    if (ladoElegido !== null && ladoElegido < ladosDe(e)) { // el lado que muestra el panel
-      const l = ladoDe(e, ladoElegido), p = (a: number, z: number) => { const r = l.p(a, 0.12, z); return [r[0] + ox, z, -r[1] - oy]; }, [A, B, C, D] = [p(0, e.piso), p(l.largo, e.piso), p(l.largo, alero), p(0, alero)];
-      suma(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([A, B, C, A, C, D].flat(), 3)), fuerte));
-    }
+    marcarPared(e, q.origen, suma);
     return;
   }
   if (s?.que === 'propia') {
     const h = mundo.propias.de(s.id); if (!h) { tirador?.detach(); return; } const pos: number[] = []; for (const l of armarCaras({ origen: h.c.en, edificios: [h.e] }).values()) for (const v of l.pos) pos.push(v);
-    suma(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)), vidrio)); if (tirador?.getMode() === 'scale') ponerModo('translate');
+    suma(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)), vidrio)); marcarPared(h.e, h.c.en, suma); if (tirador?.getMode() === 'scale') ponerModo('translate');
     ancla.position.set(h.c.en[0], h.c.y, -h.c.en[1]); ancla.rotation.set(0, h.c.giro, 0); ancla.scale.setScalar(1); if (tirador && tirador.object !== ancla) tirador.attach(ancla); casar.marcar(h.c); return;
   }
   const a = s && puestaDe(s); if (!s || !a) { tirador?.detach(); return; }
@@ -197,6 +199,7 @@ function clic(x: number, y: number, juntar = false) {
   const r = rayoEn(x, y).clone(), l = blancos(r), mismo = Math.hypot(x - ultimo.x, y - ultimo.y) < 4; ultimo = { x, y, n: mismo ? ultimo.n + 1 : 0 }; // repetir el clic elige lo de atrás
   const q = l[ultimo.n % (l.length || 1)]; ladoElegido = null;
   if (q?.b.que === 'edificio') { const { k, e } = q.b, d = mundo.chunks.armados.find((c) => c[0] === k)?.[1], p = r.at(q.t, new T.Vector3()); if (d) { const n = ladoCercano(e, d.origen, p.x, -p.z); if (mundo.lados(e, d.origen).some((f) => f.lado === n)) ladoElegido = n; } } // la pared donde se hizo clic
+  if (q?.b.que === 'propia') { const h = mundo.propias.de(q.b.c.id), p = r.at(q.t, new T.Vector3()); if (h) { const n = ladoCercano(h.e, h.c.en, p.x, -p.z); if (mundo.lados(h.e, h.c.en).some((f) => f.lado === n)) ladoElegido = n; } }
   elegir(q?.b ?? null);
 }
 
@@ -432,7 +435,9 @@ function pintarPropia(p: HTMLElement, c: CasaPropia) {
     const hace = () => { const q = propiaDe(c.id); if (!q) return; historia.hacer(conCasa(historia.actual, cambiada(q, n, natural)), seguido ? `${c.id} ${seguido}` : ''); refrescar(!seguido); }; clearTimeout(espera); if (seguido) espera = window.setTimeout(hace, 90); else hace();
   };
   const sitio = alNivel(c, natural).y, aviso = queEncima(c, mundo), mas = hacer('details', { className: 'casa', open: abierto }, hacer('summary', {}, 'Más opciones'), ...detalles(c, cambia), hacer('h3', {}, 'Suelo'), deslizador(redondo(c.y - sitio), -3, 3, (v) => cambia({ y: redondo(sitio + v) }, 'suelo'), 'Subir o bajar'));
-  p.replaceChildren(hacer('h2', {}, 'Casa'), ...(aviso ? [hacer('p', { className: 'ojo' }, aviso)] : []), hacer('div', { className: 'casa' }, ...principales(c, cambia)), mas, ...seccionCerco(c.id),
+  const h = mundo.propias.de(c.id), nombres = paredes(c), puesto: CambioEdificio = { frentes: { lados: nombres.length, de: Object.fromEntries(nombres.map((n, i) => [i, c.frentes?.[n] ?? {}])) } };
+  const frentes = h ? pintarFrentes(h.e, h.c.en, puesto, (n) => { const k = ladoElegido!, f = n.frentes?.de[k]; if (f) cambia({ frentes: { ...propiaDe(c.id)!.frentes, [nombres[k]]: f } }); }) : [];
+  p.replaceChildren(hacer('h2', {}, 'Casa'), ...(aviso ? [hacer('p', { className: 'ojo' }, aviso)] : []), hacer('div', { className: 'casa' }, ...principales(c, cambia)), ...frentes, ...seccionCerco(c.id), mas,
     hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Duplicar', onclick: duplicar }), hacer('button', { textContent: 'Borrar', onclick: borrar }))); p.scrollTop = arriba;
 }
 
