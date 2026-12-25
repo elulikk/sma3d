@@ -79,8 +79,7 @@ describe('frentes en ochava', () => {
       expect(l.largo, e.id).toBeGreaterThan(4); expect(l.largo, e.id).toBeLessThan(8);
       expect(!!(f.puerta || f.vidriera || f.ventanas), e.id).toBe(true);
       const mundo = (s: number, o: number) => { const [x, y] = l.p(l.largo / 2 + s, o, 0); return [x + d.origen[0], y + d.origen[1]] as const; };
-      // 1398 queda a 20 m de la última manzana con cordón cargado: ahí no hay contra qué medir
-      const conManzana = indice.manzanas.some((m) => dentroDe([m], ...mundo(0, 0))); expect(conManzana, `${e.id}: frente fuera de la manzana`).toBe(e.id !== '1432750897');
+      const conManzana = indice.manzanas.some((m) => dentroDe([m], ...mundo(0, 0))); expect(conManzana, `${e.id}: frente fuera de la manzana`).toBe(true);
       if (f.portico && conManzana) for (const s of [-1, 1]) expect(indice.manzanas.some((m) => dentroDe([m], ...mundo((s * f.portico!.ancho) / 2, f.portico!.sale))), `${e.id}: un poste del pórtico en la calle`).toBe(true);
       const [cx, cy] = mundo(0, 0), [ux, uy] = [mundo(1, 0)[0] - cx, mundo(1, 0)[1] - cy], ancho = Math.max(f.portico ? f.portico.ancho / 2 + 0.6 : 0, (f.puerta?.ancho ?? 1) / 2 + 0.4);
       for (const [x, y] of postes) { const s = (x - cx) * ux + (y - cy) * uy, o = (x - cx) * uy - (y - cy) * ux; expect(Math.abs(s) < ancho && o > 0 && o < 3, `${e.id}: poste indicador en la puerta`).toBe(false); }

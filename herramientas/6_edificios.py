@@ -134,7 +134,7 @@ def detalle(via, mano, t, p, lados):
     if mano.get("galeria"):
         d["galeria"] = [[k, vereda(a, b)] for k, a, b, _, calle in lados if k in mano["galeria_en"]] if "galeria_en" in mano else [[k, vereda(a, b)] for k, a, b, _, calle in lados
                         if (calle or k in [f[0] for f in frente]) and vereda(a, b) > .5 and np.linalg.norm(b - a) > 1 and via.distance(Point((a + b) / 2)) < justo + 14]
-        d["galeria"] = [[k, min(s, mano.get("galeria_sale", s))] for k, s in d["galeria"]]
+        d["galeria"] = [[k, min(s, mano.get("galeria_sale", s))] for k, s in d["galeria"] if s > .3]      # sin lugar no hay techito: con una medida negativa salía una punta volando
         d["color_galeria"] = mano["galeria"] if isinstance(mano["galeria"], str) else "#484e56"
     for q in ("hastiales", "porches"):
         v = mano.get(q)
@@ -148,10 +148,12 @@ def detalle(via, mano, t, p, lados):
                             [k, round(min(max(s, ancho / 2), l - ancho / 2), 2), ancho, max(.6, next(vereda(a, b) for j, a, b, *_ in lados if j == k))])
     if mano.get("balcon"):
         d["balcon"] = [[k, z] for z in mano["balcon"] for (k, _, _), l in zip(frente, largos) if l > 3 and k in mano.get("balcon_en", [k])]
+    if mano.get("balcon_curvo"):
+        d["balcon_curvo"] = mano["balcon_curvo"]
     if mano.get("entramado"):
         d["entramado"] = [f[0] for f in frente]
     if mano.get("torres"):
-        d["torres"] = [[*sitio(g), g.get("ancho", 4), g["pisos"], g.get("punta", 2), g.get("muro", ""), g.get("lados", 4)] for g in mano["torres"]]
+        d["torres"] = [[*sitio(g), g.get("ancho", 4), g["pisos"], g.get("punta", 2), g.get("muro", ""), g.get("lados", 4), *([g["color"]] if g.get("color") else [])] for g in mano["torres"]]
     if mano.get("cruz"):       # la cruz verde de las farmacias, a una fracción del frente
         d["cruz"] = lugar(mano["cruz"])
     if mano.get("frontis"):    # tablero de madera levantado sobre el alero, con su cartel

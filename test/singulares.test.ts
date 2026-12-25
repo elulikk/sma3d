@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { DatosChunk, IndiceChunks } from '../app/src/chunks';
 import { Relieve, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { CERCO, LETRAS, QUIOSCO, TECHO, TORRES, aMundo, columnas, contornos, estacion, letras, renglon, torres, type Lugar, type Obra } from '../app/src/singulares';
+import { ALERO, LOCAL, PLAYA, YPF, ypf } from '../app/src/ypf';
 
 const ruta = (f: string) => new URL(`../app/public/datos/${f}`, import.meta.url);
 const json = (f: string) => JSON.parse(readFileSync(ruta(f), 'utf-8'));
@@ -82,5 +83,19 @@ describe('techos de surtidores', () => {
     }
     expect(columnas(aca.planta).length).toBe(4);
     expect(dentroDe(contornos(indice.estaciones), ...aca.en)).toBe(true);
+  });
+});
+
+describe('YPF de San Martín y Curruhuinca', () => {
+  it('se arma entera, mide como una estación y no pesa', () => {
+    const o = ypf(llano), b = tamano(o.gruesa.juntas()); sinRoturas(o);
+    expect(b.max.y).toBeGreaterThan(6); expect(b.max.y).toBeLessThan(8); expect(b.max.x - b.min.x).toBeGreaterThan(24);
+    const caras = [o.gruesa, o.fina].map((p) => p.juntas().reduce((n, [, g]) => n + g.getAttribute('position').count / 3, 0));
+    expect(caras[0]).toBeLessThan(5000); expect(caras[1]).toBeLessThan(12000);
+  });
+  it('el techo no pisa casas y el local del fondo coincide con su contorno', () => {
+    for (const s of [-1, 1]) for (const z of [0, -ALERO.fondo]) { const [e, n] = aMundo(YPF, s * ALERO.medio, z); expect(libre(e, n)).toBe(true); }
+    for (const x of [LOCAL.x0 + 0.5, LOCAL.x1 - 0.5]) { expect(libre(...aMundo(YPF, x, LOCAL.z - 0.5))).toBe(false); expect(libre(...aMundo(YPF, x, LOCAL.z + 0.5))).toBe(true); }
+    for (const x of [PLAYA.x0, PLAYA.x1]) expect(libre(...aMundo(YPF, x, PLAYA.z1))).toBe(true);
   });
 });

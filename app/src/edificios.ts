@@ -33,8 +33,9 @@ export interface Detalle {
   galeria?: [number, number][]; color_galeria?: string; // lado y cuánto sale sobre la vereda
   hastiales?: number[][]; // lado, centro, ancho, piso desde el que arranca, 1 si es vidriado
   porches?: number[][]; // lado, centro, ancho, cuánto sale
+  balcon_curvo?: [number, number, number][]; // en un rincón: lado que arranca ahí, piso y radio
   balcon?: [number, number][]; entramado?: number[]; // lado y piso
-  torres?: (number | string)[][]; // lado, posición, ancho, pisos, alto de la punta y material propio
+  torres?: (number | string)[][]; // lado, posición, ancho, pisos, alto de la punta, material propio, lados y color
   cartel?: [number, string];
   carteles?: [number, number, string, string][]; // lado, centro, texto, color de fondo
   cruz?: [number, number]; // cruz verde de farmacia: lado y metros desde su comienzo
@@ -71,6 +72,8 @@ interface Lote { pos: number[]; uv: number[]; col: number[]; basico?: number } /
 /** Con la calidad baja, los rasgos de las casas sin ficha no se dibujan: van al final de cada malla (graficos.ts). */
 export const EXTRAS = { ver: true };
 
+/** Un banco, una farmacia, un casino o un edificio público no muestran ropa ni estantes. */
+const SIN_MERCADERIA = /^(banco|bbva|farmacia|casino|polic[ií]a|registro civil|centro de diagn|hospital|escuela|cpem|municipal|secretar[ií]a|oficina de|correo|gendarmer|administraci[oó]n de|museo|parroquia)/i;
 /** Junta todas las caras que llevan la misma textura, para dibujar el barrio en pocas pasadas. */
 export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   const lotes = new Map<string, Lote>(), [ox, oy] = d.origen, c = new T.Color();
@@ -91,7 +94,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
 
   for (const e of d.edificios) {
     // Los armados a mano (con su color de madera, sus ventanas o su modelo) quedan como están
-    v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && ![e.nombre, e.detalle?.cartel?.[1]].some((n) => /^(banco|bbva|farmacia|casino)\b/i.test(n ?? '')); // un banco, una farmacia o un casino no muestran ropa
+    v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && ![e.nombre, e.detalle?.cartel?.[1], ...[e.detalle?.frente_ochava, ...(e.detalle?.frentes ?? [])].map((q) => q?.letrero?.texto)].some((n) => SIN_MERCADERIA.test(n ?? ''));
     suelo = e.piso; finales = e.finales;
     if (e.obra) { armarObra(e, cara); continue; }
     if (e.detalle?.marco) v = { ...v, marco: e.detalle.marco };
@@ -269,7 +272,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     if (z0 < alero - 0.1) paño(t, color, p(c - m, 0, z0), p(c + m, 0, z0), p(c + m, o, z0), p(c - m, o, z0), n, 0.13);
     for (const q of [o, hondo]) cara(t, color, [p(c - m, q, alero), p(c + m, q, alero), p(c, q, alero + alto)], [[0, 0], [ancho / MODULO, 0], [m / MODULO, alto / PISO]]);
     aguas(l, c, ancho, alero, alto, hondo, o + 0.55, e.techo, e.tinte);
-    caja(l, c - m * 0.6, c + m * 0.6, o, o + 0.45, alero + alto * 0.42, alero + alto * 0.42 + 0.14); // tirante a la vista
+    caja(l, c - m * 0.46, c + m * 0.46, o, o + 0.45, alero + alto * 0.42, alero + alto * 0.42 + 0.14); // tirante a la vista
   }
   for (const [k, c, ancho, sale] of f.porches ?? []) {
     const l = ladoDe(e, k), m = ancho / 2, alto = m * 0.75, z = cielo - 0.25;
@@ -300,6 +303,16 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     caja(l, 0.1, L - 0.1, 0.02, sale, z - 0.18, z, OSCURO);
     for (const y of [0.25, 0.55, 0.9]) caja(l, 0.1, L - 0.1, sale - 0.1, sale - 0.03, z + y, z + y + 0.1, OSCURO);
     const n = Math.max(1, Math.round(L / 1.8)); for (let q = 0; q <= n; q++) { const s = 0.14 + (L - 0.28) * q / n; caja(l, s - 0.05, s + 0.05, sale - 0.12, sale - 0.02, z, z + 1, OSCURO); }
+  }
+  for (const [k, piso, r] of f.balcon_curvo ?? []) { // cuarto de círculo en un rincón entrante, con baranda fina de caños
+    const l = ladoDe(e, k), z = e.piso + piso * e.alto, n = 8, en = (i: number, radio: number, h: number) => l.p(radio * Math.cos((i * Math.PI) / 2 / n), radio * Math.sin((i * Math.PI) / 2 / n), z + h), NEGRO = '#2a2c2e';
+    for (let i = 0; i < n; i++) {
+      const paso = (r * Math.PI) / 2 / n / MODULO;
+      cara('revoque', '#8d887e', [l.p(0, 0, z), en(i, r, 0), en(i + 1, r, 0)], [[0, 0], [1, 0], [1, 1]]); cara('revoque', '#8d887e', [l.p(0, 0, z - 0.2), en(i + 1, r, -0.2), en(i, r, -0.2)], [[0, 0], [1, 0], [1, 1]]);
+      paño('madera', NEGRO, en(i + 1, r, -0.2), en(i, r, -0.2), en(i, r, 0), en(i + 1, r, 0), paso, 0.07);
+      for (const h of [0.2, 0.42, 0.64, 0.95]) for (const [a, b] of [[i + 1, i], [i, i + 1]]) paño('madera', NEGRO, en(a, r - 0.06, h), en(b, r - 0.06, h), en(b, r - 0.06, h + 0.05), en(a, r - 0.06, h + 0.05), paso, 0.02);
+      if (i % 2 === 0) for (const s of [-1, 1]) { const d = s * 0.03 * 8 / r / 1.6; paño('madera', NEGRO, en(i + 0.5 + d, r - 0.05, 0), en(i + 0.5 - d, r - 0.05, 0), en(i + 0.5 - d, r - 0.05, 1), en(i + 0.5 + d, r - 0.05, 1), 0.02, 0.34); }
+    }
   }
   const vuela = (k: number) => f.voladizo?.find((q) => q[0] === k);
   /** Listón oscuro entre dos puntos del plano del muro, a `o` metros hacia la calle. */
@@ -370,9 +383,9 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
       if (q < e.pisos) for (let i = 0; i <= n; i++) { const s = 0.1 + (largo - 0.2) * i / n; liston(s, z, s, z + e.alto - 0.1); if (i < n) { liston(s, z + 0.05, s + 0.65, z + e.alto * 0.27); liston(s + (largo - 0.2) / n, z + 0.05, s + (largo - 0.2) / n - 0.65, z + e.alto * 0.27); } }
     }
   }
-  for (const [k, c, ancho, pisos, punta, propio, lados] of (f.torres ?? []) as [number, number, number, number, number, string?, number?][]) {
+  for (const [k, c, ancho, pisos, punta, propio, lados, tono] of (f.torres ?? []) as [number, number, number, number, number, string?, number?, string?][]) {
     const l = ladoDe(e, k), { p } = l, m = ancho / 2, n = lados ?? 4, s = Math.min(Math.max(c, m - 0.3), l.largo - m + 0.3), o1 = 0.35, oc = o1 - m, tope = e.piso + pisos * PISO;
-    const t = propio || (e.ultimo ?? e.muro), color = propio ? '#ffffff' : e.color_ultimo ?? e.color;
+    const t = propio || (e.ultimo ?? e.muro), color = tono ? tono : propio ? '#ffffff' : e.color_ultimo ?? e.color;
     const vert = (radio: number, i: number) => { const g = Math.PI / 2 + Math.PI / n - (i * 2 * Math.PI) / n; return [s + radio * Math.cos(g), oc + radio * Math.sin(g)]; };
     const radio = m / Math.cos(Math.PI / n), largo = 2 * radio * Math.sin(Math.PI / n), alero = (m + 0.45) / Math.cos(Math.PI / n), u = Math.max(1, Math.round(largo / MODULO));
     for (let i = 0; i < n; i++) {
