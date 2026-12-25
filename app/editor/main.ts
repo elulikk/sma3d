@@ -6,6 +6,7 @@ import type { Casa } from '../src/casas';
 import { MEDIOS, armarCaras, ladoDe, type Edificio } from '../src/edificios';
 import { MUEBLES } from '../src/muebles';
 import { FORMAS } from '../src/techos';
+import { conectar, lugarGuardado, ofrecerVolver } from './actualizar';
 import { buscar, llano, type Sitio } from './buscar';
 import { ladoCercano, tocaArbol, tocaCasa, tocaEdificio, tocaForma, tocaSuelo, type Blanco } from './elegir';
 import { Historia, conArbol, conCosa, conEdificio, conFrente, sinCosa, sinEdificio } from './historia';
@@ -392,16 +393,18 @@ async function verEnElJuego() {
 function presentar() { try { if (localStorage.getItem('sma3d-editor-ayuda')) return; localStorage.setItem('sma3d-editor-ayuda', '1'); } catch { /* sin memoria, se muestra siempre */ } $<HTMLDialogElement>('dAyuda').showModal(); }
 
 async function iniciar() {
+  const q = await (await fetch('./api/quien')).json(); if (q.mapa) throw new Error(q.mapa);
   const r = await fetch('./api/ediciones'), x = await r.json().catch(() => ({ error: 'el servidor del editor no contesta' })); if (!r.ok) throw new Error(x.error);
   historia = new Historia(x.ediciones); huella = x.huella; const lienzo = $<HTMLCanvasElement>('lienzo'), centro = $('centro');
   await mundo.abrir(lienzo, historia.actual, (t) => { $('estado').textContent = t; });
   armarTirador(lienzo); manejar(lienzo); const medir = () => { mundo.medir(centro.clientWidth, centro.clientHeight); pedirDibujo(); }; new ResizeObserver(medir).observe(centro); medir();
-  giro.y = -0.6; enfocar([60, 40], 4, 95); pintarBarra(); pintarLista(); pintarPanel(); void revisar();
+  giro.y = -0.6; enfocar([60, 40], 4, 95); const vuelta = lugarGuardado(); if (vuelta) { mundo.camara.position.set(vuelta[0], vuelta[1], vuelta[2]); [, , , giro.y, giro.x] = vuelta; } // después de actualizar, el mismo lugar pintarBarra(); pintarLista(); pintarPanel(); void revisar();
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => ponerModo(b.dataset.modo as 'translate')));
   $('deshacer').onclick = deshacer; $('rehacer').onclick = rehacer; $('guardar').onclick = () => void guardar(); $('juego').onclick = () => void verEnElJuego(); $('acerca').onclick = () => $<HTMLDialogElement>('dAcerca').showModal(); $('ayuda').onclick = () => $<HTMLDialogElement>('dAyuda').showModal();
   document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => (b.onclick = () => abrirPestania(b.dataset.ficha as typeof pestania))); let tecleo = 0; $('busca').oninput = () => { clearTimeout(tecleo); tecleo = window.setTimeout(() => void pintarBusqueda(), 150); };
   $('busca').onkeydown = (e) => { if (e.key === 'Enter') $('hallados').querySelector('button')?.click(); };
-  addEventListener('beforeunload', (e) => { if (historia.sucio) e.preventDefault(); }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
+  let suelto = false; addEventListener('beforeunload', (e) => { if (historia.sucio && !suelto) e.preventDefault(); });
+  conectar({ sucio: () => historia.sucio, guardar, avisar, soltar: () => { suelto = true; }, lugar: () => { const { x, y, z } = mundo.camara.position; return [x, y, z, giro.y, giro.x]; } }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
   let antes = performance.now(), tapado = true, conArboles = false, conCasas = false; const inicio = antes;
   const cuadro = (ahora: number) => {
     const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conCasas && mundo.casas) { conCasas = true; pintarLista(); } if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol
@@ -414,4 +417,4 @@ async function iniciar() {
 }
 $('version').textContent = `Versión ${novedades[0].version} · con SMA 3D ${__VERSION__}`;
 for (const v of novedades) $('novedades').append(hacer('p', {}, hacer('b', {}, `${v.version} · ${v.titulo}`), ` ${v.fecha.split('-').reverse().join('/')}`), hacer('ul', {}, ...v.cambios.map((c) => hacer('li', {}, c))));
-iniciar().catch((e) => { console.error(e); $('estado').textContent = `No se pudo abrir: ${e.message}`; });
+iniciar().catch((e) => { console.error(e); $('estado').textContent = `No se pudo abrir: ${e.message}`; void ofrecerVolver($('carga')); });

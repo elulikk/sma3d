@@ -12,7 +12,7 @@
   </div>
   <div class="grupo"><button id="deshacer" title="Ctrl+Z">Deshacer</button><button id="rehacer" title="Ctrl+Y">Rehacer</button></div>
   <span class="aire"></span>
-  <button id="ayuda">Ayuda</button><button id="acerca">Acerca de</button><button id="juego" title="Guarda y abre el juego en este mismo lugar">Ver en el juego</button><button id="guardar" class="fuerte" title="Ctrl+S">Guardar</button>
+  <button id="actualizar" class="fuerte" hidden></button><button id="ayuda">Ayuda</button><button id="acerca">Acerca de</button><button id="juego" title="Guarda y abre el juego en este mismo lugar">Ver en el juego</button><button id="guardar" class="fuerte" title="Ctrl+S">Guardar</button>
 </header>
 <aside id="izquierda" aria-label="Agregar, buscar y cambios">
   <div id="fichas" role="tablist"><button role="tab" data-ficha="agregar" aria-selected="true">Agregar</button><button role="tab" data-ficha="buscar" aria-selected="false">Buscar</button><button role="tab" data-ficha="cambios" aria-selected="false">Cambios <span id="cuantos"></span></button></div>
@@ -29,7 +29,8 @@
 <li><b>Sumar o encontrar cosas:</b> están en Agregar y en Buscar.</li>
 <li><b>Si te equivocás:</b> Ctrl+Z deshace. Nada cambia en el mapa hasta que tocás Guardar.</li></ul>
 <form method="dialog"><button class="fuerte">Empezar</button></form></dialog>
-<dialog id="dAcerca"><h2>SMA 3D Editor</h2><p id="version"></p><p>Para corregir a mano San Martín de los Andes en 3D: edificios, árboles y cosas de la calle.</p>
+<dialog id="dActualizar"><h2>Actualizar SMA 3D Editor</h2><div id="cuerpoActualizar"></div></dialog>
+<dialog id="dAcerca"><h2>SMA 3D Editor</h2><p id="version"></p><p><button id="buscarVersion" type="button">Buscar actualizaciones</button></p><p id="caida" hidden></p><p>Para corregir a mano San Martín de los Andes en 3D: edificios, árboles y cosas de la calle.</p>
 <p>Hecho por <b>Tiniebla Studio</b>. Mapa: OpenStreetMap y sus colaboradores (ODbL), contornos de Microsoft (ODbL), copas de Meta / WRI (CC BY 4.0), Copernicus DEM y Sentinel-2.</p>
 <h3>Novedades</h3><div id="novedades"></div><form method="dialog"><button class="fuerte">Cerrar</button></form></dialog>
 <script type="module" src="./editor/main.ts"></script>
