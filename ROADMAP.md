@@ -210,6 +210,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - 553 casas quedan sin puerta porque no hay pared libre; porches 989, cercos 1.370.
 - Falta: la madera anaranjada se repite demasiado al norte y al oeste; costanera y avenida Koessler; Complejo Belgrano no tiene fotos libres.
 
+### Costanera, Koessler y colores (v0.51, hecho)
+- 13 fichas con foto (qué foto va con cada edificio es estimado); la foto de la terminal es de 2014.
+- Casas sin ficha: 1.650 de revoque, 1.500 de madera, 370 de piedra y 320 de ladrillo, a ojo.
+- Falta: Koessler entre E 1000 y 1400, costanera norte, el techo de surtidores del ACA, las letras del muelle, las torres de escalada; las fichas de madera con tinte naranja; 533 casas sin puerta.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
