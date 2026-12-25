@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.57.0",
+    "fecha": "2026-12-25",
+    "titulo": "Dublin en la esquina, puentes con rampa y cercos",
+    "cambios": [
+      "Dublin tiene el frente en diagonal a la esquina, con muro de vidrio, dos torres y su patio: mesas, sombrillas, canteros, barriles y pizarras",
+      "Los puentes de calle están elevados: la calle llega plana y el puente sube y baja con sus propias rampas",
+      "El juego ya muestra los cercos que se pongan con el editor",
+      "Cuando se publica un cambio del mapa, el juego abierto avisa y ofrece actualizar"
+    ]
+  },
+  {
     "version": "0.56.0",
     "fecha": "2026-12-25",
     "titulo": "Árboles junto al cordón y montaña más alta",
