@@ -1,3 +1,4 @@
+import { dibujado } from './reemplazos';
 import * as T from 'three';
 import { cola, traer } from './cola';
 import { lote } from './lote';
@@ -239,7 +240,7 @@ export class Casas {
 
   /** Arma las figuras de a un cuadrado, cuando les toque en la cola común. */
   async armar() {
-    const figuras = await Promise.all(this.cuadrados.map((c, i) => cola.hacer(1000 + i, () => geometria(c.casas.filter((q) => !fuera(q, this.ed)), this.colores, this.altura))));
+    const figuras = await Promise.all(this.cuadrados.map((c, i) => cola.hacer(1000 + i, () => geometria(c.casas.filter((q) => dibujado(q.id) && !fuera(q, this.ed)), this.colores, this.altura))));
     if (figuras.length) { const o = lote(figuras, conDetalle ? this.m.detallado : this.m.liso); o.castShadow = o.receiveShadow = true; this.grupo.add(o); } // todas en una llamada
     return this;
   }
@@ -255,7 +256,7 @@ export class Casas {
       if (!suyas.some((c) => tocadas.has(c.id))) return;
       q.casas = conCambios(suyas, ed);
       const vieja = this.aparte.get(i); if (vieja) { this.grupo.remove(vieja); vieja.geometry.dispose(); } else (this.grupo.children[0] as T.BatchedMesh).setVisibleAt(i, false);
-      const m = new T.Mesh(geometria(q.casas.filter((c) => !fuera(c, ed)), this.colores, this.altura), conDetalle ? this.m.detallado : this.m.liso); m.castShadow = m.receiveShadow = true; this.aparte.set(i, m); this.grupo.add(m);
+      const m = new T.Mesh(geometria(q.casas.filter((c) => dibujado(c.id) && !fuera(c, ed)), this.colores, this.altura), conDetalle ? this.m.detallado : this.m.liso); m.castShadow = m.receiveShadow = true; this.aparte.set(i, m); this.grupo.add(m);
     });
     this.todas = this.cuadrados.flatMap((q) => q.casas); this.engrillar();
   }

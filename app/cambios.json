@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.71.0",
+    "fecha": "2026-12-25",
+    "titulo": "El hospital y el muelle del Lácar",
+    "cambios": [
+      "Hospital Dr. Ramón Carrillo: las naves con sus techos, el frente con cartel y guardia, la explanada con bancos y faroles, el césped y las playas de autos",
+      "El muelle del lago Lácar: se camina por las tablas hasta la punta techada, con barandas que frenan",
+      "La naviera, La Cueva, la garita, los barcos amarrados y la lancha en seco",
+      "La costanera frente al muelle tiene adoquín, canteros, mástil y la pasarela del borde del lago"
+    ]
+  },
+  {
     "version": "0.70.0",
     "fecha": "2026-12-25",
     "titulo": "Despegue suave y barandas que frenan",
