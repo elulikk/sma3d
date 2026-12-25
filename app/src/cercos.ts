@@ -118,10 +118,10 @@ export function armar(c: Cerco, suelo: (e: number, n: number) => number, cara: C
 
 /** Los rombos de la tela metálica: un metro de lado, dibujado acá para no sumar una imagen. */
 export function tela(): T.Material {
-  const l = document.createElement('canvas'); l.width = l.height = 256; const g = l.getContext('2d')!; g.strokeStyle = '#fff'; g.lineWidth = 3.4;
+  const l = document.createElement('canvas'); l.width = l.height = 256; const g = l.getContext('2d')!; g.strokeStyle = '#fff'; g.lineWidth = 4.5;
   for (let i = -8; i <= 16; i++) for (const s of [1, -1]) { g.beginPath(); g.moveTo(i * 32, s > 0 ? 0 : 256); g.lineTo(i * 32 + 256, s > 0 ? 256 : 0); g.stroke(); }
   const map = new T.CanvasTexture(l); map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
-  return new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, transparent: true, depthWrite: false });
+  return new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, transparent: true, depthWrite: false, forceSinglePass: true }); // de una pasada: en dos, three lo da por cambiado en cada cuadro y el portero no lo deja ver
 }
 const PROMEDIO: Record<string, string> = { piedra: '#8f897d' }; // de lejos: el color de la foto de la piedra
 

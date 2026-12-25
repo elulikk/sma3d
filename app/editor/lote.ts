@@ -40,7 +40,7 @@ export function lotear(anillo: number[], pisa: Pisa): Lote {
   }
   const p = esquinas(sale);
   for (const k of [0, 1, 2, 3]) if (topes[k].calle < Infinity && sale[k] >= PASO) for (const j of [k, (k + 1) % 4]) { // cada esquina del frente avanza sola hasta la vereda: así sigue su línea
-    for (let d = 0; d < 6; d += PASO) {
+    for (let d = 0; d < Math.min(6, largos[k % 2] * 0.3); d += PASO) { // poco, que no quede un frente torcido
       const n: Lugar = [p[j][0] + afuera[k][0] * PASO, p[j][1] + afuera[k][1] * PASO], otra = p[j === k ? (k + 1) % 4 : k], costado = p[j === k ? (k + 3) % 4 : (k + 2) % 4];
       if (traba(n, otra) || traba(n, costado) === 'pisa') break; p[j] = n;
     }
@@ -72,8 +72,8 @@ export function conPorton(c: Cerco, k: number, hoja: boolean): Cerco {
 }
 
 const PARIENTES: Record<TipoCerco, TipoCerco[]> = {
-  tablas: ['testeros', 'tablas', 'ligustro'], testeros: ['tablas', 'testeros', 'ligustro'], bajas: ['alambre', 'bajas', 'ligustro'], alambre: ['bajas', 'alambre', 'ligustro'], ligustro: ['tablas', 'ligustro', 'reja'],
-  reja: ['piedra', 'reja', 'ligustro'], piedra: ['reja', 'piedra', 'revoque'], revoque: ['reja', 'revoque', 'piedra'], chapa: ['tablas', 'chapa', 'tela'], tela: ['ligustro', 'tela', 'chapa'],
+  tablas: ['testeros', 'revoque', 'ligustro'], testeros: ['tablas', 'chapa', 'ligustro'], bajas: ['alambre', 'reja', 'ligustro'], alambre: ['bajas', 'tela', 'ligustro'], ligustro: ['tablas', 'reja', 'testeros'],
+  reja: ['piedra', 'revoque', 'ligustro'], piedra: ['reja', 'ligustro', 'revoque'], revoque: ['reja', 'tablas', 'piedra'], chapa: ['tablas', 'testeros', 'tela'], tela: ['ligustro', 'alambre', 'chapa'],
 };
 export interface Estilo { tipo: TipoCerco; alto: number; color: string }
 /** Para cercar varios: la mitad como el elegido y el resto parecidos, con otro alto y otro color. El mismo edificio sale siempre igual. */

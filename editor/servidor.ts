@@ -14,7 +14,8 @@ export const huella = (texto: string) => createHash('sha256').update(texto).dige
 /** Una línea por cambio: así se leen las diferencias en git. */
 export function escribir(e: Ediciones): string {
   const lista = (l: string[], a: string, b: string) => (l.length ? `${a}\n${l.map((x) => `    ${x}`).join(',\n')}\n  ${b}` : a + b);
-  return `{\n  "formato": 1,\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}\n}\n`;
+  const { cercos = [] } = e; // 2: tiene cercos. Así un editor viejo, que no los conoce, no abre el archivo en vez de borrarlos al guardar
+  return `{\n  "formato": ${cercos.length ? 2 : 1},\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}${cercos.length ? `,\n  "cercos": ${lista(cercos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}\n}\n`;
 }
 
 export class Archivo {

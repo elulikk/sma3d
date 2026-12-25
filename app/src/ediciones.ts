@@ -34,8 +34,8 @@ export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; cap
  */
 export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
 const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1 };
-/** `cercos` falta en los archivos viejos y cuando no hay ninguno. */
-export interface Ediciones { formato: 1; edificios: Record<string, { en: Lugar; nombre?: string; cambios: CambioEdificio }>; cosas: Cosa[]; cercos?: Cerco[] }
+/** `formato` 2: trae `cercos`. Sin ninguno se guarda como 1, igual que antes. */
+export interface Ediciones { formato: 1 | 2; edificios: Record<string, { en: Lugar; nombre?: string; cambios: CambioEdificio }>; cosas: Cosa[]; cercos?: Cerco[] }
 
 export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
 export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !Object.keys(e.edificios).length;
@@ -48,7 +48,7 @@ const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
 export function validar(x: unknown): Ediciones {
   const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
-  if (!objeto(x) || x.formato !== 1) return mal('formato desconocido');
+  if (!objeto(x) || x.formato !== 1 && x.formato !== 2) return mal('formato desconocido');
   if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
   const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
