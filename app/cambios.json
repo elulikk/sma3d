@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.55.0",
+    "fecha": "2026-12-25",
+    "titulo": "Los primeros cambios hechos con el editor",
+    "cambios": [
+      "Una fuente en el centro de la plaza Sarmiento",
+      "Nueve árboles acomodados sobre Teniente Coronel Pérez, y una lenga y una farola nuevas",
+      "La escuela de ladrillo de Gabriel Obeid"
+    ]
+  },
+  {
     "version": "0.54.1",
     "fecha": "2026-12-25",
     "titulo": "Troncos del derecho",
