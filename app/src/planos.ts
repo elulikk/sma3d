@@ -57,7 +57,7 @@ export class Aplanado implements Corte {
     this.cerca = planos.map((p) => (r.rampas?.lista ?? []).filter((q) => q.eje.some((_, i) => !(i % 3) && distancia(p, q.eje[i], -q.eje[i + 1]) < ALCANCE + 40)));
     const { n } = r; this.cual = caminos ? caminos.cual.slice() : new Uint32Array(n * n); let celdas = this.antes = caminos?.celdas ?? 0;
     planos.forEach((p, q) => { for (const k of celdasDe(r, p)) { const c = (this.cual[k] ||= ++celdas); (this.de[c] ??= []).push(q); } });
-    if (celdas > 65535) throw new Error('demasiadas celdas de terreno cambiadas'); this.celdas = celdas;
+    this.celdas = celdas; // sin tope: `cual` es de 32 bits, y los caminos solos ya pasan los 65535
   }
   /** Si ahí el suelo no sigue la malla dibujada sino la franja del muro. */
   fino(c: number, x: number, z: number, base: number): boolean { return !!this.de[c]?.some((q) => { const p = this.planos[q]; return Math.abs(base - p.y) > TALUD && distancia(p, x, z) < FRANJA; }); }

@@ -73,3 +73,6 @@ describe('caminos.json', () => {
     expect(n).toBeGreaterThan(3000); expect(antes).toBeGreaterThan(n * 0.9); expect(torcidas).toBeLessThan(n * 0.02); expect(saltos).toBeLessThan(n * 0.01);
   });
 });
+it('con todos los caminos de hoy, una casa nueva se apoya igual', () => {
+  const q = new Relieve(entero.h, mundo.n, mundo.paso, mundo.x0, mundo.y1); q.cortar(json('caminos.json')); const y = q.base(-256, -318) + 1; q.aplanar([{ y, giro: 0.3, rect: [[-256, -318, 5, 4]] }]); expect(q.llano(-256, -318)).toBeCloseTo(y, 1);
+});

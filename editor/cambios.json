@@ -10,7 +10,8 @@
       "Alt y arrastrar mueve una copia y deja el original. Para que un edificio no se pegue solo a la vereda, ahora es con Ctrl.",
       "Todo se acomoda a la calle: al girar, un objeto o un edificio engancha justo paralelo, y lo nuevo se pone a escuadra aunque no haya vereda. Con Ctrl, libre.",
       "Cercos parejos: siguen el rumbo de la calle, comparten la medianera con el vecino, no dejan retazos y siempre tienen entrada. A mano se acomodan a escuadra, a la vereda y a otros cercos.",
-      "Cercos rehechos: tablas de a una, postes macizos, muros con remate y esquinas cerradas, reja con puntas y pilares de piedra."
+      "Cercos rehechos: tablas de a una, postes macizos, muros con remate y esquinas cerradas, reja con puntas y pilares de piedra.",
+      "Arreglado: con el mapa nuevo, poner una casa o mover un edificio a una ladera fallaba al emparejar el suelo."
     ]
   },
   {
