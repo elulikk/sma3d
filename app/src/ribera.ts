@@ -1,4 +1,4 @@
-import { PLANTADOS } from './plantados';
+import { CLAROS, PLANTADOS } from './plantados';
 import type { Arbolado } from './arboles';
 import type { DatosArroyos } from './arroyo';
 import { dentroDe, type Mundo } from './relieve';
@@ -61,7 +61,7 @@ export class Ribera {
     const probar = (ox: number, oy: number, u: number, v: number, s: number, fila: number, pueblo: boolean) => {
       const a = azarDe(s, fila * 13.7 + 1.3), b = azarDe(s + 0.37, fila * 5.1 + ox * 0.01), c = azarDe(b * 91, a * 57); if (c > (fila ? 0.72 : 0.94)) return;
       const lejos = fila ? 4.6 + 4.5 * a : 0.9 + 1.7 * a, corre = (b - 0.5) * 2.4, x = ox + u * lejos - v * corre, y = oy + v * lejos + u * corre;
-      if (x < zona.x0 || x >= zona.x1 || y < zona.y0 || y >= zona.y1 || !libre(x, y, fila ? VECINO * 1.4 : VECINO) || this.ocupado!.en(x, y) || pisaCalle(x, y) || no(x, y)) return;
+      if (x < zona.x0 || x >= zona.x1 || y < zona.y0 || y >= zona.y1 || !libre(x, y, fila ? VECINO * 1.4 : VECINO) || this.ocupado!.en(x, y) || CLAROS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r) || pisaCalle(x, y) || no(x, y)) return;
       if (rios.some((q) => dentroDe(q.a, x, y))) return; const piso = this.r.altura(x, -y); if (piso > LIMITE || lagos.some((q) => piso < q.cota + 0.3 && dentroDe(q.a, x, y))) return;
       const [px, pz] = this.r.pendiente(x, -y, 2); if (Math.hypot(px, pz) > 1) return;
       const alta = suave(850, 1050, piso) > azarDe(a * 31, b * 17), tipos = alta ? ARRIBA : ABAJO; let tipo = tipos[Math.floor(azarDe(b * 53, c * 29) * tipos.length)];

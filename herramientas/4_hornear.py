@@ -116,7 +116,7 @@ for e in osm:
         if k not in ANCHO:
             continue
         tipo = int(de_tierra[e["id"]][0])
-        ancho = ancho_calle(k, t, LineString(linea(e["geometry"])))
+        ancho = ANCHO_VISTO.get((t.get("name"), tipo)) or ancho_calle(k, t, LineString(linea(e["geometry"])))
     elif k in ("river", "stream", "canal"):
         tipo, ancho = 2, 10 if k == "river" else 2.5
     else:

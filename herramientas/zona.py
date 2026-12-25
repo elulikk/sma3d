@@ -61,6 +61,8 @@ CAMINOS_PROPIOS = [
     [1, 3.2, "", [1586, 587, 1593.7, 589.6, 1603, 594.3, 1615, 600.5, 1628, 607.2, 1641.2, 613.9], "track", False],     # el paseo, que ahi es huella de autos
     [1, 4.4, "", [1603, 594.3, 1601.6, 587.5, 1599.6, 580.5, 1595.5, 573, 1586, 565.5], "track", False],               # la bifurcacion
 ]
+# Ancho de calles de tierra visto en las mismas fotos: (nombre, tipo) -> metros
+ANCHO_VISTO = {("El Bosque", 1): 5.2, ("Calbuco", 1): 5.2}
 # Donde la foto satelital da arena o polvo y en la realidad es pasto: contorno, y cuanto se pinta
 VERDES = [([(1395, 512), (1470, 517), (1562, 531), (1570, 505), (1606, 512), (1660, 515), (1668, 560), (1660, 600), (1640, 618), (1600, 608), (1560, 603), (1500, 602), (1440, 612), (1395, 625)], .85)]
 

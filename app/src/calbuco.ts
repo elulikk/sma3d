@@ -111,7 +111,7 @@ export function calbuco(suelo: Suelo): Obra {
   }
   { const [x, y] = [1534.2, 581.9], h = alto(x, y); g.suma('pintado', new T.CylinderGeometry(0.42, 0.47, 0.42, 11).translate(X(x), h + 0.16, Z(y)), 0x7f6b50); g.suma('pintado', new T.CylinderGeometry(0.4, 0.4, 0.02, 11).translate(X(x), h + 0.375, Z(y)), 0xc2a97e); } // tocón
 
-  for (const [[x, y], r, color] of PIEDRAS) { const q = new T.IcosahedronGeometry(r, 1), p = q.getAttribute('position'); for (let i = 0; i < p.count; i++) { const k = 0.86 + 0.22 * azarDe(Math.round(p.getX(i) * 50) + x, Math.round(p.getY(i) * 50) + Math.round(p.getZ(i) * 50) * 1.7); p.setXYZ(i, p.getX(i) * k * 1.1, p.getY(i) * k * 0.78, p.getZ(i) * k * 0.92); } g.suma('pintado', q.rotateY(x * 3).translate(X(x), alto(x, y) + r * 0.42, Z(y)), color); }
+  for (const [[x, y], r, color] of PIEDRAS) { const q = new T.IcosahedronGeometry(r, r > 0.4 ? 2 : 1), p = q.getAttribute('position'); for (let i = 0; i < p.count; i++) { const k = 0.86 + 0.22 * azarDe(Math.round(p.getX(i) * 50) + x, Math.round(p.getY(i) * 50) + Math.round(p.getZ(i) * 50) * 1.7); p.setXYZ(i, p.getX(i) * k * 1.1, p.getY(i) * k * 0.78, p.getZ(i) * k * 0.92); } g.suma('pintado', q.rotateY(x * 3).translate(X(x), alto(x, y) + r * 0.42, Z(y)), color); }
 
   for (const [[x, y], rumbo] of POSTES) posteLed(g, new T.Matrix4().makeRotationY(Math.PI - (rumbo * Math.PI) / 180).setPosition(X(x), alto(x, y) - 0.05, Z(y)));
   for (const [[x, y], rumbo] of CURVOS) { // caño rojizo que se curva arriba
