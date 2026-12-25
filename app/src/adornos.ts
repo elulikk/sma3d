@@ -162,6 +162,14 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Cruz de farmacia en un brazo: se ve de los dos lados caminando por la vereda. */
+  'cruz-pared': { radio: 0, bultos: enPared, modelo: ({ color = '#2f9a57', fondo = '#e8efe9', ancho = 0.8, base = 3 }: Datos = {}) => {
+    const p = new Piezas(), a = ancho / 3, z = -ancho / 2 - 0.2; p.caja('pintado', 0.04, 0.04, 0.24, 0, base + ancho / 2 - 0.02, -0.12, '#3a3d40');
+    p.caja('pintado', 0.1, ancho, a, 0, base, z, fondo); p.caja('pintado', 0.1, a, ancho, 0, base + a, z, fondo);
+    p.caja('pintado', 0.13, ancho - 0.08, a - 0.08, 0, base + 0.04, z, color); p.caja('pintado', 0.128, a - 0.08, ancho - 0.08, 0, base + a + 0.04, z, color);
+    return p;
+  } },
+
   /** Astas de ciervo sobre una tabla, contra la pared. */
   astas: { radio: 0, bultos: enPared, modelo: ({ color = '#d9cbb0', fondo = '#6b4a30', base = 2.5 }: Datos = {}) => {
     const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.13, 0.13, 0.03, 8).rotateX(Math.PI / 2).translate(0, base + 0.13, -0.025), fondo);

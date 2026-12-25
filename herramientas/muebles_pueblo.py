@@ -71,6 +71,20 @@ AMARILLOS = [
 OSCURA = dict(color="#3a3430")         # mesa y sillas de madera oscura
 
 PATIOS = {
+    "Patagonia Plaza Hotel": dict(centro=(-102.0, -62.1), mira=157, cosas=[
+        ("ligustro", -5.6, 1.2, 0, dict(largo=3.4, alto=1.3)), ("ligustro", 5.6, 1.2, 0, dict(largo=3.4, alto=1.3)), ("maceton", -1.7, .7, 0, None), ("maceton", 1.7, .7, 0, None),
+    ]),
+    "Merken, San Martín y Rivadavia": dict(centro=(-128.5, -97.25), mira=23, cosas=[
+        ("maceton", -1.5, .7, 0, None), ("maceton", 1.5, .7, 0, None), ("cartel-pared", 0, .05, 0, dict(fondo="#3a4a5c", marco="#26292b", ancho=3.4, alto=1.8, base=3.4)),
+    ]),
+    "Merken, sobre la avenida": dict(centro=(-132.4, -97.15), mira=338, cosas=[("mesa-sombrilla", -.4, 1.7, 0, dict(banda="#ece8dc"))]),
+    "836631006, San Martín": dict(centro=(-144.55, -80.75), mira=158, cosas=[("cruz-pared", 2.4, .05, 0, None), ("cantero-arbustos", -5, 1.7, 0, None)]),
+    "1261 San Martín": dict(centro=(735.25, 292.45), mira=158, cosas=[
+        ("cantero-arbustos", -8, 2.9, 0, None), ("cantero-rosas", -2, 2.9, 0, None), ("cantero-arbustos", 4, 2.9, 0, None), ("cantero-rosas", 10, 2.9, 0, None),
+    ]),
+    "1301 San Martín, sobre la avenida": dict(centro=(752.4, 299.4), mira=158, cosas=[("ligustro", 0, 2.6, 0, dict(largo=5, alto=.9))]),
+    "1301 San Martín, sobre el costado": dict(centro=(754.9, 315.8), mira=67, cosas=[("cantero-arbustos", -4, 1.9, 0, None), ("cantero-arbustos", 3, 1.9, 0, None)]),
+    "1398 San Martín": dict(centro=(888.0, 364.2), mira=208, cosas=[("cantero-arbustos", -4, 3.2, 0, None), ("cantero-arbustos", 4, 3.2, 0, None)]),
     "Paseo del Solar": dict(centro=(368.8, 117.85), mira=337, cosas=[
         ("pizarra", -2.3, 1.9, -10, None), ("mesa-bar", 4.6, 1.2, 0, None), ("maceton", 2.2, 1.2, 0, None), ("maceton", -4.6, 1.2, 0, None),
     ]),

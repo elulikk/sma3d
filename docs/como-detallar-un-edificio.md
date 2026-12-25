@@ -12,6 +12,7 @@ Receta sacada de Dublin (`816348645`), para repetirla en menos tiempo.
 5. **Los objetos sueltos, del catálogo.** Antes de hacer uno nuevo, buscarlo en `app/public/texturas/props.json`: quizá alcanza con cambiarle un
    parámetro. Si no está, hacerlo como prop y sumarlo ahí, nunca dentro del código del edificio (ver «El catálogo de props»).
 6. **La vereda:** ubicarlos en `PATIOS` (`herramientas/muebles_pueblo.py`) por su clave. Dejar 1,5 m para caminar y la puerta libre.
+   `herramientas/patios_revisar.py` dice qué cosa pisa el asfalto y cuánta vereda hay, sin regenerar.
 7. **Regenerar una vez por tanda** y mirar cada edificio de frente y de costado, a pie. Corregir todo junto y mirar una segunda vez.
 8. **Al final de la tanda:** pruebas, las cinco calidades y el costo por cuadro.
 
@@ -74,6 +75,8 @@ En `PATIOS` va `("clave", a lo largo, hacia afuera, giro, dict(parámetro=valor)
 - **Regenerar por un color o un mueble.** Juntar los cambios; un color se puede probar en el juego antes de escribirlo.
 - **Medir y mirar en las cinco calidades a cada vuelta.** Alcanza con media mientras se trabaja y las cinco al final.
 - **Colores.** El juego los muestra más saturados: arrancar un poco más apagado que lo que se ve.
+- **Los muy claros no aclaran.** Un color casi blanco sobre la foto de piedra o madera se queda en la foto oscura. Para piedra rosada o beige
+  sirven tonos medios (`#c4b2a6`, `#c9a79c`, `#bfae98`).
 - **Caras en el mismo plano parpadean.** Separar cada capa 2 cm o más. `test/ochava.test.ts` lo revisa.
 - **El alero del techo atraviesa lo que sale de la pared.** Un hastial va por delante del alero (`vuelo`, 0,5 m).
 - **El poste con los nombres de las calles** cae justo en la esquina. Si tapa la puerta, correrlo en `A_MANO` (`7_carteles.py`).
