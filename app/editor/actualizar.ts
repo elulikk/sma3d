@@ -26,7 +26,7 @@ function pintar() {
     if (e.fase === 'trabajando') {
       const barra = hacer('progress'); barra.max = 1; barra.value = e.avance; barra.setAttribute('aria-label', 'Avance'); const ol = hacer('ol', '', ...e.pasos.map((t, i) => { const li = hacer('li', i === e.paso && e.detalle ? `${t}: ${e.detalle}` : t); li.className = i < e.paso ? 'hecho' : i === e.paso ? 'ahora' : ''; return li; })); ol.className = 'pasos';
       l.push(barra, ol, hacer('p', 'Podés seguir editando mientras tanto.')); botones(boton('Cancelar', () => void mirar('cancelar')), boton('Seguir editando', cerrar));
-    } else if (e.fase === 'nada') { l.push(hacer('p', `Ya tenés la última versión, la ${e.instalada}.`)); botones(boton('Cerrar', cerrar, true)); }
+    } else if (e.fase === 'nada') { l.push(hacer('p', e.sinRespuesta ? `No se pudo buscar. Fijate si hay internet y probá de nuevo. Seguís con la ${e.instalada}.` : `Ya tenés la última versión, la ${e.instalada}.`)); botones(boton('Cerrar', cerrar, true)); }
     else {
       l.push(hacer('p', e.fase === 'lista' ? `La versión ${e.nueva} está lista. Al reiniciar volvés a este mismo lugar del mapa.` : `Está la versión ${e.nueva}. Tenés la ${e.instalada}.`));
       for (const n of e.novedades) l.push(hacer('h3', `${n.version} · ${n.titulo}`), hacer('ul', '', ...n.cambios.map((c) => hacer('li', c))));

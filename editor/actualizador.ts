@@ -148,7 +148,7 @@ async function revisar(casa: string, proyecto: string, destino: string, version:
   const { EDITOR_SE_CIERRA: _, ...env } = process.env, p = spawn(process.execPath, orden(destino), { cwd: destino, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'], env: { ...env, EDITOR_PUERTO: String(puerto), EDITOR_PROYECTO: proyecto, EDITOR_CASA: casa, EDITOR_REVISION: '1' } });
   const lee = (b: Buffer) => { salida = (salida + b).slice(-3000); }, fin = new Promise<void>((r) => { p.on('close', () => { cayo = true; r(); }); p.on('error', (e) => { salida += e.message; cayo = true; r(); }); }), limite = Date.now() + SEG_ARRANQUE * 1000; p.stdout.on('data', lee); p.stderr.on('data', lee);
   const pedir = async (u: string) => {
-    for (let i = 0; ; i++) { if (cancelar?.aborted) throw new Cancelada(); const r = await fetch(base + u, { signal: AbortSignal.timeout(60000) }), t = await r.text(); if (r.ok) return t; if (r.status !== 504 || i > 20) throw new Error(`${u.split('?')[0]}: ${(t.match(/"message":"([^"]{1,300})/)?.[1] ?? t).slice(0, 300) || r.status}`); await esperar(250); } // 504: Vite todavía prepara las dependencias
+    for (let i = 0; ; i++) { if (cancelar?.aborted) throw new Cancelada(); const r = await fetch(base + u, { signal: AbortSignal.timeout(60000) }), t = await r.text(); if (r.ok) return t; if (r.status !== 504 || i > 20) throw new Error(`${u.split('?')[0]}: ${(t.match(/"message":"([^"]{1,300})/)?.[1] ?? t).split(/\\n|\n/)[0].slice(0, 200) || r.status}`); await esperar(250); } // 504: Vite todavía prepara las dependencias
   };
   try {
     avisar('Abriéndola aparte');

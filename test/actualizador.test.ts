@@ -39,6 +39,8 @@ function publicar(v: string, mas: Record<string, string | Buffer> = {}) { pon(or
 const foto = () => { const h = createHash('sha256'); for (const f of readdirSync(proyecto, { recursive: true, encoding: 'utf-8' }).filter((f) => !/^(\.git|node_modules)([\\/]|$)/.test(f)).sort()) { h.update(f); try { h.update(readFileSync(join(proyecto, f))); } catch { /* carpeta */ } } h.update(readFileSync(join(proyecto, '.git/index'))); h.update(git(proyecto, 'rev-parse', 'HEAD') + git(proyecto, 'symbolic-ref', 'HEAD')); return h.digest('hex'); };
 const publicada = async (): Promise<Publicada> => { await traer(proyecto); return (await editorEn(proyecto))!; };
 
+// El lanzador y sus procesos son de Windows. En GitHub se corre en Linux, y ahí no pueden frenar que se publique el juego
+describe.runIf(process.platform === 'win32')('en Windows', () => {
 beforeEach(() => {
   const d = join(T, String(n++)); origen = join(d, 'origen'); proyecto = join(d, 'proyecto con espacios'); casa = join(d, 'casa ñ'); mkdirSync(origen, { recursive: true }); git(origen, 'init', '-q', '-b', 'main');
   const lock = JSON.stringify({ packages: { '': {}, 'node_modules/vite': { version: '1.0.0' } } });
@@ -89,7 +91,7 @@ const hasta = async (f: () => boolean) => { for (let i = 0; !f(); i++) { if (i >
 describe('desde el servidor', () => {
   const abrir = () => new Actualizaciones(join(casa, 'versiones/0.3.0'), proyecto, casa, () => {});
   it('sin internet no dice nada y sigue igual', async () => {
-    await primeraCopia(casa, proyecto); git(proyecto, 'remote', 'set-url', 'origin', 'http://127.0.0.1:1/nada'); const a = abrir(); await a.buscar(); expect(a.estado()).toMatchObject({ fase: 'nada', error: '', instalada: '0.3.0' }); expect(a.empezar()).toBe(false); expect(readFileSync(join(casa, 'actualizar.log'), 'utf-8')).toMatch(/buscar:/);
+    await primeraCopia(casa, proyecto); git(proyecto, 'remote', 'set-url', 'origin', 'http://127.0.0.1:1/nada'); const a = abrir(); await a.buscar(); expect(a.estado()).toMatchObject({ fase: 'nada', error: '', instalada: '0.3.0', sinRespuesta: true }); expect(a.empezar()).toBe(false); expect(readFileSync(join(casa, 'actualizar.log'), 'utf-8')).toMatch(/buscar:/);
   }, lento);
   it('busca, prepara y queda lista para reiniciar', async () => {
     await primeraCopia(casa, proyecto); const a = abrir(); await a.buscar(); expect(a.estado().fase).toBe('nada'); expect(a.reiniciar()).toBe(false);
@@ -128,6 +130,8 @@ describe('el ícono', () => {
   }, lento);
   it('sin ninguna copia posible abre el de la carpeta del proyecto', async () => { writeFileSync(casa, 'acá no se puede crear una carpeta'); const { p, lanza } = await abre(); try { expect(lanza().status).toBe(0); expect((await quien(p)).raiz).toBe(proyecto); } finally { await fin(p); } }, lento);
   it('una copia a medio hacer no se usa', async () => { await primeraCopia(casa, proyecto); unlinkSync(join(casa, 'versiones/0.3.0/instalado.json')); expect(instaladaEn(casa, '0.3.0')).toBeNull(); const { p, lanza } = await abre(); try { expect(lanza().status).toBe(0); expect((await quien(p)).version).toBe('0.3.0'); expect(instaladaEn(casa, '0.3.0')).not.toBeNull(); } finally { await fin(p); } }, lento);
+});
+
 });
 
 it('el mapa del proyecto es el que entiende este editor, y si no, lo dice', () => {

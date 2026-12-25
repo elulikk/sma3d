@@ -17,30 +17,28 @@ Página `app/editor.html` (código en `app/editor/`), servida por Vite con `edit
 ## Entregas
 1. Cámara, selección, panel de edificios, mover / girar / borrar, deshacer, guardar, ver en el juego. 
 2. Paleta para agregar, buscador, cuadrado de tierra que sigue al árbol, frentes, casas simples, ayuda inicial y ventana chica.
-3. Actualizaciones estilo ERIK (abajo, sin programar); el volumen lejano al día sin regenerar.
+3. Actualizaciones estilo ERIK (abajo).
+4. Elegir varios elementos a la vez; el volumen lejano al día sin regenerar.
 
-## Actualizaciones estilo ERIK: diseño, para hablar antes de programar
-Lo que hace ERIK: busca al minuto de abrir y cada 3 h, prepara una copia aparte, instala dependencias si cambiaron, comprueba que arranque y recién ahí toca su carpeta. Un botón muestra las novedades y el progreso. Si algo falla antes, queda como estaba.
+## Actualizaciones estilo ERIK (0.3.0)
+El programa corre desde una copia propia; el mapa, `ediciones.json` y los respaldos siguen en la carpeta del proyecto. Actualizar nunca los escribe.
 
-**Qué cambia acá.** El editor no es un instalado: corre desde la carpeta del proyecto, la misma donde trabajan las sesiones, y `ediciones.json` está en git. Un `git pull` ahí puede chocar con cambios a medio hacer o con lo que el usuario acaba de guardar.
+```
+%USERPROFILE%/SMA3D-Editor/
+  actual.json              versión en uso, la anterior y, si pasó, la que no abrió y por qué
+  versiones/<versión>/     app (sin public), editor y package*.json; instalado.json se escribe al final: sin él, está a medio hacer
+  dependencias/<huella>/   node_modules, compartido por las versiones con el mismo package-lock.json
+  actualizar.log           lo que falló, con fecha
+```
 
-**Propuesta: separar el programa de los datos.**
-- El editor corre desde una copia propia, `%LOCALAPPDATA%/SMA3D-Editor/versiones/<versión>/`, con un archivo `actual.json` que dice cuál se usa. El ícono abre siempre `abrir.mjs`, que lee `actual.json`.
-- `ediciones.json` y los respaldos quedan en la carpeta del proyecto, como ahora. Actualizar nunca los escribe.
-
-**De dónde sale la versión.** `editor/cambios.json` de `origin/main` tiene la versión y las novedades: `git fetch` y `git show origin/main:editor/cambios.json`, sin tocar la carpeta ni pedir clave. Sin internet no se avisa nada y se reintenta a las 3 h.
-
-**Pasos, con barra.**
-1. Bajar: `git fetch`, y sacar la versión nueva con `git archive` a una carpeta aparte.
-2. Dependencias: solo si cambió `package-lock.json`, `npm ci` en esa carpeta; si no, se reusan.
-3. Revisar que arranque: servidor de la copia en otro puerto, `/api/quien`, `/editor.html`, y que la versión nueva lea el `ediciones.json` actual.
-4. Instalar: cambiar `actual.json` (escribir al lado y renombrar). Es lo único que toca lo que está en uso, y es de un paso.
-
-**En pantalla.** Botón «Actualizar SMA 3D Editor» en la barra, solo si hay versión nueva. Abre las novedades, «Actualizar ahora» y el progreso; se puede seguir editando. Al terminar, «Reiniciar para usar la 0.3.0»: si hay cambios sin guardar, primero pide guardarlos o descartarlos. La página espera a que el servidor nuevo conteste y se recarga en el mismo lugar del mapa.
-
-**Si algo falla.** Pasos 1 a 3: se borra la copia y sigue la versión de siempre, con el motivo escrito. Si la nueva no abre después del reinicio, `abrir.mjs` vuelve a la anterior: se guarda siempre una de más.
-
-**Falta decidir.**
-- Si el editor se separa de la carpeta del proyecto, como se propone. La alternativa es actualizar esa misma carpeta solo cuando no hay nada a medio hacer: menos trabajo, pero no andaría mientras una sesión trabaja ahí.
-- El mapa: ¿cada versión trae sus datos generados (unos 15 MB de cuadrados, más texturas y modelos) o los lee de la carpeta del proyecto? Conviene lo segundo, con una comprobación de formato.
-- Si más adelante lo usa otra persona, hace falta un instalador NSIS con Node adentro; ahí la versión saldría de un paquete publicado y no de git.
+- **Por qué no en AppData:** lo que crean ahí las sesiones de la app de Claude queda en una copia privada que el usuario no ve.
+- **Piezas:** `actualizador.ts` hace el trabajo, y también lo usa `abrir.mjs` con Node solo, así que ahí no puede haber imports del proyecto ni sintaxis que Node no entienda. `actualizaciones.ts` es el estado que ve la página, y `app/editor/actualizar.ts` el botón y el diálogo.
+- **Origen:** `git fetch` de `origin/main` al minuto de abrir y cada 3 h. Los archivos se sacan con un índice aparte: no se tocan la carpeta de trabajo, la rama ni el índice del proyecto. Sin internet no dice nada, salvo que se haya tocado «Buscar actualizaciones».
+- **Qué cuenta como versión nueva:** el primer número de `editor/cambios.json` en `origin/main`. Publicar una es sumar ahí la entrada, unir a main y subir.
+- **Dependencias:** con el mismo `package-lock.json` se copian las del proyecto o se reusan; si cambió, `npm ci --ignore-scripts` en la carpeta nueva.
+- **Revisión:** se abre la versión nueva en otro puerto, sin permiso para guardar, y se le pide todo el código, el mapa y los cambios actuales. Recién después se cambia `actual.json`, de un solo paso.
+- **Vuelta atrás:** si al abrir no contesta, `abrir.mjs` usa la anterior, y si tampoco, el programa de la carpeta del proyecto. La que falló no se ofrece más hasta que main avance. Si contesta pero la página no puede abrir el mapa, hay un botón «Usar la versión anterior».
+- **Formato del mapa:** `editor/mapa.json` dice qué formato tiene el mapa de esa carpeta y qué archivos y claves lee el editor. Quien cambie el formato de los datos suma 1 a `formato`; una prueba avisa si faltan claves. Si no coinciden, el editor lo dice y no abre el mapa, pero el botón de actualizar anda.
+- **Seguridad:** solo 127.0.0.1, con el mismo control de origen que para guardar. La página pide «buscar», «empezar», «cancelar», «reiniciar» o «volver», y nada más: lo que venga en el pedido no se lee.
+- **Límites:** una falla que solo se ve al dibujar no la encuentra la revisión. Para repartirlo a otra persona haría falta un instalador NSIS con Node adentro.
+- **Para probar:** `EDITOR_PUERTO`, `EDITOR_CASA` (otra carpeta en lugar de `SMA3D-Editor`) y `EDITOR_BUSCAR_MS`.
