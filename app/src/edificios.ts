@@ -26,7 +26,7 @@ export interface Edificio {
 export interface Detalle {
   madera?: string; // color de postes, porches y marcos, si no es el marrón de siempre
   pasaje?: [number, number, number]; // lado, centro y ancho: paso abierto en la planta baja
-  reloj?: [number, number, number]; // lado, posición y altura sobre el piso: va en el frente de una torre
+  reloj?: [number, number, number, number?]; // lado, posición, altura sobre el piso y radio: va en el frente de una torre
   mastil?: number[][]; // [x, y, altura del terreno]: mástil con bandera
   portico?: number[][]; // los dos pies [x, y, terreno]
   cerco?: number[][][]; // muro bajo de piedra con reja: tramos de [x, y, altura del terreno]
@@ -407,12 +407,12 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     paño('madera', marron, p(s - m, o1, e.piso + PISO), p(s + m, o1, e.piso + PISO), p(s + m, 0, e.piso + PISO), p(s - m, 0, e.piso + PISO), ancho / MODULO, 0.12);
   }
   if (f.reloj) { // esfera blanca de doce lados con dos agujas, apenas salida de la torre
-    const [k, s, h] = f.reloj, l = ladoDe(e, k), z = e.piso + h, r = 0.85;
+    const [k, s, h, r = 0.85] = f.reloj, l = ladoDe(e, k), z = e.piso + h;
     const q = (rad: number, ang: number, o: number) => l.p(s + Math.cos(ang) * rad, o, z + Math.sin(ang) * rad);
     for (let i = 0; i < 12; i++) for (const [rad, o, color] of [[r + 0.12, 0.39, '#3a302a'], [r, 0.4, '#ffffff']] as const)
       cara('revoque', color, [l.p(s, o, z), q(rad, (i * Math.PI) / 6, o), q(rad, ((i + 1) * Math.PI) / 6, o)], [[0, 0], [0.3, 0], [0.3, 0.3]]);
-    paño('madera', '#1c1a18', l.p(s - 0.05, 0.42, z), l.p(s + 0.05, 0.42, z), l.p(s + 0.05, 0.42, z + 0.72), l.p(s - 0.05, 0.42, z + 0.72), 0.1, 0.3);
-    paño('madera', '#1c1a18', l.p(s, 0.43, z - 0.05), l.p(s + 0.5, 0.43, z - 0.05), l.p(s + 0.5, 0.43, z + 0.06), l.p(s, 0.43, z + 0.06), 0.2, 0.05);
+    paño('madera', '#1c1a18', l.p(s - 0.05, 0.42, z), l.p(s + 0.05, 0.42, z), l.p(s + 0.05, 0.42, z + r * 0.85), l.p(s - 0.05, 0.42, z + r * 0.85), 0.1, 0.3);
+    paño('madera', '#1c1a18', l.p(s, 0.43, z - 0.05), l.p(s + r * 0.59, 0.43, z - 0.05), l.p(s + r * 0.59, 0.43, z + 0.06), l.p(s, 0.43, z + 0.06), 0.2, 0.05);
   }
   for (const [x, y, z] of f.mastil ?? []) { // mástil y bandera argentina
     const palo = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, c: string, t: string) => {
