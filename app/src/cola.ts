@@ -48,11 +48,11 @@ class Pedidos {
 export const pedidos = new Pedidos();
 
 /** `fetch` que no se cuelga: si pasan `quieto` ms sin que llegue nada, corta y prueba de nuevo. `alLlegar` recibe los bytes que van; al reintentar vuelve a 0. */
-export async function traer(url: string, { veces = 3, quieto = 10000, alLlegar = (_: number) => {} } = {}): Promise<Blob> {
+export async function traer(url: string, { veces = 3, quieto = 10000, alLlegar = (_: number) => {}, cache = 'default' as RequestCache } = {}): Promise<Blob> {
   for (let v = 1; ; v++) {
     const corte = new AbortController(); let reloj = setTimeout(() => corte.abort(), quieto); alLlegar(0);
     try {
-      const r = await fetch(url, { signal: corte.signal }); if (!r.ok || !r.body) throw new Error(`${url}: ${r.status}`);
+      const r = await fetch(url, { signal: corte.signal, cache }); if (!r.ok || !r.body) throw new Error(`${url}: ${r.status}`);
       const partes: BlobPart[] = [], l = r.body.getReader(); let n = 0;
       for (;;) {
         const { done, value } = await l.read(); clearTimeout(reloj);

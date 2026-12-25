@@ -1,4 +1,21 @@
 [
+  {
+    "version": "0.5.0", "fecha": "2026-12-25", "titulo": "Publicar en la web",
+    "cambios": [
+      "Botón Publicar: sube a la web lo que guardaste. Antes muestra qué va a cambiar, y después avisa cuando ya se ve.",
+      "Si no hay internet o algo falla, lo dice y no se pierde nada.",
+      "Guardados anteriores, en Cambios: mirá cualquiera en el mapa y quedate con el que quieras."
+    ]
+  },
+  {
+    "version": "0.4.0", "fecha": "2026-12-25", "titulo": "Cercos para todos",
+    "cambios": [
+      "Herramienta Cercos, en la barra de abajo: diez tipos en tarjetas con dibujo, con su alto y su color.",
+      "Un clic en cualquier edificio o casa y queda cercado, sin pisar la vereda, la calle, el agua ni al vecino.",
+      "También la cuadra entera, varios juntos con Mayúsculas, o un cerco a mano punto por punto.",
+      "En cada cerco elegís qué lados lleva y cómo es la entrada, y lo corrés arrastrando sus bolitas."
+    ]
+  },
   { "version": "0.3.0", "fecha": "2026-12-25", "titulo": "Se actualiza solo", "cambios": [
     "El editor busca versiones nuevas y avisa con un botón, sin cortar lo que estás haciendo.",
     "Muestra las novedades y el avance, y al reiniciar volvés al mismo lugar del mapa.",

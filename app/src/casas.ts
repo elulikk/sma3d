@@ -120,7 +120,7 @@ export function leerCasas(b: Uint8Array) {
 }
 
 /** El rectángulo más chico que encierra el contorno: eje largo (e, n) y hasta dónde llega a lo largo y a lo ancho. */
-function rectangulo(a: number[]) {
+export function rectangulo(a: number[]) {
   let mejor = { area: Infinity, e: 1, n: 0, s0: 0, s1: 0, t0: 0, t1: 0 };
   for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) {
     const l = Math.hypot(a[i] - a[j], a[i + 1] - a[j + 1]); if (!l) continue;

@@ -6,6 +6,7 @@ import type { Puesto } from './muebles';
 import type { Datos } from './sueltos';
 import { mudarPies, type Pie } from './pies';
 import { FORMAS, armarTecho, type Forma } from './techos';
+import type { TipoCerco } from './cercos';
 
 /*
  * La capa de cambios hechos con el editor (app/editor): datos/ediciones.json. Lo generado por herramientas/ no se toca; esto se aplica encima al
@@ -27,10 +28,17 @@ export type Capa3 = 'puestos' | 'calle' | 'arbolado';
 export interface Puesta { en: Lugar; giro: number; escala?: number; datos?: Datos; alto?: number; copa?: number; azar?: number; podado?: boolean }
 /** Un árbol o un objeto cambiado. `de`: dónde estaba (sin él, es agregado). `a`: dónde queda; null, se borró. `sigue`: el árbol que lleva este cuadrado de tierra. */
 export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; capa?: Capa3; de?: Lugar; sigue?: string; a: Puesta | null }
-export interface Ediciones { formato: 1; edificios: Record<string, { en: Lugar; nombre?: string; cambios: CambioEdificio }>; cosas: Cosa[] }
+/**
+ * Un cerco. `casa`: el edificio que rodea, y `en`, dónde está; reemplaza al que venía, y sin `puntos` solo lo saca. `cerrado`: da toda la vuelta.
+ * `sin`: lados apagados. `huecos`: [lado, desde, hasta], lo que se corta solo para no pisar algo. `porton`: a cuántos metros del comienzo de su lado; con `hoja`, cerrado.
+ */
+export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
+const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1 };
+/** `formato` 2: trae `cercos`. Sin ninguno se guarda como 1, igual que antes. */
+export interface Ediciones { formato: 1 | 2; edificios: Record<string, { en: Lugar; nombre?: string; cambios: CambioEdificio }>; cosas: Cosa[]; cercos?: Cerco[] }
 
 export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
-export const estaVacia = (e: Ediciones) => !e.cosas.length && !Object.keys(e.edificios).length;
+export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !Object.keys(e.edificios).length;
 /** Metros que puede haberse corrido algo al regenerar y seguir siendo lo mismo. */
 export const TOLERANCIA = 1.5;
 export const MUROS = ['madera', 'tablas', 'revoque', 'piedra', 'bola', 'ladrillo', 'chapa'], TECHOS = ['chapa', 'tejuela'];
@@ -40,7 +48,7 @@ const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
 export function validar(x: unknown): Ediciones {
   const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
-  if (!objeto(x) || x.formato !== 1) return mal('formato desconocido');
+  if (!objeto(x) || x.formato !== 1 && x.formato !== 2) return mal('formato desconocido');
   if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
   const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
@@ -61,6 +69,15 @@ export function validar(x: unknown): Ediciones {
     if (c.de !== undefined && !lugar(c.de) || c.a === undefined || !c.de && !c.a) return mal(`cosa ${c.id}, lugar`);
     const a = c.a; if (a === null) continue;
     if (!objeto(a) || !lugar(a.en) || !num(a.giro, -100, 100) || (a.datos !== undefined && !objeto(a.datos)) || (c.clase === 'arbol' ? !num(a.alto, 0.5, 80) || !num(a.copa, 0.1, 30) || !num(a.azar, 0, 1) : !num(a.escala, 0.05, 20))) return mal(`cosa ${c.id}, puesta`);
+  }
+  if (x.cercos !== undefined && !Array.isArray(x.cercos)) return mal('`cercos`');
+  const entero = (v: unknown, tope: number) => Number.isInteger(v) && num(v, 0, tope);
+  for (const c of x.cercos ?? []) {
+    if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`cerco ${objeto(c) ? c.id : '?'}`); vistos.add(c.id);
+    const p = c.porton, n = Array.isArray(c.puntos) ? c.puntos.length : -1;
+    if (n < 0 || n > 200 || n === 1 || !n && !c.casa || !c.puntos.every(lugar) || c.casa !== undefined && (typeof c.casa !== 'string' || !lugar(c.en)) || !Object.hasOwn(TIPOS_CERCO, c.tipo) || !num(c.alto, 0.3, 4) || !color(c.color)
+      || c.sin !== undefined && !(Array.isArray(c.sin) && c.sin.every((k: unknown) => entero(k, 200))) || c.huecos !== undefined && !(Array.isArray(c.huecos) && c.huecos.every((h: unknown) => Array.isArray(h) && h.length === 3 && entero(h[0], 200) && num(h[1], 0) && num(h[2], 0)))
+      || p !== undefined && !(objeto(p) && entero(p.lado, 200) && num(p.en, 0) && num(p.ancho, 0.7, 12))) return mal(`cerco ${c.id}`);
   }
   return x as unknown as Ediciones;
 }
@@ -134,6 +151,8 @@ function conFrentes(e: Edificio, de: Record<string, Frente>): Detalle {
   }
   return d;
 }
+/** Sin el cerco que venía del mapa: lo reemplaza uno puesto con el editor. */
+function sinCerco(e: Edificio): Edificio { const { cerco: _, ...n } = e; if (n.detalle?.cerco) { const { cerco: __, ...d } = n.detalle; n.detalle = d; } return n; }
 /** Metros de cada piso de una casa simple. */
 export const PISO_CASA = 2.9;
 /** Una casa simple (casas.ts) con sus cambios. Solo tiene pisos, colores y techo a dos aguas o plano. */
@@ -182,8 +201,9 @@ export class Capa {
   /** Un cuadrado con los cambios puestos. Si no le toca ninguno, el mismo objeto. */
   chunk(k: string, d: DatosChunk): DatosChunk {
     const { ed } = this; if (estaVacia(ed)) return d;
-    let n = d;
-    if (d.edificios.some((e) => ed.edificios[e.id])) n = { ...n, edificios: d.edificios.map((e) => (ed.edificios[e.id] ? aplicarEdificio(e, ed.edificios[e.id].cambios, d.origen, this.enManzana) : e)) };
+    let n = d; const cercadas = new Set(ed.cercos?.map((c) => c.casa));
+    if (d.edificios.some((e) => cercadas.has(e.id) && (e.cerco || e.detalle?.cerco))) n = { ...d, edificios: d.edificios.map((e) => (cercadas.has(e.id) ? sinCerco(e) : e)) };
+    if (d.edificios.some((e) => ed.edificios[e.id])) n = { ...n, edificios: n.edificios.map((e) => (ed.edificios[e.id] ? aplicarEdificio(e, ed.edificios[e.id].cambios, d.origen, this.enManzana) : e)) };
     const { lista, tocado, donde } = this.objetos(k, d), piso = this.piso(d, donde); if (piso !== d) n = { ...n, veredas: piso.veredas, pasto: piso.pasto, umbria: piso.umbria };
     if (!tocado) return n;
     const por = (capa: Capa3) => { const r: Record<string, Puesto[]> = {}; for (const o of lista) if (o.capa === capa) (r[o.tipo] ??= []).push(o.puesto); return r; };

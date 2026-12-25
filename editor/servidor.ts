@@ -3,6 +3,8 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameS
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Actualizaciones } from './actualizaciones';
+import type { Publicador } from './publicar';
+import { resumir } from './resumir';
 import { VACIAS, validar, type Ediciones } from '../app/src/ediciones';
 
 /*
@@ -14,7 +16,8 @@ export const huella = (texto: string) => createHash('sha256').update(texto).dige
 /** Una línea por cambio: así se leen las diferencias en git. */
 export function escribir(e: Ediciones): string {
   const lista = (l: string[], a: string, b: string) => (l.length ? `${a}\n${l.map((x) => `    ${x}`).join(',\n')}\n  ${b}` : a + b);
-  return `{\n  "formato": 1,\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}\n}\n`;
+  const { cercos = [] } = e; // 2: tiene cercos. Así un editor viejo, que no los conoce, no abre el archivo en vez de borrarlos al guardar
+  return `{\n  "formato": ${cercos.length ? 2 : 1},\n  "edificios": ${lista(Object.entries(e.edificios).map(([k, v]) => `${JSON.stringify(k)}: ${JSON.stringify(v)}`), '{', '}')},\n  "cosas": ${lista(e.cosas.map((c) => JSON.stringify(c)), '[', ']')}${cercos.length ? `,\n  "cercos": ${lista(cercos.map((c) => JSON.stringify(c)), '[', ']')}` : ''}\n}\n`;
 }
 
 export class Archivo {
@@ -23,6 +26,11 @@ export class Archivo {
     if (!existsSync(this.ruta)) return { ediciones: VACIAS, huella: '' };
     const t = readFileSync(this.ruta, 'utf-8'); return { ediciones: validar(JSON.parse(t)), huella: huella(t) };
   }
+  /** Las copias que hay, de la más nueva a la más vieja. */
+  copias() {
+    return (existsSync(this.respaldos) ? readdirSync(this.respaldos) : []).filter((f) => RESPALDO.test(f)).sort().reverse().flatMap((nombre) => { const e = this.copia(nombre); return e ? [{ nombre, cuando: nombre.replace(RESPALDO, '$1T$2:$3:$4.$5'), tiene: resumir(VACIAS, e) }] : []; });
+  }
+  copia(nombre: string): Ediciones | null { if (!RESPALDO.test(nombre)) return null; try { return validar(JSON.parse(readFileSync(join(this.respaldos, nombre), 'utf-8'))); } catch { return null; } }
   /** `base`: la huella de lo que se abrió. Devuelve la nueva, o null si en el disco hay otra cosa. */
   guardar(nuevas: unknown, base: string): string | null {
     const e = validar(nuevas), hay = existsSync(this.ruta) ? readFileSync(this.ruta, 'utf-8') : null, texto = escribir(e);
@@ -37,10 +45,12 @@ export class Archivo {
   }
 }
 
+const RESPALDO = /^ediciones-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3}Z)\.json$/;
+
 /** Lo que hace falta además del archivo. `soloLeer`: se está revisando si esta versión arranca, y no puede guardar ni actualizar. */
-export interface Servicio { alPedir?: () => void; carpeta?: string; version?: string; /** Por qué no se puede abrir el mapa, o vacío. */ mapa?: () => string; soloLeer?: boolean; actualizaciones?: Actualizaciones }
+export interface Servicio { alPedir?: () => void; carpeta?: string; version?: string; /** Por qué no se puede abrir el mapa, o vacío. */ mapa?: () => string; soloLeer?: boolean; actualizaciones?: Actualizaciones; publicador?: Publicador }
 /** Atiende /api/. */
-export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', version = '', mapa = () => '', soloLeer = false, actualizaciones }: Servicio = {}) {
+export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', version = '', mapa = () => '', soloLeer = false, actualizaciones, publicador }: Servicio = {}) {
   const arranque = randomUUID(); // cambia cada vez que se abre: así la página sabe que ya contesta el nuevo
   return async (q: IncomingMessage, r: ServerResponse, seguir: () => void) => {
     alPedir();
@@ -56,6 +66,14 @@ export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', ve
         if (q.method !== 'POST') return decir(405, { error: 'no se puede' }); if (!propia) return decir(403, { error: 'solo desde el editor' });
         const r = await actualizaciones[pide](); return (r as unknown) === false ? decir(409, { ...actualizaciones.estado(), error: 'Ahora no se puede.' }) : decir(200, actualizaciones.estado()); // lo que venga en el pedido ni se lee
       }
+      if (url.startsWith('/api/publicar') && publicador) {
+        if (url === '/api/publicar' && q.method === 'GET') return decir(200, publicador.estado()); const que = url.slice(14); if (que !== 'mirar' && que !== 'empezar') return decir(404, { error: 'no existe' });
+        if (q.method !== 'POST') return decir(405, { error: 'no se puede' }); if (!propia || soloLeer) return decir(403, { error: 'solo desde el editor' });
+        let t = ''; for await (const p of q) if ((t += p).length > 1000) return decir(413, { error: 'demasiado grande' }); // solo trae el sello de lo que se confirmó: qué se sube y adónde no sale de la página
+        if (que === 'mirar') void publicador.mirar(); else if (!publicador.empezar(JSON.parse(t).sello)) return decir(409, publicador.estado());
+        return decir(200, publicador.estado());
+      }
+      if (url.startsWith('/api/respaldos') && q.method === 'GET') { const que = url.slice(15), x = que ? archivo.copia(que) : archivo.copias(); return x ? decir(200, x) : decir(404, { error: 'no existe' }); }
       if (url !== '/api/ediciones') return decir(404, { error: 'no existe' });
       if (q.method === 'GET') return decir(200, archivo.leer());
       if (q.method !== 'PUT') return decir(405, { error: 'no se puede' });

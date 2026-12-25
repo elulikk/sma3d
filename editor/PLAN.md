@@ -43,11 +43,45 @@ El programa corre desde una copia propia; el mapa, `ediciones.json` y los respal
 - **Límites:** una falla que solo se ve al dibujar no la encuentra la revisión. Para repartirlo a otra persona haría falta un instalador NSIS con Node adentro.
 - **Para probar:** `EDITOR_PUERTO`, `EDITOR_CASA` (otra carpeta en lugar de `SMA3D-Editor`) y `EDITOR_BUSCAR_MS`.
 
-## Cercos (0.4.0, en curso)
+## Cercos (0.4.0, hecho)
 Orden pedido: cercos, después edificios (A), calles (B) e interfaz (C). Cada una se entrega aparte. Las herramientas nuevas nacen con el estilo de C: barra abajo, tarjetas con imagen, muestras de color.
 
-- **Guardado:** `cercos` en `ediciones.json`, opcional y con el mismo `formato: 1`: el editor anterior lo conserva sin entenderlo, así que se puede volver atrás. Cada uno: `id`, `casa` (id del edificio, si rodea uno), `cerrado`, `puntos` en metros del mundo, `sin` (lados sin cerco), `huecos` (lo que se corta solo: árbol, vereda, cerco del vecino), `porton`, `tipo`, `alto`, `color`. Con `casa` y sin puntos: solo saca el que venía.
+- **Guardado:** `cercos` en `ediciones.json`, opcional. Con cercos el archivo pasa a `formato: 2`; sin ninguno se guarda como 1, igual que antes. El editor 0.3.0 no abre un archivo con formato 2: es a propósito, porque al guardar los borraría. Cada uno: `id`, `casa` (id del edificio, si rodea uno), `cerrado`, `puntos` en metros del mundo, `sin` (lados sin cerco), `huecos` (lo que se corta solo: árbol, vereda, cerco del vecino), `porton`, `tipo`, `alto`, `color`. Con `casa` y sin puntos: solo saca el que venía.
 - **Dibujo:** módulo propio `app/src/cercos.ts`, por celdas, para todo el mapa (las casas simples no están en ningún cuadrado). De cerca, completo, con las texturas de los edificios; de lejos y en Papa, un paño de color por tramo. No depende de los generadores.
 - **Lote:** no hay parcelas en los datos. Sale del rectángulo del edificio: cada lado crece hasta la vereda o la calle, hasta la mitad de lo que hay al vecino, o hasta un tope. El frente sigue la línea de la vereda. Lo que igual pise algo queda como hueco.
-- **Choque:** frenan los de 1,3 m o más.
+- **Choque:** frenan los de 1,3 m o más. El portón cerrado también frena; la entrada abierta deja pasar.
+- **Costo** (juego, cuadra de 21 casas cercadas): 4 dibujos y 6.500 triángulos más por cuadro; sin diferencia medible en ms.
+- **Al medir en el juego:** `sma.dibujar(performance.now())`, siempre con la hora. Sin ella el jugador queda en `NaN` y la pantalla negra.
+- **Falta para la entrega A:** que el cerco acompañe al edificio al moverlo (ya guarda `casa` y `en`).
 - **Herramienta:** «Cercos» en la barra de abajo, con tres modos: un edificio, la cuadra, a mano. Con Mayúsculas se juntan varios. En el panel, un plano chico para prender y apagar lados; en el mapa, manijas para correr cada lado y el portón.
+
+## Publicar (0.5.0, hecho)
+- **Qué sube:** un commit sobre `origin/main` que toca solo `ediciones.json`. Antes de subirlo se comprueba que no toque otra cosa. Nunca fuerza.
+- **Dónde lo arma:** `%USERPROFILE%/SMA3D-Editor/publicar.git`, un repositorio propio sin carpeta de trabajo y con lo mínimo bajado. De la carpeta del proyecto solo se leen `ediciones.json`, la dirección de `origin` y el nombre para el commit.
+- **Confirmar vale para lo que se mostró:** el resumen lleva un sello con la huella de lo guardado y de lo publicado. Si cualquiera de los dos cambia, no sube y vuelve a preguntar. Si main avanzó con otra cosa, lo trae y reintenta, hasta 3 veces.
+- **Freno:** si el editor en uso es más nuevo que el de main, no publica: el juego de la web podría no entender el archivo.
+- **Cuándo está:** compara el `ediciones.json` de la página con lo subido, hasta 15 minutos, y cada minuto pregunta a GitHub si falló el armado.
+- **El juego:** `version.json` lleva la huella de `ediciones.json`. Con la misma versión y otra huella ofrece «Actualizar», que recarga. Al abrir, siempre pregunta si `ediciones.json` cambió.
+- **Queda pendiente:** la carpeta del proyecto no recibe ese commit sola. Al traer main ahí, git puede avisar que `ediciones.json` tiene cambios locales; son los mismos.
+- **Guardados anteriores:** los respaldos de `datos/respaldos/`, desde la ficha Cambios. Elegir uno es un cambio más: se deshace, y queda recién al guardar.
+- **Para probar:** `EDITOR_WEB` dice qué página mirar, y `EDITOR_PROYECTO` y `EDITOR_CASA` otras carpetas. Nunca contra el origin real.
+
+## Por dónde seguir (25/12/2026)
+Cortado acá por la cuota semanal, que se renueva el lunes 28 a las 15. Orden: A edificios, B calles, C interfaz; cada una con su commit, su versión en `cambios.json` y su aviso.
+
+**Primero, medir y elegir** (no está medido): cuánto tarda cada generador (`4_hornear`, `5_centro`, `6_edificios`, `9_muebles`, `10_arboles`, `10_calle`, `11_chunks`) y qué parte es cargar datos y qué parte calcular. Con eso se decide entre rehacer solo las manzanas tocadas desde Python o calcular la vista previa en el navegador y dejar Python para el definitivo. Anotar los números acá.
+
+**A, edificios:** mover, girar, agrandar por pared y por pisos desde el edificio mismo; imanes a la vereda, al vecino y a la calle, y una tecla que los suelta; verde o rojo, y en rojo no se deja caer; el entorno se acomoda; borrar y duplicar. Ya sirve de los cercos: `app/editor/pisar.ts` (qué se pisa), las manijas de `app/editor/cercar.ts`, la barra de abajo, y `casa` y `en` en cada cerco para que siga al edificio.
+
+**De los cercos, sin probar con el mouse:** arrastrar el portón, apagar lados en el plano, reemplazar o sacar el cerco que ya traía una casa, y juntar varios con Mayúsculas.
+
+### Orden nuevo del usuario (25/12/2026, reemplaza al de arriba)
+Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, deshacer, recuperar un respaldo) y **sin correr nada de Python**. Entregas chicas, cada una con su aviso.
+
+1. **Publicar** (0.5.0, hecho): un botón sube a la web solo `ediciones.json`, con un resumen y una confirmación.
+2. **Casa propia:** arrastrarla desde la paleta a cualquier punto, también la montaña. Pisos 1 a 3; techo plano, dos aguas o faldones; base en rectángulo, L o T; manijas por lado y por ala; más largo es más ventanas. El suelo se aplana con margen, talud suave y muro de piedra donde el corte es alto; la altura del plano iguala corte y relleno; al moverla o borrarla el terreno vuelve. Avisa sin bloquear si pisa calle, agua u otro edificio. Se guardan datos, no geometría. El aplanado va general y en un archivo aparte de `relieve.ts`: sirve después para edificios y calles.
+3. **Mover y agrandar edificios** (A).
+4. **B1, caminos y senderos nuevos:** una línea con nodos (posición y ancho, curva suave). A mano alzada o clic a clic, empalme en las puntas. Asfalto, hormigón, ripio, tierra con huella; senderos de tierra, pisada en el pasto, ripio, escalones o tablones.
+5. **B2, calles existentes:** los mismos nodos para ancho y tipo; acompañan cordón, vereda, sendas, postes y árboles; límite y aviso si no entra.
+6. **B3, ríos y arroyos:** los mismos nodos; el agua siempre baja; el puente se alarga o se avisa. Esperar a que los puentes estén en main antes de tocar `arroyo.ts` y `12_arroyo.py`. El lago, afuera.
+7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.

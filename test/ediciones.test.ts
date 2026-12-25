@@ -48,7 +48,7 @@ describe('capa de ediciones', () => {
     expect(c.cuadradoDe([-11000, 11000]) in indice.chunks).toBe(true);
   });
   it('rechaza archivos rotos', () => {
-    for (const x of [null, {}, { formato: 2, edificios: {}, cosas: [] }, { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { pisos: 99 } } } }, { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { toString: 1 } } } },
+    for (const x of [null, {}, { formato: 3, edificios: {}, cosas: [] }, { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { pisos: 99 } } } }, { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { toString: 1 } } } },
       { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { color: 'red' } } } }, { ...VACIAS, cosas: [{ id: 'a', clase: 'objeto', tipo: 'banco', capa: 'puestos', a: null }] }, { ...VACIAS, cosas: [mover(enBanco, enBanco), mover(enBanco, enBanco)] }]) expect(() => validar(x)).toThrow();
   });
 });
@@ -116,6 +116,15 @@ describe('guardar en el disco', () => {
     const f = join(dir, 'ediciones.json'), a = new Archivo(f, join(dir, 'copias')), h1 = a.guardar(VACIAS, '')!; expect(a.leer().huella).toBe(h1);
     const h2 = a.guardar(ed, h1)!; expect(a.leer()).toEqual({ ediciones: ed, huella: h2 }); expect(readdirSync(join(dir, 'copias'))).toHaveLength(1);
     expect(a.guardar(VACIAS, h1)).toBeNull(); expect(() => a.guardar({ formato: 9 }, h2)).toThrow(); expect(a.leer().huella).toBe(h2);
+  });
+  it('guarda los cercos con formato 2 y sin ellos vuelve al 1', () => {
+    const f = join(dir, 'e.json'), a = new Archivo(f, join(dir, 'c')), conCerco: Ediciones = { ...VACIAS, cercos: [{ id: 'c1', puntos: [[0, 0], [5, 0]], tipo: 'tablas', alto: 1.8, color: '#8a6a4a' }] };
+    const h = a.guardar(conCerco, '')!; expect(a.leer().ediciones).toEqual({ ...conCerco, formato: 2 });
+    a.guardar({ ...a.leer().ediciones, cercos: [] }, h); expect(JSON.parse(readFileSync(f, 'utf-8'))).toEqual(VACIAS);
+  });
+  it('muestra los guardados anteriores y no lee otra cosa', () => {
+    const d = join(dir, 'c'), a = new Archivo(join(dir, 'e.json'), d); expect(a.copias()).toEqual([]); const h = a.guardar(ed, '')!; a.guardar(VACIAS, h); const [c] = a.copias();
+    expect(c.tiene).toEqual(['1 árbol u objeto movido o cambiado']); expect(Math.abs(Date.parse(c.cuando) - Date.now())).toBeLessThan(60000); expect(a.copia(c.nombre)).toEqual(ed); expect(a.copia('../e.json')).toBeNull();
   });
   it('solo acepta pedidos del propio editor, desde esta compu', async () => {
     const f = join(dir, 'e.json'), s = createServer((q, r) => void atender(new Archivo(f, join(dir, 'c')))(q, r, () => r.end())); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));

@@ -67,8 +67,8 @@ function correr(programa: string, args: string[], { cwd, env, entrada, segundos 
   });
 }
 const SIN_PREGUNTAR = { GIT_TERMINAL_PROMPT: '0', GCM_INTERACTIVE: 'never', GIT_ASKPASS: '', SSH_ASKPASS: '', LC_ALL: 'C', LANGUAGE: 'en' };
-const git = (proyecto: string, args: string[], o: Correr = {}) => correr('git', ['-C', proyecto, '-c', 'core.autocrlf=false', '-c', 'core.longpaths=true', ...args], { ...o, env: { ...process.env, ...SIN_PREGUNTAR, ...o.env } });
-const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const git = (proyecto: string, args: string[], o: Correr = {}) => correr('git', ['-C', proyecto, '-c', 'core.autocrlf=false', '-c', 'core.longpaths=true', ...args], { ...o, env: { ...process.env, ...SIN_PREGUNTAR, ...o.env } });
+export const motivo = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 // ---------- qué hay publicado
 /** Trae origin/main sin tocar nada de lo que se está trabajando en la carpeta. */

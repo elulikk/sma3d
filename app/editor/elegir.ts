@@ -1,10 +1,11 @@
 import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Ray, Raycaster, Vector3, type BufferGeometry } from 'three';
 import type { Casa } from '../src/casas';
 import type { Edificio } from '../src/edificios';
-import type { ArbolPuesto, Objeto } from '../src/ediciones';
+import { tramos } from '../src/cercos';
+import type { ArbolPuesto, Cerco, Objeto } from '../src/ediciones';
 
 /* Qué hay debajo del cursor, con cuentas sobre los datos: los edificios se dibujan juntos por textura y no se pueden preguntar de a uno a three. */
-export type Blanco = { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa };
+export type Blanco = { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa } | { que: 'cerco'; c: Cerco };
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), P = new Vector3();
 
 /** Distancia hasta un edificio (paredes y techo), o null. */
@@ -16,6 +17,15 @@ export function tocaEdificio(r: Ray, e: Edificio, [ox, oy]: [number, number]): n
     cara(A.set(x0, e.fondo, z0), B.set(x1, e.fondo, z1), C.set(x1, alero, z1)); cara(A.set(x0, e.fondo, z0), B.set(x1, alero, z1), C.set(x0, alero, z0));
   }
   for (const l of [e.tejado, e.cierre]) for (let i = 0; i + 8 < l.length; i += 9) cara(...([A, B, C].map((v, n) => v.set(l[i + n * 3] + ox, l[i + n * 3 + 2] + alero, -l[i + n * 3 + 1] - oy)) as [Vector3, Vector3, Vector3]));
+  return t < Infinity ? t : null;
+}
+/** Distancia hasta un cerco: un paño parado por tramo, de a dos metros para seguir el terreno. */
+export function tocaCerco(r: Ray, c: Cerco, suelo: (x: number, z: number) => number): number | null {
+  let t = Infinity; const cara = (a: Vector3, b: Vector3, d: Vector3) => { if (r.intersectTriangle(a, b, d, false, P)) t = Math.min(t, P.distanceTo(r.origin)); };
+  for (const q of tramos(c)) {
+    const n = Math.max(1, Math.ceil((q.hasta - q.desde) / 2)), en = (i: number, h: number) => { const x = q.a[0] + (q.b[0] - q.a[0]) * i / n, z = -q.a[1] - (q.b[1] - q.a[1]) * i / n; return new Vector3(x, suelo(x, z) + h, z); };
+    for (let i = 0; i < n; i++) { const a = en(i, 0), b = en(i + 1, 0), d = en(i + 1, c.alto); cara(a, b, d); cara(a, d, en(i, c.alto)); }
+  }
   return t < Infinity ? t : null;
 }
 const M = new Matrix4(), Q = new Quaternion(), ARRIBA = new Vector3(0, 1, 0), R = new Ray();

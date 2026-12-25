@@ -32,7 +32,8 @@ juego y en el editor: ningún generador lo escribe, así que regenerar no borra 
 `11_chunks.py`, que pasa el cambio a los volúmenes lejanos y avisa si alguno quedó sin dueño. El programa corre desde una copia
 en `%USERPROFILE%/SMA3D-Editor` y se actualiza solo desde `origin/main`; `node editor/abrir.mjs --preparar` arma esa copia sin abrir nada.
 `EDITOR_PUERTO=5204` levanta otro servidor para probar
-sin cerrar el que está en uso. Las decisiones están en `editor/PLAN.md`.
+sin cerrar el que está en uso. **Publicar** sube a la web solo ese archivo, con la
+sesión de GitHub de la compu. Las decisiones están en `editor/PLAN.md`.
 
 ## Datos
 
