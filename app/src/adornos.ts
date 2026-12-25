@@ -106,6 +106,73 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Bolardo de vereda, con la cabeza redonda. */
+  bolardo: { radio: 0.12, modelo: ({ color = '#2f5a44', alto = 0.85 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', barra(0.075, -0.1, alto - 0.08, 10), color); p.suma('pintado', new T.SphereGeometry(0.085, 10, 7).translate(0, alto - 0.085, 0), color);
+    for (const y of [0.02, alto - 0.24]) p.suma('pintado', barra(0.095, y, y + 0.05, 10), tono(color, 1.2));
+    return p;
+  } },
+
+  /** Poste de galería con dos ménsulas caladas arriba. `fondo`: el color de las ménsulas. */
+  'poste-galeria': { radio: 0.12, modelo: ({ color = '#a03c30', fondo = '#f0ece2', alto = 2.7 }: Datos = {}) => {
+    const p = new Piezas(), r = 0.5; p.caja('pintado', 0.14, alto + 0.1, 0.14, 0, -0.1, 0, color); p.caja('pintado', 0.2, 0.22, 0.2, 0, -0.02, 0, tono(color, 0.8));
+    for (const s of [-1, 1]) {
+      const aro = (x: number, y: number, radio: number, desde: number, arco: number) => { const g = new T.TorusGeometry(radio, 0.018, 4, 10, arco).rotateZ(desde); if (s < 0) g.rotateY(Math.PI); p.suma('pintado', g.translate(s * x, y, 0), fondo); };
+      aro(0.07 + r, alto - r - 0.05, r, Math.PI / 2, Math.PI / 2); aro(0.2, alto - 0.19, 0.09, 0, Math.PI * 2); aro(0.38, alto - 0.12, 0.045, 0, Math.PI * 2); aro(0.13, alto - 0.38, 0.045, 0, Math.PI * 2);
+      p.caja('pintado', r, 0.05, 0.05, s * (0.07 + r / 2), alto - 0.05, 0, fondo);
+    }
+    return p;
+  } },
+
+  /** Farol antiguo en un brazo de hierro contra la pared. No alumbra: es solo el objeto. */
+  'farol-pared': { radio: 0, bultos: enPared, modelo: ({ color = '#26292b', base = 2.1 }: Datos = {}) => {
+    const p = new Piezas(), z = -0.3; p.caja('pintado', 0.1, 0.34, 0.03, 0, base + 0.2, -0.02, color); viga(p, [0, base + 0.5, -0.03], [0, base + 0.5, z], 0.03, 0.03, color); viga(p, [0, base + 0.28, -0.03], [0, base + 0.49, z * 0.8], 0.02, 0.02, color);
+    p.suma('pintado', new T.CylinderGeometry(0.11, 0.07, 0.27, 6).translate(0, base + 0.16, z), '#f3dfa6'); p.suma('pintado', new T.CylinderGeometry(0.03, 0.15, 0.12, 6).translate(0, base + 0.355, z), color); p.suma('pintado', new T.CylinderGeometry(0.08, 0.05, 0.04, 6).translate(0, base + 0.02, z), color);
+    p.caja('pintado', 0.02, 0.1, 0.02, 0, base + 0.4, z, color);
+    return p;
+  } },
+
+  /** Jardinera angosta para colgar de una baranda o debajo de una ventana. */
+  'jardinera-pared': { radio: 0, bultos: enPared, modelo: ({ color = '#4f8a4a', fondo = '#c8463a', con = 'flores', largo = 1, base = 1 }: Datos = {}) => {
+    const p = new Piezas(), n = Math.max(3, Math.round(largo / 0.2)); p.caja('pintado', largo, 0.2, 0.2, 0, base, -0.12, color); p.caja('pintado', largo + 0.04, 0.04, 0.22, 0, base + 0.18, -0.12, tono(color, 0.8));
+    for (let i = 0; i < n; i++) {
+      const x = -largo / 2 + ((i + 0.5) * largo) / n, r = 0.1 + 0.03 * azarDe(i, 5); p.suma('pintado', new T.IcosahedronGeometry(r, 0).translate(x, base + 0.26, -0.13), tono('#4a7034', 0.85 + 0.3 * azarDe(i, 9)));
+      if (con === 'flores') p.suma('pintado', new T.IcosahedronGeometry(0.045, 0).translate(x + 0.03, base + 0.36, -0.17), fondo);
+    }
+    return p;
+  } },
+
+  /** Muñeca rusa de madera pintada. */
+  'muneca-rusa': { radio: 0.3, modelo: ({ color = '#c4302a', fondo = '#f2c14e', alto = 1.1, base = 0 }: Datos = {}) => {
+    const p = new Piezas(), k = alto, bola = (r: number, y: number, z: number, c: string, sx = 1, sy = 1, sz = 1) => p.suma('pintado', new T.SphereGeometry(r * k, 12, 9).scale(sx, sy, sz).translate(0, base + y * k, z * k), c);
+    p.suma('pintado', new T.LatheGeometry([[0.001, 0], [0.2, 0], [0.27, 0.12], [0.29, 0.3], [0.25, 0.5], [0.17, 0.6]].map(([x, y]) => new T.Vector2(x * k, y * k)), 14).translate(0, base, 0), color);
+    bola(0.21, 0.79, 0, color); bola(0.155, 0.79, -0.075, '#f3d7bd', 1, 1, 1); bola(0.17, 0.86, -0.045, '#4a2d1c', 0.95, 0.75, 1);
+    bola(0.21, 0.31, -0.105, '#f4efe2', 0.85, 1.05, 1); for (const [x, y] of [[-0.08, 0.36], [0.08, 0.36], [0, 0.22]]) p.suma('pintado', new T.IcosahedronGeometry(0.05 * k, 0).translate(x * k, base + y * k, -0.3 * k), fondo);
+    for (const s of [-1, 1]) { p.suma('pintado', new T.SphereGeometry(0.016 * k, 6, 5).translate(s * 0.055 * k, base + 0.8 * k, -0.225 * k), '#2a2422'); p.suma('pintado', new T.SphereGeometry(0.022 * k, 6, 5).translate(s * 0.09 * k, base + 0.75 * k, -0.2 * k), '#e58a7a'); }
+    return p;
+  } },
+
+  /** Conejo parado, de los que se ponen en la puerta de una chocolatería. */
+  conejo: { radio: 0.35, modelo: ({ color = '#6b4028', fondo = '#e9d9b8', alto = 1.3 }: Datos = {}) => {
+    const p = new Piezas(), k = alto / 1.3, bola = (r: number, x: number, y: number, z: number, c: string, sx = 1, sy = 1, sz = 1) => p.suma('pintado', new T.SphereGeometry(r * k, 9, 7).scale(sx, sy, sz).translate(x * k, y * k, z * k), c);
+    p.suma('pintado', barra(0.3 * k, -0.05, 0.06, 14), '#4a3a30'); bola(0.27, 0, 0.36, 0, color, 1, 1.2, 0.9); bola(0.2, 0, 0.36, -0.09, fondo, 0.9, 1.15, 0.9); bola(0.18, 0, 0.8, -0.02, color); bola(0.08, 0, 0.75, -0.16, fondo, 1.3, 0.9, 0.8); bola(0.025, 0, 0.79, -0.225, '#2a1c14');
+    for (const s of [-1, 1]) {
+      bola(0.065, s * 0.09, 1.1, 0.01, color, 0.9, 3.1, 0.6); bola(0.04, s * 0.09, 1.1, -0.025, fondo, 0.9, 3.6, 0.5); bola(0.11, s * 0.15, 0.1, -0.12, color, 0.9, 0.6, 1.5); bola(0.07, s * 0.23, 0.47, -0.12, color, 0.8, 1.6, 0.9); bola(0.022, s * 0.075, 0.86, -0.165, '#1d1512');
+    }
+    return p;
+  } },
+
+  /** Astas de ciervo sobre una tabla, contra la pared. */
+  astas: { radio: 0, bultos: enPared, modelo: ({ color = '#d9cbb0', fondo = '#6b4a30', base = 2.5 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.13, 0.13, 0.03, 8).rotateX(Math.PI / 2).translate(0, base + 0.13, -0.025), fondo);
+    for (const s of [-1, 1]) {
+      const c: P3[] = [[0.03, 0.16, -0.05], [0.2, 0.26, -0.16], [0.36, 0.48, -0.18], [0.38, 0.76, -0.12]], en = ([x, y, z]: P3): P3 => [s * x, base + y, z];
+      c.slice(1).forEach((q, i) => viga(p, en(c[i]), en(q), 0.045 - i * 0.008, 0.045 - i * 0.008, color));
+      for (const [de, a] of [[c[1], [0.17, 0.46, -0.24]], [c[2], [0.24, 0.7, -0.24]], [c[2], [0.5, 0.64, -0.22]]] as [P3, P3][]) viga(p, en(de), en(a), 0.026, 0.026, tono(color, 1.08));
+    }
+    return p;
+  } },
+
   /** Busto sobre un pedestal de piedra. No es el retrato de nadie. */
   busto: { radio: 0.42, modelo: ({ color = '#f0eee6', fondo = '#9a978c', alto = 1.1 }: Datos = {}) => {
     const p = new Piezas(); p.caja('pintado', 0.76, 0.16, 0.76, 0, -0.06, 0, tono(fondo, 0.9)); p.caja('pintado', 0.58, alto - 0.18, 0.58, 0, 0.1, 0, fondo); p.caja('pintado', 0.68, 0.08, 0.68, 0, alto - 0.08, 0, tono(fondo, 1.08));

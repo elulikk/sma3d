@@ -71,6 +71,48 @@ AMARILLOS = [
 OSCURA = dict(color="#3a3430")         # mesa y sillas de madera oscura
 
 PATIOS = {
+    "Paseo del Solar": dict(centro=(368.8, 117.85), mira=337, cosas=[
+        ("pizarra", -2.3, 1.9, -10, None), ("mesa-bar", 4.6, 1.2, 0, None), ("maceton", 2.2, 1.2, 0, None), ("maceton", -4.6, 1.2, 0, None),
+    ]),
+    "Nevada Ski Rental": dict(centro=(366.2, 134.95), mira=157, cosas=[("cantero-arbustos", 4.6, 2.2, 0, None), ("pizarra-blanca", -2.4, 1.6, 12, None)]),
+    "815761710, San Martín": dict(centro=(473.7, 162.5), mira=337, cosas=[
+        ("cantero-arbustos", -12, 1.4, 0, None), ("cantero-arbustos", -3, 1.4, 0, None), ("cantero-arbustos", 6, 1.4, 0, None), ("banco", 1.5, 1.3, 0, None),
+    ]),
+    "836846970, San Martín": dict(centro=(504.0, 175.05), mira=337, cosas=[
+        ("bandera-colgante", -2.2, 0.05, 0, dict(con="lisa", color="#2f5f9e", base=3.2, alto=2)), ("piedra", 4.3, 2.4, 30, None), ("cantero-pasto", 0, 2.5, 0, dict(largo=3)),
+    ]),
+    "BBVA, sobre la avenida": dict(centro=(537.1, 189.2), mira=337, cosas=[("ligustro", 0, .9, 0, dict(largo=5))]),
+    "La Vieja Aldea, la puerta": dict(centro=(322.05, 96.35), mira=28, cosas=[("conejo", 2.1, 1.0, -10, None)]),
+    "La Vieja Aldea, sobre la avenida": dict(centro=(308.05, 92.35), mira=337, cosas=[
+        *[("jardinera-pared", s, 1.1, 0, dict(largo=1.6, base=3.3)) for s in (-9, -3, 3, 9)],
+        ("maceton", -6, 1.3, 0, None), ("maceton", 0, 1.3, 0, None), ("maceton", 6, 1.3, 0, None),
+    ]),
+    "La Vieja Aldea, sobre Belgrano": dict(centro=(327.4, 87.05), mira=68, cosas=[
+        *[("jardinera-pared", s, 1.1, 0, dict(largo=1.6, base=3.3)) for s in (-5.5, 0, 5.5)], ("banco", 2.6, 1.4, 0, None),
+    ]),
+    "815953944, sobre Belgrano": dict(centro=(346.05, 92.05), mira=249, cosas=[
+        ("bandera-pared", 9, 0.05, 0, dict(base=3.1)),
+    ]),
+    "Mamuschka, sobre Belgrano": dict(centro=(312.0, 123.65), mira=67, cosas=[
+        ("muneca-rusa", 0.43, 0.62, 0, dict(base=3.55, alto=1.25)), ("cantero-rosas", -6.3, .8, 0, dict(largo=2.6)), ("cantero-rosas", 6.6, .8, 0, dict(largo=2.6)),
+        ("banco", 2.6, .5, 0, None),
+    ]),
+    "Riche Patagonia, sobre la avenida": dict(centro=(233.7, 61.15), mira=337, cosas=[
+        ("cantero-madera", -3.2, 1.35, 0, dict(largo=2.8)), ("cantero-madera", 3.2, 1.35, 0, dict(largo=2.8)), ("banco", 0, .5, 0, None),
+    ]),
+    "Riche Patagonia, sobre Drury": dict(centro=(229.95, 50.0), mira=247, cosas=[
+        ("cantero-madera", -2.6, 3.3, 0, dict(largo=2.8)), ("cantero-madera", 1.4, 3.3, 0, dict(largo=2.8)),
+    ]),
+    "Riche Patagonia, la puerta": dict(centro=(228.55, 56.8), mira=281, cosas=[("farol-pared", -2.3, 0.05, 0, None), ("farol-pared", 2.3, 0.05, 0, None)]),
+    "Tío Paco, sobre la avenida": dict(centro=(202.85, 48.1), mira=337, cosas=[
+        *[("poste-galeria", s, 1.0, 0, None) for s in (-4.6, -1.55, 1.55, 4.6)], *[("jardinera-pared", s, 1.1, 0, dict(con="hojas", base=3.25, largo=1.2)) for s in (-3.1, 0, 3.1)],
+        ("mesa-bar", -3.1, 1.25, 0, None), ("mesa-bar", 3.1, 1.25, 0, None),      # la vereda tiene 2,3 m; sobre Drury, nada
+    ]),
+    "Tío Paco, la puerta": dict(centro=(209.9, 49.55), mira=14, cosas=[
+        ("poste-galeria", 2.1, 1.0, 0, None), ("astas", 0, 0.56, 0, dict(base=5.75)),
+        ("bolardo", 1.5, 1.3, 0, None),      # del otro lado la pared da casi al asfalto
+    ]),
+    "Registro Civil, sobre la avenida": dict(centro=(190.6, 64.7), mira=157, cosas=[("cartelera", 2.6, 2.4, 0, None)]),
     "Turismo, sobre la avenida": dict(centro=(154.5, 51.7), mira=158, cosas=[
         ("murete", 3.2, 2.7, 0, dict(largo=9)),
         ("cantero-arbustos", -0.2, 1.9, 0, None),
@@ -97,7 +139,7 @@ PATIOS = {
         ("cartelera", 7.6, 3.4, 0, None),
     ]),
     "Farmacia Lácar": dict(centro=(170.1, 34.6), mira=338, cosas=[
-        ("cantero-arbustos", -5.2, 1.8, 0, None),
+        ("cantero-arbustos", -5.2, 1.6, 0, None),
     ]),
     "815953965, Pérez": dict(centro=(102.3, -12.7), mira=67, cosas=[
         ("cantero-arbustos", 3.5, 1.3, 0, None),

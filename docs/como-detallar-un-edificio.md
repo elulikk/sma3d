@@ -49,6 +49,7 @@ Para paredes que no son la esquina, y más de una por edificio:
 | `frentes` | lista con las mismas partes de `frente_ochava`, más `lado`, `en` (de 0 a 1 a lo largo) y `toldo` (`ancho`, `z`, `sale`, `cae`, `color`, `rayas`) |
 | `volumenes` | cuerpos con techo de una caída: `lado`, `en`, `ancho`, `sale`, `hondo`, `desde`, `alto`, `atras`, `muro`, `color`, `techo`, `ventanas` (`s`, `z`, `ancho`, `alto`) y `marco`. Sirven para volúmenes escalonados, pilares, cajas y tableros |
 | `portico` | dos puntos [este, norte]: pórtico sobre la boca de un pasaje. Para una pérgola de listones, usar el prop `pergola` |
+| `lisas` | lados sin las ventanas ni la vidriera de la textura, para ponerlas a medida con `frentes` |
 | `losas` | lista de cuatro esquinas [este, norte]: patio embaldosado. Sumar su contorno a `PATIOS_DE_LOSAS` (`singulares.ts`) para que no asome pasto |
 
 Del resto de la ficha: `contorno`, `lado` dentro de `hastiales`, `porches` y `torres` (para decir en qué pared van), `balcon_en`, `galeria_en`,

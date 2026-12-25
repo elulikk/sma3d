@@ -202,6 +202,9 @@ export function armarVolumen(e: Edificio, v: Volumen, cara: Cara) {
   if (v.desde) cuatro(v.muro, v.color, [q(-m, -v.hondo, z0), q(m, -v.hondo, z0), q(m, v.sale, z0), q(-m, v.sale, z0)], [[0, 0], [w, 0], [w, g], [0, g]]);
 }
 
+/** Un marco casi blanco no sale sobre la foto de la madera: queda marrón. Va sobre la del revoque. */
+const pintura = (color: string) => ([1, 3, 5].every((i) => parseInt(color.slice(i, i + 2), 16) > 190) && color !== '#ffffff' ? 'revoque' : 'madera');
+
 /** Frente de un local común en la ochava: pared, vidriera, puerta, ventanas, hastial, pórtico y tablero del letrero (las letras, en edificios.ts). */
 function armarLocal(e: Edificio, f: FrenteOchava, cara: Cara) {
   const l = ladoDe(e, f.lado), { largo } = l, c = f.en ?? largo / 2, p = (s: number, o: number, z: number) => l.p(c + s, o, z), alero = e.piso + e.pisos * e.alto, miel = e.detalle?.madera ?? '#c4935c', h = f.hastial, vuelo = h?.vuelo ?? 0.5;
@@ -209,7 +212,7 @@ function armarLocal(e: Edificio, f: FrenteOchava, cara: Cara) {
   const pared = (t: string, color: string, [s0, o0]: P2, [s1, o1]: P2, z0: number, z1: number) => paño(t, color, p(s0, o0, z0), p(s1, o1, z0), p(s1, o1, z1), p(s0, o0, z1), Math.hypot(s1 - s0, o1 - o0) / MODULO, (z1 - z0) / PISO);
   const piso = (t: string, color: string, s0: number, s1: number, o0: number, o1: number, z: number) => paño(t, color, p(s0, o0, z), p(s1, o0, z), p(s1, o1, z), p(s0, o1, z), (s1 - s0) / MODULO, (o1 - o0) / MODULO);
   /** Sin la cara de atrás. */
-  const caja = (color: string, s0: number, s1: number, o0: number, o1: number, z0: number, z1: number, t = 'madera') => {
+  const caja = (color: string, s0: number, s1: number, o0: number, o1: number, z0: number, z1: number, t = pintura(color)) => {
     pared(t, color, [s0, o1], [s1, o1], z0, z1); pared(t, color, [s1, o1], [s1, o0], z0, z1); pared(t, color, [s0, o0], [s0, o1], z0, z1); piso(t, color, s0, s1, o0, o1, z1); piso(t, color, s0, s1, o0, o1, z0);
   };
   /** Viga entre dos puntos (s, z) de un plano paralelo al frente; `g`: su alto. */
@@ -275,7 +278,7 @@ function armarLocal(e: Edificio, f: FrenteOchava, cara: Cara) {
   }
   if (pu) {
     const w = pu.ancho / 2, color = pu.color ?? miel, z0 = e.piso + 0.02, r = pu.arco ? w : 0, z1 = e.piso + pu.alto - r;
-    caja(color, -w - 0.12, w + 0.12, o, o + 0.08, z0, z1 + (r ? 0 : 0.12)); if (r) { arco(0, z1, w + 0.12, o + 0.08, 'madera', color); arco(0, z1, w, o + 0.1, 'vidriera', '#ffffff'); }
+    caja(color, -w - 0.12, w + 0.12, o, o + 0.08, z0, z1 + (r ? 0 : 0.12)); if (r) { arco(0, z1, w + 0.12, o + 0.08, pintura(color), color); arco(0, z1, w, o + 0.1, 'vidriera', '#ffffff'); }
     const hojas = pu.ancho > 1.15 ? 2 : 1, paso = pu.ancho / hojas;
     for (let i = 0; i < hojas; i++) { // cada hoja: vidrio con su marco y zócalo, y un manijón
       const a = -w + i * paso, b = a + paso, mano = hojas === 1 ? b - 0.13 : i ? a + 0.13 : b - 0.13;
@@ -296,7 +299,7 @@ function armarLocal(e: Edificio, f: FrenteOchava, cara: Cara) {
     }
     const n = Math.max(1, Math.round(v.ancho / 1.0)), paso = v.ancho / n;
     for (let i = 0; i < n; i++) vidrio(v.s - w + i * paso + 0.03, v.s - w + (i + 1) * paso - 0.03, q + 0.07, z0, z1, i);
-    if (v.tipo === 'arco') { arco(v.s, z1, w + 0.09, q + 0.05, 'madera', color); arco(v.s, z1 + 0.03, w - 0.03, q + 0.07, 'vidriera', '#ffffff'); }
+    if (v.tipo === 'arco') { arco(v.s, z1, w + 0.09, q + 0.05, pintura(color), color); arco(v.s, z1 + 0.03, w - 0.03, q + 0.07, 'vidriera', '#ffffff'); }
   }
 
   if (f.portico) {
