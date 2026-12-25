@@ -273,7 +273,7 @@ def pintar_casa(id_, p, muro, color, mat, tinte, fijo):
     return muro, color, tinte
 
 def colores_vistos(mano):
-    """Los colores que la ficha anota como se ven (la app los convierte en tinte donde van sobre madera). El blanco queda: es la madera tal cual."""
+    """Los colores que la ficha anota como se ven (la app los convierte en tinte según la foto sobre la que van). El blanco queda: es la foto tal cual."""
     sale = set()
     def juntar(v):
         if isinstance(v, str):
@@ -282,7 +282,7 @@ def colores_vistos(mano):
         elif isinstance(v, (list, dict)):
             for x in (v.values() if isinstance(v, dict) else v):
                 juntar(x)
-    juntar({k: v for k, v in mano.items() if k not in ("color_techo", "galeria", "carteles", "cartel")})
+    juntar({k: v for k, v in mano.items() if k not in ("carteles", "cartel")})
     return sorted(sale)
 
 def ocupado(g, id_):

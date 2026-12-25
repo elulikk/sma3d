@@ -119,11 +119,12 @@ casa = {n: promedio(TEXTURAS / "edificios" / f) for n, f in cat_casas["texturas"
 vereda = {n: promedio(TEXTURAS / "veredas" / t["archivo"]) for n, t in cat_veredas["texturas"].items()}
 vereda["comun"] = vereda["comun"] * np.array((.69, .55, .49))     # de lejos, el promedio de los tonos que le pone centro.ts
 ripio = promedio(TEXTURAS / "suelos/ripio.jpg")
-MADERA = hexa(cat_casas["fotos"]["madera"]["medio"])
+MEDIOS = {n: hexa(f["medio"]) for n, f in cat_casas["fotos"].items() if n != "tejuela"}
 
 def tinte(e, muro, h):
-    """Como `aTinte` en edificios.ts: sobre madera, un color de ficha es el que se quiere ver."""
-    return np.minimum(hexa(h) / MADERA, 3) if muro in ("madera", "tablas") and h in e.get("finales", ()) else hexa(h)
+    """Como `aTinte` en edificios.ts: un color de ficha es el que se quiere ver."""
+    c, m, luz = hexa(h), MEDIOS.get(muro), np.array((.2126, .7152, .0722))
+    return np.minimum(c / m, 3) if m is not None and h in e.get("finales", ()) and c @ luz <= 2.5 * (m @ luz) else c
 SUELOS = {"cordon": (.315, .315, .3025), "pasto": (.1025, .1375, .045), "lote": (.15, .1575, .0725), "umbria": (.0725, .07, .035), "cebra": tuple(hexa("#cfcfc8"))}     # el medio de los dos tonos de centro.ts
 
 
@@ -167,7 +168,7 @@ def volumen(m, e, base):
                 A, B, C, D = [*a, z0 - base], [*b, z0 - base], [*b, z1 - base], [*a, z1 - base]
                 m.suma([A, B, C, A, C, D], c)
     alzar = lambda v, z: np.array(v, float).reshape(-1, 3) + (0, 0, z - base)
-    m.suma(alzar(e["tejado"], alero + .06), casa[e["techo"]] * hexa(e["tinte"]))
+    m.suma(alzar(e["tejado"], alero + .06), casa[e["techo"]] * tinte(e, e["techo"], e["tinte"]))
     if e["cierre"]:
         m.suma(alzar(e["cierre"], alero), casa["madera"] * (tinte(e, "madera", e["color"]) if e["muro"] == "madera" else hexa("#e6cfb4")))
 
