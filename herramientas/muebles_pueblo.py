@@ -13,7 +13,7 @@ AZUL = dict(color="#8a9096", fondo="#245a96", banda="#1b477a", letra="#eef0ec")
 VERDE = dict(color="#3c4a3a", fondo="#2f7a46", banda="#eef0ec", alto=0.55)
 
 LUGARES = {                                                         # (tipo, (E, N), rumbo, datos)
-    "La plaza, sobre Rosas": [*[("bolardo", q, 67, dict(color="#7a5334")) for q in ((129.2, 60), (127.5, 64), (125.8, 68), (122.4, 76), (120.7, 80), (119.05, 84), (117.35, 88), (115.65, 92), (113.95, 96))], ("farola", (126.75, 66), 67, None), ("farola", (118.3, 86), 67, None)],      # bolardos de madera y faroles altos
+    "La plaza, sobre Rosas": [*[("bolardo", q, 67, dict(color="#7a5334")) for q in ((129.2, 60), (127.5, 64), (125.8, 68), (122.4, 76), (120.7, 80), (119.05, 84), (117.35, 88), (115.65, 92), (113.95, 96))], ("farola", (126.75, 66), 67, None), ("farola", (116.6, 90), 67, None)],      # bolardos de madera y faroles altos
     "801 San Martín, la esquina": [("cartel-redondo", (115.0, 6.8), 300, dict(ancho=.95))],
     "San Martín y Emilio Frei": [
         ("tacho", (50.05, -0.95), 160, None),
@@ -208,7 +208,7 @@ PATIOS = {
         ("cantero-arbustos", 5.7, 1.3, 0, None),
         ("cantero-arbustos", -3, 1.3, 0, None),
         ("cantero-arbustos", -5.2, 1.3, 0, None),
-        ("piedra", 8.6, 1.8, 20, None), ("parada", 1, 4.6, 0, None), ("parada", 9.5, 4.6, 0, None),
+        ("piedra", 8.6, 1.8, 20, None), ("parada", 1, 4.6, 0, None), ("parada", 7.5, 4.6, 0, None),
     ]),
     "815953961, Pérez": dict(centro=(126.6, -14.2), mira=248, cosas=[
         ("cantero-arbustos", -16, 1.6, 0, None),
