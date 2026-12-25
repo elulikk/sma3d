@@ -292,6 +292,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - El mapa se puede regenerar en GitHub Actions (`mapa.yml`) y sacar capturas (`pruebas.yml`).
 - Falta: mostrarlas en el editor; en Potato la entrada sur se ve trepada a la ladera porque esa calidad apaga «Caminos de montaña».
 
+### El cruce del arranque (v0.64.0, hecho)
+- YPF, Loretta II, Curruhuinca 783, cabaña, pinturería y dos locales vecinos. Esos dos no están en OpenStreetMap: ubicación estimada a la vista.
+- Surtidor y defensa de caño suman al catálogo del editor.
+- Sigue: plaza San Martín y edificios públicos.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
