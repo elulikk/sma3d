@@ -92,6 +92,13 @@ AIRE = {"cartel-poste": 1.8, "cartel-madera": 2.2, "cartel-parque": 2.5, "panel"
 VEDA += [(Point(q[0] + ox, q[1] + oy), AIRE.get(t, .9)) for t, l in muebles["puestos"].items() if AIRE.get(t, .9) for q in l]
 VEDA += [(LineString(aro(t)), centro["rampas"]["fondo"]) for l in centro["rampas"]["lineas"].values() for t in l if len(t) >= 4]     # las rampas quedan libres
 VEDA += [(Point(31.4 + ox, 64.8 + oy), 3.6), (Point(-65 + ox, -30.5 + oy), 4.5)]        # entradas de la municipalidad y de Parques
+# Las puertas y pórticos de las fichas (frentes): por delante se entra, así que ahí no va nada
+for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]:
+    f = e.get("detalle", {}); lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
+    for q in [f.get("frente_ochava"), *f.get("frentes", [])]:
+        if q and (q.get("puerta") or q.get("portico")):
+            a, b = lados[q["lado"]]; L = np.linalg.norm(b - a); t = (b - a) / L; c = a + t * q.get("en", L / 2); n = np.array([t[1], -t[0]])
+            VEDA.append((LineString([c, c + n * 7]), max((q.get("puerta") or {}).get("ancho", 1), (q.get("portico") or {}).get("ancho", 1)) / 2 + .2))
 arbol_veda = STRtree([g for g, _ in VEDA])
 
 # ---------- árboles cercanos: tronco para no chocar, copa para los cables
@@ -318,7 +325,7 @@ for nombre in (AVENIDA,):
                     s += cada
 # Bancos de espaldas a la calle, macetas y más tachos en la avenida; tachos sueltos en las otras calles de comercios (cantidades a ojo de las fotos).
 # Siempre en la franja del cordón, donde ya están los árboles: el paso de la gente queda como estaba
-for nombre, cosas in {AVENIDA: (("banco", 30, 58, .75, .8), ("maceton", 8, 44, .6, .4), ("tacho", 60, 55, .5, .3)), **{c: (("tacho", 30, 80, .5, .3), ("banco", 55, 130, .75, .8)) for c in ("Teniente General Roca", "General Villegas", "Perito Moreno", "Eduardo Elordi", "Capit00e1n Adolfo Drury")}}.items():
+for nombre, cosas in {AVENIDA: (("banco", 30, 58, .75, .8), ("maceton", 8, 44, .6, .4), ("tacho", 60, 55, .5, .3)), **{c: (("tacho", 30, 80, .5, .3), ("banco", 55, 130, .75, .8)) for c in ("Teniente General Roca", "General Villegas", "Perito Moreno", "Eduardo Elordi", "Capitán Adolfo Drury")}}.items():
     if nombre not in calles:
         print("sin calle:", nombre)
     for lado in (1, -1):

@@ -337,6 +337,23 @@ def sueltos_a_mano(a):
     return a
 
 
+# Árboles de vereda que se vieron en una foto y no son como los demás: el más cercano a cada punto pasa a ser ese. Lugar y medidas, a ojo.
+# 1261 San Martín: un pino cónico y un serbal (va el árbol común, chico). Esquina de enfrente: caducos altos detrás del cerco vivo, no coníferas
+PUNTUALES = [(733.5, 288.5, 8, 1.5, CONIFERA, 0), (742.5, 292.5, 6, 1.75, ORNAMENTAL, 1),
+             *[(x, y, h, 3, ORNAMENTAL, 1) for x, y, h in ((783.5, 289.5, 12), (791.5, 298.5, 11), (801.5, 295.5, 12), (795.5, 288.5, 11), (813.5, 300.5, 11.5), (825.5, 305.5, 12))]]
+
+
+def puntuales(a):
+    a = a.copy()
+    for x, y, alto, copa, tipo, podado in PUNTUALES:
+        d = np.hypot(a[:, 0] - x, a[:, 1] - y); i = int(d.argmin())
+        if d[i] < 3:
+            a[i, 2:4] = alto, copa; a[i, 5:7] = tipo, podado
+        else:
+            print("sin árbol cerca de", (x, y))
+    return a
+
+
 def tipo_osm(t, alto):
     s = " ".join(str(v) for k, v in t.items() if "species" in k or k in ("genus", "taxon")).lower()
     if "populus" in s:
@@ -437,7 +454,7 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
     print("monte: con la altura al doble", int((crece == 1).sum()), "| a medio crecer", int(((crece > 0) & (crece < 1)).sum()), "| altura mediana", round(float(np.median(a[crece == 1, 2])), 1))
     dibujados = json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]
     casas_todas = edificios + [p for _, p in faltantes()] + [Polygon(np.array(e["anillos"][0]).reshape(-1, 2) + (ox, oy)).buffer(0) for e in dibujados]
-    a = separar(a, centro, casas_todas, prohibido, puertas, postes_xy, dibujados); puntos = shapely.points(a[:, 0], a[:, 1])
+    a = puntuales(separar(a, centro, casas_todas, prohibido, puertas, postes_xy, dibujados)); puntos = shapely.points(a[:, 0], a[:, 1])
 
     # ---------- teselas: ver el formato en app/src/arboles.ts
     x, y, alto, copa, tipo, podado = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int), a[:, 6].astype(int)
