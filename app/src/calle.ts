@@ -16,32 +16,44 @@ const CABLES: [costado: number, alto: number, fin: number, grosor: number, panza
 ];
 const TROZOS = 10;
 
-/** Los cables de un cuadrado en una sola malla. `piso`: altura del suelo en (x, z) del mundo. */
-export function mallaCables(tendidos: Tendido[], origen: [number, number], piso: (x: number, z: number) => number): T.Mesh {
-  const [ox, oy] = origen, pos: number[] = [], tangente: number[] = [], lado: number[] = [], indice: number[] = [];
-  for (const [e1, n1, e2, n2, tipo] of tendidos) {
-    const x1 = e1 + ox, z1 = -n1 - oy, x2 = e2 + ox, z2 = -n2 - oy, largo = Math.hypot(x2 - x1, z2 - z1), y1 = piso(x1, z1), y2 = piso(x2, z2);
-    const cx = -(z2 - z1) / largo, cz = (x2 - x1) / largo; // de costado
-    for (const [costado, alto, fin, grosor, panza] of CABLES[tipo] ?? []) {
-      const n = largo > 14 ? TROZOS : TROZOS / 2, primero = lado.length;
-      const punto = (f: number) => [x1 + (x2 - x1) * f + cx * costado, y1 + alto + (y2 + fin - y1 - alto) * f - panza * largo * 4 * f * (1 - f), z1 + (z2 - z1) * f + cz * costado];
-      for (let i = 0; i <= n; i++) {
-        const p = punto(i / n), a = punto(Math.max(0, i - 1) / n), b = punto(Math.min(n, i + 1) / n);
-        for (const s of [-1, 1]) { pos.push(...p); tangente.push(b[0] - a[0], b[1] - a[1], b[2] - a[2]); lado.push(s * grosor / 2); }
-        if (i < n) { const q = primero + i * 2; indice.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); }
-      }
+type P3 = number[];
+/** Un hilo que cuelga o va tirante: sus puntos (x, y, z) y el grosor en metros. */
+export interface Hilo { puntos: P3[]; grosor: number }
+/** Muchos hilos en una sola malla. */
+export function mallaHilos(hilos: Hilo[]): T.Mesh {
+  const pos: number[] = [], tangente: number[] = [], lado: number[] = [], indice: number[] = [];
+  for (const { puntos, grosor } of hilos) {
+    const n = puntos.length - 1, primero = lado.length;
+    for (let i = 0; i <= n; i++) {
+      const p = puntos[i], a = puntos[Math.max(0, i - 1)], b = puntos[Math.min(n, i + 1)];
+      for (const s of [-1, 1]) { pos.push(p[0], p[1], p[2]); tangente.push(b[0] - a[0], b[1] - a[1], b[2] - a[2]); lado.push(s * grosor / 2); }
+      if (i < n) { const q = primero + i * 2; indice.push(q, q + 1, q + 2, q + 2, q + 1, q + 3); }
     }
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('tangente', new T.Float32BufferAttribute(tangente, 3)); g.setAttribute('medio', new T.Float32BufferAttribute(lado, 1));
   g.setAttribute('normal', new T.Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(indice); g.computeBoundingSphere();
-  const m = new T.Mesh(g, material); m.name = 'cables';
-  m.onBeforeRender = (render) => { alto.value = render.getRenderTarget()?.height ?? render.domElement.height; };
+  const m = new T.Mesh(g, material); m.name = 'cables'; m.onBeforeRender = medirAlto;
   return m;
 }
 
+/** Los cables de un cuadrado en una sola malla. `piso`: altura del suelo en (x, z) del mundo. */
+export function mallaCables(tendidos: Tendido[], origen: [number, number], piso: (x: number, z: number) => number): T.Mesh {
+  const [ox, oy] = origen, hilos: Hilo[] = [];
+  for (const [e1, n1, e2, n2, tipo] of tendidos) {
+    const x1 = e1 + ox, z1 = -n1 - oy, x2 = e2 + ox, z2 = -n2 - oy, largo = Math.hypot(x2 - x1, z2 - z1), y1 = piso(x1, z1), y2 = piso(x2, z2);
+    const cx = -(z2 - z1) / largo, cz = (x2 - x1) / largo; // de costado
+    for (const [costado, alto, fin, grosor, panza] of CABLES[tipo] ?? []) {
+      const n = largo > 14 ? TROZOS : TROZOS / 2;
+      hilos.push({ grosor, puntos: Array.from({ length: n + 1 }, (_, i) => { const f = i / n; return [x1 + (x2 - x1) * f + cx * costado, y1 + alto + (y2 + fin - y1 - alto) * f - panza * largo * 4 * f * (1 - f), z1 + (z2 - z1) * f + cz * costado]; }) });
+    }
+  }
+  return mallaHilos(hilos);
+}
+
 /** Píxeles de alto de donde se está dibujando: de ahí sale cuánto mide un píxel a cada distancia. */
-const alto = { value: 1080 };
+export const alto = { value: 1080 };
+export const medirAlto = (render: T.WebGLRenderer) => { alto.value = render.getRenderTarget()?.height ?? render.domElement.height; };
 const material = new T.MeshLambertMaterial({ color: 0x232427, transparent: true, depthWrite: false, side: T.DoubleSide, forceSinglePass: true });
 material.onBeforeCompile = (s) => {
   s.uniforms.altoPx = alto;
