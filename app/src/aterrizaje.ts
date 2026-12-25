@@ -1,6 +1,6 @@
-import type { Jugador } from './jugador';
+import { OJOS, type Jugador } from './jugador';
 
-const PARADO = 1.7, GOLPE = 1.45, GRAVEDAD = 45, VUELCO = 0.2, PASOS = 40, suave = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
+const PARADO = OJOS.caminar, GOLPE = 1.45, GRAVEDAD = 45, VUELCO = 0.2, PASOS = 40, suave = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
 type Punto = [number, number, number];
 
 /** Del vuelo a pie, de un solo golpe: se tira en picada a la velocidad que traía, sin frenar nunca, clava la rodilla y la cámara entra en los ojos. */

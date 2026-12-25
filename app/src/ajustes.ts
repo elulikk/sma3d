@@ -37,13 +37,14 @@ export interface Valores {
   /** 0 a 24. */ horaDelDia: number;
   /** 1 a 12: cambia el recorrido del sol. */ mes: number;
   /** Minutos que dura un día acelerado. */ duraDia: number;
-  /** Campo visual vertical, en grados. */ campo: number;
+  /** Campo visual vertical, en grados: en bici y volando. */ campo: number;
+  /** El de caminar, más cerrado: con uno amplio, casas y árboles se achican. */ campoPie: number;
   /** Nombres de cerros y barrios. */ nombres: boolean;
   /** Contador de cuadros por segundo. */ cuadros: boolean;
 }
 export type Clave = keyof Valores;
 export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'automatica' | 'propia';
-type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'campo' | 'nombres' | 'cuadros'>;
+type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'campo' | 'campoPie' | 'nombres' | 'cuadros'>;
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
@@ -63,7 +64,7 @@ const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
     edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true,
   },
 };
-const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, campo: 68, nombres: true, cuadros: false };
+const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, campo: 68, campoPie: 54, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
 export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
@@ -114,7 +115,8 @@ export const CONTROLES: Control[] = [
   { clave: 'mes', grupo: 'Hora', nombre: 'Mes', ayuda: 'Día 21. Cambia el recorrido del sol; el paisaje sigue siendo de verano', tipo: 'rango', min: 1, max: 12, paso: 1, decir: (v) => MESES[v - 1] },
   { clave: 'duraDia', grupo: 'Hora', nombre: 'Un día acelerado dura', tipo: 'opciones', opciones: [[5, '5 min'], [10, '10 min'], [30, '30 min'], [60, '1 hora']] },
   { clave: 'efectosHora', grupo: 'Hora', nombre: 'Sombra de los cerros', ayuda: 'Por lugar: la línea de sombra cruza el pueblo. En «No», la hora queda fija', tipo: 'opciones', opciones: [[0, 'No'], [1, 'Pareja'], [2, 'Por lugar']] },
-  { clave: 'campo', grupo: 'Pantalla', nombre: 'Campo visual', tipo: 'rango', min: 50, max: 95, paso: 1, decir: (v) => `${v}°` },
+  { clave: 'campoPie', grupo: 'Pantalla', nombre: 'Campo visual al caminar', ayuda: 'Más chico, todo se siente más alto y cercano', tipo: 'rango', min: 40, max: 95, paso: 1, decir: (v) => `${v}°` },
+  { clave: 'campo', grupo: 'Pantalla', nombre: 'Campo visual en bici y volando', tipo: 'rango', min: 50, max: 95, paso: 1, decir: (v) => `${v}°` },
   { clave: 'nombres', grupo: 'Pantalla', nombre: 'Nombres de cerros y barrios', tipo: 'si' },
   { clave: 'cuadros', grupo: 'Pantalla', nombre: 'Contador de cuadros', tipo: 'si' },
 ];

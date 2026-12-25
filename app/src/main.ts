@@ -237,6 +237,8 @@ async function iniciar() {
     if (pedida && m === 'volar' && j.ir(pedida[0], -pedida[1])) { j.y = j.suelo() + Math.max(2, pedida[2]); j.giro = pedida[3]; j.cabeceo = pedida[4]; }
   };
   const abrirCampo = (g: number) => { if (camara.fov !== g) { camara.fov = g; camara.updateProjectionMatrix(); } };
+  let campoPegado = false; // el de una vista pegada dura hasta moverse. Con la pantalla parada, cerrarlo dejaría ver muy poco a los costados
+  const campoDe = () => (j.modo === 'caminar' && camara.aspect >= 1 ? ajustes.valores.campoPie : ajustes.valores.campo);
   const vista = () => {
     const [lat, lon] = aGeo(j.x, j.z);
     return { lat, lon, rumbo: aRumbo(j.giro), inclinacion: T.MathUtils.radToDeg(j.cabeceo), ojo: j.y - j.suelo(), campo: camara.fov };
@@ -247,7 +249,7 @@ async function iniciar() {
     const v = pisando(), e = mirando(), t = textoVista(vista()) + (v ? ` · vereda ${v}` : '') + (e ? ` · edificio ${e.id}${e.nombre && ` (${e.nombre})`}` : '');
     return navigator.clipboard.writeText(t).then(() => avisar(`Copiado: ${t}`), () => avisar(t));
   };
-  ajustes.registrar('campo', abrirCampo);
+  for (const c of ['campo', 'campoPie'] as const) ajustes.registrar(c, () => { campoPegado = false; });
   ajustes.registrar('relieve', usarRelieve);
   ajustes.registrar('banderines', usarBanderines);
   ajustes.registrar('calle', (si) => { usarCalle(si); motor.sombrasViejas(); });
@@ -289,7 +291,7 @@ async function iniciar() {
   };
   const viajar = (x: number, z: number) => {
     if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; }
-    abrirCampo(ajustes.valores.campo);
+    campoPegado = false;
     $<HTMLDialogElement>('dMapa').close();
     return true;
   };
@@ -321,7 +323,7 @@ async function iniciar() {
     if (!viajar(...aLocal(c.lat, c.lon)) || c.rumbo === undefined) return;
     j.giro = aGiro(c.rumbo); j.cabeceo = T.MathUtils.degToRad(c.inclinacion ?? 0);
     if (j.modo === 'volar') j.y = j.suelo() + c.ojo!;
-    if (c.campo) abrirCampo(Math.min(100, Math.max(15, c.campo))); // vuelve al normal al moverse
+    if (c.campo) { campoPegado = true; abrirCampo(Math.min(100, Math.max(15, c.campo))); } // vuelve al normal al moverse
   };
 
   // ---------- nombres
@@ -372,7 +374,8 @@ async function iniciar() {
       const e = control.leer(), quieto = carga.tapado || !!document.querySelector('dialog[open]');
       if (aterrizaje && !aterrizaje.vale(j)) { aterrizaje = undefined; trajeVuelo.volver(); }
       if (!quieto) { if (!aterrizaje) j.paso(e, dt); else if (aterrizaje.paso(j, dt)) { aterrizaje = undefined; trajeVuelo.volver(); elegir('caminar'); } }
-      if (j.vel > 0.5) abrirCampo(ajustes.valores.campo);
+      if (j.vel > 0.5) campoPegado = false;
+      if (!campoPegado) { const g = campoDe(), d = g - camara.fov; abrirCampo(Math.abs(d) < 0.05 ? g : camara.fov + d * Math.min(1, dt * 7)); } // al cambiar de modo se cierra o se abre de a poco
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
       const tres = j.modo === 'volar' && vueloTerceraPersona;
       trajeVuelo.grupo.visible = tres;

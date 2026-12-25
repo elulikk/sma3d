@@ -2,7 +2,7 @@ import { cotaAgua, type Lago, type Relieve } from './relieve';
 
 export type Modo = 'caminar' | 'bici' | 'volar';
 export interface Entrada { adelante: number; costado: number; vertical: number; rapido: boolean; saltar: boolean }
-const OJOS = { caminar: 1.7, bici: 1.55, volar: 0 };
+export const OJOS = { caminar: 1.55, bici: 1.55, volar: 0 };
 const VADEO = 1.1; // hasta acá se puede entrar al agua
 
 /** Posición y física del que recorre. No sabe nada de three.js, así se puede probar solo. */

@@ -267,6 +267,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Editor: caminos y senderos con ancho por punto, duplicar edificios, mapa del juego con los cambios.
 - Sigue: Rosas y Pérez, catálogo de props para el editor, y materiales para arrastrar.
 
+### Escala al caminar (v0.60.1, hecho)
+- `campoPie` (54°) aparte de `campo` (68°); ojos a 1,55 m (`OJOS` en `jugador.ts`). Con la pantalla parada se usa el amplio.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

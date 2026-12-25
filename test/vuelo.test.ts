@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Relieve } from '../app/src/relieve';
-import { Jugador } from '../app/src/jugador';
+import { OJOS, Jugador } from '../app/src/jugador';
 import { Aterrizaje } from '../app/src/aterrizaje';
 import { crearTrajeVuelo } from '../app/src/vuelo';
 
@@ -39,7 +39,7 @@ describe('vuelo en tercera persona', () => {
     const j = new Jugador(new Relieve(new Float32Array(121).fill(100), 11, 20, 0, 200), [], () => 0, pared); j.x = 100; j.z = -100; j.y = 300; j.modo = 'volar';
     const a = new Aterrizaje(j); let y = j.y, fin = false, t = 0;
     while (!fin && t < 10) { fin = a.paso(j, 1 / 60); t += 1 / 60; expect(j.y).toBeLessThanOrEqual(y + 1e-9); y = j.y; }
-    expect(t).toBeLessThan(5); expect(j.y).toBeCloseTo(101.7); expect(pared(j.x, j.z)).toBe(false); expect(a.vale(j)).toBe(true);
+    expect(t).toBeLessThan(5); expect(j.y).toBeCloseTo(100 + OJOS.caminar); expect(pared(j.x, j.z)).toBe(false); expect(a.vale(j)).toBe(true);
     j.x += 50; expect(a.vale(j)).toBe(false);
   });
 
@@ -52,7 +52,7 @@ describe('vuelo en tercera persona', () => {
         a.paso(j, 1 / 60); t += 1 / 60; if (!primero) primero = Math.hypot(j.x - pos[0], j.y - pos[1], j.z - pos[2]) * 60;
         if (a.golpe < 0) { expect(j.vel).toBeGreaterThanOrEqual(antes); antes = j.vel; } pos = [j.x, j.y, j.z];
       }
-      expect(j.y).toBeCloseTo(101.7); return { v, t, primero, avance: z - j.z, fuerza: a.fuerza };
+      expect(j.y).toBeCloseTo(100 + OJOS.caminar); return { v, t, primero, avance: z - j.z, fuerza: a.fuerza };
     };
     const lento = caer(20, 60), rapido = caer(200, 60), quieto = caer(0, 60), alto = caer(60, 3000);
     expect(rapido.primero).toBeGreaterThan(rapido.v * 0.97); expect(rapido.t).toBeLessThan(0.6); expect(rapido.avance).toBeGreaterThan(20);

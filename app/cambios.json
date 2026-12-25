@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.60.1",
+    "fecha": "2026-12-25",
+    "titulo": "Todo más alto al caminar",
+    "cambios": [
+      "Al caminar, edificios, árboles y montañas se sienten más altos: el campo visual es más cerrado (54° en vez de 68°) y los ojos van a 1,55 m",
+      "En Ajustes, Pantalla, hay un campo visual para caminar y otro para bici y vuelo; al cambiar de modo pasa de uno a otro de a poco"
+    ]
+  },
+  {
     "version": "0.60.0",
     "fecha": "2026-12-25",
     "titulo": "Esquinas en diagonal y esquina de Moreno",

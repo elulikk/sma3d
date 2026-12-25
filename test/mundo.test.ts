@@ -23,7 +23,7 @@ import { calidadDe } from '../app/src/ajustes';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, cuantosHasta, leerTesela, limpioDe, muestra, varianteDe, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
-import { Jugador, type Entrada } from '../app/src/jugador';
+import { Jugador, OJOS, type Entrada } from '../app/src/jugador';
 import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
 import { esMayor } from '../app/src/actualizar';
 
@@ -100,11 +100,11 @@ describe('moverse', () => {
   it('caminar avanza pegado al suelo', () => {
     const j = nuevo('caminar'); correr(j, { adelante: 1 }, 10);
     expect(j.recorrido).toBeGreaterThan(12); expect(j.recorrido).toBeLessThan(24);
-    expect(j.y - j.suelo()).toBeCloseTo(1.7, 5);
+    expect(j.y - j.suelo()).toBeCloseTo(OJOS.caminar, 5);
   });
   it('al saltar vuelve al suelo', () => {
     const j = nuevo('caminar'); correr(j, { saltar: true }, 0.2); expect(j.y - j.suelo()).toBeGreaterThan(2);
-    correr(j, {}, 2); expect(j.y - j.suelo()).toBeCloseTo(1.7, 5);
+    correr(j, {}, 2); expect(j.y - j.suelo()).toBeCloseTo(OJOS.caminar, 5);
   });
   it('la bici va más rápido que caminando y frena', () => {
     const j = nuevo('bici'); correr(j, { adelante: 1 }, 20); expect(j.vel).toBeGreaterThan(3); expect(j.vel).toBeLessThan(23);
