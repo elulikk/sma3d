@@ -3,11 +3,12 @@ import { cola, traer } from './cola';
 import { lote } from './lote';
 import type { Edificio } from './edificios';
 import { dentroDe } from './relieve';
+import { aplicarCasa, type Ediciones } from './ediciones';
 
 /** Lo que hace falta saber de un edificio para chocar contra él y nombrarlo. */
 export type Bulto = Pick<Edificio, 'id' | 'nombre' | 'piso' | 'fondo' | 'pisos' | 'alto'>;
 /** Una casa de casas.bin (herramientas/13_edificios_lejos.py). `anillo`: contorno en metros, (este, norte). */
-export interface Casa extends Bulto { anillo: number[]; dosAguas: boolean; pendiente: number; muro: number; techo: number }
+export interface Casa extends Bulto { anillo: number[]; dosAguas: boolean; pendiente: number; muro: number; techo: number; /** Colores puestos con el editor, en vez de los de la paleta. */ colorMuro?: string; colorTecho?: string }
 interface Cuadrado { casas: Casa[]; x: number; z: number }
 
 const CELDA = 16; // metros de la grilla para chocar: así se miran unas pocas casas y no diez mil
@@ -160,7 +161,7 @@ function geometria(casas: Casa[], colores: T.Color[], altura?: Altura): T.Buffer
     pos.push(e, y, -n); color.push(c.r, c.g, c.b); cara.push(u, largo, h, alto); rasgo.push(s, entrada); return pos.length / 3 - 1;
   };
   for (const c of casas) {
-    const a = c.anillo, alero = c.piso + c.alto, muro = colores[c.muro], techo = colores[c.techo], lados = a.length / 2;
+    const a = c.anillo, alero = c.piso + c.alto, muro = c.colorMuro ? new T.Color(c.colorMuro) : colores[c.muro], techo = c.colorTecho ? new T.Color(c.colorTecho) : colores[c.techo], lados = a.length / 2;
     s = Math.imul(parseInt(c.id), 0x9e3779b1) >>> 24; alto = c.alto; piso = c.piso;
     const donde = puerta(c, s, altura);
     for (let i = 0; i < lados; i++) {
@@ -195,28 +196,34 @@ function geometria(casas: Casa[], colores: T.Color[], altura?: Altura): T.Buffer
   return g;
 }
 
+/** Las casas de un cuadrado con los cambios del editor. Sin ninguno, la misma lista. */
+const conCambios = (l: Casa[], ed: Ediciones) => (l.some((c) => ed.edificios[c.id]) ? l.map((c) => (ed.edificios[c.id] ? aplicarCasa(c, ed.edificios[c.id].cambios) : c)) : l);
+
 /** Los edificios de todo el mapa que no tienen detalle: un volumen con su techo, una malla por cuadrado de 1 km (se descarta sola si no se mira). */
 export class Casas {
   readonly grupo = new T.Group();
   readonly todas: Casa[];
   private cuadrados: Cuadrado[];
   private colores: T.Color[];
-  private grilla = new Map<number, Casa[]>();
+  private grilla = new Map<number, number[]>(); // números en `todas`
+  private crudos: Casa[][];
+  private aparte = new Map<number, T.Mesh>(); // cuadrados rehechos por el editor
   private m = materiales();
   /** Avisa que cambió un interruptor (para rehacer las sombras y sacar al jugador si quedó adentro). */
   alCambiar: () => void = () => {};
 
   /** `altura`: la del terreno, para no poner puertas bajo tierra. */
-  constructor(datos: Uint8Array, private altura?: Altura) {
+  constructor(datos: Uint8Array, private altura?: Altura, private ed?: Ediciones) {
     viva = this; this.grupo.visible = aLaVista;
     const d = leerCasas(datos);
     this.cuadrados = d.cuadrados; this.colores = d.paleta.map((c) => new T.Color(c));
+    this.crudos = d.cuadrados.map((c) => c.casas); if (ed) for (const c of d.cuadrados) c.casas = conCambios(c.casas, ed);
     this.todas = d.cuadrados.flatMap((c) => c.casas);
-    for (const c of this.todas) {
+    for (const [cual, c] of this.todas.entries()) {
       const e = c.anillo.filter((_, i) => !(i % 2)), n = c.anillo.filter((_, i) => i % 2);
       for (let i = Math.floor((Math.min(...e) - 1) / CELDA); i <= (Math.max(...e) + 1) / CELDA; i++)
         for (let j = Math.floor((Math.min(...n) - 1) / CELDA); j <= (Math.max(...n) + 1) / CELDA; j++) {
-          const k = i * 1e5 + j, l = this.grilla.get(k); l ? l.push(c) : this.grilla.set(k, [c]);
+          const k = i * 1e5 + j, l = this.grilla.get(k); l ? l.push(cual) : this.grilla.set(k, [cual]);
         }
     }
   }
@@ -227,6 +234,25 @@ export class Casas {
     if (figuras.length) { const o = lote(figuras, conDetalle ? this.m.detallado : this.m.liso); o.castShadow = o.receiveShadow = true; this.grupo.add(o); } // todas en una llamada
     return this;
   }
+
+  // ---------- para el editor
+  /** Una casa como vino del mapa. */
+  cruda(id: string): Casa | undefined { for (const l of this.crudos) { const c = l.find((q) => q.id === id); if (c) return c; } return undefined; }
+  /** Pone otros cambios y rehace solo los cuadrados que tocan: el del lote se apaga y el nuevo va aparte. */
+  editar(ed: Ediciones) {
+    let desde = 0; const antes = this.ed; this.ed = ed;
+    this.cuadrados.forEach((q, i) => {
+      const suyas = this.crudos[i], n = desde; desde += suyas.length;
+      if (!suyas.some((c) => antes?.edificios[c.id]?.cambios !== ed.edificios[c.id]?.cambios)) return;
+      q.casas = conCambios(suyas, ed); q.casas.forEach((c, k) => { this.todas[n + k] = c; });
+      const vieja = this.aparte.get(i); if (vieja) { this.grupo.remove(vieja); vieja.geometry.dispose(); } else (this.grupo.children[0] as T.BatchedMesh).setVisibleAt(i, false);
+      const m = new T.Mesh(geometria(q.casas, this.colores, this.altura), conDetalle ? this.m.detallado : this.m.liso); m.castShadow = m.receiveShadow = true; this.aparte.set(i, m); this.grupo.add(m);
+    });
+  }
+  /** La malla de una casa sola, para marcarla. */
+  mallaDe(c: Casa) { return geometria([c], this.colores, this.altura); }
+  /** Los colores que se ven de una casa. */
+  coloresDe(c: Casa) { const hex = (q: string | undefined, n: number) => q ?? `#${this.colores[n].getHexString()}`; return { muro: hex(c.colorMuro, c.muro), techo: hex(c.colorTecho, c.techo) }; }
 
   /** Pone en las mallas lo que dicen los interruptores. */
   aplicar() {
@@ -240,12 +266,12 @@ export class Casas {
     if (!aLaVista) return null;
     const l = this.grilla.get(Math.floor(x / CELDA) * 1e5 + Math.floor(-z / CELDA)); if (!l) return null;
     const puntos = margen ? [[margen, 0], [-margen, 0], [0, margen], [0, -margen]] : [[0, 0]];
-    for (const c of l) if (puntos.some(([a, b]) => dentroDe([c.anillo], x + a, -z + b))) return c;
+    for (const n of l) { const c = this.todas[n]; if (puntos.some(([a, b]) => dentroDe([c.anillo], x + a, -z + b))) return c; }
     return null;
   }
 
-  static async cargar(url: string, altura?: Altura): Promise<Casas> {
+  static async cargar(url: string, altura?: Altura, ed?: Ediciones): Promise<Casas> {
     const b = await traer(url);
-    return new Casas(new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), altura).armar();
+    return new Casas(new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), altura, ed).armar();
   }
 }
