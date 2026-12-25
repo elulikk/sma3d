@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.76.0",
+    "fecha": "2026-12-25",
+    "titulo": "Salpicaduras en el lago",
+    "cambios": [
+      "Volando al ras del lago saltan gotas y queda una estela de espuma que se abre y se borra",
+      "El lago refleja menos: se ve más el color del agua, y el sol se parte en destellos en vez de una mancha",
+      "En Ajustes se pueden cambiar el reflejo del lago y las salpicaduras",
+      "En el editor se elige dónde empieza el jugador, hacia dónde mira, a qué altura y en qué modo"
+    ]
+  },
+  {
     "version": "0.75.0",
     "fecha": "2026-12-25",
     "titulo": "Mamuschka y la esquina de Elordi y Villegas",

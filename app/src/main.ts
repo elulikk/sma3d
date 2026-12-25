@@ -11,7 +11,7 @@ import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
-import { Relieve, abrirAlturas, type Mundo } from './relieve';
+import { cotaAgua, Relieve, abrirAlturas, type Mundo } from './relieve';
 import type { DatosCaminos } from './caminos';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
@@ -36,7 +36,8 @@ import { Mudados, planosDe } from './mudados';
 import { Propias, aMundo, contorno } from './propias';
 import { alcancePatio } from './patio';
 import { usarCatalogo, type Catalogo } from './props';
-import { Capa, VACIAS, mudanzas, validar, type Ediciones } from './ediciones';
+import { INICIO, Capa, VACIAS, mudanzas, validar, type Ediciones } from './ediciones';
+import { Salpicadura } from './salpicadura';
 import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
@@ -211,7 +212,8 @@ async function iniciar() {
     },
   });
   escena.add(pajaros.grupo); ajustes.registrar('pajaros', (si) => { pajaros.activos = si; });
-  const salida = { x: 912, z: -365, giro: T.MathUtils.degToRad(-233), cabeceo: T.MathUtils.degToRad(-3) }; // San Martín y Curruhuinca, frente a YPF, mirando al centro: lo primero que se ve
+  const comienzo = hechas.inicio ?? INICIO, salida = { x: comienzo.en[0], z: -comienzo.en[1], giro: comienzo.giro, cabeceo: comienzo.cabeceo, alto: comienzo.alto }; // lo primero que se ve; se elige con el editor
+  carga.proponer(hechas.inicio);
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
@@ -244,10 +246,11 @@ async function iniciar() {
     document.body.dataset.modo = m;
   };
   /** Pone al que mira donde arranca cada modo. Todavía no se ve ni se maneja nada: falta preparar ese lugar. */
+  const salpica = new Salpicadura(); escena.add(salpica.malla); ajustes.registrar('salpicaduras', (si) => { salpica.activa = si; }); ajustes.registrar('espejoLago', (v) => { agua.material.uniforms.espejado.value = v; });
   const colocar = (m: Modo) => {
     jugando = true;
-    j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' ? salida.cabeceo : 0.02;
-    elegir(m);
+    j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' || hechas.inicio ? salida.cabeceo : 0.02;
+    elegir(m); if (m === 'volar' && salida.alto > DESPEGUE.alto && j.ir(salida.x, salida.z)) { j.y += salida.alto - j.sobreSuelo(); j.giro = salida.giro; j.cabeceo = salida.cabeceo; }
     if (pedida && m === 'volar' && j.ir(pedida[0], -pedida[1])) { j.y = j.suelo() + Math.max(2, pedida[2]); j.giro = pedida[3]; j.cabeceo = pedida[4]; }
   };
   const abrirCampo = (g: number) => { if (camara.fov !== g) { camara.fov = g; camara.updateProjectionMatrix(); } };
@@ -418,7 +421,8 @@ async function iniciar() {
       [j.x, j.y, j.z] = camara.position.toArray();
     }
     const alto = Math.max(0, j.sobreSuelo());
-    hora.paso(dt, j.x, j.suelo() + 1.7, j.z); clima.paso(dt); viento.paso(dt); motor.nublar(clima.sol); lluvia.actualizar(dt, alto, (2 * Math.tan(T.MathUtils.degToRad(camara.fov / 2))) / render.domElement.height);
+    hora.paso(dt, j.x, j.suelo() + 1.7, j.z); clima.paso(dt); viento.paso(dt); motor.nublar(clima.sol); const pixel = (2 * Math.tan(T.MathUtils.degToRad(camara.fov / 2))) / render.domElement.height; lluvia.actualizar(dt, alto, pixel);
+    salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
     const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld();
@@ -439,7 +443,7 @@ async function iniciar() {
     if (jugando) { if (siembra) pasto.actualizar(camara, alto, t); } else if (plaza) pasto.preparar(salida.x, salida.z, t);
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, bici.grupo, trajeVuelo.grupo, trajeVuelo.polvo]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, bici.grupo, trajeVuelo.grupo, trajeVuelo.polvo, salpica.malla]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta

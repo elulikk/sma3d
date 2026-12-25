@@ -6,7 +6,7 @@ import type { CasaPropia } from '../src/casaPropia';
 import { lado } from '../src/cercos';
 import { contornoMudado, marco } from '../src/mudanza';
 import { aCasa, aMundo, contorno } from '../src/propias';
-import { TOLERANCIA, type Frente } from '../src/ediciones';
+import { TOLERANCIA, type Frente, type Inicio } from '../src/ediciones';
 import type { Pegado } from '../src/pegado';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
@@ -33,6 +33,9 @@ export function conEdificio(ed: Ediciones, id: string, en: Lugar, nombre: string
   return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en: ed.edificios[id]?.en ?? en, ...(nombre ? { nombre } : {}), ...(copia ? { copia } : {}), cambios } } : otros };
 }
 export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: q, ...otros } = ed.edificios, n = { ...ed, edificios: otros }; return q?.copia ? sinPegadosDe(n, id) : n; };
+
+/** Cambia dónde empieza el jugador; con null vuelve al de siempre. */
+export function conInicio(ed: Ediciones, inicio: Inicio | null): Ediciones { const { inicio: _, ...n } = ed; return inicio ? { ...n, inicio } : n; }
 
 /** Pone o cambia algo pegado a una pared. */
 export const conPegado = (ed: Ediciones, p: Pegado): Ediciones => ({ ...ed, pegados: (ed.pegados ?? []).some((q) => q.id === p.id) ? ed.pegados!.map((q) => (q.id === p.id ? p : q)) : [...(ed.pegados ?? []), p] });

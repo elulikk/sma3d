@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.17.0", "fecha": "2026-12-25", "titulo": "Punto de inicio",
+    "cambios": [
+      "Punto de inicio, arriba: elegís dónde aparece el jugador y hacia dónde mira. Con Usar lo que veo ahora queda el lugar, el ángulo y la altura de la cámara.",
+      "También se elige con un clic en el mapa, y se ajustan rumbo, inclinación, altura al volar y el modo que propone la portada.",
+      "Volver al de siempre lo deja frente a la YPF."
+    ]
+  },
+  {
     "version": "0.16.0", "fecha": "2026-12-25", "titulo": "Vista isométrica",
     "cambios": [
       "Isométrica, arriba, o la tecla V: el pueblo visto desde arriba y en diagonal, como en un juego de estrategia. Se edita igual que siempre.",

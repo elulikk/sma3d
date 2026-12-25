@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Lago, Relieve } from './relieve';
+import { SALPICA_GLSL, SALPICA_U } from './salpicadura';
 import { CLIMA_U } from './clima';
 import { VIENTO_GLSL, VIENTO_U } from './viento';
 import { BRUMA, CIELO_FIJO, CIELO_GLSL, LUZ, NUBES_GLSL, SOL } from './atmosfera';
@@ -85,7 +86,8 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
       void main(){ w = position; vec4 mvPosition = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mvPosition;
       #include <fog_vertex>
       }`,
-    fragmentShader: `varying vec3 w; uniform vec3 sol, bruma; uniform float t; uniform sampler2D r; ${VIENTO_GLSL}
+    fragmentShader: `varying vec3 w; uniform vec3 sol, bruma; uniform float t; uniform sampler2D r; uniform float espejado; ${VIENTO_GLSL}
+      ${SALPICA_GLSL}
       #ifdef REFLEJO
       uniform sampler2D tAlt, tSat, tRui; uniform vec4 zona; uniform int pasos;
       #endif
@@ -128,27 +130,30 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         float riza = .72 + .28 * vienA.z + (vienRafaga(w.xz * .35) - .42) * .5 * min(vienA.z, 1.5); o *= riza; // con más viento, más ondas; y las ráfagas se ven pasar
         if (climA.y > 0. && d < 40.) o += climGotas(w.xz, climB.x) * climA.y * 1.6 * (1. - smoothstep(12., 40., d));
         #endif
-        vec3 n = normalize(vec3(o.x, 5. + d * .004, o.y));
+        vec3 surca = surco(w.xz, moja.x > 0. ? (texture2D(r, w.xz / 2.9 + t * .02).rg - .5) * .8 + (texture2D(r, w.zx / .83 - t * .03).gb - .5) * .9 : vec2(0.)); o += surca.xy;
+        vec3 n = normalize(vec3(o.x, 5. + d * .004, o.y)), espuma = vec3(.62, .7, .76) * horaAmb * .8 + vec3(.3, .27, .22) * horaDir * horaCerro(w.xz);
         float f = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.);
         vec3 e = reflect(-v, n);
         #ifdef REFLEJO
           e = reflect(-v, normalize(n + vec3(0., 1.1 / max(1., vienA.z), 0.))); e.y = max(e.y, .004); e = normalize(e); // más calma que baja: el espejo exagera las ondas
-          vec3 fondo = vec3(.008, .046, .072) * (.8 + .2 * max(dot(v, sol), 0.)) * (1. - .35 * climA.x) * horaAmb;
-          gl_FragColor = vec4(mix(fondo, espejo(e), min(f, 1.) * .92) + vec3(1., .88, .68) * pow(max(dot(e, sol), 0.), 420.) * 9. * horaDir * horaCerro(w.xz) * max(0., 1. - climA.x * 1.5), 1.);
+          vec2 pica = ((texture2D(r, w.xz / 2.7 + t * .06).rg - .5) + (texture2D(r, w.zx / 1.1 - t * .05).gb - .5)) * smoothstep(160., 8., d); vec3 brillo = reflect(-v, normalize(n * 5. + vec3(pica.x, 0., pica.y) * 2.4)); // el sol se parte en destellos, no en una mancha
+          vec3 fondo = vec3(.012, .062, .086) * (.8 + .2 * max(dot(v, sol), 0.)) * (1. - .35 * climA.x) * horaAmb;
+          gl_FragColor = vec4(mix(fondo, espejo(e), min(f, 1.) * espejado) + vec3(1., .88, .68) * pow(max(dot(brillo, sol), 0.), 420.) * 4. * espejado * horaDir * horaCerro(w.xz) * max(0., 1. - climA.x * 1.5), 1.);
         #else
         float alto = 1. - exp(-max(e.y, 0.) * 4.2); vec3 cielo = mix(bruma, vec3(.10, .27, .56), alto) * mix(horaHoriz / ${CIELO_FIJO.horizonte}, horaCenit / ${CIELO_FIJO.cenit}, alto);
         cielo = mix(cielo, vec3(.3, .34, .38) * (1. - .3 * climA.y) * horaAmb, climA.x);
-        vec3 c = mix(vec3(.008, .05, .075) * horaAmb, cielo, f * .85);
-        c += vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 380.) * 2.5 * horaDir * horaCerro(w.xz) * max(0., 1. - climA.x * 1.5);
+        vec3 c = mix(vec3(.012, .064, .088) * horaAmb, cielo, f * espejado);
+        c += vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 380.) * 2.5 * espejado * horaDir * horaCerro(w.xz) * max(0., 1. - climA.x * 1.5);
         gl_FragColor = vec4(c, 1.);
         #endif
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, espuma, min(surca.z, 1.) * .72);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>
       }`,
   });
   const { n, x0, z0, lado } = relieve, alturas = texturaAlturas(relieve); // el espejo y la sombra de los cerros miran la misma
-  Object.assign(m.uniforms, VIENTO_U, CLIMA_U, HORA_U, ENTORNO_U, { r: { value: ruido }, tRui: { value: ruido }, sol: { value: LUZ }, tAlt: { value: alturas }, tSat: { value: satelite }, zona: { value: new T.Vector4(x0, z0, lado, n) }, pasos: { value: 6 } });
+  Object.assign(m.uniforms, SALPICA_U, { espejado: { value: 0.55 } }, VIENTO_U, CLIMA_U, HORA_U, ENTORNO_U, { r: { value: ruido }, tRui: { value: ruido }, sol: { value: LUZ }, tAlt: { value: alturas }, tSat: { value: satelite }, zona: { value: new T.Vector4(x0, z0, lado, n) }, pasos: { value: 6 } });
   const grupo = new T.Group();
   for (const l of lagos) for (const [fuera, ...islas] of l.area) {
     const pts = (a: number[]) => Array.from({ length: a.length / 2 }, (_, i) => new T.Vector2(a[i * 2], a[i * 2 + 1]));

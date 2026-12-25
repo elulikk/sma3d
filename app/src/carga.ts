@@ -1,3 +1,4 @@
+import type { Inicio } from './ediciones';
 import type * as T from 'three';
 import type { Clave } from './ajustes';
 import { cola, respirar } from './cola';
@@ -40,6 +41,11 @@ export class Carga {
   }
   private rendirse = false;
   /** Los botones de la portada andan desde el primer momento, antes de que haya nada. */
+  /** El comienzo elegido con el editor: la portada lo dice, y si trae un modo, Enter entra con ese. */
+  proponer(inicio?: Inicio) {
+    if (!inicio) return; document.querySelectorAll('#elegir [data-modo] span').forEach((s) => { s.textContent = 'Desde el punto de inicio'; });
+    const b = document.querySelector<HTMLElement>(`#elegir [data-modo=${inicio.modo ?? 'nada'}]`); if (b && !this.modo) { b.classList.add('propuesto'); b.focus({ preventScroll: true }); }
+  }
   private escuchar() { document.querySelectorAll<HTMLElement>('#elegir [data-modo]').forEach((b) => (b.onclick = () => this.elegir(b.dataset.modo as Modo))); }
 
   /** Muestra en qué anda. `p`: cuánto de esa etapa, 0 a 1. La barra nunca retrocede. */

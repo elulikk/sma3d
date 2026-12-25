@@ -25,6 +25,7 @@ export interface Valores {
   /** Caminos que cortan la ladera, con calzada plana y talud (caminos.ts). */ caminos: boolean;
   /** Personaje y cámara exterior al volar. */ vueloTerceraPersona: boolean;
   /** Fuego con halo y estela en manos y botas; si no, un cono liso. */ propulsores: boolean;
+  /** Gotas y estela al volar al ras del lago. */ salpicaduras: boolean;
   /** Banderines de colores de los puestos de feria. */ banderines: boolean;
   /** Postes con cables, faroles, canteros, tachos y paradas de herramientas/10_calle.py (calle.ts). */ calle: boolean;
   /** Líneas pintadas de las rutas (rutas.ts): 0 = no, 1 = lisas, 2 = gastadas de cerca. */ lineasRuta: number;
@@ -39,7 +40,7 @@ export interface Valores {
   /** De dónde sale la hora. */ modoHora: 'fija' | 'mano' | 'real' | 'acelerado';
   /** 0 a 24. */ horaDelDia: number;
   /** 1 a 12: cambia el recorrido del sol. */ mes: number;
-  /** Minutos que dura un día acelerado. */ duraDia: number;
+  /** Minutos que dura un día acelerado. */ duraDia: number; /** Cuánto espeja el lago, de 0 a 1. */ espejoLago: number;
   /** Campo visual vertical, en grados: en bici y volando. */ campo: number;
   /** El de caminar, más cerrado: con uno amplio, casas y árboles se achican. */ campoPie: number;
   /** Volando rápido, el campo visual se abre. */ campoVelocidad: boolean;
@@ -48,27 +49,27 @@ export interface Valores {
 }
 export type Clave = keyof Valores;
 export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'automatica' | 'propia';
-type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'campo' | 'campoPie' | 'campoVelocidad' | 'nombres' | 'cuadros'>;
+type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'nombres' | 'cuadros'>;
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
-    resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, caminos: false, vueloTerceraPersona: false, propulsores: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
+    resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, caminos: false, vueloTerceraPersona: false, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
     edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, bosqueLejano: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false, calle: false, lineasRuta: 1, alambrados: false,
   },
   baja: {
-    resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, caminos: true, vueloTerceraPersona: true, propulsores: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
+    resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, caminos: true, vueloTerceraPersona: true, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
     edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, bosqueLejano: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true, calle: true, lineasRuta: 1, alambrados: true,
   },
   media: {
-    resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
     edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, bosqueLejano: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
   alta: {
-    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
     edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
-const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, campo: 68, campoPie: 54, campoVelocidad: true, nombres: true, cuadros: false };
+const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
 export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
@@ -95,9 +96,11 @@ export const CONTROLES: Control[] = [
   { clave: 'relieve', grupo: 'Efectos', nombre: 'Relieve en paredes y pisos', ayuda: 'Y muros y techos con foto', tipo: 'si' },
   { clave: 'caminos', grupo: 'Paisaje', nombre: 'Caminos de montaña', ayuda: 'Cortan la ladera, con talud de tierra; si no, van pintados', tipo: 'si' },
   { clave: 'vueloTerceraPersona', grupo: 'Vuelo', nombre: 'Personaje y cámara exterior', ayuda: 'Seguí al traje de vuelo desde atrás', tipo: 'si' },
+  { clave: 'salpicaduras', grupo: 'Vuelo', nombre: 'Salpicaduras en el lago', ayuda: 'Al volar al ras del agua', tipo: 'si' },
   { clave: 'propulsores', grupo: 'Vuelo', nombre: 'Propulsores con halo y estela', ayuda: 'Si no, una llama simple', tipo: 'si' },
   { clave: 'campoVelocidad', grupo: 'Vuelo', nombre: 'Abrir el campo visual al ir rápido', ayuda: 'Apagalo si te marea', tipo: 'si' },
   { clave: 'reflejos', grupo: 'Efectos', nombre: 'Reflejos', tipo: 'si' },
+  { clave: 'espejoLago', grupo: 'Efectos', nombre: 'Reflejo del lago', ayuda: 'Cuánto espeja los cerros y el cielo', tipo: 'rango', min: 0.1, max: 1, paso: 0.05, decir: porciento },
   { clave: 'oclusion', grupo: 'Efectos', nombre: 'Sombra en los rincones', tipo: 'si' },
   { clave: 'brillo', grupo: 'Efectos', nombre: 'Resplandor', tipo: 'si' },
   { clave: 'bruma', grupo: 'Efectos', nombre: 'Bruma a lo lejos', tipo: 'si' },
