@@ -91,6 +91,9 @@ PATIOS = {
     "1398 San Martín, sobre Curruhuinca": dict(centro=(881.6, 375.5), mira=252, cosas=[
         ("ligustro", 6.2, 2.2, 0, dict(largo=3.6, ancho=1, alto=.9)), ("ligustro", 1.6, 2.2, 0, dict(largo=3.6, ancho=1, alto=1.05)), ("banco", -4, 1.9, 0, None),
     ]),
+    "Municipalidad, sobre Roca": dict(centro=(120.5, 136.9), mira=338, cosas=[
+        ("ciervo", 0, 2.4, 0, None), ("cantero-rosas", -4, 1.2, 0, None), ("cantero-rosas", 4, 1.2, 0, None), ("cantero-rosas", 8.5, 1.2, 0, None),
+    ]),
     "Loretta II, la explanada": dict(centro=(864.4, 352.9), mira=112, cosas=[("bolardo", s, d, 0, dict(color="#d8d2c4", alto=1)) for s, d in ((-2.5, 3.8), (0, 4.8), (2.5, 3.8))]),
     "Loretta II, sobre Curruhuinca": dict(centro=(854.4, 372.0), mira=67, cosas=[
         ("cantero-pasto", -5, 3.6, 0, dict(largo=3.4)), ("cantero-arbustos", 0, 3.6, 0, None), ("cantero-pasto", 5, 3.6, 0, dict(largo=3.4)),

@@ -72,6 +72,13 @@ function municipalidad(): Piezas {
   for (const z of [0.7, 2.7, 4.7]) { for (const s of [-1, 1]) p.caja('madera', 0.2, 3.3, 0.2, cx + s * 1.7, -0.7, f - z); p.caja('madera', 4, 0.2, 0.14, cx, 2.6, f - z); }
   for (const s of [-1, 1]) p.caja('madera', 0.14, 0.2, 5.2, cx + s * 1.7, 2.78, f - 2.6);
   for (let z = 0.15; z < 5.2; z += 0.4) p.caja('madera', 4.2, 0.08, 0.08, cx, 2.97, f - z);
+  // escalones de la entrada, y los ventanales anchos de las dos plantas blancas sobre Roca
+  for (const [k, largo] of [[0, 2.6], [1, 2.95], [2, 3.3]]) p.caja('granito', largo, 0.16, 0.34 + k * 0.32, cx, -0.16 - k * 0.16, f - 0.17 - k * 0.16);
+  for (let i = 0; i < 7; i++) for (const y of [0.75, 3.65]) {
+    const x = 25.6 - (i + 0.5) * 2.844;
+    p.caja('madera', 2.5, 1.86, 0.1, x, y, -0.06); p.caja('vidrio', 2.3, 1.66, 0.1, x, y + 0.1, -0.08);
+    for (const s of [-0.38, 0.38]) p.caja('madera', 0.07, 1.66, 0.12, x + s, y + 0.1, -0.09); p.caja('madera', 2.3, 0.06, 0.12, x, y + 1.28, -0.09); p.caja('blanco', 2.7, 0.08, 0.26, x, y - 0.06, -0.12);
+  }
   // puntales que sostienen el alero, sobre Roca
   for (let x = 6.5; x < 25; x += 3) p.suma('madera', new T.BoxGeometry(0.16, 0.16, 2.1).rotateX(0.75).translate(x, 7.5, -0.75));
   return p;
