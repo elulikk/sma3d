@@ -10,6 +10,21 @@ const casa = (rasgos?: number[]): Edificio => ({
 });
 const vertices = (e: Edificio) => [...armarCaras({ origen: [0, 0], edificios: [e] }).values()].reduce((a, l) => [a[0] + l.pos.length / 3, a[1] + l.basico!], [0, 0]);
 
+it('la leñera cae entre dos ventanas, y en una pared corta no va', () => {
+  const lena = (kl: number) => {
+    const puntos: number[] = [];
+    for (const l of armarCaras({ origen: [0, 0], edificios: [casa([2, 3, RASGO.lenera, kl])] }).values()) for (let i = l.basico! * 3; i < l.pos.length; i += 3) if (-l.pos[i + 2] < -0.01) puntos.push(l.pos[i]);
+    return puntos;
+  };
+  // la pared 0 mide 9 m: tres módulos de 3, con ventanas de 0,72 a 2,28 de cada uno
+  const x = lena(0);
+  expect(x.length).toBeGreaterThan(0);
+  expect(Math.min(...x)).toBeGreaterThan(2.28);
+  expect(Math.max(...x)).toBeLessThan(3.72);
+  const todos = [...armarCaras({ origen: [0, 0], edificios: [casa([2, 3, RASGO.lenera, 1])] }).values()].flatMap((l) => l.pos.filter((v, i) => i % 3 === 0 && v > 9.01));
+  expect(todos.length).toBeGreaterThan(0); // la pared 1, de 7 m: dos módulos
+});
+
 it('los rasgos van al final de cada malla y sin ellos queda la casa de siempre', () => {
   const [sola, basicoSola] = vertices(casa());
   const todo = casa([0, 3, Object.values(RASGO).reduce((a, b) => a | b, 0), 2]);

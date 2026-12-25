@@ -259,7 +259,7 @@ def pintar_casa(id_, p, muro, color, mat, tinte):
     vistas.append((c, muro, color, tinte))
     return color, tinte
 
-def rasgos_casa(id_, p, lados, caras, muro, barrio):
+def rasgos_casa(id_, p, lados, caras, muro, barrio, con_vanos=()):
     """[lado de la puerta, metros desde su comienzo, rasgos (bits), lado de la leñera o -1]; None si no hay un frente libre."""
     n = len(p.exterior.coords) - 1; opciones = []
     for k, u, v, nor, _ in lados[:n]:
@@ -282,7 +282,7 @@ def rasgos_casa(id_, p, lados, caras, muro, barrio):
         bits -= 4 if q.random() < .5 else 2
     kl = -1
     if bits & 32:
-        libres = [(j, a, b, m_) for j, a, b, m_, _ in lados[:n] if j != k and caras[j] and np.linalg.norm(b - a) > 2.8
+        libres = [(j, a, b, m_) for j, a, b, m_, _ in lados[:n] if j != k and caras[j] and j not in con_vanos and np.linalg.norm(b - a) >= 4.5     # con menos no hay pared entre ventanas
                   and not any(lista[i][2].distance(Point((a + b) / 2 + m_ * 1.3)) < .2 for i in arbol.query(Point((a + b) / 2 + m_ * 1.3).buffer(.3)) if lista[i][0] != id_)
                   and not asfalto.intersects(Point((a + b) / 2 + m_ * 1.3))]
         if libres:
@@ -497,7 +497,7 @@ for id_, t, p in lista:
     propios = cerco = None
     if casa and bajo != "vidriera" and alto >= PISO and not extra.get("cartel"):
         barrio = "tierra" if p.distance(bordes_tierra) < 40 else "centro" if p.centroid.distance(Point(ox, oy)) < 600 else "barrio"
-        propios = rasgos_casa(id_, p, lados, caras, muro, barrio)
+        propios = rasgos_casa(id_, p, lados, caras, muro, barrio, {v[0] for v in extra.get("vanos", []) if v[1] == 0})
         if propios:
             if muro == "revoque" and forma == "dos-aguas" and random.Random(id_ + "t2").random() < .4:
                 propios[2] += 64      # testero forrado en madera
