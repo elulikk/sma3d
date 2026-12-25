@@ -49,7 +49,7 @@ export class Cuadras {
     for (const c of cruces) { const u = esquinas[esquinas.length - 1]; if (u && c.t - u.t < 6) { u.medio = Math.max(u.medio, c.medio); u.nombre ||= c.nombre; } else esquinas.push({ ...c }); } // una avenida con dos manos es un solo cruce
     if (!esquinas.length || esquinas[0].t > 4) esquinas.unshift({ t: 0, medio: 0, nombre: '' }); if (esquinas[esquinas.length - 1].t < L - 4) esquinas.push({ t: L, medio: 0, nombre: '' });
     return esquinas.slice(1).flatMap((b, k) => {
-      const a = esquinas[k]; let puntos = tramo(p, a.t, b.t).map(([x, y]): Lugar => [r2(x), r2(y)]), bocas: [number, number] = [a.medio, b.medio], entre: [string, string] = [a.nombre, b.nombre]; if (puntos.length < 2 || b.t - a.t < 10) return [];
+      const a = esquinas[k]; let puntos = tramo(p, a.t, b.t).map(([x, y]): Lugar => [r2(x), r2(y)]), bocas: [number, number] = [a.medio, b.medio], entre: [string, string] = [a.nombre, b.nombre]; if (puntos.length < 2 || b.t - a.t < Math.max(10, a.medio + b.medio + 6)) return []; // lo que es puro cruce no es una cuadra
       const [q, r] = [puntos[0], puntos[puntos.length - 1]]; if (q[0] > r[0] || q[0] === r[0] && q[1] > r[1]) { puntos = [...puntos].reverse(); bocas = [b.medio, a.medio]; entre = [b.nombre, a.nombre]; }
       return [{ clave: [puntos[0], puntos[puntos.length - 1]].flat().map(Math.round).join('_'), nombre: v[2], puntos, bocas, ancho: v[1], tierra: v[0] === 1, entre }];
     });
