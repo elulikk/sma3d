@@ -54,3 +54,12 @@ Orden pedido: cercos, después edificios (A), calles (B) e interfaz (C). Cada un
 - **Al medir en el juego:** `sma.dibujar(performance.now())`, siempre con la hora. Sin ella el jugador queda en `NaN` y la pantalla negra.
 - **Falta para la entrega A:** que el cerco acompañe al edificio al moverlo (ya guarda `casa` y `en`).
 - **Herramienta:** «Cercos» en la barra de abajo, con tres modos: un edificio, la cuadra, a mano. Con Mayúsculas se juntan varios. En el panel, un plano chico para prender y apagar lados; en el mapa, manijas para correr cada lado y el portón.
+
+## Por dónde seguir (25/12/2026)
+Cortado acá por la cuota semanal, que se renueva el lunes 28 a las 15. Orden: A edificios, B calles, C interfaz; cada una con su commit, su versión en `cambios.json` y su aviso.
+
+**Primero, medir y elegir** (no está medido): cuánto tarda cada generador (`4_hornear`, `5_centro`, `6_edificios`, `9_muebles`, `10_arboles`, `10_calle`, `11_chunks`) y qué parte es cargar datos y qué parte calcular. Con eso se decide entre rehacer solo las manzanas tocadas desde Python o calcular la vista previa en el navegador y dejar Python para el definitivo. Anotar los números acá.
+
+**A, edificios:** mover, girar, agrandar por pared y por pisos desde el edificio mismo; imanes a la vereda, al vecino y a la calle, y una tecla que los suelta; verde o rojo, y en rojo no se deja caer; el entorno se acomoda; borrar y duplicar. Ya sirve de los cercos: `app/editor/pisar.ts` (qué se pisa), las manijas de `app/editor/cercar.ts`, la barra de abajo, y `casa` y `en` en cada cerco para que siga al edificio.
+
+**De los cercos, sin probar con el mouse:** arrastrar el portón, apagar lados en el plano, reemplazar o sacar el cerco que ya traía una casa, y juntar varios con Mayúsculas.
