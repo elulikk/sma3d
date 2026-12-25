@@ -60,6 +60,10 @@ for l in sendas:
             if azar.random() < .72 and abs(s - L / 2) > 1.4 and np.linalg.norm(p - esquina) > 5:
                 poner("arbusto", p, (azar.uniform(-1, 1), azar.uniform(-1, 1)), azar.uniform(.6, 1.15))
             s += azar.uniform(1.4, 2.6)
+    p = b - t * 1.6                              # en la entrada de cada senda, bolardos de madera que dejan pasar caminando
+    for lado in (-1.55, 0, 1.55):
+        poner("bolardo", p + n * lado, t, datos=dict(color="#8a5a33", alto=.9))
+poner("cartel-madera", esquina + np.array([-4.2, 1.2]), (.45, .89), datos=dict(ancho=2, alto=.7, base=.5, texto="Plaza San Martín"))
 for k in range(16):
     a = k * math.pi / 8 + azar.uniform(-.08, .08); poner("arbusto", jardin + np.array([math.cos(a), math.sin(a)]) * 3.8, (math.cos(a), math.sin(a)), azar.uniform(.4, .6))
 for k in range(9):
