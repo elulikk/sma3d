@@ -1,14 +1,14 @@
 import * as T from 'three';
 import { traer } from '../cola';
 import { Dano } from './dano';
-import { ALCANCE, Desastres, huella, type Fuerza, type Huella, type Lugar, type Poder } from './desastres';
+import { ALCANCE, ONDA, Desastres, huella, type Fuerza, type Huella, type Lugar, type Poder } from './desastres';
 import { apuntar } from './formas';
 import { Sonido } from './sonido';
 
 /** Los contornos que arma herramientas/huellas.mjs. */
 export const abrirHuellas = (l: number[][]): Huella[] => l.map((e) => { let x = 0, y = 0; const a: number[] = []; for (let i = 0; i < e.length; i += 2) { x += e[i]; y += e[i + 1]; a.push(x / 10, y / 10); } return huella(a); });
 
-const PODERES: [Poder, string, string][] = [['volcan', 'Volcán', 'Rompe la tierra, crece y larga lava'], ['meteorito', 'Meteorito', 'Un cráter donde elijas'], ['lluvia', 'Lluvia de meteoritos', 'Muchos y chicos'], ['tsunami', 'Tsunami', 'La ola sale del lago Lácar'], ['terremoto', 'Terremoto', 'Sacude y voltea edificios'], ['tornado', 'Tornado', 'Avanza hacia donde mirás'], ['rayo', 'Rayo', 'Cae y prende fuego']];
+const PODERES: [Poder, string, string][] = [['volcan', 'Volcán', 'Rompe la tierra, crece y larga lava'], ['meteorito', 'Meteorito', 'Un megacráter y una onda de fuego'], ['lluvia', 'Lluvia de meteoritos', 'Muchos y chicos'], ['tsunami', 'Tsunami', 'La ola sale del lago Lácar'], ['terremoto', 'Terremoto', 'Sacude y voltea edificios'], ['tornado', 'Tornado', 'Avanza hacia donde mirás'], ['rayo', 'Rayo', 'Cae y prende fuego']];
 const TAMANOS = ['Chico', 'Grande', 'Apocalíptico'];
 const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...dentro: (Node | string)[]) => { const e = document.createElement(tipo); if (clase) e.className = clase; e.append(...dentro); return e; };
 const icono = (id: string) => { const s = crear('span'); s.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`; return s.firstElementChild!; };
@@ -72,7 +72,7 @@ export class ModoDios {
   private nuevaMira() { const n = 96, g = new T.BufferGeometry(), idx: number[] = [], uv: number[] = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array((n + 1) * 6), 3)); for (let k = 0; k <= n; k++) { uv.push(k / n, 0, k / n, 1); if (k) idx.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2 - 1, k * 2 + 1, k * 2); } g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const m = new T.Mesh(g, this.d!.m.mira); m.frustumCulled = m.visible = false; m.renderOrder = 1200; return m; }
   private ponerMira() {
     const m = this.mira!; if (!this.abierto || !this.hayRaton || document.querySelector('dialog[open]')) { m.visible = false; return; } if (this.miro++ % 2) return;
-    const p = (this.donde = this.rayo(this.raton.x, this.raton.y)); m.visible = !!p; if (!p) return; const r = ALCANCE[this.poder][this.fuerza], a = m.geometry.getAttribute('position'), ancho = Math.max(0.4, Math.hypot(p.x - this.a.ojo.x, p.y - this.a.ojo.y, p.z - this.a.ojo.z) * 0.006);
+    const p = (this.donde = this.rayo(this.raton.x, this.raton.y)); m.visible = !!p; if (!p) return; const r = ALCANCE[this.poder][this.fuerza] * (this.poder === 'meteorito' ? ONDA : 1), a = m.geometry.getAttribute('position'), ancho = Math.max(0.4, Math.hypot(p.x - this.a.ojo.x, p.y - this.a.ojo.y, p.z - this.a.ojo.z) * 0.006);
     for (let k = 0; k <= 96; k++) for (const s of [0, 1]) { const w = (k / 96) * Math.PI * 2, q = r + (s ? ancho : 0), x = p.x + Math.cos(w) * q, z = p.z + Math.sin(w) * q; a.setXYZ(k * 2 + s, x, this.d!.piso(x, z) + 0.6, z); } a.needsUpdate = true;
   }
   get apuntado() { return this.donde; }

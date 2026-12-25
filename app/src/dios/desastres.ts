@@ -2,7 +2,8 @@ import * as T from 'three';
 import { cotaAgua, type Lago, type Relieve } from '../relieve';
 import { DANO_U, type Dano } from './dano';
 import { Materiales, Relleno } from './fuego';
-import { BOCA, nivelOla, perfil, radioDe, suave, trazarLava, type Alza, type Ola } from './formas';
+import { BOCA, nivelOla, perfil, radioDe, suave, type Alza, type Ola } from './formas';
+import { Lava } from './lava';
 import { Particulas } from './particulas';
 import type { Sonido } from './sonido';
 
@@ -12,11 +13,14 @@ export type Fuerza = 0 | 1 | 2;
 export interface Huella { a: number[]; x: number; z: number; r: number; cayo?: boolean }
 export const huella = (a: number[]): Huella => { let x = 0, y = 0, r = 0; const n = a.length / 2; for (let i = 0; i < n; i++) { x += a[i * 2] / n; y += a[i * 2 + 1] / n; } for (let i = 0; i < n; i++) r = Math.max(r, Math.hypot(a[i * 2] - x, a[i * 2 + 1] - y)); return { a, x, z: -y, r }; };
 /** Metros que alcanza cada poder, para la mira. */
-export const ALCANCE: Record<Poder, [number, number, number]> = { volcan: [170, 290, 440], meteorito: [38, 85, 190], lluvia: [220, 420, 750], tsunami: [60, 120, 200], terremoto: [350, 800, 1600], tornado: [14, 24, 42], rayo: [6, 9, 14] };
+export const ALCANCE: Record<Poder, [number, number, number]> = { volcan: [170, 290, 440], meteorito: [85, 210, 420], lluvia: [220, 420, 750], tsunami: [60, 120, 200], terremoto: [350, 800, 1600], tornado: [14, 24, 42], rayo: [6, 9, 14] };
+
+/** Hasta dónde llega la onda de fuego de un meteorito, en radios del cráter. */
+export const ONDA = 3.8;
 
 interface Incendio { x: number; z: number; y: number; r: number; fin: number; h?: Huella; nivel: number; debe: number }
 type Acto = (dt: number) => boolean; // false: terminó
-const azar = Math.random, entre = (a: number, b: number) => a + azar() * (b - a), TAU = Math.PI * 2, FUEGOS = 44;
+const azar = Math.random, entre = (a: number, b: number) => a + azar() * (b - a), TAU = Math.PI * 2, FUEGOS = 56;
 
 export interface Lugar {
   relieve: Relieve; lagos: Lago[]; dano: Dano; sonido: Sonido; ruido: T.Texture; alturas: T.Texture; version: string;
@@ -27,13 +31,13 @@ export interface Lugar {
 export class Desastres {
   readonly grupo = new T.Group(); readonly m: Materiales; readonly p: Particulas;
   /** Cuánto se sacude la cámara, de 0 a 1 y pico. */ sacude = 0;
-  private actos: Acto[] = []; private fuegos: Incendio[] = []; private alzas: Alza[] = []; private rellenos: Relleno[] = []; private sueltos: T.Mesh[] = []; private t = 0; private ola?: { o: Ola; x: number; z: number; cota: number; desde: number };
+  private actos: Acto[] = []; private fuegos: Incendio[] = []; private alzas: Alza[] = []; private rellenos: Relleno[] = []; private lavas: Lava[] = []; private sueltos: T.Mesh[] = []; private t = 0; private ola?: { o: Ola; x: number; z: number; cota: number; desde: number };
 
   constructor(private l: Lugar) {
     const { relieve: r } = l; this.p = new Particulas(l.ruido); this.m = new Materiales(l.ruido, l.alturas, new T.Vector4(r.x0, r.z0, r.lado, r.n), l.version); this.grupo.add(this.p.malla);
   }
   /** Una muestra de cada material, para prepararlos antes de que hagan falta. */
-  muestras(): T.Object3D { const g = new T.Group(), una = new T.BoxGeometry(); una.setAttribute('color', new T.BufferAttribute(new Float32Array(72), 3)); for (const m of [this.m.roca, this.m.rayo, this.m.mira, this.m.bola, this.m.ola, this.m.manga, this.m.colada(), this.m.brasa()]) g.add(new T.Mesh(una, m)); g.children[0].receiveShadow = true; g.add(this.p.malla.clone()); return g; }
+  muestras(): T.Object3D { const g = new T.Group(), una = new T.BoxGeometry(); una.setAttribute('color', new T.BufferAttribute(new Float32Array(72), 3)); for (const m of [this.m.roca, this.m.rayo, this.m.mira, this.m.bola, this.m.ola, this.m.manga, this.m.lava, this.m.onda, this.m.brasa()]) g.add(new T.Mesh(una, m)); g.children[0].receiveShadow = true; g.add(this.p.malla.clone()); return g; }
   get ocupado() { return this.actos.length > 0; }
   get hay() { return this.actos.length > 0 || this.l.dano.hay || this.alzas.length > 0; }
 
@@ -60,7 +64,7 @@ export class Desastres {
 
   reconstruir() {
     this.actos = []; this.fuegos = []; this.ola = undefined; this.sacude = 0; for (const h of this.l.edificios()) h.cayo = false; for (const r of this.rellenos) { this.grupo.remove(r.grupo); r.soltar(); } for (const s of this.sueltos) { this.grupo.remove(s); s.geometry.dispose(); }
-    this.rellenos = []; this.sueltos = []; this.alzas = []; this.l.relieve.alza = undefined; this.p.borrar(); this.l.dano.borrar(); this.l.sonido.callar(); this.l.nublar(false); this.l.apoyar(); this.l.sombras();
+    for (const v of this.lavas) { this.grupo.remove(v.malla); v.soltar(); } this.lavas = []; this.rellenos = []; this.sueltos = []; this.alzas = []; this.l.relieve.alza = undefined; this.p.borrar(); this.l.dano.borrar(); this.l.sonido.callar(); this.l.nublar(false); this.l.apoyar(); this.l.sombras();
   }
 
   /** Metros sobre el mar a los que llega la ola en un punto, o -Infinity. */
@@ -81,8 +85,8 @@ export class Desastres {
   private arrasar(x: number, z: number, r: number, quema = 0, polvo = false) { this.l.dano.circulo(x, z, r, quema); for (const h of this.cerca(x, z, r)) this.derrumbar(h, polvo); }
 
   /** Prende fuego un edificio, o un pedazo de monte. Al apagarse no queda nada. */
-  private prender(x: number, z: number, r: number, h?: Huella, nivel = 0) {
-    if (this.fuegos.length >= FUEGOS || h?.cayo || this.cota(x, z) > this.l.relieve.altura(x, z) || this.l.dano.celdas.tiene(x, z) || this.fuegos.some((f) => (h ? f.h === h : Math.hypot(f.x - x, f.z - z) < r))) return;
+  private prender(x: number, z: number, r: number, h?: Huella, nivel = 0, igual = false) {
+    if (this.fuegos.length >= FUEGOS || h?.cayo || this.cota(x, z) > this.l.relieve.altura(x, z) || (!igual && this.l.dano.celdas.tiene(x, z)) || this.fuegos.some((f) => (h ? f.h === h : Math.hypot(f.x - x, f.z - z) < r))) return;
     this.fuegos.push({ x, z, y: this.l.relieve.altura(x, z), r, fin: this.t + entre(9, 17), h, nivel, debe: 0 });
   }
   private prenderCerca(x: number, z: number, r: number, casas: number, montes: number) {
@@ -104,8 +108,8 @@ export class Desastres {
   }
 
   private alzar(que: Alza['que'], x: number, z: number, r: number, h: number, g: number): Relleno {
-    const { relieve } = this.l, a: Alza = { que, x, z, r, h, g }, nuevo = new Relleno(a, (u, v) => relieve.altura(u, v), this.m); this.alzas.push(a); this.rellenos.push(nuevo); this.grupo.add(nuevo.grupo);
-    relieve.alza = (u, v, y) => { for (const q of this.alzas) { const d = Math.hypot(u - q.x, v - q.z); if (d < q.r) y += perfil(q, d, Math.atan2(v - q.z, u - q.x)); } return y; }; return nuevo;
+    for (const v of this.lavas) v.remover(x, z, r); const { relieve } = this.l, a: Alza = { que, x, z, r, h, g }, nuevo = new Relleno(a, (u, v) => relieve.altura(u, v), this.m); this.alzas.push(a); this.rellenos.push(nuevo); this.grupo.add(nuevo.grupo);
+    relieve.alza = (u, v, y) => { for (const q of this.alzas) { const d = Math.hypot(u - q.x, v - q.z); if (d < q.r) y += perfil(q, d, Math.atan2(v - q.z, u - q.x)); } for (const q of this.lavas) y += q.f.espesor(u, v); return y; }; if (que === 'crater') for (const v of this.lavas) v.remover(x, z, r); return nuevo; // la de al lado va a caer adentro
   }
   private suelta<M extends T.Material>(g: T.BufferGeometry, m: M, orden = 0) { const q = new T.Mesh(g, m); q.frustumCulled = false; q.renderOrder = orden; this.sueltos.push(q); this.grupo.add(q); return q; }
   private quitar(q: T.Mesh) { this.grupo.remove(q); q.geometry.dispose(); this.sueltos = this.sueltos.filter((s) => s !== q); }
@@ -128,30 +132,58 @@ export class Desastres {
       if (r > 30) this.olear(x, z, r * 0.16, 30 + r / 8); return;
     }
     if (conCrater && !dano.lleno && !this.alzas.some((q) => q.que === 'volcan' && Math.hypot(q.x - x, q.z - z) < q.r + r)) {
-      const nuevo = this.alzar('crater', x, z, r, r * 0.3, 1); dano.crater(x, z, r * 0.975); let q = 1; this.actos.push((dt) => { q = Math.max(0, q - dt / 55); nuevo.brasa.uniforms.calor.value = q; nuevo.grupo.children[1].visible = q > 0; return q > 0; });
+      const nuevo = this.alzar('crater', x, z, r, r * (r > 60 ? 0.25 : 0.3), 1); dano.crater(x, z, r * 0.975); let q = 1; this.actos.push((dt) => { q = Math.max(0, q - dt / 55); nuevo.brasa.uniforms.calor.value = q; nuevo.grupo.children[1].visible = q > 0; return q > 0; });
     }
-    this.arrasar(x, z, r * 1.2, r * 2.5); this.prenderCerca(x, z, r * 2.3, Math.min(14, 3 + r / 9), Math.min(10, 2 + r / 14));
+    this.arrasar(x, z, r * 1.2, r * 2.5); if (r > 18) { this.expandir(x, z, r, r * (r > 60 ? ONDA : 2.6)); if (r > 60) this.hongo(x, y, z, r); } else this.prenderCerca(x, z, r * 2.3, Math.min(14, 3 + r / 9), Math.min(10, 2 + r / 14));
     for (let i = 0; i < 46; i++) { const a = azar() * TAU, s = Math.sqrt(azar()); this.p.una('fuego', x + Math.cos(a) * r * 0.5 * s, y + r * 0.1, z + Math.sin(a) * r * 0.5 * s, Math.cos(a) * r * 0.5 * s, entre(0.2, 0.9) * r, Math.sin(a) * r * 0.5 * s, entre(0.9, 2.4), r * 0.22, r * entre(0.4, 0.7)); }
     for (let i = 0; i < 54; i++) { const a = (i / 54) * TAU; this.p.una('polvo', x + Math.cos(a) * r * 0.7, y + r * 0.06, z + Math.sin(a) * r * 0.7, Math.cos(a) * r * entre(0.9, 1.6), entre(1, r * 0.14), Math.sin(a) * r * entre(0.9, 1.6), entre(3, 6), r * 0.2, r * entre(0.45, 0.8)); }
     for (let i = 0; i < 70; i++) { const a = azar() * TAU, s = entre(0.3, 1) * Math.sqrt(r) * 3.4, t = Math.max(0.5, r / 60); this.p.una('piedra', x, y + 2, z, Math.cos(a) * s, s * entre(0.7, 1.8), Math.sin(a) * s, entre(3, 6), entre(0.4, 1.6) * t, entre(0.3, 1.2) * t); }
     for (let i = 0; i < 34; i++) this.p.una('humo', x + entre(-0.4, 0.4) * r, y + entre(0, r * 0.4), z + entre(-0.4, 0.4) * r, entre(-2, 2), entre(0.3, 1.1) * r, entre(-2, 2), entre(8, 18), r * 0.3, r * entre(0.8, 1.4));
   }
+  /** La onda de fuego: un anillo que sale del impacto, borra lo que alcanza y deja incendios. Sobre el agua se apaga. */
+  private expandir(x: number, z: number, r: number, hasta: number) {
+    const { dano, relieve, sonido } = this.l, N = 180, M = 7, g = new T.BufferGeometry(), pos = new T.BufferAttribute(new Float32Array((N + 1) * (M + 1) * 3), 3).setUsage(T.DynamicDrawUsage), ao: number[] = [], idx: number[] = [];
+    for (let i = 0; i <= N; i++) for (let k = 0; k <= M; k++) { ao.push((i / N) * TAU, k / M); if (i && k) { const q = i * (M + 1) + k; idx.push(q, q - 1, q - M - 2, q, q - M - 2, q - M - 1); } }
+    g.setAttribute('position', pos); g.setAttribute('aO', new T.Float32BufferAttribute(ao, 2)); g.setIndex(idx); const m = this.m.onda.clone(); for (const k of ['tRui', 't']) m.uniforms[k] = this.m.onda.uniforms[k]; const malla = this.suelta(g, m, 1045), forma = m.uniforms.forma.value as T.Vector3;
+    const pisos = new Float32Array(N + 1), disco = dano.celdas.disco(x, z, r), van = [...this.cerca(x, z, hasta)].map((h) => ({ h, d: Math.hypot(h.x - x, h.z - z) })).sort((a, b) => a.d - b.d); let frente = r * 0.7, marcado = r, i = 0, prende = 0, debe = 0; const alto = Math.min(150, 10 + r * 0.32);
+    this.actos.push((dt) => {
+      const k = Math.min(1, frente / hasta), vel = (0.9 - 0.62 * k) * Math.min(260, 70 + hasta * 0.24); frente += vel * dt; const e = alto * suave(0, 0.12, k) * (1 - 0.4 * k); forma.set(frente, e, (1 - suave(0.82, 1, k)) * 0.96);
+      for (let a = 0; a <= N; a++) {
+        const w = ((a % N) / N) * TAU, c = Math.cos(w), s = Math.sin(w), y = (pisos[a] = this.piso(x + c * frente, z + s * frente)); // un rollo: se infla adelante y arriba cae para atrás
+        for (let q = 0; q <= M; q++) { const v = q / M, d = Math.max(0, frente + e * (0.55 * Math.sin(v * Math.PI * 0.8) - 1.5 * v * v)); pos.setXYZ(a * (M + 1) + q, x + c * d, y - 2 + v * e * 1.35, z + s * d); }
+      } pos.needsUpdate = true;
+      const total = hasta * 0.82; if (frente - marcado > 16 || (k >= 1 && marcado < total)) { marcado = frente; const q = Math.min(frente, total); if (q > disco.r) { disco.r = q; dano.circulo(x, z, q, 0, false); } dano.circulo(x, z, 0, Math.min(frente * 1.1, hasta * 1.15)); }
+      for (; i < van.length && van[i].d < frente; i++) { const { h, d } = van[i]; if (d < total || azar() < 0.4) this.derrumbar(h, azar() < 0.3); else if (azar() < 0.6) this.prender(h.x, h.z, h.r, h, 1); }
+      if (frente > r * 1.3 && (prende -= dt) < 0) { prende = 0.09; const w = azar() * TAU, d = frente - entre(5, 30); this.prender(x + Math.cos(w) * d, z + Math.sin(w) * d, entre(8, 14), undefined, 2, true); }
+      for (debe += dt * 420 * (1 - k); debe >= 1; debe--) { const a = Math.floor(azar() * N), w = (a / N) * TAU, c = Math.cos(w), s = Math.sin(w); this.p.una(azar() < 0.4 ? 'fuego' : azar() < 0.5 ? 'polvo' : 'humo', x + c * (frente - e * 0.5), pisos[a] + entre(0, e * 0.8), z + s * (frente - e * 0.5), c * vel * 0.35, entre(4, 16), s * vel * 0.35, entre(3, 7), e * 0.35, e * entre(0.8, 1.5)); }
+      const lejos = Math.abs(this.lejos(x, z) - frente); this.sacude = Math.max(this.sacude, 1.1 * (1 - 0.6 * k) * Math.max(0, 1 - lejos / 260)); if (lejos < vel * dt * 2) sonido.golpe(1.1, 2.5, 900, 0);
+      if (k < 1) return true; this.quitar(malla); m.dispose(); for (let q = 0; q < 14; q++) { const w = azar() * TAU, d = hasta * entre(0.84, 1); if (relieve.adentro(x, z, hasta)) this.prender(x + Math.cos(w) * d, z + Math.sin(w) * d, entre(8, 14)); } return false;
+    });
+  }
+  /** La nube que sube del impacto y se abre arriba. */
+  private hongo(x: number, y: number, z: number, r: number) {
+    let t = 0, debe = 0; this.actos.push((dt) => {
+      t += dt; for (debe += dt * 26 * (1 - t / 7); debe >= 1; debe--) { const w = azar() * TAU, c = Math.cos(w), s = Math.sin(w), arriba = azar() < 0.55, q = arriba ? r * entre(0.3, 0.75) : r * 0.12; this.p.una(t < 1.1 ? 'fuego' : 'humo', x + c * r * 0.2, y + r * 0.2, z + s * r * 0.2, c * q, r * (arriba ? entre(2.5, 3.1) : entre(0.3, 2.6)), s * q, t < 1.1 ? entre(2, 3.5) : entre(12, 20), r * 0.25, r * (arriba ? entre(0.65, 0.95) : entre(0.35, 0.5))); }
+      return t < 7;
+    });
+  }
   private lluvia(x: number, z: number, r: number, f: Fuerza) {
     let faltan = [9, 14, 22][f], espera = 0; this.actos.push((dt) => {
-      if ((espera -= dt) > 0) return true; espera = entre(0.35, 1.1); const a = azar() * TAU, d = r * Math.sqrt(azar()); this.meteorito(x + Math.cos(a) * d, z + Math.sin(a) * d, entre(12, [22, 34, 52][f]), false); return --faltan > 0;
+      if ((espera -= dt) > 0) return true; espera = entre(0.35, 1.1); const a = azar() * TAU, d = r * Math.sqrt(azar()); this.meteorito(x + Math.cos(a) * d, z + Math.sin(a) * d, entre(14, [26, 42, 62][f]), false); return --faltan > 0;
     });
   }
 
   // ---------- volcán
 
-  /** La tierra se rompe y crece un cono; cuando termina, sale la lava, que baja por la cuesta y va prendiendo lo que encuentra. */
+  /** La tierra se rompe y crece un cono; cuando termina, sale la lava, que no para hasta que se reconstruya. */
   private volcan(x: number, z: number, r: number, f: Fuerza) {
-    const { relieve, sonido } = this.l, h = r * 0.55, cono = this.alzar('volcan', x, z, r, h, 0.001), { a } = cono, CRECE = [13, 17, 22][f], ERUPCION = [80, 110, 150][f]; let t = 0, arrasado = 0, formado = 0, rayos = 0, debe = 0, humo = 0, bombas = 6, ruge = 0;
-    const cima = () => relieve.altura(x, z);
+    const { relieve, sonido } = this.l, h = r * 0.55, cono = this.alzar('volcan', x, z, r, h, 0.001), { a } = cono, CRECE = [13, 17, 22][f]; let t = 0, arrasado = 0, formado = 0, rayos = 0, debe = 0, humo = 0, bombas = 6, ruge = 0;
+    const lava = new Lava(x, z, r, (u, v) => relieve.altura(u, v), (u, v) => this.cota(u, v), this.m.lava); this.lavas.push(lava); this.grupo.add(lava.malla); const cima = () => relieve.altura(x, z), fuerza = () => { const e = t - 1.5 - CRECE; return e < 70 ? 1 : 0.68 + 0.32 * Math.sin(e / 19) * Math.sin(e / 47 + 1); }; // a los empujones
     this.actos.push((dt) => {
-      t += dt; const crece = Math.min(1, Math.max(0, (t - 1.5) / CRECE)), erupta = t - 1.5 - CRECE, viva = erupta < ERUPCION, n = (debe += dt);
+      t += dt; const crece = Math.min(1, Math.max(0, (t - 1.5) / CRECE)), erupta = t - 1.5 - CRECE, n = (debe += dt);
       if (t < 1.5 + CRECE) this.temblar(x, z, 0.3 + 0.35 * Math.sin(crece * Math.PI), 900 + r * 6);
-      if ((ruge -= dt) < 0 && viva) { ruge = entre(1.4, 2.6); sonido.golpe(erupta < 0 ? 0.75 : 0.55, 3.2, 380, this.lejos(x, z), 0.3); }
+      if ((ruge -= dt) < 0) { ruge = entre(1.4, 2.6); sonido.golpe(erupta < 0 ? 0.75 : 0.55, 3.2, 380, this.lejos(x, z), 0.3); }
+      if (a.g < 1) lava.medir();
       if (crece > 0 && a.g < 1) {
         a.g = Math.max(0.001, suave(0, 1, crece) * 0.6 + crece * 0.4); const R = radioDe(a);
         if (R > arrasado + 6 || a.g === 1) { arrasado = R; this.arrasar(x, z, R * 1.02, R * 1.35, true); }
@@ -160,17 +192,17 @@ export class Desastres {
           const w = azar() * TAU, c = Math.cos(w), s = Math.sin(w), px = x + c * R * 0.96, pz = z + s * R * 0.96, y = this.piso(px, pz);
           if (azar() < 0.5) this.p.una('polvo', px, y + 2, pz, c * 9, entre(4, 14), s * 9, entre(3, 6), r * 0.05, r * entre(0.13, 0.24)); this.p.una('piedra', px, y + 1, pz, c * entre(2, 14), entre(9, 24), s * entre(2, 14), entre(2.5, 4.5), entre(0.6, 2.4), entre(0.5, 2));
         }
-        if (a.g === 1) { this.coladas(x, z, r, f); this.l.apoyar(); }
+        if (a.g === 1) { lava.medir(true); for (const v of this.lavas) v.remover(x, z, r * 1.03); this.correr(lava, x, z, r, f, fuerza); this.l.apoyar(); }
       }
-      cono.brasa.uniforms.calor.value = Math.min(1, crece * 2) * (viva ? 1 : Math.max(0.35, 1 - (erupta - ERUPCION) / 60));
+      cono.brasa.uniforms.calor.value = Math.min(1, crece * 2);
       if (a.g > 0.25) { // chorro de lava y columna de ceniza
-        const y = cima() + 2, boca = radioDe(a) * BOCA, b = viva ? Math.min(1, (a.g - 0.25) * 2) : 0.12, pulso = 0.65 + 0.35 * Math.sin(t * 1.7) * Math.sin(t * 0.6);
+        const y = cima() + 2, boca = radioDe(a) * BOCA, b = Math.min(1, (a.g - 0.25) * 2) * fuerza(), pulso = 0.65 + 0.35 * Math.sin(t * 1.7) * Math.sin(t * 0.6);
         for (; debe >= 1 / 70; debe -= 1 / 70) if (azar() < b * pulso) { const w = azar() * TAU, s = entre(1, 9 + r / 26); this.p.una(azar() < 0.55 ? 'piedra' : 'fuego', x + Math.cos(w) * boca * 0.4, y, z + Math.sin(w) * boca * 0.4, Math.cos(w) * s, entre(0.5, 1) * Math.sqrt(r) * 3.4 * pulso, Math.sin(w) * s, entre(2, 5), entre(1, r / 90), entre(1, r / 55)); }
-        for (humo += dt * (viva ? 15 : 5); humo >= 1; humo--) { const w = azar() * TAU, d = boca * 0.6 * azar(), sube = (viva ? 1 : 0.55) * (34 + r / 9); this.p.una('ceniza', x + Math.cos(w) * d, y + boca * 0.3, z + Math.sin(w) * d, Math.cos(w) * 5, sube * entre(0.85, 1.15), Math.sin(w) * 5, entre(38, 56), boca * 0.8, r * entre(0.75, 1.25)); }
-        if (viva && (rayos -= dt) < 0) { rayos = entre(4, 11); this.chispa(x + entre(-1, 1) * r * 0.25, y + entre(1.2, 2.6) * r, z + entre(-1, 1) * r * 0.25, r * 0.7); }
+        for (humo += dt * 15; humo >= 1; humo--) { const w = azar() * TAU, d = boca * 0.6 * azar(), sube = 34 + r / 9; this.p.una('ceniza', x + Math.cos(w) * d, y + boca * 0.3, z + Math.sin(w) * d, Math.cos(w) * 5, sube * entre(0.85, 1.15), Math.sin(w) * 5, entre(38, 56), boca * 0.8, r * entre(0.75, 1.25)); }
+        if ((rayos -= dt) < 0) { rayos = entre(4, 11); this.chispa(x + entre(-1, 1) * r * 0.25, y + entre(1.2, 2.6) * r, z + entre(-1, 1) * r * 0.25, r * 0.7); }
       } else debe = Math.min(n, 0.1);
-      if (viva && erupta > 0 && (bombas -= dt) < 0) { bombas = entre(2.5, 6); this.bomba(x, cima(), z, r); }
-      if (!viva && humo > 1) humo = 0; return true; // el humo sigue hasta que se reconstruya
+      if (erupta > 0 && (bombas -= dt) < 0) { bombas = entre(2.5, 6); this.bomba(x, cima(), z, r); }
+      return true; // sigue hasta que se reconstruya
     });
   }
   /** Una piedra encendida que sale de la boca y cae lejos. */
@@ -181,31 +213,25 @@ export class Desastres {
       if (k < 1) return true; this.quitar(bola); this.impacto(bx, bz, 9, false); return false;
     });
   }
-  private coladas(x: number, z: number, r: number, f: Fuerza) {
-    const alto = (u: number, v: number) => this.l.relieve.altura(u, v), n = [4, 6, 8][f], fase = azar() * TAU, alAgua = (u: number, v: number) => this.cota(u, v) > alto(u, v) + 0.5;
-    for (let i = 0; i < n; i++) {
-      const w = fase + ((i + entre(-0.25, 0.25)) / n) * TAU, x0 = x + Math.cos(w) * r * BOCA, z0 = z + Math.sin(w) * r * BOCA, ruta = trazarLava(alto, x0, z0, w, r * entre(2.4, 4.6), alAgua), m = ruta.length / 2, pos: number[] = [], uv: number[] = [], idx: number[] = [], ancho = (s: number) => (r / 34 + 3) * (0.8 + Math.min(1.5, s / (r * 1.6))); if (m < 4) continue;
-      for (let k = 0; k < m; k++) {
-        const a = Math.max(0, k - 1) * 2, b = Math.min(m - 1, k + 1) * 2, dx = ruta[b] - ruta[a], dz = ruta[b + 1] - ruta[a + 1], l = Math.hypot(dx, dz) || 1, s = k * 6, q = ancho(s);
-        for (let c = 0; c < 7; c++) { const u = c / 3 - 1, px = ruta[k * 2] - (dz / l) * u * q, pz = ruta[k * 2 + 1] + (dx / l) * u * q; pos.push(px, alto(px, pz) + 2.1 * (1 - u * u * 1.15), pz); uv.push(s, u); if (k && c) { const o = k * 7 + c; idx.push(o - 8, o - 7, o - 1, o - 7, o, o - 1); } }
+  /** La lava que sale por las bocas de la cima mientras el volcán viva: corre, se junta, se enfría y tapa. Cada tanto una boca se cierra y se abre otra. */
+  private correr(lava: Lava, x: number, z: number, r: number, f: Fuerza, fuerza: () => number) {
+    const { l } = this, fluido = lava.f, bocas = Array.from({ length: [3, 5, 7][f] }, (_, i) => ({ a: ((i + entre(-0.2, 0.2)) / [3, 5, 7][f]) * TAU, dura: entre(35, 80), x: 0, z: 0 })), ubicar = (b: (typeof bocas)[number]) => { b.x = x + Math.cos(b.a) * r * BOCA * 1.12; b.z = z + Math.sin(b.a) * r * BOCA * 1.12; }; bocas.forEach(ubicar); let mira = 0;
+    this.actos.push((dt) => {
+      for (const b of bocas) if ((b.dura -= dt) < 0) { b.dura = entre(35, 80); b.a = azar() * TAU; ubicar(b); }
+      const sale = this.lavas.indexOf(lava) >= this.lavas.length - 2 ? bocas : []; if (sale.length || fluido.activas) lava.paso(dt, sale, (r * r * 0.13 * fuerza()) / bocas.length); // las más viejas se apagan
+      if ((mira -= dt) > 0) return true; mira = 0.25;
+      const nuevas = lava.llego(), monte = Math.min(0.12, 9 / (nuevas.length + 1)); for (const k of nuevas) {
+        const px = fluido.x(k), pz = fluido.z(k), agua = this.cota(px, pz); l.dano.cuadrado(px, pz, fluido.lado * 1.15); if (Math.hypot(px - x, pz - z) < r) continue;
+        if (agua > fluido.base[k]) { if (azar() < 0.4) this.p.una('vapor', px, agua + 2, pz, 0, entre(5, 11), 0, entre(5, 9), 4, entre(16, 30)); }
+        else if (azar() < monte) { const a = azar() * TAU, d = fluido.lado + entre(6, 16); this.prender(px + Math.cos(a) * d, pz + Math.sin(a) * d, entre(6, 11)); } else if (azar() < 0.3) this.p.una(azar() < 0.4 ? 'fuego' : 'humo', px, fluido.suelo[k] + 2, pz, 0, entre(3, 7), 0, entre(1.5, 5), 3, 9);
       }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-      const material = this.m.colada(), malla = this.suelta(g, material, 5.5), vel = entre(9, 14) * (0.8 + f * 0.3), largo = (m - 1) * 6; malla.geometry.computeBoundingSphere(); let frente = -i * 14, hecho = 0, enfria = 0;
-      this.actos.push((dt) => {
-        if (frente < largo + 20) {
-          frente += vel * dt; material.uniforms.frente.value = Math.max(0, frente);
-          for (; hecho < m && hecho * 6 < frente; hecho++) {
-            const px = ruta[hecho * 2], pz = ruta[hecho * 2 + 1], q = ancho(hecho * 6); if (Math.hypot(px - x, pz - z) < r * 0.9) continue;
-            if (hecho % 2 === 0) this.l.dano.circulo(px, pz, q + 1, hecho % 4 ? 0 : q * 2.4);
-            for (const c of this.cerca(px, pz, q)) this.derrumbar(c); // lo que toca desaparece; lo de al lado se prende
-            if (hecho % 3 === 0) this.prenderCerca(px, pz, q + 26, 2, azar() < 0.55 ? 1 : 0);
-          }
-          const k = Math.min(m - 1, Math.max(0, Math.floor(frente / 6))) * 2, px = ruta[k], pz = ruta[k + 1], enAgua = alAgua(px, pz); if (frente > 0 && azar() < dt * 22) this.p.una(enAgua ? 'vapor' : azar() < 0.5 ? 'fuego' : 'humo', px + entre(-6, 6), Math.max(alto(px, pz), enAgua ? this.cota(px, pz) : -1e6) + 2, pz + entre(-6, 6), 0, entre(3, 8), 0, enAgua ? 7 : 2.5, 3, enAgua ? 22 : 7);
-          return true;
-        }
-        enfria += dt; material.uniforms.calor.value = Math.max(0.32, 1 - enfria / 130); return enfria < 130;
-      });
-    }
+      const { i0, i1, j0, j1 } = fluido.caja, m = 40, ax = fluido.x0 + i0 * fluido.lado - m, bx = fluido.x0 + i1 * fluido.lado + m, az = fluido.z0 + j0 * fluido.lado - m, bz = fluido.z0 + j1 * fluido.lado + m;
+      for (const h of l.edificios()) { // lo que toca desaparece; lo de al lado se prende
+        if (h.cayo || h.x < ax || h.x > bx || h.z < az || h.z > bz) continue; let toca = lava.toca(h.x, h.z); for (let i = 0; !toca && i < h.a.length; i += 2) toca = lava.toca(h.a[i], -h.a[i + 1]); if (toca) { this.derrumbar(h); continue; }
+        const a = azar() * TAU, d = h.r + entre(4, 18); if (azar() < 0.5 && lava.quema(h.x + Math.cos(a) * d, h.z + Math.sin(a) * d)) this.prender(h.x, h.z, h.r, h);
+      }
+      return true;
+    });
   }
 
   // ---------- agua

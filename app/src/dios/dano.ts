@@ -90,15 +90,17 @@ export class Dano {
   prender(si: boolean) { this.activo = si; this.render.clippingPlanes = si ? this.planos : []; if (!si) this.borrar(); }
 
   /** Borra lo que esté en pie en un círculo de borde desparejo, y quema hasta `quema` metros. */
-  circulo(x: number, z: number, arrasa: number, quema = 0) {
+  circulo(x: number, z: number, arrasa: number, quema = 0, anotar = true) {
     this.ubicar(x, z); const n = 36, fase = x * 0.7 + z * 0.3, o = this.todo;
     const abanico = (r: number, c: [number, number], b: [number, number], ruge: number) => {
       const p = (k: number) => { const a = (k / n) * Math.PI * 2, q = r * (1 + ruge * Math.sin(a * 5 + fase) * Math.sin(a * 3 + fase * 2)); return [x + Math.cos(a) * q, z + Math.sin(a) * q]; };
       for (let k = 0; k < n; k++) { const [ax, az] = p(k), [bx, bz] = p((k + 1) % n); o.push(x, z, ...c, ax, az, ...b, bx, bz, ...b); }
     };
-    if (arrasa > 0) { abanico(arrasa, [1, 0], [1, 0], 0.07); this.celdas.circulo(x, z, arrasa); }
+    if (arrasa > 0) { abanico(arrasa, [1, 0], [1, 0], 0.07); if (anotar) this.celdas.circulo(x, z, arrasa); }
     if (quema > 0) { abanico(quema, [0, 1], [0, 0], 0); this.quemar(x, z, quema); }
   }
+  /** Borra un cuadrado: lo que va tapando la lava. */
+  cuadrado(x: number, z: number, l: number) { this.ubicar(x, z); const a = x - l / 2, b = x + l / 2, c = z - l / 2, d = z + l / 2; this.todo.push(a, c, 1, 0, a, d, 1, 0, b, c, 1, 0, b, c, 1, 0, a, d, 1, 0, b, d, 1, 0); this.celdas.circulo(x, z, l * 0.6); }
   /** Borra un edificio entero. `anillo`: su contorno, (este, norte). */
   edificio(anillo: number[]) {
     const pts: T.Vector2[] = []; let cx = 0, cy = 0; const n = anillo.length / 2; for (let i = 0; i < n; i++) { cx += anillo[i * 2] / n; cy += anillo[i * 2 + 1] / n; }

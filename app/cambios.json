@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.81.0",
+    "fecha": "2026-12-25",
+    "titulo": "Lava de verdad y megameteoritos",
+    "cambios": [
+      "El meteorito deja un megacráter y suelta una onda expansiva de fuego que arrasa todo a su paso, con una nube que sube del impacto. La mira marca hasta dónde llega",
+      "La lava del volcán es un fluido: baja por donde el terreno la lleva, se junta en lo llano, llena pozos y rebalsa",
+      "No para de salir: avanza y se acumula hasta que toques «Reconstruir todo», y cada tanto se abre una boca nueva en la cima",
+      "Al enfriarse se hace roca negra con grietas encendidas, y la lava nueva corre por encima",
+      "En el lago se enfría de golpe, larga vapor y va ganando orilla",
+      "El dibujo de la lava avanza siempre con la corriente: antes a veces iba para atrás"
+    ]
+  },
+  {
     "version": "0.80.0",
     "fecha": "2026-12-25",
     "titulo": "La Islita",

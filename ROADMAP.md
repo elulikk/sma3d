@@ -387,6 +387,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `isla.ts`: contornos de OpenStreetMap y la forma del terreno, de a 1,25 m; `islita.ts`: piso, agua clara, piedras y troncos; árboles en `ARBOLEDAS`.
 - Supuestos hasta tener fotos: alto de la loma (unos 6 m), piedra, hondo del paso (0,85 m) y qué hay en la playa. Falta: Playa Bonita, el islote de E -3653 N 167 y las demás islas del Lácar.
 
+### Lava como fluido (v0.81, hecho)
+
+- `app/src/dios/fluido.ts`: grilla de 320 × 320 (200 en el celular) con espesor y temperatura por celda; la lava dura pasa a ser suelo. `lava.ts` la dibuja. Caudal en `correr` (`desastres.ts`); fluidez y enfriado, arriba de `fluido.ts`.
+- Largan lava los dos volcanes más nuevos; los anteriores se apagan. Falta: que el tsunami la enfríe.
+- Onda de los meteoritos: `expandir` en `desastres.ts`; alcance, `ONDA` (radios de cráter).
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

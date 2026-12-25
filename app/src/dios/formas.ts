@@ -21,19 +21,6 @@ export function perfil(a: Alza, d: number, ang = 0): number {
   return a.h * a.g * h;
 }
 
-/** Por dónde baja la lava: sigue la cuesta con algo de envión, y en lo llano se va frenando. Devuelve x, z, x, z… cada `paso` metros. */
-export function trazarLava(alto: (x: number, z: number) => number, x: number, z: number, ang: number, largo: number, frena: (x: number, z: number) => boolean = () => false, paso = 6): number[] {
-  const l = [x, z]; let dx = Math.cos(ang), dz = Math.sin(ang), llano = 0;
-  for (let s = 0; s < largo; s += paso) {
-    const e = 9, gx = (alto(x + e, z) - alto(x - e, z)) / (2 * e), gz = (alto(x, z + e) - alto(x, z - e)) / (2 * e), c = Math.hypot(gx, gz), w = Math.min(0.55, c * 2.2);
-    if (c > 1e-4) { dx = dx * (1 - w) - (gx / c) * w; dz = dz * (1 - w) - (gz / c) * w; }
-    const m = Math.sin(s * 0.021 + ang * 5) * 0.05, k = Math.hypot(dx, dz) || 1, ux = dx / k, uz = dz / k; dx = ux - uz * m; dz = uz + ux * m;
-    x += dx * paso; z += dz * paso; l.push(x, z);
-    llano = c < 0.035 ? llano + paso : Math.max(0, llano - paso); if (llano > 380 || frena(x, z)) break;
-  }
-  return l;
-}
-
 /** La ola: metros sobre el lago a `d` metros de donde nace, `t` segundos después. `alto`: el de la cresta. Igual que OLA_GLSL. */
 export interface Ola { alto: number; vel: number; dura: number }
 export function nivelOla(o: Ola, d: number, t: number): number {
@@ -55,13 +42,15 @@ export function apuntar(alto: (x: number, z: number) => number, o: { x: number; 
 
 /** Lo destruido, por celdas de 4 m, para saber sin mirar la placa si ahí queda algo en pie. */
 export class Celdas {
-  private s = new Set<number>();
+  private s = new Set<number>(); private discos: { x: number; z: number; r: number }[] = [];
+  /** Un círculo grande, que puede ir creciendo: no se anota celda por celda. */
+  disco(x: number, z: number, r: number) { const d = { x, z, r }; this.discos.push(d); return d; }
   private n(i: number, j: number) { return (i + 8192) * 32768 + j + 8192; }
-  tiene(x: number, z: number) { return this.s.size > 0 && this.s.has(this.n(Math.floor(x / 4), Math.floor(z / 4))); }
+  tiene(x: number, z: number) { for (const d of this.discos) if ((x - d.x) ** 2 + (z - d.z) ** 2 < d.r * d.r) return true; return this.s.size > 0 && this.s.has(this.n(Math.floor(x / 4), Math.floor(z / 4))); }
   circulo(x: number, z: number, r: number) {
     for (let i = Math.floor((x - r) / 4); i <= (x + r) / 4; i++) for (let j = Math.floor((z - r) / 4); j <= (z + r) / 4; j++) if (Math.hypot(i * 4 + 2 - x, j * 4 + 2 - z) < r + 1) this.s.add(this.n(i, j));
   }
   punto(x: number, z: number) { this.s.add(this.n(Math.floor(x / 4), Math.floor(z / 4))); }
-  borrar() { this.s.clear(); }
+  borrar() { this.s.clear(); this.discos = []; }
   get cuantas() { return this.s.size; }
 }

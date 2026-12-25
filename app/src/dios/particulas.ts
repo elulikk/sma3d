@@ -30,7 +30,7 @@ export class Particulas {
         void main() {
           float d = length(vU), k = vK.x, tipo = vK.y; if (d > 1.) discard; vec3 n = texture2D(tRui, vR).rgb; float m = n.r * .6 + n.g * .4, borde = smoothstep(1., .25, d + (m - .5) * 1.1);
           vec3 luz = horaAmb * .62 + horaDir * .5, c; float a, suma = 0.;
-          if (tipo < .5) { float f = borde * smoothstep(1., .5, k + (n.b - .5) * .5) * smoothstep(0., .06, k); c = mix(vec3(9., 3.4, .7), vec3(2.4, .34, .03), clamp(k * 1.5 + d * .5, 0., 1.)); a = f; suma = .75; }
+          if (tipo < .5) { float f = borde * smoothstep(1., .5, k + (n.b - .5) * .5) * smoothstep(0., .06, k); c = mix(vec3(6., 1.7, .22), vec3(2., .24, .02), clamp(k * 1.5 + d * .5, 0., 1.)); a = f; suma = .75; }
           else if (tipo < 1.5) { c = mix(vec3(.035, .032, .03), vec3(.16, .15, .145), k) * (.7 + m * .6) * luz * 1.3; a = borde * .62 * (1. - k) * smoothstep(0., .1, k); }
           else if (tipo < 2.5) { c = vec3(.34, .28, .21) * (.65 + m * .7) * luz; a = borde * .6 * (1. - k) * smoothstep(0., .05, k); }
           else if (tipo < 3.5) { c = mix(vec3(6., 1.6, .15), vec3(.05, .04, .035), smoothstep(.05, .6, k + (vK.z - .5) * .5)); a = step(d + (n.r - .5) * .8, .72); }
