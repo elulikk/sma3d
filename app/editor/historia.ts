@@ -1,6 +1,7 @@
 import type { CambioEdificio, Capa, Cerco, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
 import type { CasaPropia } from '../src/casaPropia';
 import { lado } from '../src/cercos';
+import { contornoMudado, marco } from '../src/mudanza';
 import { aCasa, aMundo, contorno } from '../src/propias';
 import { TOLERANCIA, type Frente } from '../src/ediciones';
 
@@ -25,7 +26,7 @@ export class Historia {
 /** Suma cambios a un edificio; `undefined` saca ese cambio. */
 export function conEdificio(ed: Ediciones, id: string, en: Lugar, nombre: string, c: CambioEdificio): Ediciones {
   const cambios = Object.fromEntries(Object.entries({ ...ed.edificios[id]?.cambios, ...c }).filter(([, v]) => v !== undefined)) as CambioEdificio, { [id]: _, ...otros } = ed.edificios;
-  return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en, ...(nombre ? { nombre } : {}), cambios } } : otros };
+  return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en: ed.edificios[id]?.en ?? en, ...(nombre ? { nombre } : {}), cambios } } : otros };
 }
 export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: _, ...otros } = ed.edificios; return { ...ed, edificios: otros }; };
 /** Pone, cambia o (con `a` null) borra una cosa. Lo agregado que se borra no deja rastro. */
@@ -95,6 +96,8 @@ export function sinCasa(ed: Ediciones, id: string): Ediciones { const { casas = 
 export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadradoDe'>): { cuadrados: Set<string>; arboles: Lugar[] } {
   const cuadrados = new Set<string>(), arboles: Lugar[] = [], cosas = (e: Ediciones) => new Map(e.cosas.map((c) => [c.id, c])), A = cosas(a), B = cosas(b);
   for (const id of new Set([...Object.keys(a.edificios), ...Object.keys(b.edificios)])) if (a.edificios[id] !== b.edificios[id]) cuadrados.add(capa.cuadradoDe((b.edificios[id] ?? a.edificios[id]).en));
+  const mudas = new Set([...Object.keys(a.edificios), ...Object.keys(b.edificios)].filter((id) => a.edificios[id]?.cambios.lugar !== b.edificios[id]?.cambios.lugar)); // dejan libre un lugar y tapan otro
+  for (const id of mudas) for (const l of [a, b].map((e) => e.edificios[id]?.cambios.lugar)) if (l) for (const c of [marco(l.era).centro, marco(contornoMudado(l)).centro]) { arboles.push(c); if (l.plano !== undefined) for (const u of [-45, 0, 45]) for (const v of [-45, 0, 45]) cuadrados.add(capa.cuadradoDe([c[0] + u, c[1] + v])); }
   const cercadas = (e: Ediciones) => new Map((e.cercos ?? []).filter((c) => c.casa).map((c) => [c.casa!, c.en!])), CA = cercadas(a), CB = cercadas(b);
   for (const [x, y] of [[CA, CB], [CB, CA]]) for (const [id, en] of x) if (!y.has(id)) cuadrados.add(capa.cuadradoDe(en)); // aparece o desaparece el que venía del mapa
   for (const id of new Set([...A.keys(), ...B.keys()])) if (A.get(id) !== B.get(id)) for (const c of [A.get(id), B.get(id)]) {

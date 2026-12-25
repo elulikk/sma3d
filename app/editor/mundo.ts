@@ -64,7 +64,7 @@ export class Mundo {
     const casas = new MaterialesEdificios(edificios, __VERSION__);
     this.chunks = new Chunks(indice, null, new MaterialesSuelo(veredas, ruido, ripio, __VERSION__), casas, granito, altura, async (k) => { const d = await this.crudo(k); this.crudosYa.set(k, d); return relieve.piso(this.capa.chunk(k, d)); }); this.chunks.rampas = relieve.rampas;
     this.propias = new Propias(casas, (x, z) => relieve.natural(x, z), escalon, this.terreno.material);
-    this.mudados = new Mudados(casas, async (id, en) => { const k = this.capa.cuadradoDe(en), d = await this.crudo(k), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen } : null; }, this.enManzana, (x, z) => this.suelo(x, z), (x, z) => relieve.natural(x, z), (p) => this.propias.bordes(p));
+    this.mudados = new Mudados(casas, (id, en) => this.crudoDe(id, en), this.enManzana, (x, z) => this.suelo(x, z), (x, z) => relieve.natural(x, z), (p) => this.propias.bordes(p));
     this.ponerCasas(ed); void this.mudar(ed);
     this.chunks.alistar = (g) => this.portero.preparar(g);
     this.cercos = new Cercos(ed.cercos ?? [], casas, (x, z) => this.suelo(x, z)); this.cercos.alistar = this.chunks.alistar;
@@ -181,6 +181,8 @@ export class Mundo {
     return falta;
   }
   async edificioCrudo(id: string, en: Lugar): Promise<Edificio | undefined> { return (await this.crudo(this.capa.cuadradoDe(en))).edificios.find((e) => e.id === id); }
+  /** Un edificio como vino del mapa, con el origen de su cuadrado. `en`: dónde estaba. */
+  async crudoDe(id: string, en: Lugar) { const d = await this.crudo(this.capa.cuadradoDe(en)), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen as Lugar } : null; }
   suelo(x: number, z: number) { return this.relieve.altura(x, z) + this.chunks.escalon(x, z); }
 
   medir(ancho: number, alto: number) { this.render.setSize(ancho, alto, false); this.camara.aspect = ancho / alto; this.camara.updateProjectionMatrix(); }
