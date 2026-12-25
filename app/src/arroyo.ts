@@ -74,8 +74,8 @@ export function sembrar(c: { n: number; punto: Cauce['punto']; altura: Cauce['al
   return l;
 }
 
-/** Piedra redondeada, de unos 160 triángulos, con radio 1. */
-function roca(semilla: number) {
+/** Piedra redondeada, de unos 160 triángulos, con radio 1. */
+export function roca(semilla: number) {
   const g = new T.IcosahedronGeometry(1, 3), p = g.attributes.position as T.BufferAttribute, azar = sorteo(semilla * 131 + 7), v = new T.Vector3();
   const cortes = Array.from({ length: 7 }, () => ({ n: new T.Vector3(azar() - 0.5, azar() - 0.4, azar() - 0.5).normalize(), d: 0.68 + azar() * 0.22 })), f = [azar() * 6, azar() * 6, azar() * 6];
   for (let i = 0; i < p.count; i++) {

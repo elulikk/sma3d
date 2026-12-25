@@ -1,6 +1,7 @@
 import { Cortes, PARTES, type DatosCaminos } from './caminos';
 import { Aplanado, Movido, celdasDe, type Corte, type Plano } from './planos';
 import type { Piso } from './alzas';
+import { ConIsla } from './isla';
 import { Rampas, type Rampa } from './rampas';
 
 export interface Lago { nombre: string; cota: number; area: number[][][] }
@@ -67,7 +68,9 @@ export class Relieve {
   /** Corta la ladera en los caminos, para todo el que pregunte la altura; sin datos, vuelve a la del modelo. */
   cortar(d?: DatosCaminos) { this.caminos = d && new Cortes(this, d); this.aplanar(this.planos); }
   /** Pone a nivel esos pedazos de suelo, en lugar de los que hubiera (ver planos.ts). */
-  aplanar(l: readonly Plano[]) { this.planos = l; this.movido = l.length ? new Movido(this, new Set(l.flatMap((p) => celdasDe(this, p)))) : undefined; this.cortes = l.length ? new Aplanado(this, this.caminos, l) : this.caminos; }
+  aplanar(l: readonly Plano[]) { this.planos = l; this.movido = l.length ? new Movido(this, new Set(l.flatMap((p) => celdasDe(this, p)))) : undefined; const c = l.length ? new Aplanado(this, this.caminos, l) : this.caminos; this.cortes = this.isla ? new ConIsla(this, c) : c; }
+  /** Le da su forma a La Islita y a sus playas (isla.ts). */
+  conIsla() { this.isla = true; this.aplanar(this.planos); return this; } private isla = false;
   get conCaminos() { return !!this.caminos; }
   /** La altura con los caminos, sin los planos ni las rampas. */
   natural(x: number, z: number): number { const c = this.cortes; this.cortes = this.caminos; const h = this.llano(x, z); this.cortes = c; return h; }

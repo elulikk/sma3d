@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.80.0",
+    "fecha": "2026-12-25",
+    "titulo": "La Islita",
+    "cambios": [
+      "La Islita ya está en el lago Lácar, con su contorno real, su loma, su orilla de roca y su bosque",
+      "La playa La Islita y la playa de al lado, de arena gruesa y canto rodado, con piedras y troncos que dejó el lago",
+      "Desde la playa se cruza caminando: el agua es bajita y clara, y alrededor se pone honda",
+      "Bosque en la bajada, a los lados de la senda"
+    ]
+  },
+  {
     "version": "0.79.0",
     "fecha": "2026-12-25",
     "titulo": "Modo dios",

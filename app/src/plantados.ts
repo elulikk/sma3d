@@ -1,3 +1,5 @@
+import { ISLA, pelada } from './isla';
+
 type P = [este: number, norte: number];
 
 /** La isleta del cruce: centro, medio largo, medio ancho y rumbo. */
@@ -15,13 +17,16 @@ export const PLANTADOS: { en: P; alto: number; copa: number; tipo: string }[] = 
 
 /** Orillas sin árboles, como se ven en las fotos: centro y radio. Ahí hay pasto alto y varas. */
 export const CLAROS: [este: number, norte: number, radio: number][] = [[1467, 597, 15]];
-export const enClaro = (x: number, y: number) => CLAROS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);
+export const enClaro = (x: number, y: number) => pelada(x, y) || CLAROS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);
 
 /**
  * Arboledas tupidas de las mismas fotos, que el mapa de copas no trae: el contorno, cada cuántos metros va un árbol, de qué alto a qué alto y las especies.
  * Dónde cae cada tronco lo sortea ribera.ts, lejos de casas, calles y agua.
  */
 export const ARBOLEDAS: { borde: P[]; cada: number; alto: [number, number]; tipos: string[] }[] = [
+  // La Islita: tupida hasta el canto; y el bosque que baja hasta su playa
+  { borde: ISLA, cada: 4.6, alto: [8, 15], tipos: ['coihue', 'conifera', 'coihue', 'maiten', 'conifera', 'nire'] },
+  { borde: [[-3775, 455], [-3768, 379], [-3748, 357], [-3690, 337], [-3668, 292], [-3640, 285], [-3600, 250], [-3570, 215], [-3570, 330], [-3660, 420], [-3700, 455]], cada: 7, alto: [10, 18], tipos: ['coihue', 'conifera', 'coihue', 'lenga', 'maiten'] },
   // detrás de la lona verde, hasta el arroyo Trabunco y el paseo
   { borde: [[1604, 565], [1609, 541], [1610, 528], [1607, 512], [1625, 503], [1662, 516], [1668, 575], [1640, 584], [1612, 574]], cada: 6, alto: [11, 18], tipos: ['coihue', 'coihue', 'maiten', 'lenga', 'maiten'] },
   // entre la bifurcación y el paseo: coihues de copa baja, con aire
