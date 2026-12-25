@@ -221,7 +221,8 @@ for k in sorted(chunks):
     base = round(float(np.median(alturas))) if alturas else 0      # un cuadrado puede tener solo muebles
     lejanas, suelo = Malla(), Malla()
     for e in c["edificios"]:
-        volumen(lejanas, ediciones.con_cambios(e), base)       # el cuadrado va sin cambios: los pone la app
+        if not ediciones.se_fue(e):
+            volumen(lejanas, ediciones.con_cambios(e), base)       # el cuadrado va sin cambios: los pone la app
     bajar = lambda v: np.array(v).reshape(-1, 3) - (0, 0, base)
     for s, v in zip(c["veredas"], enteras_k):
         suelo.suma(bajar(v), vereda.get(cat_veredas["veredas"].get(s["id"]), vereda["comun"]))

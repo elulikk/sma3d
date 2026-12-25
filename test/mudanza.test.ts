@@ -12,7 +12,7 @@ const lados = (q: Edificio) => { const a = q.anillos[0]; return Array.from({ len
 
 describe('mudar edificios', () => {
   it('moverlo y girarlo no le cambia las medidas ni el techo', () => {
-    const q = mudar(e, { corre: [30, -8], giro: 1.1, sube: 4 }); lados(q).forEach((l, i) => expect(l).toBeCloseTo(lados(e)[i], 2)); expect(q.piso).toBe(644); expect(q.fondo).toBe(643); expect(q.detalle!.base).toEqual([[2, 645]]); expect(q.detalle!.carteles).toEqual(e.detalle!.carteles);
+    const q = mudar(e, { corre: [30, -8], giro: 1.1, piso: 644 }); lados(q).forEach((l, i) => expect(l).toBeCloseTo(lados(e)[i], 2)); expect(q.piso).toBe(644); expect(q.fondo).toBe(643); expect(q.detalle!.base).toEqual([[2, 645]]); expect(q.detalle!.carteles).toEqual(e.detalle!.carteles);
     const a = marco(e.anillos[0]).centro, b = marco(q.anillos[0]).centro; expect(b[0] - a[0]).toBeCloseTo(30, 1); expect(b[1] - a[1]).toBeCloseTo(-8, 1); expect(q.tejado.filter((_, i) => i % 3 === 2)).toEqual(e.tejado.filter((_, i) => i % 3 === 2).map((v) => Math.round(v * 1000) / 1000));
     expect(q.detalle!.senda).toBe(e.detalle!.senda); expect(q.detalle!.mastil![0][2]).toBe(644); expect(mudar(e, {}, () => 700).detalle!.mastil![0][2]).toBe(700); expect(e.piso).toBe(640);
   });

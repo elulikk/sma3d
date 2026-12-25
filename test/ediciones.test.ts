@@ -48,7 +48,7 @@ describe('capa de ediciones', () => {
     expect(c.cuadradoDe([-11000, 11000]) in indice.chunks).toBe(true);
   });
   it('rechaza archivos rotos', () => {
-    for (const x of [null, {}, { formato: 4, edificios: {}, cosas: [] }, { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { pisos: 99 } } } }, { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { toString: 1 } } } },
+    for (const x of [null, {}, { formato: 5, edificios: {}, cosas: [] }, { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { pisos: 99 } } } }, { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { toString: 1 } } } },
       { ...VACIAS, edificios: { 1: { en: [0, 0], cambios: { color: 'red' } } } }, { ...VACIAS, cosas: [{ id: 'a', clase: 'objeto', tipo: 'banco', capa: 'puestos', a: null }] }, { ...VACIAS, cosas: [mover(enBanco, enBanco), mover(enBanco, enBanco)] }]) expect(() => validar(x)).toThrow();
   });
 });

@@ -7,6 +7,8 @@ import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } fr
 import type { Estacion } from './singulares';
 import { CERCA, acercar } from './normales';
 import type { Rampas as Alzadas } from './rampas';
+import { marco } from './mudanza';
+import { dentroDe } from './relieve';
 import { Muebles, type DatosMuebles } from './muebles';
 
 /** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
@@ -27,6 +29,8 @@ export type DatosChunk = DatosSuelo & DatosEdificios & DatosMuebles;
 export const RADIO = { pide: 360, suelta: 480 };
 /** Lo cambia el ajuste "Edificios con detalle", en vivo. */
 export const ponerRadio = (metros: number) => { RADIO.pide = metros; RADIO.suelta = metros * 7 / 6 + 60; };
+/** Metros de un punto al borde de un contorno. */
+const alBorde = (a: number[], x: number, y: number) => { let d = Infinity; for (let i = 0, j = a.length - 2; i < a.length; j = i, i += 2) { const u = a[i] - a[j], v = a[i + 1] - a[j + 1], t = Math.min(1, Math.max(0, ((x - a[j]) * u + (y - a[j + 1]) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a[j] + u * t - x, a[j + 1] + v * t - y)); } return d; };
 const SUELO_LEJOS = 1400; // más allá el relieve se dibuja con menos triángulos y el piso quedaría flotando: alcanza con lo pintado
 const A_LA_VEZ = 3;
 
@@ -94,7 +98,22 @@ export class Chunks {
     const v = leerLejos(b, this.d);
     const casas = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.casas)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
     const suelo = lote(this.cuadrados.map((c) => geometria(this.rampas ? this.rampas.volumen(v.get(c.k)!.suelo) : v.get(c.k)!.suelo)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA }));
-    suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.lejos = { casas, suelo }; this.grupo.add(suelo, casas);
+    suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.lejos = { casas, suelo }; this.grupo.add(suelo, casas); this.vaciar(this.vacios);
+  }
+  private vacios: number[][] = []; private enteros = new Map<number, Uint32Array>(); // los índices de los cuadrados con algo sacado, como vinieron
+  /** Saca de los volúmenes lejanos lo que había sobre estos contornos (metros del mundo): son edificios que el editor movió o borró. */
+  vaciar(l: number[][]) {
+    this.vacios = l; const m = this.lejos?.casas; if (!m || (!l.length && !this.enteros.size)) return; const idx = m.geometry.index!, pos = m.geometry.getAttribute('position'), { lado } = this.d;
+    for (const [n, a] of this.enteros) idx.array.set(a, m.getGeometryRangeAt(n)!.start); const tocados = new Set(this.enteros.keys()); this.enteros.clear();
+    for (const a of l) {
+      const marca = marco(a), dentro = (v: number) => { const [s, t] = marca.aca(pos.getX(v), -pos.getZ(v)); return Math.abs(s) < marca.S + 0.7 && Math.abs(t) < marca.T + 0.7 && (dentroDe([a], pos.getX(v), -pos.getZ(v)) || alBorde(a, pos.getX(v), -pos.getZ(v)) < 0.7); };
+      for (const c of this.cuadrados) {
+        if (marca.centro[0] < c.x - 60 || marca.centro[0] > c.x + lado + 60 || -marca.centro[1] < c.z - 60 || -marca.centro[1] > c.z + lado + 60) continue;
+        const { start, count } = m.getGeometryRangeAt(c.n)!; if (!this.enteros.has(c.n)) this.enteros.set(c.n, Uint32Array.from(idx.array.slice(start, start + count))); tocados.add(c.n);
+        for (let i = start; i < start + count; i += 3) if (dentro(idx.getX(i)) && dentro(idx.getX(i + 1)) && dentro(idx.getX(i + 2))) { idx.setX(i + 1, idx.getX(i)); idx.setX(i + 2, idx.getX(i)); }
+      }
+    }
+    if (tocados.size) idx.needsUpdate = true;
   }
 
   /** Metros desde un punto hasta el cuadrado, 0 si está encima. */

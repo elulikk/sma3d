@@ -7,7 +7,9 @@ import { alturaPareja, distancia, franja, muroDe, type Plano } from './planos';
 
 export * from './casaPropia';
 
-const ALTO = 2.9, CUESTA = 0.7, ALERO = 0.5, MARGEN = 2.2, ESCALON = 0.18; // metros; MARGEN: suelo a nivel alrededor
+/** Metros de suelo a nivel alrededor de una casa. */
+export const MARGEN = 2.2;
+const ALTO = 2.9, CUESTA = 0.7, ALERO = 0.5, ESCALON = 0.18; // metros; MARGEN: suelo a nivel alrededor
 const entre = (v: number, a: number, b: number) => Math.min(Math.max(a, b), Math.max(a, v)), cm = (v: number) => Math.round(v * 100) / 100;
 
 /** La misma casa con medidas que se puedan construir: el techo del ala nunca sube más que el del cuerpo, y el ala no se sale de él. */
@@ -113,8 +115,10 @@ export class Propias {
   apoyar() { const l = [...this.hechas.values()].map((h) => h.c); this.editar([]); this.editar(l); }
   /** Para la vista previa: la casa suelta, sin suelo ni choque. */
   armar(c: CasaPropia, conMuro = true): Puesta {
-    const e = aEdificio(c, conMuro ? this.escalon(c.en[0], -c.en[1]) : 0), plano = planoDe(c), obra = new Edificios({ origen: c.en, edificios: [e] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo); if (conMuro) for (const m of [this.muro(plano), this.orilla(plano)]) if (m) grupo.add(m); return { c, e, plano, obra, grupo };
+    const e = aEdificio(c, conMuro ? this.escalon(c.en[0], -c.en[1]) : 0), plano = planoDe(c), obra = new Edificios({ origen: c.en, edificios: [e] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo); if (conMuro) for (const m of this.bordes(plano)) grupo.add(m); return { c, e, plano, obra, grupo };
   }
+  /** Los muros de contención de un suelo a nivel, y el suelo pegado a ellos. */
+  bordes(p: Plano): T.Mesh[] { return [this.muro(p), this.orilla(p)].filter((m): m is T.Mesh => !!m); }
   /** El suelo pegado al muro, con el material del terreno. */
   private orilla(p: Plano): T.Mesh | null {
     const v = this.suelo ? franja(p, this.base) : []; if (!v.length) return null; const g = new T.BufferGeometry(), corte = new Int8Array((v.length / 3) * 4); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
