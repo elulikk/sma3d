@@ -398,6 +398,18 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Lo corre `4_hornear.py`. El `terreno.bin` actual se corrigió aparte, dejando quieto lo que sostiene veredas, edificios y arroyos.
 - Falta: la bahía de la boca del Pocahullo sale más en punta que la real, en algunas barrancas la costa se aparta varios metros, y la playa del pueblo no tiene el pedregullo ni el agua clara de La Islita.
 
+### Parca, wingsuit y barrera del sonido (v0.83, hecho)
+- `velocidad.ts` (tope según altura y edificios, barrera, planeo), `tela.ts` (tela simulada), `humo.ts`, `parca.ts`, `alas.ts`, `estampido.ts`, `cordillera.ts` con los datos de `18_cordillera.py` (Copernicus GLO-90, celdas de 600 m)
+- La cordillera no tiene bosque ni lagos propios: es relieve con color, para mirar de lejos
+
+### Vehículos, estilo Forza (pendiente)
+- Subirse a un auto con una tecla y manejarlo por las calles; autos de diseño propio, sin marcas
+- Que se sienta bien: peso que se traslada al frenar y doblar, agarre por rueda con derrape que se puede controlar, suspensión, cambios y motor con sonido
+- Agarre distinto en asfalto, ripio, pasto, barro y nieve; polvo, huellas y marcas de goma
+- Cámara con retraso y campo que se abre con la velocidad; vista de capot y de adentro
+- Teclado, joystick y celular, con ayudas que se prenden y apagan (frenos, tracción, línea sugerida)
+- Choques contra edificios, árboles y cercos; empezar con un auto y una camioneta
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

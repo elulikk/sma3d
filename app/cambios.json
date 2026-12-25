@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.83.0",
+    "fecha": "2026-12-25",
+    "titulo": "La parca, el wingsuit y la barrera del sonido",
+    "cambios": [
+      "Modo parca (tecla 4): túnica de tela simulada que se mueve con el viento, sin piernas, con una nube negra que va dejando estela",
+      "Modo wingsuit (tecla 5): sale lanzado para arriba y planea. Mirar abajo da velocidad, mirar arriba la gasta, y con Espacio se abre el paracaídas",
+      "El traje de siempre sigue en la tecla 3. Se puede cambiar de uno a otro en el aire",
+      "La velocidad máxima depende de la altura: rozando el piso entre edificios, unos 100 km/h; bien arriba, más que el sonido. Y acelera de a poco",
+      "Al romper la barrera del sonido hay cono de vapor, onda, sacudón y estampido. El sonido se apaga en Ajustes",
+      "La cordillera se ve a lo lejos, con el Lanín en su lugar. También se puede apagar en Ajustes"
+    ]
+  },
+  {
     "version": "0.82.0",
     "fecha": "2026-12-25",
     "titulo": "La costa del Lácar, sin dientes",
