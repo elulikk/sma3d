@@ -5,6 +5,7 @@ import type { Detalle, Edificio } from './edificios';
 import type { Puesto } from './muebles';
 import type { Datos } from './sueltos';
 import { mudarPies, type Pie } from './pies';
+import { TIPOS_CAMINO, type CaminoPropio } from './caminoPropio';
 import { LIMITES, PAREDES, type CasaPropia } from './casaPropia';
 import { FORMAS, armarTecho, type Forma } from './techos';
 import type { TipoCerco } from './cercos';
@@ -37,13 +38,13 @@ export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; cap
  */
 export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
 const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1 };
-/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`. Sin ninguno se guarda como 1, igual que antes. */
+/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`; 6: trae `caminos`. Sin ninguno se guarda como 1, igual que antes. */
 /** `en`: dónde estaba al venir. `copia`: es uno nuevo, igual a ese edificio; su clave empieza con la del original. */
 export interface Cambiado { en: Lugar; nombre?: string; copia?: string; cambios: CambioEdificio }
-export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
+export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5 | 6; caminos?: CaminoPropio[]; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
 
 export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
-export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !e.casas?.length && !Object.keys(e.edificios).length;
+export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !e.casas?.length && !e.caminos?.length && !Object.keys(e.edificios).length;
 /** Metros que puede haberse corrido algo al regenerar y seguir siendo lo mismo. */
 export const TOLERANCIA = 1.5;
 export const MUROS = ['madera', 'tablas', 'revoque', 'piedra', 'bola', 'ladrillo', 'chapa'], TECHOS = ['chapa', 'tejuela'];
@@ -53,7 +54,7 @@ const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
 export function validar(x: unknown): Ediciones {
   const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
-  if (!objeto(x) || ![1, 2, 3, 4, 5].includes(x.formato)) return mal('formato desconocido');
+  if (!objeto(x) || ![1, 2, 3, 4, 5, 6].includes(x.formato)) return mal('formato desconocido');
   if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
   const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
@@ -94,6 +95,12 @@ export function validar(x: unknown): Ediciones {
     if (!lugar(c.en) || !num(c.giro, -100, 100) || !['rect', 'L', 'T'].includes(c.base) || !num(c.largo, ...L.largo) || !num(c.fondo, ...L.fondo) || !Number.isInteger(c.pisos) || !num(c.pisos, ...L.pisos) || !de(FORMAS)(c.techo) || !de(MUROS)(c.muro) || !color(c.color) || !de(TECHOS)(c.cubierta) || !color(c.color_cubierta) || !num(c.y, 0, 7000)
       || c.frentes !== undefined && !(objeto(c.frentes) && Object.entries(c.frentes).every(([k, f]) => (PAREDES as readonly string[]).includes(k) && frente(f)))
       || (c.base === 'rect' ? a !== undefined : !objeto(a) || !num(a.ancho, ...L.ala) || !num(a.largo, ...L.sale) || !num(a.corre, -20, 20))) return mal(`casa ${c.id}`);
+  }
+  if (x.caminos !== undefined && !Array.isArray(x.caminos)) return mal('`caminos`');
+  for (const c of x.caminos ?? []) {
+    if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`camino ${objeto(c) ? c.id : '?'}`); vistos.add(c.id);
+    if (!Object.hasOwn(TIPOS_CAMINO, c.tipo) || !num(c.ancho, 0.3, 20) || !Array.isArray(c.puntos) || c.puntos.length < 2 || c.puntos.length > 600 || !c.puntos.every((p: unknown) => Array.isArray(p) && (p.length === 2 || p.length === 3 && num(p[2], 0.3, 20)) && num(p[0]) && num(p[1]))
+      || c.libre !== undefined && !(Array.isArray(c.libre) && c.libre.every((n: unknown) => num(n, 0, 100)))) return mal(`camino ${c.id}`);
   }
   return x as unknown as Ediciones;
 }

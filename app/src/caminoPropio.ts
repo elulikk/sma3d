@@ -8,6 +8,7 @@ import type { Mundo, Relieve } from './relieve';
 export type Lugar = [number, number];
 export const TIPOS_CAMINO = {
   asfalto: { nombre: 'Asfalto', ancho: 7, min: 3, max: 14, auto: true, tipo: 0 }, hormigon: { nombre: 'Hormigón', ancho: 7, min: 3, max: 14, auto: true, tipo: 0 }, ripio: { nombre: 'Ripio', ancho: 5, min: 3, max: 12, auto: true, tipo: 1 },
+  huella: { nombre: 'Huella', ancho: 3, min: 2.6, max: 5, auto: true, tipo: 1 },
   tierra: { nombre: 'Sendero', ancho: 1.6, min: 0.8, max: 2.9, auto: false, tipo: 1 }, pisada: { nombre: 'Pisada', ancho: 0.7, min: 0.5, max: 1.2, auto: false, tipo: 1 },
   escalones: { nombre: 'Escalones', ancho: 1.6, min: 1, max: 3, auto: false, tipo: 1 }, tablones: { nombre: 'Tablones', ancho: 1.6, min: 1, max: 3, auto: false, tipo: 1 },
 } as const;
@@ -33,15 +34,16 @@ export function curva(c: Pick<CaminoPropio, 'puntos' | 'ancho'>, paso = 2): [num
 export const largoDe = (l: readonly (readonly number[])[]) => l.reduce((s, q, i) => (i ? s + Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) : 0), 0);
 const r1 = (v: number) => Math.round(v * 100) / 100;
 
-/** Como calles del mapa. Con ancho que cambia, un pedazo por cada ancho. */
+/** Como calles del mapa. Con ancho que cambia, un pedazo por cada ancho. La huella son dos rodadas, con pasto en el medio. */
 export function aVias(c: CaminoPropio): Mundo['vias'] {
+  if (c.tipo === 'huella') { const l = curva(c); return [-1, 1].map((s) => [1, 0.8, '', l.flatMap(([x, y, w], i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, o = s * (w / 2 - 0.65); return [r1(x - ((b[1] - a[1]) / d) * o), r1(y + ((b[0] - a[0]) / d) * o)]; }), 'track', false] as Mundo['vias'][number]); }
   const { tipo, auto } = TIPOS_CAMINO[c.tipo], l = curva(c), sale: Mundo['vias'] = []; let ancho = NaN, p: number[] = [];
   const cierra = () => { if (p.length >= 4) sale.push([tipo, ancho, '', p, auto ? (tipo ? 'track' : 'unclassified') : 'path', false] as unknown as Mundo['vias'][number]); };
   l.forEach(([x, y, w], i) => { const a = Math.round(((w + (l[i + 1]?.[2] ?? w)) / 2) * 4) / 4; p.push(r1(x), r1(y)); if (a !== ancho && i < l.length - 1) { cierra(); p = [r1(x), r1(y)]; ancho = a; } }); cierra(); return sale;
 }
 /** Los de hormigón, en tramos cortos para que los paños sigan la curva (calles.ts los pinta como el piso de un puente). */
 export function losas(c: CaminoPropio): { piso: number[]; rampa: { eje: number[]; hormigon: number; ancho: [number, number]; talud: [number, number] } }[] {
-  if (c.tipo !== 'hormigon') return []; const l = curva(c, 4); return l.slice(1).map(([x, y, w], i) => { const [a, b] = l[i], d = Math.hypot(x - a, y - b) || 1, u = ((x - a) / d) * 0.4, v = ((y - b) / d) * 0.4; return { piso: [], rampa: { eje: [a - u, b - v, 0, x + u, y + v, 0], hormigon: w, ancho: [w / 2, w / 2], talud: [0, 0] } }; });
+  if (c.tipo !== 'hormigon') return []; const l = curva(c, 4); return l.slice(1).map(([x, y, w], i) => { const [a, b] = l[i], d = Math.hypot(x - a, y - b) || 1, u = ((x - a) / d) * 0.4, v = ((y - b) / d) * 0.4; return { piso: [], rampa: { eje: [a - u, b - v, 0, (a + x) / 2, (b + y) / 2, 0, x + u, y + v, 0], hormigon: w, ancho: [w / 2, w / 2], talud: [0, 0] } }; });
 }
 
 /**
@@ -84,3 +86,18 @@ export function piezas(c: CaminoPropio, suelo: (x: number, z: number) => number)
   }
   return sale;
 }
+
+/** Los cortes de todos los caminos propios, cada uno empalmado con las calles que ya están y con los propios de antes. `r` tiene que venir con los cortes del mapa y sin estos. */
+export function cortesDe(cs: readonly CaminoPropio[], r: Pick<Relieve, 'base' | 'natural'>, vias: Mundo['vias']): DatosCaminos['tramos'] {
+  const todos: DatosCaminos['tramos'] = [], hechos: { l: number[][]; caja: number[] }[] = []; // hechos: [este, norte, ancho, altura]
+  for (const c of cs) {
+    if (!TIPOS_CAMINO[c.tipo].auto) continue; const l = curva(c), X = l.map((q) => q[0]), Y = l.map((q) => q[1]), caja = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)], toca = (q: number[]) => q[0] < caja[2] && q[2] > caja[0] && q[1] < caja[3] && q[3] > caja[1];
+    const cerca = vias.flatMap(([tipo, ancho, , p, clase = '']) => { if (tipo > 1 || ancho < 3 || /path|steps|footway|cycleway/.test(clase)) return []; const s: number[][] = []; for (let i = 0; i + 3 < p.length; i += 2) if (toca([Math.min(p[i], p[i + 2]) - ancho, Math.min(p[i + 1], p[i + 3]) - ancho, Math.max(p[i], p[i + 2]) + ancho, Math.max(p[i + 1], p[i + 3]) + ancho])) s.push([p[i], p[i + 1], p[i + 2], p[i + 3], ancho / 2]); return s; });
+    const propio = (x: number, y: number): number | null => { let d = 0, z: number | null = null; for (const h of hechos) if (x > h.caja[0] - 8 && y > h.caja[1] - 8 && x < h.caja[2] + 8 && y < h.caja[3] + 8) for (let i = 1; i < h.l.length; i++) { const [ax, ay, w, az] = h.l[i - 1], [bx, by, , bz] = h.l[i], u = bx - ax, v = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))), q = Math.hypot(ax + u * t - x, ay + v * t - y) - w / 2; if (q < d) { d = q; z = az + (bz - az) * t; } } return z; };
+    const t = aTramos(c, r, (x, z) => propio(x, -z) ?? r.natural(x, z), (x, y) => propio(x, y) !== null || cerca.some(([ax, ay, bx, by, m]) => { const u = bx - ax, v = by - ay, f = Math.min(1, Math.max(0, ((x - ax) * u + (y - ay) * v) / (u * u + v * v || 1))); return Math.hypot(ax + u * f - x, ay + v * f - y) < m; }));
+    const n: number[][] = []; for (const [medio, p] of t) for (let k = 0, x = 0, y = 0, z = 0; k < p.length; k += 5) { x += p[k]; y += p[k + 1]; z += p[k + 2]; n.push([x / 10, y / 10, medio / 5, z / 100]); } if (n.length) { hechos.push({ l: n, caja }); todos.push(...t); }
+  }
+  return todos;
+}
+/** El mapa con los caminos propios sumados a sus calles. Sin ninguno, el mismo objeto. */
+export const conCaminos = (m: Mundo, cs: readonly CaminoPropio[] = []): Mundo => (cs.length ? { ...m, vias: [...m.vias, ...cs.flatMap(aVias)] } : m);

@@ -1,3 +1,4 @@
+import { TIPOS_CAMINO, curva, type CaminoPropio } from './caminoPropio';
 import type { Ediciones } from './ediciones';
 import { mudanzas } from './ediciones';
 import { aMundo, contorno } from './propias';
@@ -14,10 +15,11 @@ export function colores(p: number[], leer: (x: number, y: number, w: number, h: 
   const m = (q: number[]) => [0, 1, 2].map((k) => Math.round(q[k] / (q[3] || 1))) as Color; return { adentro: m(a), afuera: m(f) };
 }
 /** La foto del mapa con los edificios donde los dejó el editor. */
-export async function fotoCon(l: Mancha[], imagen: CanvasImageSource & { width: number; height: number }, m: { x0: number; z0: number; lado: number }): Promise<Blob | null> {
+export async function fotoCon(l: Mancha[], imagen: CanvasImageSource & { width: number; height: number }, m: { x0: number; z0: number; lado: number }, caminos: readonly CaminoPropio[] = []): Promise<Blob | null> {
   const c = document.createElement('canvas'); c.width = imagen.width; c.height = imagen.height; const g = c.getContext('2d', { willReadFrequently: true }); if (!g) return null; g.drawImage(imagen, 0, 0);
   const k = c.width / m.lado, px = (a: number[]) => a.map((v, i) => (i % 2 ? -v - m.z0 : v - m.x0) * k), leer = (x: number, y: number, w: number, h: number) => g.getImageData(x, y, w, h).data;
   const pinta = (p: number[], color: string, gordo: number) => { g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fillStyle = g.strokeStyle = color; g.lineWidth = gordo; g.lineJoin = 'round'; g.fill(); if (gordo) g.stroke(); }, rgb = (q: Color) => `rgb(${q.join()})`;
   const vistos = l.map((q) => (q.era ? colores(px(q.era), leer) : null)); l.forEach((q, i) => { if (q.era) pinta(px(q.era), rgb(vistos[i]!.afuera), 1.5); }); l.forEach((q, i) => { if (q.es) pinta(px(q.es), q.color ?? rgb(vistos[i]!.adentro), 0); });
+  for (const q of caminos) { const p = px(curva(q, 6).flatMap(([x, y]) => [x, y])); g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.lineCap = g.lineJoin = 'round'; g.lineWidth = Math.max(TIPOS_CAMINO[q.tipo].auto ? 1.6 : 1, q.ancho * k); g.strokeStyle = TIPOS_CAMINO[q.tipo].tipo ? '#a8957a' : '#77797c'; g.stroke(); }
   return new Promise((bien) => c.toBlob(bien, 'image/jpeg', 0.92));
 }

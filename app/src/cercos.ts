@@ -158,6 +158,8 @@ export class Cercos {
       for (let i = Math.floor((Math.min(p.ax, p.bx) - 1) / 16); i <= (Math.max(p.ax, p.bx) + 1) / 16; i++) for (let j = Math.floor((Math.min(p.az, p.bz) - 1) / 16); j <= (Math.max(p.az, p.bz) + 1) / 16; j++) { const k = `${i}_${j}`, l = this.paredes.get(k); l ? l.push(p) : this.paredes.set(k, [p]); }
     }
   }
+  /** Se movió el suelo: los vuelve a apoyar. */
+  apoyar() { for (const q of this.celdas.values()) { const fino = !!q.fino; q.vez++; q.armando = false; this.quitar(q); if (fino) this.poner(q, 'fino'); } this.cambio = true; }
   private armar(l: Cerco[], simple: boolean): T.Group {
     const lotes = new Map<string, { pos: number[]; uv: number[]; col: number[] }>(), c = new T.Color(), g = new T.Group();
     for (const q of l) armar(q, (e, n) => this.suelo(e, -n), (t, color, p, uv) => {

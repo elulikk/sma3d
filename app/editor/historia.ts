@@ -1,4 +1,5 @@
 import type { CambioEdificio, Capa, Cerco, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
+import { TIPOS_CAMINO, curva, type CaminoPropio } from '../src/caminoPropio';
 import type { CasaPropia } from '../src/casaPropia';
 import { lado } from '../src/cercos';
 import { contornoMudado, marco } from '../src/mudanza';
@@ -92,6 +93,10 @@ export function llevarCasa(ed: Ediciones, c: CasaPropia): Ediciones {
 /** Saca una casa propia, y el cerco que la rodeaba. */
 export function sinCasa(ed: Ediciones, id: string): Ediciones { const { casas = [], cercos = [], ...n } = ed, l = casas.filter((c) => c.id !== id), q = cercos.filter((c) => c.casa !== id); return { ...n, ...(q.length ? { cercos: q } : {}), ...(l.length ? { casas: l } : {}) }; }
 
+/** Pone o cambia un camino. */
+export const conCamino = (ed: Ediciones, c: CaminoPropio): Ediciones => ({ ...ed, caminos: (ed.caminos ?? []).some((q) => q.id === c.id) ? ed.caminos!.map((q) => (q.id === c.id ? c : q)) : [...(ed.caminos ?? []), c] });
+export function sinCamino(ed: Ediciones, id: string): Ediciones { const { caminos = [], ...n } = ed, l = caminos.filter((c) => c.id !== id); return l.length ? { ...n, caminos: l } : n; }
+
 /** Qué cuadrados hay que rearmar y en qué lugares hay que replantar para pasar de un estado a otro. */
 export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadradoDe'>): { cuadrados: Set<string>; arboles: Lugar[] } {
   const cuadrados = new Set<string>(), arboles: Lugar[] = [], cosas = (e: Ediciones) => new Map(e.cosas.map((c) => [c.id, c])), A = cosas(a), B = cosas(b);
@@ -109,5 +114,7 @@ export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadra
   }
   const CP = new Set(a.casas), CQ = new Set(b.casas); // el suelo a nivel mueve lo que estaba apoyado
   for (const c of [...CP, ...CQ]) if (CP.has(c) !== CQ.has(c)) { arboles.push(c.en); for (const u of [-45, 0, 45]) for (const v of [-45, 0, 45]) cuadrados.add(capa.cuadradoDe([c.en[0] + u, c.en[1] + v])); }
+  const VA = new Set(a.caminos), VB = new Set(b.caminos); // sobre un camino no hay árboles, y si corta la ladera se mueve lo que estaba apoyado
+  for (const c of [...VA, ...VB]) if (VA.has(c) !== VB.has(c)) for (const [x, y] of curva(c, 30)) { arboles.push([x, y]); if (TIPOS_CAMINO[c.tipo].auto) for (const u of [-25, 25]) for (const v of [-25, 25]) cuadrados.add(capa.cuadradoDe([x + u, y + v])); }
   return { cuadrados, arboles };
 }
