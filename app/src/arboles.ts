@@ -272,7 +272,7 @@ export class Arboles {
   *puestosCerca(x: number, z: number, d: number): Generator<{ p: ArbolPuesto; y: number }> {
     for (const c of this.cuadrosCerca(x, z, d)) for (const [i, p] of (c.puestos ?? []).entries()) if (Math.abs(p.en[0] - x) < d && Math.abs(-p.en[1] - z) < d) yield { p, y: c.pos[i * 4 + 1] };
   }
-  get tiposDeArbol() { return this.indice.tipos.map((t, i) => ({ tipo: t, nombre: this.tipos[i].nombre })); }
+  get tiposDeArbol() { return this.indice.tipos.map((t, i) => ({ tipo: t, nombre: this.tipos[i].nombre, color: this.tipos[i].lejos.color })); }
   /** Si ya se cargó la tesela de un lugar, para saber si un cambio encontró su árbol. */
   hallados(): Set<string> {
     const s = new Set<string>(), { lado } = this.indice;
