@@ -141,6 +141,7 @@ export function validar(x: unknown): Ediciones {
   }
   if (x.marcas !== undefined && !Array.isArray(x.marcas)) return mal('`marcas`');
   for (const c of x.marcas ?? []) { if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`marca ${objeto(c) ? c.id : '?'}`); vistos.add(c.id); if (!marcaSana(c)) return mal(`marca ${c.id}`); }
+  // 'bici' ya no existe, pero puede venir en un mapa guardado antes: se acepta y no propone ningún modo
   if (x.inicio !== undefined && !(objeto(x.inicio) && lugar(x.inicio.en) && num(x.inicio.giro, -100, 100) && num(x.inicio.cabeceo, -1.55, 1.55) && num(x.inicio.alto, 2, 3000) && (x.inicio.modo === undefined || de(['caminar', 'bici', 'volar'])(x.inicio.modo)))) return mal('`inicio`');
   return x as unknown as Ediciones;
 }

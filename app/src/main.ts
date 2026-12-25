@@ -55,7 +55,6 @@ import { Suelos } from './suelos';
 import { Ribera } from './ribera';
 import { DESPEGUE, Jugador, suave, type Modo } from './jugador';
 import { Controles } from './controles';
-import { crearBici } from './bici';
 import { Aterrizaje } from './aterrizaje';
 import { campoVolando } from './poses';
 import { crearTrajeVuelo } from './vuelo';
@@ -175,12 +174,12 @@ async function iniciar() {
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, LUZ, __VERSION__);
   const islita = crearIslita((x, z) => relieve.altura(x, z), __VERSION__, granito); alCortar.push(() => islita.apoyar()); terreno.caminos.rehacer();
-  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), trajes = { traje: crearTrajeVuelo(), parca: crearParca(), wingsuit: crearTrajeVuelo(true) }, estampido = crearEstampido(), hitos = crearHitos(indice.hitos, granito), singulares = crearSingulares(indice.estaciones, (x, z) => relieve.altura(x, z), granito, materialesCasas), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
+  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), trajes = { traje: crearTrajeVuelo(), parca: crearParca() }, estampido = crearEstampido(), hitos = crearHitos(indice.hitos, granito), singulares = crearSingulares(indice.estaciones, (x, z) => relieve.altura(x, z), granito, materialesCasas), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
   carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, propias.grupo, mudados.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
   const todosTrajes = Object.values(trajes), figuras = [...todosTrajes.flatMap((q) => [q.grupo, q.polvo]), estampido.malla]; let trajeVuelo: Pick<typeof trajes.traje, 'grupo' | 'actualizar' | 'aterrizar' | 'volver'> & Pick<typeof trajes.parca, 'seguir' | 'aterrizar'> = trajes.traje;
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, rutas.grupo, cercos.grupo, propias.grupo, mudados.grupo, pegados.grupo, sendas.grupo, hitos, singulares.grupo, islita.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, ...todosTrajes.flatMap((q) => [q.grupo, q.polvo]), estampido.malla, camara);
+  escena.add(terreno.grupo, chunks.grupo, rutas.grupo, cercos.grupo, propias.grupo, mudados.grupo, pegados.grupo, sendas.grupo, hitos, singulares.grupo, islita.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, ...todosTrajes.flatMap((q) => [q.grupo, q.polvo]), estampido.malla, camara);
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
@@ -240,7 +239,7 @@ async function iniciar() {
       return r.value.en(x, z) && r.value.clase === CLASE.pasto && r.value.casa > 5;
     },
   });
-  intocable(pajaros.grupo); intocable(bici.grupo); for (const f of figuras) intocable(f);
+  intocable(pajaros.grupo); for (const f of figuras) intocable(f);
   escena.add(pajaros.grupo); ajustes.registrar('pajaros', (si) => { pajaros.activos = si; });
   const comienzo = hechas.inicio ?? INICIO, salida = { x: comienzo.en[0], z: -comienzo.en[1], giro: comienzo.giro, cabeceo: comienzo.cabeceo, alto: comienzo.alto }; // lo primero que se ve; se elige con el editor
   carga.proponer(hechas.inicio);
@@ -273,10 +272,9 @@ async function iniciar() {
     const otro = m === 'volar' && estilo !== j.estilo, seguia = otro && j.modo === 'volar', { x: vx, y: vy, z: vz } = j.velocidad;
     if (m === 'volar') { j.estilo = estilo; if (otro) { aterrizaje = undefined; for (const q of todosTrajes) q.grupo.visible = false; trajes.parca.estado.humo.olvidar(); trajeVuelo = trajes[estilo]; trajeVuelo.volver(); } }
     if (m === 'volar' && j.modo !== m && jugando) { despega = 0; trajeVuelo.volver(); }
-    j.cambiar(m); if (seguia) j.empujar(vx, vy, vz); bici.grupo.visible = m === 'bici'; // cambiar de traje en el aire no frena
+    j.cambiar(m); if (seguia) j.empujar(vx, vy, vz); // cambiar de traje en el aire no frena
     document.querySelectorAll<HTMLElement>('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m && (m !== 'volar' || (b.dataset.estilo ?? 'traje') === estilo))));
     document.body.dataset.modo = m; document.body.dataset.estilo = m === 'volar' ? estilo : '';
-    if (jugando && m === 'volar' && estilo === 'wingsuit') avisar(matchMedia('(pointer: coarse)').matches ? 'Mirá abajo para tomar velocidad y arriba para planear. Flecha arriba: paracaídas' : 'Mirá abajo para tomar velocidad y arriba para planear. Espacio: paracaídas. Shift: brazos pegados');
   };
   /** Pone al que mira donde arranca cada modo. Todavía no se ve ni se maneja nada: falta preparar ese lugar. */
   const salpica = new Salpicadura(); escena.add(salpica.malla); ajustes.registrar('salpicaduras', (si) => { salpica.activa = si; }); ajustes.registrar('espejoLago', (v) => { agua.material.uniforms.espejado.value = v; });
@@ -317,6 +315,7 @@ async function iniciar() {
   ajustes.registrar('duraDia', (v) => { hora.dura = v; });
   ajustes.registrar('viento', (v) => { viento.ajuste = v; });
   ajustes.registrar('pasto', (v) => { pasto.densidad = v; });
+  ajustes.registrar('velocidadLibre', (si) => { j.libre = si; });
   ajustes.registrar('nombres', (v) => { $('carteles').hidden = !v; });
   ajustes.registrar('cuadros', (v) => { $('dCuadros').hidden = !v; });
   const brujula = crearBrujula($('brujula'));
@@ -350,9 +349,10 @@ async function iniciar() {
     return true;
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
-    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('bici'); else if (k === 'Digit3') elegir('volar'); else if (k === 'Digit4') elegir('volar', 'parca'); else if (k === 'Digit5') elegir('volar', 'wingsuit'); else if (k === 'KeyF') aterrizar();
+    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'KeyF') aterrizar();
     else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyG') abrir('dAjustes'); else if (k === 'KeyC') copiar();
     else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres); else if (k === 'KeyP') dios?.alternar();
+    else if (k === 'KeyV') { ajustes.poner('velocidadLibre', !ajustes.valores.velocidadLibre); avisar(ajustes.valores.velocidadLibre ? 'Sin velocidad máxima: con Shift seguís acelerando' : 'Velocidad máxima según la altura'); }
   });
   dios = new ModoDios({
     render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), boton: $('bDios'), lugar: $('dios'),
@@ -434,9 +434,8 @@ async function iniciar() {
       const e = control.leer(), quieto = carga.tapado || !!document.querySelector('dialog[open]');
       if (aterrizaje && !aterrizaje.vale(j)) { aterrizaje = undefined; trajeVuelo.volver(); }
       if (!quieto) { if (!aterrizaje) j.paso(e, dt); else if (aterrizaje.paso(j, dt)) { aterrizaje = undefined; trajeVuelo.volver(); elegir('caminar'); } }
-      if (j.toco) { const suave = j.paracaidas || j.vel < 12; j.toco = false; if (suave) { trajeVuelo.volver(); elegir('caminar'); } else aterrizar(); }
       if (barrera.paso(j.vel, quieto ? 0 : dt, j.modo === 'volar')) { if (ajustes.valores.sonidoVuelo) { trueno.abrir(); trueno.golpe(1, 1.9, 520, 0, 0.008); trueno.golpe(0.8, 1.4, 300, 48, 0.008); } const e = $('mach'); e.classList.remove('va'); void e.offsetWidth; e.classList.add('va'); }
-      estampido.paso(dt, j.x, j.y, j.z, j.velocidad, vueloTerceraPersona ? barrera.cono : 0, vueloTerceraPersona ? barrera.golpe : -1); trajes.wingsuit.planear(j.paracaidas, e.rapido, dt);
+      estampido.paso(dt, j.x, j.y, j.z, j.velocidad, vueloTerceraPersona ? barrera.cono : 0, vueloTerceraPersona ? barrera.golpe : -1);
       if (j.vel > 0.5) campoPegado = false;
       if (!campoPegado) { const g = campoDe(), d = g - camara.fov; abrirCampo(Math.abs(d) < 0.05 ? g : camara.fov + (j.modo === 'volar' ? T.MathUtils.clamp(d * dt * 4, -60 * dt, 60 * dt) : d * Math.min(1, dt * 7))); } // al cambiar de modo se cierra o se abre de a poco
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
@@ -456,11 +455,6 @@ async function iniciar() {
       const tiembla = (dios?.desastres?.sacude ?? 0) ** 2 * sacudon; if (tiembla > 1e-4) { camara.position.x += Math.sin(t * 61) * 0.22 * tiembla; camara.position.y += Math.sin(t * 73 + 1) * 0.22 * tiembla; camara.rotation.z += Math.sin(t * 47) * 0.014 * tiembla; camara.rotation.x += Math.sin(t * 53 + 2) * 0.01 * tiembla; }
       const zumba = barrera.sacude * sacudon; if (zumba > 0.01 && j.modo === 'volar') { camara.position.x += Math.sin(t * 71) * 0.09 * zumba; camara.position.y += Math.sin(t * 83 + 1) * 0.09 * zumba; camara.rotation.z += Math.sin(t * 57) * 0.016 * zumba; camara.rotation.x += Math.sin(t * 64 + 2) * 0.008 * zumba; }
       if (aterrizaje) { const [lado, sube, gira] = aterrizaje.temblor; camara.position.x += Math.cos(j.giro) * lado * sacudon; camara.position.z -= Math.sin(j.giro) * lado * sacudon; camara.position.y += sube * sacudon; camara.rotation.z += gira * sacudon; }
-      if (j.modo === 'bici') {
-        bici.grupo.position.set(0, -0.5, -0.86); bici.grupo.rotation.x = -j.cabeceo; bici.grupo.position.applyAxisAngle(new T.Vector3(1, 0, 0), -j.cabeceo);
-        bici.direccion.rotation.y = T.MathUtils.lerp(bici.direccion.rotation.y, quieto ? 0 : -e.costado * 0.22, 0.12);
-        bici.rueda.rotation.x = -j.recorrido / 0.35;
-      }
     } else { // portada: vuelta lenta sobre la bahía
       const a = 2.2 + t * 0.02;
       camara.position.set(Math.sin(a) * 2900 - 300, 1450, Math.cos(a) * 2900); camara.lookAt(200, 640, 0);
@@ -489,7 +483,7 @@ async function iniciar() {
     if (jugando) { if (siembra) pasto.actualizar(camara, alto, t); } else if (plaza) pasto.preparar(salida.x, salida.z, t);
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, bici.grupo, ...figuras, salpica.malla, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, ...figuras, salpica.malla, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
@@ -504,7 +498,7 @@ async function iniciar() {
     if (jugando && cuadro % 6 === 0) {
       if (hora.viva) $('dHora').textContent = `${enHoras(Math.floor(hora.hora * 60 + 1e-6) / 60)}${hora.altura > 0 && hora.aca < 0.5 ? ' · sol tras el cerro' : ''}`;
       $('dHora').hidden = !hora.viva;
-      $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h${j.modo === 'volar' && j.vel > SONIDO * 0.8 ? ` · Mach ${(j.vel / SONIDO).toFixed(1).replace('.', ',')}` : ''}`;
+      $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h${j.modo === 'volar' && j.vel > SONIDO * 0.8 ? ` · Mach ${(j.vel / SONIDO).toFixed(1).replace('.', ',')}` : ''}${j.modo === 'volar' && j.libre ? ' · sin límite' : ''}`;
       $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : '');
       const e = mirando(), v = [pisando()?.replace(/-/g, ' '), e?.nombre].filter(Boolean).join(' · ');
       $('dVereda').hidden = !v; if (v) $('dVereda').textContent = v;
@@ -522,7 +516,7 @@ async function iniciar() {
         que: cuadrados ? `faltan ${cuadrados} manzanas` : bajando ? 'casas, árboles y texturas' : cola.faltan ? 'casas y árboles' : programas ? `faltan ${programas} materiales` : 'pasto y plantas' };
     }, sombras: () => motor.porHacer, alTerminar: (si) => { motor.tranquilo = si; },
     // Con la portada a la vista se va dejando lista la plaza, que es de donde se suele salir
-    adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, bici.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
+    adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
   if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });

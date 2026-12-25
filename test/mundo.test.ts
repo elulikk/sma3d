@@ -96,7 +96,7 @@ it('se arranca sobre una calle junto a la plaza, mirando al oeste', () => {
 });
 
 describe('moverse', () => {
-  const nuevo = (modo: 'caminar' | 'bici' | 'volar') => { const j = new Jugador(r, mundo.lagos); [j.x, j.z] = [80, -72]; j.cambiar(modo); return j; };
+  const nuevo = (modo: 'caminar' | 'volar') => { const j = new Jugador(r, mundo.lagos); [j.x, j.z] = [80, -72]; j.cambiar(modo); return j; };
   it('caminar avanza pegado al suelo', () => {
     const j = nuevo('caminar'); correr(j, { adelante: 1 }, 10);
     expect(j.recorrido).toBeGreaterThan(12); expect(j.recorrido).toBeLessThan(24);
@@ -105,10 +105,6 @@ describe('moverse', () => {
   it('al saltar vuelve al suelo', () => {
     const j = nuevo('caminar'); correr(j, { saltar: true }, 0.2); expect(j.y - j.suelo()).toBeGreaterThan(2);
     correr(j, {}, 2); expect(j.y - j.suelo()).toBeCloseTo(OJOS.caminar, 5);
-  });
-  it('la bici va más rápido que caminando y frena', () => {
-    const j = nuevo('bici'); correr(j, { adelante: 1 }, 20); expect(j.vel).toBeGreaterThan(3); expect(j.vel).toBeLessThan(23);
-    correr(j, { adelante: -1 }, 6); expect(j.vel).toBeLessThan(0.2);
   });
   it('no se camina por el medio del lago ni fuera del mapa', () => {
     const j = nuevo('volar'); j.ir(-5200, 600); j.cambiar('caminar');

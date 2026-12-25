@@ -159,12 +159,6 @@ input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border:0;border
   #subebaja button:active{background:var(--lenga)}
   body:not([data-modo=volar]) #tBaja{display:none}
 }
-@media (max-width:1380px){
-  #menu span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-}
-@media (max-width:960px){
-  #barraModos button:not([aria-pressed=true]) span,#barraModos kbd{display:none}
-}
 @media (max-width:900px){
   #menu span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #menu kbd{display:none}

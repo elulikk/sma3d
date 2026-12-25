@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 const vistas = (process.env.VISTAS || 'caminar,912,365,233,-3,0').split(';').filter(Boolean).map((v) => { const [modo, ...n] = v.trim().split(','); return [modo, ...n.map(Number)]; });
 const calidades = (process.env.CALIDADES || 'media').split(',').map((c) => c.trim()).filter(Boolean);
-if (vistas.some(([m, ...n]) => !['caminar', 'bici', 'volar'].includes(m) || n.length !== 5 || n.some(Number.isNaN)) || calidades.some((c) => !/^[a-z]+$/.test(c))) throw new Error('Vistas: modo,este,norte,rumbo,inclinación,alto; calidades: media,papa...');
+if (vistas.some(([m, ...n]) => !['caminar', 'volar'].includes(m) || n.length !== 5 || n.some(Number.isNaN)) || calidades.some((c) => !/^[a-z]+$/.test(c))) throw new Error('Vistas: modo,este,norte,rumbo,inclinación,alto; calidades: media,papa...');
 
 const desde = Number(process.env.NUMERO || 1);
 mkdirSync('capturas', { recursive: true });

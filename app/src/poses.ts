@@ -69,10 +69,6 @@ export const POSES: Record<keyof Pesos, Pose> = {
   giroIzq: GIRO_IZQ, giroDer: espejo(GIRO_IZQ),
 };
 
-/** Wingsuit: tendido, con brazos y piernas abiertos para tensar las alas; y colgado del paracaídas, con las manos en los comandos. */
-export const ABIERTO = parejo([-1.42, 1.05], { brazo: [-0.12, 1.18, 0.06, 0.1, 0], pierna: [-0.06, 0.42, 0.05, 0.4], fuerza: [0, 0] });
-export const JUNTO = parejo([-1.5, 1], { brazo: [-0.18, 0.42, 0.04, 0.1, 0], pierna: [-0.04, 0.12, 0.03, 0.4], fuerza: [0, 0] });
-export const COLGADO = parejo([-0.04, 0.05], { brazo: [2.5, 0.35, 0.55, 0, 0], pierna: [0.2, 0.1, 0.3, 0.2], fuerza: [0, 0] });
 
 /** La pose que resulta de los pesos. Es una suma: si los pesos cambian de a poco, la pose también. */
 export function mezclar(p: Pesos, en: Pose = []): Pose {

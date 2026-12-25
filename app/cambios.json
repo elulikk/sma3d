@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.84.0",
+    "fecha": "2026-12-25",
+    "titulo": "Volar sin límite",
+    "cambios": [
+      "Tecla V: saca o vuelve a poner la velocidad máxima al volar. Sin ella, con Shift se acelera sin parar, también entre los edificios. Está también en Ajustes, para el celular",
+      "Se fueron el wingsuit y la bici",
+      "Teclas nuevas: 1 caminar, 2 volar con el traje, 3 parca"
+    ]
+  },
+  {
     "version": "0.83.0",
     "fecha": "2026-12-25",
     "titulo": "La parca, el wingsuit y la barrera del sonido",

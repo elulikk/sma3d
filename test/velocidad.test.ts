@@ -6,11 +6,10 @@ import { AFUERA, CELDA, abrirCordillera, colorDe } from '../app/src/cordillera';
 import { Jugador, type Entrada } from '../app/src/jugador';
 import { crearParca } from '../app/src/parca';
 import { Relieve } from '../app/src/relieve';
-import { Barrera, ENTRE_CASAS, PLANEO, SONIDO, planear, senda, topeDe } from '../app/src/velocidad';
-import { crearTrajeVuelo } from '../app/src/vuelo';
+import { Barrera, ENTRE_CASAS, SONIDO, topeDe } from '../app/src/velocidad';
 
 const nada: Entrada = { adelante: 0, costado: 0, vertical: 0, rapido: false, saltar: false };
-const nuevo = (alto: number, estilo: Jugador['estilo'] = 'traje') => { const j = new Jugador(new Relieve(new Float32Array(10201).fill(100), 101, 1000, -50000, 50000), []); j.estilo = estilo; j.modo = 'volar'; j.y = 100 + alto; j.cambiar('volar'); return j; };
+const nuevo = (alto: number) => { const j = new Jugador(new Relieve(new Float32Array(10201).fill(100), 101, 1000, -50000, 50000), []); j.modo = 'volar'; j.y = 100 + alto; j.cambiar('volar'); return j; };
 const correr = (j: Jugador, e: Partial<Entrada>, s: number, dt = 1 / 60) => { for (let t = 0; t < s; t += dt) j.paso({ ...nada, ...e }, dt); return j; };
 
 describe('velocidad de vuelo', () => {
@@ -22,6 +21,10 @@ describe('velocidad de vuelo', () => {
     const j = nuevo(10); correr(j, { adelante: 1, rapido: true }, 12); expect(j.vel).toBeGreaterThan(50); j.cercania = () => 1; let antes = j.vel;
     for (let i = 0; i < 180; i++) { j.paso({ ...nada, adelante: 1, rapido: true }, 1 / 60); expect(antes - j.vel).toBeLessThan(4); antes = j.vel; } expect(j.vel * 3.6).toBeGreaterThan(90); expect(j.vel * 3.6).toBeLessThan(105);
   });
+  it('sin límite acelera sin parar, también entre casas, y al volver a ponerlo frena de a poco', () => {
+    const j = nuevo(10); j.cercania = () => 1; j.libre = true; correr(j, { adelante: 1, rapido: true }, 40); expect(j.vel).toBeGreaterThan(800); expect(Number.isFinite(j.x + j.y + j.z)).toBe(true);
+    j.libre = false; let antes = j.vel; for (let i = 0; i < 900; i++) { j.paso({ ...nada, adelante: 1, rapido: true }, 1 / 60); expect(antes - j.vel).toBeLessThan(18); antes = j.vel; } expect(j.vel * 3.6).toBeLessThan(110);
+  });
   it('llegar al sonido lleva su tiempo, igual a 30 que a 120 cuadros', () => {
     const tarda = (dt: number) => { const j = nuevo(3000); let t = 0; while (j.vel < SONIDO && t < 60) { j.paso({ ...nada, adelante: 1, rapido: true }, dt); t += dt; } return t; };
     const a = tarda(1 / 30), b = tarda(1 / 120); expect(a).toBeGreaterThan(10); expect(a).toBeLessThan(22); expect(Math.abs(a - b)).toBeLessThan(1);
@@ -30,21 +33,6 @@ describe('velocidad de vuelo', () => {
     const b = new Barrera(); let n = 0; const ir = (v: number, s: number) => { for (let i = 0; i < s * 60; i++) if (b.paso(v, 1 / 60)) n++; };
     ir(200, 1); expect(b.cono).toBeLessThan(0.01); ir(335, 1); expect(b.cono).toBeGreaterThan(0.9); ir(345, 2); ir(330, 1); ir(350, 1); expect(n).toBe(1); ir(250, 1); ir(360, 0.1); expect(n).toBe(2); expect(b.sacude).toBeGreaterThan(0.5);
   });
-});
-
-describe('wingsuit', () => {
-  it('sin altura lo lanzan para arriba, y después planea bajando', () => {
-    const j = nuevo(2, 'wingsuit'); let max = 0; for (let i = 0; i < 60 * 14; i++) { j.paso(nada, 1 / 60); max = Math.max(max, j.sobreSuelo()); } expect(max).toBeGreaterThan(PLANEO.alto - 20);
-    const y = j.y, z = j.z; correr(j, {}, 8); expect(j.y).toBeLessThan(y); const planeo = (z - j.z) / (y - j.y); expect(planeo).toBeGreaterThan(1.5); expect(planeo).toBeLessThan(5);
-  });
-  it('mirar abajo da velocidad, arriba la gasta, y no hay energía gratis', () => {
-    const j = nuevo(4000, 'wingsuit'); correr(j, {}, 15); const v = j.vel; j.cabeceo = -0.9; correr(j, {}, 6); const picada = j.vel; expect(picada).toBeGreaterThan(v + 10); j.cabeceo = 0.6; const y = j.y, e = 9.81 * y + picada ** 2 / 2; correr(j, {}, 3); expect(j.vel).toBeLessThan(picada); expect(9.81 * j.y + j.vel ** 2 / 2).toBeLessThan(e); correr(j, {}, 20); expect(j.y).toBeLessThan(y + 200);
-    expect(planear(60, -1, 0.1, true)).toBeGreaterThan(planear(60, -1, 0.1)); expect(senda(0, 15)).toBeLessThan(senda(0, 45));
-  });
-  it('con paracaídas baja despacio y avisa al tocar', () => {
-    const j = nuevo(200, 'wingsuit'); correr(j, {}, 0.2); correr(j, { vertical: 1 }, 0.1); expect(j.paracaidas).toBe(true); correr(j, {}, 6); expect(j.vel).toBeLessThan(12); expect(-j.velocidad.y).toBeCloseTo(PLANEO.baja, 0); correr(j, {}, 60); expect(j.toco).toBe(true); expect(j.sobreSuelo()).toBeCloseTo(1.6);
-  });
-  it('las alas siguen a las manos y no llevan fuego', () => { const t = crearTrajeVuelo(true); for (let i = 0; i < 40; i++) { t.planear(i > 20, false, 1 / 60); t.actualizar(0, 500 - i * 0.2, -i, 0, -0.2, 0, 1 / 60); } t.grupo.traverse((o) => { const p = (o as any).geometry?.getAttribute?.('position'); if (p) expect([...p.array].every(Number.isFinite)).toBe(true); }); expect(t.estado.bocas.every((b) => !b.boca.visible)).toBe(true); });
 });
 
 describe('la parca', () => {

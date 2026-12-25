@@ -35,13 +35,3 @@ export class Barrera {
   /** Sacudón de la cámara, de 0 a 1: tiembla al acercarse y pega fuerte al romperla. */
   get sacude() { return Math.max(this.cono * 0.3, this.golpe >= 0 ? Math.exp(-this.golpe * 3.2) : 0); }
 }
-
-/** Planeo del wingsuit: sin motor, la altura se cambia por velocidad y al revés. */
-export const PLANEO = { cae: 0.33, roce: 0.00162, junto: 0.6, minima: 13, /** Paracaídas: m/s para adelante y para abajo. */ tela: 9, baja: 4.2, /** Lanzamiento: hasta qué altura y a qué velocidad. */ alto: 650, sube: 105 };
-/** Ángulo real de vuelo (negativo = baja) mirando a `cabeceo`: despacio, las alas sostienen menos. */
-export const senda = (cabeceo: number, vel: number) => Math.max(-1.5, cabeceo - Math.min(1.25, PLANEO.cae * (30 / Math.max(vel, 8)) ** 2 * 0.55 + PLANEO.cae * 0.45));
-/** Cómo cambia la velocidad: la gravedad en la bajada menos el roce del aire. `junta`: brazos pegados al cuerpo; `frena`: abiertos del todo. */
-export function planear(vel: number, angulo: number, dt: number, junta = false, frena = false): number {
-  const roce = PLANEO.roce * (junta ? PLANEO.junto : frena ? 2.6 : 1);
-  return Math.max(PLANEO.minima, vel + (-9.81 * Math.sin(angulo) - roce * vel * vel) * dt);
-}

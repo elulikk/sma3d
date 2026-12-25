@@ -63,13 +63,13 @@ describe('puentes con rampa', () => {
     for (const { rampa: q } of puentes) for (const [x, y] of eje(q)) expect(Math.abs(r.rampas!.en(x, -y) - alzada(q, x, y)), nombre(q)).toBeLessThan(0.03);
     for (let x = -3000; x < 3000; x += 211) for (let z = -3000; z < 3000; z += 223) if (puentes.every((p) => Math.hypot(p.rampa.eje[0] - x, p.rampa.eje[1] + z) > 90)) expect(r.altura(x, z)).toBe(comun.altura(x, z));
   });
-  it('en bici se cruzan de punta a punta, en los dos sentidos, sin saltos ni trabarse con las piedras de abajo', () => {
+  it('corriendo se cruzan de punta a punta, en los dos sentidos, sin saltos ni trabarse con las piedras de abajo', () => {
     for (const { rampa } of puentes) for (const ida of [true, false]) {
       const p = eje(rampa, 6), camino = ida ? p : p.reverse(), j: Jugador = new Jugador(r, mundo.lagos, escalon, (x, z, abajo): boolean => arroyos.choca(x, z, j.x, j.z, abajo), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
-      j.modo = 'bici'; j.x = camino[0][0]; j.z = -camino[0][1]; let k = 0, y = NaN, pasos = 0;
+      j.modo = 'caminar'; j.x = camino[0][0]; j.z = -camino[0][1]; let k = 0, y = NaN, pasos = 0;
       while (k < camino.length - 1 && pasos++ < 6000) {
         while (k < camino.length - 1 && Math.hypot(camino[k][0] - j.x, -camino[k][1] - j.z) < 1.5) k++;
-        j.giro = Math.atan2(-(camino[k][0] - j.x), camino[k][1] + j.z); j.paso({ adelante: 1, costado: 0, vertical: 0, rapido: false, saltar: false }, 1 / 60);
+        j.giro = Math.atan2(-(camino[k][0] - j.x), camino[k][1] + j.z); j.paso({ adelante: 1, costado: 0, vertical: 0, rapido: true, saltar: false }, 1 / 60);
         expect(Math.abs(j.y - 1.55 - r.altura(j.x, j.z)), nombre(rampa)).toBeLessThan(0.2); if (pasos > 1) expect(Math.abs(j.y - y), `${nombre(rampa)}: salto`).toBeLessThan(0.05); y = j.y;
       }
       expect(k, `${nombre(rampa)}: no llegó`).toBe(camino.length - 1);
@@ -88,9 +88,9 @@ it('la viga llega hasta la esquina del tablero y toca el murete: sin ranuras', (
 });
 
 describe('barandas', () => {
-  const nuevo = (modo: 'caminar' | 'bici', x: number, y: number) => {
+  const nuevo = (x: number, y: number) => {
     const j: Jugador = new Jugador(r, mundo.lagos, escalon, (px, pz, abajo): boolean => arroyos.choca(px, pz, j.x, j.z, abajo), (px, pz, t, abajo) => arroyos.hondura(px, pz, t, abajo));
-    j.modo = modo; j.x = x; j.z = -y; j.cambiar(modo); return j;
+    j.modo = 'caminar'; j.x = x; j.z = -y; j.cambiar('caminar'); return j;
   };
   const andar = (j: Jugador, x: number, y: number, cuadros: number, dt = 1 / 60) => { for (let i = 0; i < cuadros; i++) { j.giro = Math.atan2(-(x - j.x), y + j.z); j.paso({ adelante: 1, costado: 0, vertical: 0, rapido: true, saltar: i % 50 === 0 }, dt); } };
   /** El medio de cada tramo largo de baranda, con la normal que apunta al tablero. */
@@ -98,15 +98,15 @@ describe('barandas', () => {
     const [ax, ay, bx, by] = l.slice(i * 2, i * 2 + 4), L = Math.hypot(bx - ax, by - ay), m = [(ax + bx) / 2, (ay + by) / 2], n = [-(by - ay) / L, (bx - ax) / L], s = arroyos.enTablero(m[0] + n[0] * 0.3, -m[1] - n[1] * 0.3) ? 1 : -1;
     return { k, L, m, n: [n[0] * s, n[1] * s] };
   }))).filter((q) => q.L > 3 && arroyos.enTablero(q.m[0] + q.n[0] * 1.5, -q.m[1] - q.n[1] * 1.5));
-  it('desde arriba no se pasa al agua, ni caminando, ni saltando, ni en bici a los tirones', () => {
+  it('desde arriba no se pasa al agua, ni corriendo, ni saltando, ni a los tirones', () => {
     expect(new Set(medios.map((q) => q.k)).size).toBeGreaterThan(15);
-    for (const { k, m, n } of medios) for (const modo of ['caminar', 'bici'] as const) for (const dt of [1 / 60, 1 / 12]) {
-      const j = nuevo(modo, m[0] + n[0] * 1.5, m[1] + n[1] * 1.5); andar(j, m[0] - n[0] * 6, m[1] - n[1] * 6, 3 / dt, dt);
-      expect((j.x - m[0]) * n[0] + (-j.z - m[1]) * n[1], `puente ${k}, ${modo}`).toBeGreaterThan(0);
+    for (const { k, m, n } of medios) for (const dt of [1 / 60, 1 / 12]) {
+      const j = nuevo(m[0] + n[0] * 1.5, m[1] + n[1] * 1.5); andar(j, m[0] - n[0] * 6, m[1] - n[1] * 6, 3 / dt, dt);
+      expect((j.x - m[0]) * n[0] + (-j.z - m[1]) * n[1], `puente ${k}`).toBeGreaterThan(0);
     }
   });
   it('el que quedó pegado a la baranda se puede ir', () => {
-    for (const { k, m, n } of medios) { const j = nuevo('caminar', m[0] + n[0] * 0.05, m[1] + n[1] * 0.05); andar(j, m[0] + n[0] * 1.4, m[1] + n[1] * 1.4, 60); expect(Math.hypot(j.x - m[0], -j.z - m[1]), `puente ${k}`).toBeGreaterThan(0.8); }
+    for (const { k, m, n } of medios) { const j = nuevo(m[0] + n[0] * 0.05, m[1] + n[1] * 0.05); andar(j, m[0] + n[0] * 1.4, m[1] + n[1] * 1.4, 60); expect(Math.hypot(j.x - m[0], -j.z - m[1]), `puente ${k}`).toBeGreaterThan(0.8); }
   });
   /** Camino por el cauce esquivando las piedras: puntos cada 40 cm, o nada si no hay por dónde. */
   const porElCauce = ([ax, ay]: number[], [bx, by]: number[]) => {
@@ -125,7 +125,7 @@ describe('barandas', () => {
       const medio = Array.from({ length: c.e.length / 7 }, (_, i) => c.e.slice(i * 7, i * 7 + 7)).map((q) => [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]), bajo = medio.map(([x, y]) => p.piso.some((_, i) => i % 6 === 0 && dentroDe([p.piso.slice(i, i + 6)], x, y)));
       const i0 = bajo.indexOf(true), i1 = bajo.lastIndexOf(true); if (i0 < 4 || i1 > medio.length - 5) continue; pasados++;
       for (const ida of [true, false]) {
-        const l = porElCauce(medio[i0 - 3], medio[i1 + 3]); expect(l.length, `${nombre(p.rampa)}: sin paso`).toBeGreaterThan(9); if (!ida) l.reverse(); const j = nuevo('caminar', l[0][0], l[0][1]); let k = 1, menos = 9, y = j.y;
+        const l = porElCauce(medio[i0 - 3], medio[i1 + 3]); expect(l.length, `${nombre(p.rampa)}: sin paso`).toBeGreaterThan(9); if (!ida) l.reverse(); const j = nuevo(l[0][0], l[0][1]); let k = 1, menos = 9, y = j.y;
         for (let q = 0; q < 6000 && k < l.length; q++) {
           if (Math.hypot(l[k][0] - j.x, l[k][1] + j.z) < 0.06) { k++; continue; }
           j.giro = Math.atan2(-(l[k][0] - j.x), l[k][1] + j.z); j.paso({ adelante: 1, costado: 0, vertical: 0, rapido: false, saltar: false }, 1 / 60);
