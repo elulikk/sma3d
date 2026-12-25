@@ -77,6 +77,16 @@ describe('puentes con rampa', () => {
   });
 });
 
+it('la viga llega hasta la esquina del tablero y toca el murete: sin ranuras', () => {
+  let tocan = 0;
+  for (const p of puentes) for (const l of p.lados) for (const [x, y] of [l.slice(0, 2), l.slice(-2)]) {
+    const a = (v: number[]) => Math.min(...Array.from({ length: v.length / 2 }, (_, i) => Math.hypot(v[i * 2] - x, v[i * 2 + 1] - y)));
+    expect(a(p.piso), `${nombre(p.rampa)}: la punta en ${x}, ${y} no llega a la esquina`).toBeLessThan(0.05);
+    const m = Math.min(...(p.aletas ?? []).map(a)); if (m < 0.05) tocan++; else expect(r.rampas!.en(x, -y), `${nombre(p.rampa)}: falta murete en ${x}, ${y}`).toBeLessThan(0.3);
+  }
+  expect(tocan).toBeGreaterThanOrEqual(46);
+});
+
 describe('barandas', () => {
   const nuevo = (modo: 'caminar' | 'bici', x: number, y: number) => {
     const j: Jugador = new Jugador(r, mundo.lagos, escalon, (px, pz, abajo): boolean => arroyos.choca(px, pz, j.x, j.z, abajo), (px, pz, t, abajo) => arroyos.hondura(px, pz, t, abajo));
