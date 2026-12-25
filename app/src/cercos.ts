@@ -117,7 +117,7 @@ export function armar(c: Cerco, suelo: (e: number, n: number) => number, cara: C
 }
 
 /** Los rombos de la tela metálica: un metro de lado, dibujado acá para no sumar una imagen. */
-function tela(): T.Material {
+export function tela(): T.Material {
   const l = document.createElement('canvas'); l.width = l.height = 256; const g = l.getContext('2d')!; g.strokeStyle = '#fff'; g.lineWidth = 3.4;
   for (let i = -8; i <= 16; i++) for (const s of [1, -1]) { g.beginPath(); g.moveTo(i * 32, s > 0 ? 0 : 256); g.lineTo(i * 32 + 256, s > 0 ? 256 : 0); g.stroke(); }
   const map = new T.CanvasTexture(l); map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
