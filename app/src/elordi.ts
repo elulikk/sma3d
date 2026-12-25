@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { MaterialesEdificios } from './edificios';
 import { tendido } from './hospital';
 import type { Pano } from './hospital';
-import { Piezas } from './piezas';
+import { Piezas, materialDe } from './piezas';
 import type { Lugar, Obra, Suelo } from './singulares';
 import { azarDe } from './suelos';
 
@@ -23,8 +23,8 @@ export const PLANTAS: Record<string, [number, number][]> = {
 /** Piso de abajo libre bajo el puente. */
 export const PASO = 4.1;
 
-const TABLA = '#b9803f', CLARA = '#c9b795', LAJA = '#75777a', CHAPA = '#30353c', REVOQUE = '#b8b1a2';
-const ALERO = 0xa8622e, ACERO = 0x4b5156, MARCO = 0x25282b, VIDRIO = 0x31434d, CEMENTO = 0xa39d92, BANDA = 0x66645f, TIERRA = 0x4d4030, CESPED = 0x5c7136;
+const TABLA = '#a87c4e', CLARA = '#c2b498', LAJA = '#75777a', CHAPA = '#30353c', REVOQUE = '#b8b1a2';
+const ALERO = 0x8c5a33, ACERO = 0x4b5156, MARCO = 0x25282b, VIDRIO = 0x31434d, CEMENTO = 0xa39d92, BANDA = 0x66645f, TIERRA = 0x4d4030, CESPED = 0x5c7136;
 /** El color medio de cada foto (edificios.json): el tinte es lo que falta para llegar al que se quiere. */
 const MEDIO: Record<string, string> = { tablas: '#a68260', piedra: '#797975', chapa: '#cccccc', revoque: '#dcdcdc' };
 
@@ -44,7 +44,7 @@ class Fotos {
 
 /** Hacia dónde mira una pared: s, Villegas; o, Elordi. */
 type Lado = 's' | 'n' | 'o' | 'e';
-export function elordi(suelo: Suelo): Obra & { fotos: Fotos; y: number } {
+export function elordi(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: number } {
   const g = new Piezas(), f = new Piezas(), m = new Fotos();
   const piso = (c: Caja) => Math.max(suelo(c[0], c[2]), suelo(c[1], c[2]), suelo(c[0], c[3]), suelo(c[1], c[3])) + 0.2;
   /** Pieza pegada a una pared: `at` es el plano de la pared, `u` su centro a lo largo y `sale` cuánto asoma. */
@@ -148,30 +148,30 @@ export function elordi(suelo: Suelo): Obra & { fotos: Fotos; y: number } {
   for (const z of [-49, -42.2]) { for (const y of [3.25, 6.1]) balcon('o', nx0, z, yn + y, 3.6, 1.2); vano('o', nx0, z, yn + 0.35, 4, 2.2, 3); } for (const y of [3.9, 6.8]) vano('o', nx0, -45.6, yn + y, 0.8, 1.3); vano('o', nx0, -45.6, yn, 1.1, 2.3); vano('o', nx0, -45.55, yn + 9.6, 1.6, 1.3, 2);
   for (const y of [1, 4, 6.8]) for (const x of [8, 12]) { vano('s', nz1, x, yn + y, 1, 1.3); vano('n', nz0, x, yn + y, 1, 1.3); }
 
-  vereda(g, f, suelo);
-  return { gruesa: g, fina: f, fotos: m, y: yc };
+  const p = new Piezas(); vereda(g, f, p, suelo);
+  return { gruesa: g, fina: f, piso: p, fotos: m, y: yc };
 }
 
 /** Canteros contra el cordón de Villegas: de x a x. Entre medio queda la bajada de autos. */
 export const CANTEROS: [number, number][] = [[7.3, 20.9], [28.3, 30.9], [36.2, 41.6], [47.8, 52.4]];
 const SUBE = 0.17; // apenas sobre la vereda del mapa, que va a 15 cm
-function vereda(g: Piezas, f: Piezas, suelo: Suelo) {
+function vereda(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
   const pano = (x0: number, x1: number, z0: number, z1: number): Pano => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], gris = (x: number, z: number, base = CEMENTO) => new T.Color(base).multiplyScalar(0.9 + 0.2 * azarDe(Math.round(x * 7), Math.round(z * 7))).getHex();
   /** Paños de hormigón de metro y medio, con una faja oscura cada tres. */
   const embaldosar = (x0: number, x1: number, z0: number, z1: number, aLoLargo: 'x' | 'z') => {
     const nx = Math.max(1, Math.round((x1 - x0) / 1.5)), nz = Math.max(1, Math.round((z1 - z0) / 1.5)), dx = (x1 - x0) / nx, dz = (z1 - z0) / nz;
-    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) tendido(g, gris(x0 + i * dx, z0 + k * dz), suelo, pano(x0 + i * dx, x0 + (i + 1) * dx, z0 + k * dz, z0 + (k + 1) * dz), SUBE, 1.6);
+    for (let i = 0; i < nx; i++) for (let k = 0; k < nz; k++) tendido(p, gris(x0 + i * dx, z0 + k * dz), suelo, pano(x0 + i * dx, x0 + (i + 1) * dx, z0 + k * dz, z0 + (k + 1) * dz), SUBE, 1.6);
     const n = aLoLargo === 'x' ? nx : nz;
-    for (let i = 0; i <= n; i += 3) tendido(g, BANDA, suelo, aLoLargo === 'x' ? pano(x0 + i * dx - 0.16, x0 + i * dx + 0.16, z0, z1) : pano(x0, x1, z0 + i * dz - 0.16, z0 + i * dz + 0.16), SUBE + 0.012, 1.6);
-    for (let i = 1; i < nx; i++) tendido(f, 0x7f7a70, suelo, pano(x0 + i * dx - 0.012, x0 + i * dx + 0.012, z0, z1), SUBE + 0.008, 1.6); for (let k = 1; k < nz; k++) tendido(f, 0x7f7a70, suelo, pano(x0, x1, z0 + k * dz - 0.012, z0 + k * dz + 0.012), SUBE + 0.008, 1.6);
+    for (let i = 0; i <= n; i += 3) tendido(p, BANDA, suelo, aLoLargo === 'x' ? pano(x0 + i * dx - 0.16, x0 + i * dx + 0.16, z0, z1) : pano(x0, x1, z0 + i * dz - 0.16, z0 + i * dz + 0.16), SUBE + 0.012, 1.6);
+    for (let i = 1; i < nx; i++) tendido(p, 0x7f7a70, suelo, pano(x0 + i * dx - 0.012, x0 + i * dx + 0.012, z0, z1), SUBE + 0.008, 1.6); for (let k = 1; k < nz; k++) tendido(p, 0x7f7a70, suelo, pano(x0, x1, z0 + k * dz - 0.012, z0 + k * dz + 0.012), SUBE + 0.008, 1.6);
   };
   embaldosar(7, 53, -6.3, -1.7, 'x'); embaldosar(1.8, 5.3, -52.5, -6.4, 'z'); embaldosar(17, 26.5, -34.9, -6.3, 'z'); embaldosar(32.7, 53, -7.4, -6.3, 'x');
   for (const [a, b] of [[20.9, 28.3], [30.9, 36.2], [41.6, 47.8]]) embaldosar(a, b, -1.7, -0.3, 'x');
-  tendido(g, BANDA, suelo, pano(7, 53, -1.86, -1.7), SUBE + 0.014); tendido(g, BANDA, suelo, pano(1.8, 1.96, -52.5, -6.4), SUBE + 0.014);
-  for (const [x, z] of [[19.4, -4.6], [23.6, -4.6], [19.4, -9], [23.6, -9], [21.6, -13.5]]) tendido(g, 0x57554f, suelo, pano(x - 0.8, x + 0.8, z - 0.55, z + 0.55), SUBE + 0.016); // rejillas de la entrada
+  tendido(p, BANDA, suelo, pano(7, 53, -1.86, -1.7), SUBE + 0.014); tendido(p, BANDA, suelo, pano(1.8, 1.96, -52.5, -6.4), SUBE + 0.014);
+  for (const [x, z] of [[19.4, -4.6], [23.6, -4.6], [19.4, -9], [23.6, -9], [21.6, -13.5]]) tendido(p, 0x57554f, suelo, pano(x - 0.8, x + 0.8, z - 0.55, z + 0.55), SUBE + 0.016); // rejillas de la entrada
   // la ochava: hormigón que llega hasta la bajada, y la guía para ciegos
-  tendido(g, gris(3, 3), suelo, [[2.2, -6.4], [5.3, -9.5], [8.5, -9.5], [7, -1.8]], SUBE, 1); tendido(g, gris(4, 5), suelo, [[2.2, -6.4], [7, -1.8], [5.2, -1.6], [1.6, -5.2]], SUBE, 1);
-  tendido(g, 0xb3a171, suelo, [[2.75, -2.75], [3.25, -3.25], [6.9, -7], [6.5, -7.4]].map(([x, z], i) => (i === 1 ? [3.3, -2.3] : i === 2 ? [7.1, -6.9] : i === 3 ? [6.6, -7.3] : [x, z])) as Pano, SUBE + 0.02, 1);
+  tendido(p, gris(3, 3), suelo, [[2.2, -6.4], [5.3, -9.5], [8.5, -9.5], [7, -1.8]], SUBE, 1); tendido(p, gris(4, 5), suelo, [[2.2, -6.4], [7, -1.8], [5.2, -1.6], [1.6, -5.2]], SUBE, 1);
+  tendido(p, 0xb3a171, suelo, [[2.75, -2.75], [3.25, -3.25], [6.9, -7], [6.5, -7.4]].map(([x, z], i) => (i === 1 ? [3.3, -2.3] : i === 2 ? [7.1, -6.9] : i === 3 ? [6.6, -7.3] : [x, z])) as Pano, SUBE + 0.02, 1);
 
   // canteros: cordoncito, tierra, pasto y plantas
   const mata = (x: number, z: number, r: number, alto: number, color: number, flor = 0) => {
@@ -179,9 +179,9 @@ function vereda(g: Piezas, f: Piezas, suelo: Suelo) {
     if (flor) for (let i = 0; i < 9; i++) { const a = azarDe(i, Math.round(x * 13)) * 6.28; f.suma('pintado', new T.IcosahedronGeometry(0.06, 0).translate(x + Math.cos(a) * r * 0.85, y + alto * (0.45 + 0.5 * azarDe(i + 5, Math.round(x * 5))), z + Math.sin(a) * r * 0.7), flor); }
   };
   for (const [a, b] of CANTEROS) {
-    tendido(g, TIERRA, suelo, pano(a, b, -1.7, -0.32), SUBE + 0.03, 1); const largo = b - a;
-    for (let i = 0, n = Math.round(largo / 0.8); i < n; i++) if (azarDe(i, Math.round(a)) < 0.72) { const x = a + ((i + 0.5) * largo) / n; tendido(g, new T.Color(CESPED).multiplyScalar(0.8 + 0.45 * azarDe(i, 3)).getHex(), suelo, pano(x - 0.42, x + 0.42, -1.6 + 0.3 * azarDe(i, 9), -0.42), SUBE + 0.05, 1); }
-    for (const [x0, x1, z0, z1] of [[a, b, -1.78, -1.68], [a - 0.1, a, -1.78, -0.3], [b, b + 0.1, -1.78, -0.3]]) tendido(g, 0x8f8a80, suelo, pano(x0, x1, z0, z1), SUBE + 0.08, 1);
+    tendido(p, TIERRA, suelo, pano(a, b, -1.7, -0.32), SUBE + 0.03, 1); const largo = b - a;
+    for (let i = 0, n = Math.round(largo / 0.8); i < n; i++) if (azarDe(i, Math.round(a)) < 0.72) { const x = a + ((i + 0.5) * largo) / n; tendido(p, new T.Color(CESPED).multiplyScalar(0.8 + 0.45 * azarDe(i, 3)).getHex(), suelo, pano(x - 0.42, x + 0.42, -1.6 + 0.3 * azarDe(i, 9), -0.42), SUBE + 0.05, 1); }
+    for (const [x0, x1, z0, z1] of [[a, b, -1.78, -1.68], [a - 0.1, a, -1.78, -0.3], [b, b + 0.1, -1.78, -0.3]]) tendido(p, 0x8f8a80, suelo, pano(x0, x1, z0, z1), SUBE + 0.08, 1);
     if (largo > 4) for (let i = 0, x = a + 0.9; x < b - 0.6; i++, x += 1.5 + 0.9 * azarDe(i, 11)) { if ([19.7, 29.6].some((t) => Math.abs(t - x) < 0.8)) continue; const q = azarDe(i, Math.round(b)); mata(x, -1, q < 0.3 ? 0.42 : 0.55, q < 0.3 ? 0.55 : 0.95, q < 0.3 ? 0x9a9f92 : 0x4e6a34, q < 0.3 ? 0 : [0xd9487a, 0xf0e6d2, 0xc23a48][i % 3]); }
   }
   // sueltos: poste blanco de la ochava, banderolas de Elordi y el contenedor de la calle
@@ -200,12 +200,13 @@ export function cartelesElordi(y: number): T.Group {
   const colores = ['#d8452f', '#eda11f', '#3b83bd', '#4c9a50', '#c2468a'];
   const a = hoja(3.4, 1, (c, w, h) => { c.fillStyle = '#eceae2'; c.fillRect(0, 0, w, h); c.font = `900 ${h * 0.62}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; [...'DRUGSTORE'].forEach((q, i) => { c.fillStyle = colores[i % 5]; c.fillText(q, w * (0.07 + i * 0.1075), h * 0.54); }); });
   const nombre = (ancho: number, alto: number) => hoja(ancho, alto, (c, w, h) => { c.fillStyle = '#f1efe8'; c.fillRect(0, 0, w, h); c.fillStyle = '#2d3b50'; c.font = `italic 700 ${Math.min(h * 0.4, w * 0.2)}px serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Oh Lalá!', w / 2, h * 0.52); });
-  a.rotation.y = -Math.PI / 2; a.position.set(CASA[0] - 0.09, y + 4.3, -13);
-  const b = nombre(2.6, 1.9); b.rotation.y = -Math.PI / 2; b.position.set(CASA[0] - 0.1, y + 1.65, -13); const d = nombre(2.4, 1.3); d.position.set(12.9, y + 1.5, LOCAL[3] + 0.1);
+  a.rotation.y = -Math.PI / 2; a.position.set(CASA[0] - 0.12, y + 3.8, -13);
+  const b = nombre(2.6, 1.9); b.rotation.y = -Math.PI / 2; b.position.set(CASA[0] - 0.14, y + 1.65, -13); const d = nombre(2.4, 1.3); d.position.set(12.9, y + 1.5, LOCAL[3] + 0.14);
   return new T.Group().add(a, b, d);
 }
 
-/** Las caras con foto usan los mismos materiales que los demás edificios. */
-export function conFotos(m: ReturnType<typeof elordi>['fotos'], materiales: MaterialesEdificios): T.Group {
-  const g = new T.Group(); for (const [que, geo] of m.juntas()) { const q = new T.Mesh(geo, materiales.de(que)); q.castShadow = q.receiveShadow = true; g.add(q); } return g;
+/** Las caras con foto usan los mismos materiales que los demás edificios. La vereda va aparte: tapa a la del mapa, que ya se dibuja con prioridad (ENCIMA, en centro.ts). */
+export function conFotos({ fotos: m, piso }: ReturnType<typeof elordi>, materiales: MaterialesEdificios, granito: T.Texture): T.Group {
+  const g = new T.Group(), encima = materialDe('pintado', granito).clone(); Object.assign(encima, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  for (const [, geo] of piso.juntas()) { const q = new T.Mesh(geo, encima); q.receiveShadow = true; g.add(q); } for (const [que, geo] of m.juntas()) { const q = new T.Mesh(geo, materiales.de(que)); q.castShadow = q.receiveShadow = true; g.add(q); } return g;
 }

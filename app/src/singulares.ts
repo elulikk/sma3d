@@ -356,7 +356,7 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   }
   {
     const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);
-    sumar(g, o, 4000); g.add(conFotos(o.fotos, materiales), cartelesElordi(o.y));
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesElordi(o.y));
   }
   {
     const { g, suelo } = lugar(HOSPITAL, altura(HOSPITAL.en[0], -HOSPITAL.en[1]));
