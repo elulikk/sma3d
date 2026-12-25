@@ -259,7 +259,11 @@ def pintar_casa(id_, p, muro, color, mat, tinte):
     vistas.append((c, muro, color, tinte))
     return color, tinte
 
-def rasgos_casa(id_, p, lados, caras, muro, barrio, con_vanos=()):
+def ocupado(g, id_):
+    """¿Hay otra casa ahí?"""
+    return any(lista[i][0] != id_ and lista[i][2].distance(g) < .15 for i in arbol.query(g.buffer(.2)))
+
+def rasgos_casa(id_, p, lados, caras, muro, barrio, piso, con_vanos=()):
     """[lado de la puerta, metros desde su comienzo, rasgos (bits), lado de la leñera o -1]; None si no hay un frente libre."""
     n = len(p.exterior.coords) - 1; opciones = []
     for k, u, v, nor, _ in lados[:n]:
@@ -268,16 +272,37 @@ def rasgos_casa(id_, p, lados, caras, muro, barrio, con_vanos=()):
             continue
         m = Point((u + v) / 2 + nor); via = CALLES.geometries[CALLES.nearest(m)]
         d = via.distance(m); mira = via.distance(Point((u + v) / 2 + nor * 3)) < d
-        opciones.append((d + (0 if mira else 60) - min(L, 6) * .4, k, L, u, v, nor))
+        medio = (u + v) / 2
+        tapada = ocupado(Point(medio + nor * 1.0), id_)
+        desnivel = max(0, abs(float(del_juego(*(medio + nor * .5))) - piso) - .4)     # que la puerta quede a la altura del suelo
+        opciones.append((d + (0 if mira else 60) - min(L, 6) * .4 + (200 if tapada else 0) + 10 * desnivel, k, L, u, v, nor))
     if not opciones:
         return None
-    _, k, L, u, v, nor = min(opciones, key=lambda o: o[0])
     q = random.Random(id_ + "r")
-    mods = max(1, round(L / 3))      # la puerta cae entre dos ventanas de la textura
-    s = L / mods * q.randrange(1, mods) if mods > 1 else L - .6
+    corre = q.random()
+    for _, k, L, u, v, nor in sorted(opciones, key=lambda o: o[0]):
+        mods = max(1, round(L / 3))      # la puerta cae entre dos ventanas de la textura
+        sitios = [L / mods * (1 + (int(corre * (mods - 1)) + i) % (mods - 1)) for i in range(mods - 1)] if mods > 1 else [L - .6, .6]
+        for s in sitios:       # si el primer lugar no sirve, se prueban los otros de la misma pared
+            puerta = u + (v - u) / L * s
+            entra = not ocupado(Point(puerta + nor * .7), id_) and float(del_juego(*(puerta + nor * .3))) <= piso + .7
+            if entra:
+                break
+        if entra:
+            break
+    else:       # ninguna pared sirve (dan contra otra casa o quedan enterradas): sin puerta antes que una rara
+        _, k, L, u, v, nor = min(opciones, key=lambda o: o[0]); s = L / 2; entra = False
+    t = (v - u) / L
     porche, chimenea, cano, zocalo, buhardilla, lenera = RASGOS[barrio]
     chico = p.area < 55
     bits = sum(b for b, prob in ((1, porche), (2, chimenea * (.4 if chico else 1)), (4, cano), (8, zocalo if muro != "piedra" else 0), (16, 0 if chico else buhardilla), (32, lenera)) if q.random() < prob)
+    if not entra:
+        bits &= ~1
+    if bits & 1:      # el porche entra entero: ni sobre la vereda o la calle, ni contra la casa de al lado
+        medio = min(1.45, L / 2); c = u + t * min(max(s, medio), L - medio)
+        planta = Polygon([c - t * medio + nor * .1, c + t * medio + nor * .1, c + t * medio + nor * 1.4, c - t * medio + nor * 1.4])
+        if pisado(planta) or ocupado(planta, id_):
+            bits -= 1
     if bits & 2 and bits & 4:
         bits -= 4 if q.random() < .5 else 2
     kl = -1
@@ -289,7 +314,7 @@ def rasgos_casa(id_, p, lados, caras, muro, barrio, con_vanos=()):
             kl = q.choice(libres)[0]
         else:
             bits -= 32
-    return [k, round(s, 2), bits, kl]
+    return [k, round(s, 2) if entra else -1, bits, kl]
 
 # ---------- cercos: por el borde del lote. No hay datos de lotes: se estima entre la casa y la vereda o la calle, con la entrada libre.
 # No frenan al caminar. (nada, tablas altas, tablas bajas, postes con alambre, ligustro): según lo visto en fotos de cada barrio
@@ -497,11 +522,11 @@ for id_, t, p in lista:
     propios = cerco = None
     if casa and bajo != "vidriera" and alto >= PISO and not extra.get("cartel"):
         barrio = "tierra" if p.distance(bordes_tierra) < 40 else "centro" if p.centroid.distance(Point(ox, oy)) < 600 else "barrio"
-        propios = rasgos_casa(id_, p, lados, caras, muro, barrio, {v[0] for v in extra.get("vanos", []) if v[1] == 0})
+        propios = rasgos_casa(id_, p, lados, caras, muro, barrio, piso, {v[0] for v in extra.get("vanos", []) if v[1] == 0})
         if propios:
             if muro == "revoque" and forma == "dos-aguas" and random.Random(id_ + "t2").random() < .4:
                 propios[2] += 64      # testero forrado en madera
-            cerco = cerco_de(id_, p, lados, propios, barrio)
+            cerco = cerco_de(id_, p, lados, propios, barrio) if propios[1] >= 0 else None
             if cerco:
                 cuenta["cercos"] = cuenta.get("cercos", 0) + 1
             cuenta["casas con rasgos"] = cuenta.get("casas con rasgos", 0) + 1
@@ -522,7 +547,7 @@ for id_, t, p in lista:
                 extra.setdefault("vanos", []).extend([k, -n, 3.2, 1.2, 1.2, .9] for n in (1, 2, 3) if suelo < piso - n * PISO + .7)
     sal.append(dict(id=id_, nombre=nombre, piso=round(float(piso), 2), fondo=round(float(min(zz)) - .6, 2), pisos=pisos, alto=alto,
                     muro=muro, bajo=bajo, color=color, techo=mat, tinte=tinte, forma=forma,
-                    anillos=anillos, caras=caras, tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {}), **({"casa": propios} if propios else {}), **({"cerco": cerco} if cerco else {})))
+                    anillos=anillos, caras=caras, **({"obra": 1} if mano.get("obra") else {}), tejado=red(techo[0]), cierre=red(techo[1]), filo=red(techo[2]), **({"color_bajo": mano["color_bajo"]} if "color_bajo" in mano else {}), **({"ultimo": mano["ultimo"], "color_ultimo": mano.get("color_ultimo", "#ffffff")} if "ultimo" in mano else {}), **({"detalle": extra} if extra else {}), **({"alas": enAlas[1]} if enAlas else {}), **({"casa": propios} if propios else {}), **({"cerco": cerco} if cerco else {})))
     for k in (forma, f"{pisos} pisos", muro):
         cuenta[k] = cuenta.get(k, 0) + 1
 

@@ -38,9 +38,11 @@ export function armarCasa(e: Edificio, casa: number[], cara: Cara) {
 
   // puerta, con su marco
   const z = e.piso, P = (a: number, o: number, alto: number) => l.p(s + a, o, z + alto);
+  if (donde >= 0) { // sin lugar para una puerta creíble, la casa se queda sin ella
   paño('madera', '#e2d5c0', P(-0.56, 0.04, 0), P(0.56, 0.04, 0), P(0.56, 0.04, 2.22), P(-0.56, 0.04, 2.22), 0.35, 0.75);
   paño('madera', PUERTAS[h % PUERTAS.length], P(-0.46, 0.06, 0), P(0.46, 0.06, 0), P(0.46, 0.06, 2.13), P(-0.46, 0.06, 2.13), 0.3, 0.7);
   if (z - e.fondo > 0.75) paño('piedra', '#ffffff', P(-0.6, 0.08, e.fondo - z), P(0.6, 0.08, e.fondo - z), P(0.6, 0.08, 0), P(-0.6, 0.08, 0), 0.4, (z - e.fondo) / 3);
+  }
 
   if (bits & RASGO.porche) {
     const ancho = Math.min(2.1 + ((h >>> 3) % 3) * 0.35, l.largo - 0.1), m = ancho / 2, c = Math.min(Math.max(s, m), l.largo - m), sale = 1.15, a = z + 2.4, techo = e.techo, tinte = e.tinte;
@@ -61,7 +63,7 @@ export function armarCasa(e: Edificio, casa: number[], cara: Cara) {
     for (let j = 0, n = e.caras.length; j < n; j++) {
       if (!e.caras[j]) continue;
       const w = ladoDe(e, j), arriba = e.piso + 0.55;
-      const tramos = j === k ? [[-0.05, s - 0.58], [s + 0.58, w.largo + 0.05]] : [[-0.05, w.largo + 0.05]];
+      const tramos = j === k && donde >= 0 ? [[-0.05, s - 0.58], [s + 0.58, w.largo + 0.05]] : [[-0.05, w.largo + 0.05]];
       for (const [a, b] of tramos) if (b - a > 0.2) paño('piedra', '#ffffff', w.p(a, 0.05, e.fondo), w.p(b, 0.05, e.fondo), w.p(b, 0.05, arriba), w.p(a, 0.05, arriba), (b - a) / 3, (arriba - e.fondo) / 3);
     }
   }
