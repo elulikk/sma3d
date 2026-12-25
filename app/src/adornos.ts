@@ -228,6 +228,19 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Poste de hormigón con la caja del medidor y su caño. `calado`: de los que tienen huecos a lo largo. */
+  'poste-caja': { radio: 0.2, modelo: ({ color = '#b9b4a8', fondo = '#8b9196', alto = 7.5, calado = 0 }: Datos = {}) => {
+    const p = new Piezas();
+    if (calado) {
+      for (const s of [-1, 1]) p.caja('pintado', 0.07, alto, 0.2, s * 0.125, 0, 0, color);
+      const n = Math.max(2, Math.round(alto / 0.75)); for (let i = 0; i <= n; i++) p.caja('pintado', 0.19, 0.16, 0.16, 0, (i * (alto - 0.16)) / n, 0, tono(color, 0.94));
+    } else p.caja('pintado', 0.26, alto, 0.24, 0, 0, 0, color);
+    p.caja('pintado', 0.36, 0.55, 0.2, 0, 1.35, -0.2, fondo); p.caja('pintado', 0.28, 0.4, 0.02, 0, 1.42, -0.31, tono(fondo, 1.15));
+    p.caja('pintado', 0.05, alto - 2.2, 0.05, 0.05, 1.9, -0.145, tono(fondo, 0.8));
+    p.caja('pintado', 1.3, 0.1, 0.1, 0, alto - 0.5, 0, tono(color, 0.8));
+    return p;
+  } },
+
   /** Reja baja alrededor de un árbol o un cantero. */
   'reja-cantero': { radio: 0.3, bultos: ({ largo = 1.3, ancho = 1.3 }) => [-1, 1].flatMap((s) => [[0, (s * ancho) / 2, 0.08], [(s * largo) / 2, 0, 0.08], [(s * largo) / 2, (s * ancho) / 2, 0.08], [(s * largo) / 2, (-s * ancho) / 2, 0.08]]), modelo: ({ color = '#2b2d2f', largo = 1.3, ancho = 1.3, alto = 0.5 }: Datos = {}) => {
     const p = new Piezas();

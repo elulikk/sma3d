@@ -439,7 +439,7 @@ for id_, t, p in lista:
     pend = mano.get("pendiente", pend); vuelo = mano.get("alero", (PEGADO if vecinos else NAVE["alero"]) if nave else None)
     if casa and not vecinos and random.Random(id_ + "l").random() < .3:
         vuelo = .7      # alero largo
-    techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, [min(W / 2 - .25, 5.2 / pend)] if zona and W / 2 - .25 > 4 else ()) if forma == "faldones" else None
+    techo = techo_dos_aguas(p, vuelo if vuelo is not None else PEGADO if vecinos else .5, pend) if forma == "dos-aguas" else techo_faldones(p, vuelo if vuelo is not None else PEGADO if vecinos else .45, pend, [mano["mansarda"]] if mano.get("mansarda") else [min(W / 2 - .25, 5.2 / pend)] if zona and W / 2 - .25 > 4 else ()) if forma == "faldones" else None
     enAlas = None       # plantas grandes o en L, U y T: un techo por ala (estimado). Con foto, solo si el catálogo lo pide
     if techo and nave:
         enAlas = alas.techo(p, vuelo, pend, random.Random(id_ + "a"), NAVE["alto"], NAVE["ancho"], NAVE["largo"])

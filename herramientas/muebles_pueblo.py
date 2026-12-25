@@ -14,6 +14,8 @@ VERDE = dict(color="#3c4a3a", fondo="#2f7a46", banda="#eef0ec", alto=0.55)
 
 LUGARES = {                                                         # (tipo, (E, N), rumbo, datos)
     "La plaza, sobre Rosas": [*[("bolardo", q, 67, dict(color="#7a5334")) for q in ((129.2, 60), (127.5, 64), (125.8, 68), (122.4, 76), (120.7, 80), (119.05, 84), (117.35, 88), (115.65, 92), (113.95, 96))], ("farola", (126.75, 66), 67, None), ("farola", (116.6, 90), 67, None)],      # bolardos de madera y faroles altos
+    "Perito Moreno y Elordi, Parques": [("poste-caja", (354.6, 393.2), 200, dict(calado=1)), ("parada", (374.6, 401.4), 157, None)],
+    "Roca, frente a Bomberos": [("cartel-madera", (649.2, 380.4), 339, dict(ancho=1.6, alto=.6, base=1.6))],
     "801 San Martín, la esquina": [("cartel-redondo", (115.0, 6.8), 300, dict(ancho=.95))],
     "San Martín y Emilio Frei": [
         ("tacho", (50.05, -0.95), 160, None),
@@ -129,7 +131,9 @@ PATIOS = {
     "Policía, sobre la avenida": dict(centro=(356.59, 112.68), mira=337, cosas=[
         *[("farol-pared", s, .05, 0, None) for s in (-1.9, 1.9)], *[("cantero-rosas", s, 1.6, 0, None) for s in (2.6, 5)], ("murete", -6.03, 1.4, 0, dict(color="#9a5a42", largo=.5, alto=1.3)),      # el pilar de ladrillo, junto al portón
     ]),
-    "Nevada Ski Rental": dict(centro=(366.2, 134.95), mira=157, cosas=[("cantero-arbustos", 4.6, 2.2, 0, None), ("pizarra-blanca", -2.4, 1.6, 12, None), ("bolardo", -5, 2.6, 0, dict(color="#e0701f"))]),
+    "Villegas, el local de pórticos de piedra": dict(centro=(678.5, 134.8), mira=157, cosas=[("pergola", 0, 1.0, 0, dict(ancho=8.6, alto=2.7, hondo=1.1))]),
+    "Villegas, la casa violeta": dict(centro=(667.95, 130.35), mira=157, cosas=[("cantero-rosas", -.6, 1.15, 0, None), ("cantero-rosas", -4.6, 1.15, 0, None)]),
+    "Nevada Ski Rental": dict(centro=(366.2, 134.95), mira=157, cosas=[("cantero-arbustos", 4.6, 2.2, 0, None), ("pizarra-blanca", -2.4, 1.6, 12, None), ("bolardo", -5, 2.6, 0, dict(color="#e0701f")), ("poste-caja", -6.6, 2.6, 0, None)]),
     "Parques Nacionales, la esquina": dict(centro=(6.8, -16.9), mira=157, cosas=[
         *[("murete", s, -.4, 0, dict(largo=3.4, alto=h)) for s, h in ((-3.6, .5), (0, .42), (3.6, .55))],      # piedras sueltas, a distinto alto
         ("cartel-redondo", -1.6, -1.9, 0, dict(con="postes", texto="PARQUES", ancho=1.5, base=1.1, color="#6b4a30", fondo="#2f5a44", letra="#f0e6cf")),
