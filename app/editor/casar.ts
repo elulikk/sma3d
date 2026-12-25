@@ -45,7 +45,7 @@ export function lados(c: CasaPropia): { que: Lado; en: Lugar; sale: Lugar }[] {
 }
 /** Corre una pared `du`, `dv` metros (en ejes de la casa). La de enfrente no se mueve, y en las medidas mínima y máxima se planta. */
 export function estirar(c: CasaPropia, que: Lado, du: number, dv: number, base: (x: number, z: number) => number): CasaPropia {
-  const r = (v: number) => Math.round(v * 20) / 20, tope = (v: number, [a, b]: readonly number[]) => Math.min(b, Math.max(a, v)), a = c.ala; let u = 0, v = 0, n: Partial<CasaPropia> = {};
+  const r = (v: number) => Math.round(v * 10) / 10, tope = (v: number, [a, b]: readonly number[]) => Math.min(b, Math.max(a, v)), a = c.ala; let u = 0, v = 0, n: Partial<CasaPropia> = {};
   if (que === 'izquierda' || que === 'derecha') {
     const s = que === 'derecha' ? 1 : -1, largo = tope(Math.max(c.fondo, a ? a.ancho + (c.base === 'T' ? 2 : 1.5) : 0, r(c.largo + s * du)), LIMITES.largo); u = (s * (largo - c.largo)) / 2; n = { largo, ...(a ? { ala: { ...a, corre: a.corre - (c.base === 'T' ? u : 0) } } : {}) };
   } else if (que === 'atras' || que === 'frente') {
