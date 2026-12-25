@@ -11,6 +11,7 @@
     <button data-modo="translate" title="Mover (W)">Mover</button><button data-modo="rotate" title="Girar (E)">Girar</button><button data-modo="scale" title="Tamaño (R)">Tamaño</button>
   </div>
   <div class="grupo"><button id="deshacer" title="Ctrl+Z">Deshacer</button><button id="rehacer" title="Ctrl+Y">Rehacer</button></div>
+  <div class="grupo" role="group" aria-label="Vista"><button id="iso" aria-pressed="false" title="Mirar desde arriba, como en un juego de estrategia (V)">Isométrica</button><button id="girarI" title="Girar un cuarto de vuelta (,)" aria-label="Girar la vista a la izquierda" hidden>↺</button><button id="girarD" title="Girar un cuarto de vuelta (.)" aria-label="Girar la vista a la derecha" hidden>↻</button><button id="bordes" aria-pressed="true" title="Correr el mapa llevando el cursor a los bordes" hidden>Bordes</button></div>
   <span class="aire"></span>
   <button id="actualizar" class="fuerte" hidden></button><button id="ayuda" title="F1">Ayuda</button><button id="acerca">Acerca de</button><button id="juego" title="Guarda y abre el juego en este mismo lugar">Ver en el juego</button><button id="guardar" class="fuerte" title="Ctrl+S">Guardar</button><button id="publicar" title="Sube a la web los cambios guardados">Publicar</button>
 </header>
@@ -27,7 +28,7 @@
 <button data-herramienta="caminos" aria-pressed="false"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M10 37C4 24 34 22 24 3" class="t"/><path d="M30 37C22 26 46 20 34 3" class="t"/></svg><span>Caminos</span></button>
 <button data-herramienta="arroyos" aria-pressed="false"><svg viewBox="0 0 44 40" aria-hidden="true"><path d="M3 11c5-6 9-6 14 0s9 6 14 0 7-5 10-2" class="t"/><path d="M3 21c5-6 9-6 14 0s9 6 14 0 7-5 10-2" class="t"/><path d="M3 31c5-6 9-6 14 0s9 6 14 0 7-5 10-2" class="t"/></svg><span>Arroyos</span></button></nav></div><div id="carga"><b>SMA 3D Editor</b><span id="estado">Abriendo…</span><small>Tiniebla Studio · San Martín de los Andes, Argentina</small></div></main>
 <aside id="panel" aria-label="Propiedades"></aside>
-<footer id="pie"><span id="donde"></span><span class="aire"></span><span>Botón derecho: mirar · con W A S D Q E: moverse · rueda: acercarse · F: enfocar · Supr: borrar · Ctrl+D: duplicar</span></footer>
+<footer id="pie"><span id="donde"></span><span class="aire"></span><span id="comoSeMueve"></span><span>· Supr: borrar · Ctrl+D: duplicar</span></footer>
 <dialog id="dAyuda" aria-labelledby="tAyuda"><h2 id="tAyuda">Ayuda</h2><div class="hoja"><nav aria-label="Temas"></nav><article tabindex="0" aria-label="Cómo se usa"></article></div>
 <form method="dialog"><small>Tiniebla Studio · San Martín de los Andes, Argentina</small><button class="fuerte">Cerrar</button></form></dialog>
 <dialog id="dActualizar"><h2>Actualizar SMA 3D Editor</h2><div id="cuerpoActualizar"></div></dialog>

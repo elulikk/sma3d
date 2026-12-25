@@ -138,7 +138,7 @@ export class Trazar {
     if (this.nodo !== null) { const [x, y, w = c.ancho] = c.puntos[this.nodo], n = this.costado(c, this.nodo), d = w / 2 + 0.5; pon(x + n[0] * d, y + n[1] * d, this.colores.ancho, 'ancho', this.nodo, 0.85); } this.medir();
   }
   private costado(c: CaminoPropio, k: number): Lugar { const a = c.puntos[Math.max(0, k - 1)], b = c.puntos[Math.min(c.puntos.length - 1, k + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / d, -(b[0] - a[0]) / d]; }
-  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.08, o.position.distanceTo(p) * 0.011) * o.userData.talla); }
+  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.08, o.position.distanceTo(p) * 0.011 * this.con.mundo.estira) * o.userData.talla); }
   /** Agarra una bolita. Devuelve si había una. */
   agarrar(r: T.Ray, c: CaminoPropio, x: number, y: number): boolean {
     let mejor: T.Object3D | null = null, d = 1.7; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / (o.scale.x / o.userData.talla); if (t < d) { d = t; mejor = o; } } const p = mejor && this.lugar(x, y); if (!mejor || !p) return false;

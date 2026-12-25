@@ -47,7 +47,7 @@ export class Anchar {
     if (this.nodo !== null) for (const s of [1, -1]) pon(l[this.nodo].s, this.colores.ancho, 'ancho', this.nodo, 0.85, s * (l[this.nodo].ancho / 2 + 0.6)); this.medir();
   }
   private en(p: readonly Lugar[], s: number): { p: Lugar; u: Lugar } { const L = largo(p), en = (t: number): Lugar => (t <= 0.01 ? p[0] : tramo(p, 0, Math.min(L, t)).at(-1)!), a = en(s - 1), b = en(s + 1), d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return { p: en(s), u: [(b[0] - a[0]) / d, (b[1] - a[1]) / d] }; }
-  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.08, o.position.distanceTo(p) * 0.011) * o.userData.talla); }
+  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.08, o.position.distanceTo(p) * 0.011 * this.con.mundo.estira) * o.userData.talla); }
   private limpiar() { for (const m of this.fantasma.children) (m as T.Mesh).geometry.dispose(); this.fantasma.clear(); }
   private ver(nodos: NodoAncho[]) {
     this.limpiar(); const { puntos } = this.que!.c, L = largo(puntos), n = Math.max(2, Math.ceil(L / 2)), v: number[] = [], y = (x: number, z: number) => [x, this.con.mundo.suelo(x, z) + 0.25, z], l = Array.from({ length: n + 1 }, (_, i) => { const s = (L * i) / n, { p, u } = this.en(puntos, s), w = anchoEn({ ancho: 0, nodos }, s) / 2; return [y(p[0] - u[1] * w, -p[1] - u[0] * w), y(p[0] + u[1] * w, -p[1] + u[0] * w)]; });

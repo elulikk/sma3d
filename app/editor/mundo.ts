@@ -270,11 +270,13 @@ export class Mundo {
   async crudoDe(id: string, en: Lugar) { const d = await this.crudo(this.capa.cuadradoDe(en)), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen as Lugar } : null; }
   suelo(x: number, z: number) { return this.relieve.altura(x, z) + this.chunks.escalon(x, z); }
 
+  /** Con la vista isométrica, dónde estaría la cámara normal que ve lo mismo: de ahí se decide qué va con detalle. */
+  ojo: T.Vector3 | null = null; estira = 1;
   medir(ancho: number, alto: number) { this.render.setSize(ancho, alto, false); this.camara.aspect = ancho / alto; this.camara.updateProjectionMatrix(); }
   /** Lo que falta bajar o armar: mientras haya algo, se sigue dibujando. */
   get faltan() { return this.pegados.faltan + this.chunks.faltan + (this.arboles?.faltan ?? 0) + cola.faltan + this.portero.faltan + pedidos.faltan + imagenes.faltan + this.vias.faltan + this.vias.pintando + this.motor.porHacer; }
   dibujar() {
-    const { camara, motor } = this, c = camara.position, alto = Math.max(0, c.y - this.suelo(c.x, c.z));
+    const { camara, motor } = this, c = this.ojo ?? camara.position, alto = Math.max(0, c.y - this.suelo(c.x, c.z));
     this.portero.empezar(motor.sello); cola.empezar(8);
     const cercano = Math.min(4, Math.max(0.15, alto * 0.08)); if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld(); motor.nublar(1); this.vias.seguir(c.x, c.z, alto); this.sendas.actualizar(c); if (this.rutas.actualizar(c)) motor.sombrasViejas(); this.pegados.actualizar(c.x, c.z); this.terreno.actualizar(c);

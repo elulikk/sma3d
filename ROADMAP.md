@@ -346,6 +346,13 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `5_rellenos.py` busca huecos en las manzanas del casco y guarda `herramientas/rellenos.json`; entran al mapa como cualquier edificio (identificadores desde 4100000000).
 - Son inventadas: si aparece una foto del lugar, se borra la línea del archivo y se hace el edificio real.
 
+### Mamuschka, Elordi y Villegas (v0.75, hecho)
+
+- Modelos a mano en `app/src/mamuschka.ts` y `app/src/elordi.ts`, con las piezas comunes de `app/src/maqueta.ts`. Lo que no se ve en las fotos (fondos, contrafrentes) es estimado.
+- `herramientas/lote.py` dice qué hay hoy en un lote; `herramientas/subir_version.py` sube la versión.
+- Editor 0.16: vista isométrica con movimiento por los bordes (`app/editor/iso.ts`).
+- Pendiente: repasar en las esquinas ya hechas que la puerta esté en la ochava cuando en la realidad lo está.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

@@ -93,7 +93,7 @@ export class Mudador {
     this.manijas.clear(); if (!si || !t) return; const y = (t.piso ?? this.quien!.piso) + 1.4;
     paredes(t).forEach((p, k) => { const o = new T.Mesh(this.bola, this.amarilla); o.position.set(p.en[0] + p.sale[0] * 0.9, y, -p.en[1] - p.sale[1] * 0.9); o.userData.que = k; this.manijas.add(o); }); this.medir();
   }
-  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.12, o.position.distanceTo(p) * 0.012)); }
+  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.12, o.position.distanceTo(p) * 0.012 * this.con.mundo.estira)); }
   sobre(r: T.Ray): T.Object3D | null { let mejor: T.Object3D | null = null, d = 1.6; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / o.scale.x; if (t < d) { d = t; mejor = o; } } return mejor; }
   private punto(r: T.Ray, y: number): Lugar | null { const p = r.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -y), new T.Vector3()); return p && p.distanceTo(r.origin) < 2000 ? [p.x, -p.z] : null; }
   get tira() { return !!this.agarre; }

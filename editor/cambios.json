@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.16.0", "fecha": "2026-12-25", "titulo": "Vista isométrica",
+    "cambios": [
+      "Isométrica, arriba, o la tecla V: el pueblo visto desde arriba y en diagonal, como en un juego de estrategia. Se edita igual que siempre.",
+      "En esa vista el mapa se corre llevando el cursor a los bordes. Se puede apagar con el botón Bordes, y también andan las flechas.",
+      "La rueda acerca lo que está bajo el cursor, y dos botones giran la vista de a un cuarto de vuelta."
+    ]
+  },
+  {
     "version": "0.15.0", "fecha": "2026-12-25", "titulo": "Las calles se angostan y se ensanchan por partes",
     "cambios": [
       "Hacé clic en una calle del mapa: ahora aparecen bolitas naranjas. Elegí una y cambiá el ancho solo en ese lugar, con las amarillas o con el deslizador.",

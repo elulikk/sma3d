@@ -159,7 +159,7 @@ export class Cercar {
     for (let k = 0; k < lados(c); k++) { const l = lado(c, k); pon(l.en(l.largo / 2), c.sin?.includes(k) ? this.colores.no : this.colores.si, k); } const v = vano(c); if (v) pon(lado(c, c.porton!.lado).en((v[0] + v[1]) / 2), this.colores.porton, 'porton'); this.medir();
   }
   /** Del mismo tamaño en pantalla, de cerca o de lejos. */
-  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.1, o.position.distanceTo(p) * 0.011)); }
+  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.1, o.position.distanceTo(p) * 0.011 * this.con.mundo.estira)); }
   /** Agarra una manija. Devuelve si había una. */
   agarrar(r: T.Ray, c: Cerco, x: number, y: number): boolean {
     let mejor: T.Object3D | null = null, d = Infinity; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / o.scale.x; if (t < 1.6 && t < d) { d = t; mejor = o; } }

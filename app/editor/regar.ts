@@ -98,7 +98,7 @@ export class Regar {
     if ('tramo' in q) { const c = this.de(q.tramo), s = c.nodos[k].s, a = lugarEnTramo(c, Math.max(0, s - 3)), b = lugarEnTramo(c, Math.min(q.tramo.largo, s + 3)), d = junto(a, b) || 1; return [(b[1] - a[1]) / d, -(b[0] - a[0]) / d]; }
     const p = q.arroyo.puntos, a = p[Math.max(0, k - 1)], b = p[Math.min(p.length - 1, k + 1)], d = junto(a, b) || 1; return [(b[1] - a[1]) / d, -(b[0] - a[0]) / d];
   }
-  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.08, o.position.distanceTo(p) * 0.011) * o.userData.talla); }
+  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.08, o.position.distanceTo(p) * 0.011 * this.con.mundo.estira) * o.userData.talla); }
   agarrar(r: T.Ray, x: number, y: number): boolean {
     let mejor: T.Object3D | null = null, d = 1.7; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / (o.scale.x / o.userData.talla); if (t < d) { d = t; mejor = o; } } const p = mejor && this.lugar(x, y); if (!mejor || !p || !this.que) return false;
     this.agarre = { que: mejor.userData.que, k: mejor.userData.k, desde: p, movio: false }; return true;

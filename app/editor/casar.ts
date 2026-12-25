@@ -96,7 +96,7 @@ export class Casar {
     for (const l of lados(c)) { const o = new T.Mesh(this.bola, l.que === this.agarre?.que ? this.viva : this.si), [e, n] = aMundo(c, l.en[0] + l.sale[0] * 0.9, l.en[1] + l.sale[1] * 0.9); o.position.set(e, c.y + sube + 1.3, -n); o.userData.que = l.que; this.manijas.add(o); } this.medir();
   }
   /** Siempre del mismo tamaño en pantalla. */
-  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.12, o.position.distanceTo(p) * 0.012)); }
+  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.12, o.position.distanceTo(p) * 0.012 * this.con.mundo.estira)); }
   /** La manija que hay bajo el cursor. */
   sobre(r: T.Ray): T.Object3D | null { let mejor: T.Object3D | null = null, d = 1.6; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / o.scale.x; if (t < d) { d = t; mejor = o; } } return mejor; }
   /** Dónde cruza el rayo la altura de la manija, en metros de la casa. */

@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.75.0",
+    "fecha": "2026-12-25",
+    "titulo": "Mamuschka y la esquina de Elordi y Villegas",
+    "cambios": [
+      "Mamuschka, rehecha: la puerta da en diagonal al cruce, en un local vidriado rojo con las tres muñecas arriba, piedra en bloques, toldos a rayas y hastiales con borde rojo",
+      "Elordi 893 y Villegas: el complejo de piedra y madera completo, con las torres, el puente, los balcones y su vereda con canteros",
+      "En el editor, vista isométrica: el pueblo desde arriba, y el mapa se corre llevando el cursor a los bordes"
+    ]
+  },
+  {
     "version": "0.74.0",
     "fecha": "2026-12-25",
     "titulo": "Manzanas más llenas",

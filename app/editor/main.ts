@@ -13,6 +13,7 @@ import { esColor, fichaDe, leerCatalogo, valorDe, type Prop } from './catalogo';
 import { alLado, apuntar, asentar, huellaDe } from './pegar';
 import { FORMAS } from '../src/techos';
 import { conectar, lugarGuardado, ofrecerVolver } from './actualizar';
+import { ESTIRA, INCLINA, LENTE, NORMAL, ESPERA, acotar, correr, cuartoDeVuelta, empujeDeBorde, haciaElSuelo } from './iso';
 import { abrirAyuda, temaDe } from './ayuda';
 import { conectarPublicar } from './publicar';
 import { buscar, llano, type Sitio } from './buscar';
@@ -298,18 +299,48 @@ function clic(x: number, y: number, juntar = false) {
 
 // ---------- la cámara
 const teclas = new Set<string>(); let mirando = false, corriendo = false, alt = false, empuje = 24, paso = 0; const giro = { y: 0, x: -0.5 };
+// La vista isométrica (iso.ts): `lejos` en metros de la cámara normal. `mouse`: dónde está el cursor en la ventana, o null si salió.
+let iso: { foco: T.Vector3; lejos: number } | null = null, bordes = true, mouse: { x: number; y: number } | null = null, enBorde = 0;
+const recordar = () => { try { localStorage.setItem('sma3d-editor-vista', JSON.stringify({ iso: !!iso, bordes })); } catch { /* sin memoria, arranca en la normal */ } };
+function pintarVista() { $('iso').ariaPressed = String(!!iso); $('bordes').ariaPressed = String(bordes); $('bordes').hidden = $('girarI').hidden = $('girarD').hidden = !iso; $('comoSeMueve').textContent = iso ? `${bordes ? 'Cursor al borde o flechas' : 'Flechas'}: correr el mapa · rueda: acercarse · botón derecho: girar · F: enfocar · V: vista normal` : 'Botón derecho: mirar · con W A S D Q E: moverse · rueda: acercarse · F: enfocar · V: vista isométrica'; }
+/** Pone la cámara donde dice la vista isométrica. Con `suave`, el punto que se mira sube y baja de a poco con el terreno. */
+function posarIso(suave = 1) {
+  const { foco, lejos } = iso!, c = mundo.camara, m = mundo.relieve, borde = 200; foco.x = T.MathUtils.clamp(foco.x, m.x0 + borde, m.x0 + m.lado - borde); foco.z = T.MathUtils.clamp(foco.z, m.z0 + borde, m.z0 + m.lado - borde);
+  foco.y += (m.altura(foco.x, foco.z) - foco.y) * suave; const d = new T.Vector3(...haciaElSuelo(giro.y, giro.x)); c.rotation.set(giro.x, giro.y, 0); c.position.copy(foco).addScaledVector(d, -lejos / ESTIRA); c.position.y = Math.max(c.position.y, mundo.suelo(c.position.x, c.position.z) + 2);
+  mundo.ojo = (mundo.ojo ?? new T.Vector3()).copy(foco).addScaledVector(d, -lejos); mundo.ojo.y = Math.max(mundo.ojo.y, mundo.suelo(mundo.ojo.x, mundo.ojo.z) + 1); pedirDibujo();
+}
+/** Dónde está la cámara normal que ve esto mismo: para el juego, y para volver al mismo lugar. */
+const camaraNormal = () => mundo.ojo ?? mundo.camara.position;
+function ponerIso(si: boolean) {
+  if (si === !!iso) return; const c = mundo.camara;
+  if (si) { // lo que está en el medio de la pantalla queda en el medio
+    const r = new T.Ray(c.position.clone(), c.getWorldDirection(new T.Vector3())), t = Math.min(tocaSuelo(r, (a, b) => mundo.suelo(a, b), 1500) ?? 150, 1500); iso = { foco: r.at(t, new T.Vector3()), lejos: acotar(t) }; giro.x = INCLINA; giro.y = cuartoDeVuelta(giro.y, 0); c.fov = LENTE; mundo.estira = ESTIRA;
+  } else { const p = mundo.ojo!.clone(); iso = null; mundo.ojo = null; c.fov = NORMAL; mundo.estira = 1; c.position.copy(p); }
+  c.updateProjectionMatrix(); enBorde = 0; posarCamara(); pintarVista(); recordar();
+}
+function girarIso(sentido: number) { if (!iso) return; giro.y = cuartoDeVuelta(giro.y, sentido); posarCamara(); }
+/** Las flechas y el cursor en los bordes corren el mapa; más rápido de lejos y con Mayúsculas. */
+function moverIso(dt: number) {
+  let dx = +teclas.has('ArrowRight') - +teclas.has('ArrowLeft'), dy = +teclas.has('ArrowDown') - +teclas.has('ArrowUp'); const { foco } = iso!, zoom = +teclas.has('PageDown') - +teclas.has('PageUp'), libre = bordes && mouse && !apretado && document.hasFocus() && !document.querySelector('dialog[open]');
+  const [bx, by] = libre ? empujeDeBorde(mouse!.x, mouse!.y, $('lienzo').getBoundingClientRect(), innerWidth, innerHeight) : [0, 0]; enBorde = bx || by ? enBorde + dt : 0; if (enBorde > ESPERA) { dx += bx; dy += by; } // un instante de espera: pasar de largo hacia un panel no mueve nada
+  if (zoom) iso!.lejos = acotar(iso!.lejos * Math.exp(zoom * dt * 1.5)); const y = foco.y, quieto = Math.abs(mundo.relieve.altura(foco.x, foco.z) - y) < 0.05; if (!dx && !dy && !zoom && quieto) return;
+  const l = Math.max(1, Math.hypot(dx, dy)), v = ((iso!.lejos * 0.75 + 6) * (corriendo ? 2.5 : 1) * dt) / l, [x, z] = correr(dx * v, dy * v, giro.y); foco.x += x; foco.z += z; posarIso(1 - Math.exp(-dt * 7)); if (enBorde > ESPERA && poniendo) seguirFantasma(mouse!.x, mouse!.y);
+}
 function moverCamara(dt: number) {
+  if (iso) return moverIso(dt);
   const c = mundo.camara, v = new T.Vector3(+teclas.has('KeyD') - +teclas.has('KeyA'), 0, +teclas.has('KeyS') - +teclas.has('KeyW')); let sube = +teclas.has('KeyE') - +teclas.has('KeyQ');
   if (!mirando) { v.set(+teclas.has('ArrowRight') - +teclas.has('ArrowLeft'), 0, +teclas.has('ArrowDown') - +teclas.has('ArrowUp')); sube = +teclas.has('PageUp') - +teclas.has('PageDown'); }
   if (!v.lengthSq() && !sube) return; v.normalize().applyQuaternion(c.quaternion); v.y += sube; c.position.addScaledVector(v, empuje * (corriendo ? 3.5 : 1) * dt); posarCamara();
 }
 function posarCamara() {
+  if (iso) return posarIso();
   const c = mundo.camara, m = mundo.relieve, borde = 200; c.position.x = T.MathUtils.clamp(c.position.x, m.x0 + borde, m.x0 + m.lado - borde); c.position.z = T.MathUtils.clamp(c.position.z, m.z0 + borde, m.z0 + m.lado - borde);
   c.position.y = T.MathUtils.clamp(c.position.y, mundo.suelo(c.position.x, c.position.z) + 0.5, 6000); c.rotation.set(giro.x, giro.y, 0); pedirDibujo();
 }
 /** Lleva la cámara a mirar un lugar, a `lejos` metros. Si en el medio hay un edificio que no sea `salvo`, mira desde otro lado. */
 function enfocar(en: Lugar, alto: number, lejos: number, salvo = '') {
-  const c = mundo.camara, p = new T.Vector3(en[0], mundo.suelo(en[0], -en[1]) + alto / 2, -en[1]); giro.x = T.MathUtils.clamp(giro.x, -0.9, -0.35);
+  const c = mundo.camara, p = new T.Vector3(en[0], mundo.suelo(en[0], -en[1]) + alto / 2, -en[1]); if (!iso) giro.x = T.MathUtils.clamp(giro.x, -0.9, -0.35);
+  if (iso) { iso.foco.copy(p); iso.lejos = acotar(lejos); return posarIso(); } // desde arriba no hay nada que esquivar
   const de = { ...giro }, tapado = () => { const a = new T.Vector3(0, 0, 1).applyEuler(new T.Euler(giro.x, giro.y, 0, 'YXZ')); return blancos(new T.Ray(p.clone(), a)).some((q) => q.t < lejos + 1 && (q.b.que === 'edificio' ? q.b.e.id !== salvo : q.b.que === 'casa' && q.b.c.id !== salvo)); };
   probar: for (const x of [de.x, -1.15]) for (const y of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.5, -2.5, Math.PI]) { giro.x = x; giro.y = de.y + y; if (!tapado()) break probar; if (y === Math.PI) Object.assign(giro, de); }
   c.rotation.set(giro.x, giro.y, 0); c.position.copy(p).addScaledVector(c.getWorldDirection(new T.Vector3()), -lejos); posarCamara();
@@ -318,10 +349,13 @@ function enfocarElegido() {
   if (!elegido) return; if (elegido.que === 'pegado') { const p = pegadoDe(elegido.id), d = p && sitioDe(p); if (d) { const [u, v] = d.pano.afuera; giro.y = Math.atan2(u, -v); giro.x = -0.35; enfocar([d.x, -d.z], Math.max(2, (d.y - mundo.suelo(d.x, d.z)) * 2), 9, p!.casa); } return; } if (elegido.que === 'propia') { const c = propiaDe(elegido.id); if (c) enfocar(c.en, c.pisos * 3, 34, c.id); return; } if (elegido.que === 'calle') { const L = largo(elegido.c.puntos); enfocar(tramo(elegido.c.puntos, 0, L / 2).at(-1)!, 1, Math.min(160, Math.max(30, L * 0.7))); return; } if (elegido.que === 'rio') { const { t } = elegido, [x, y] = lugarEnTramo(regar.de(t), t.largo / 2); enfocar([x, y], 1, Math.min(160, Math.max(30, t.largo * 0.7))); return; } if (elegido.que === 'camino' || elegido.que === 'arroyo') { const c = elegido.que === 'camino' ? caminoDe(elegido.id) : arroyoDe(elegido.id); if (c) { const l = curva(c); enfocar([l[l.length >> 1][0], l[l.length >> 1][1]], 1, Math.min(400, Math.max(25, largoDe(l) * 0.8))); } return; } if (elegido.que === 'cerco') { const c = cercoDe(elegido.id); if (c?.puntos.length) enfocar(medioDe(c), 2, 30, c.casa); return; } if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(q ? medio(q.e, q.origen) : elegido.en, q ? q.e.pisos * q.e.alto : casaDe(elegido.id)?.alto ?? 4, 32, elegido.id); }
   const a = puestaDe(elegido), c = elegido.base.clase === 'objeto' && a ? modeloDe(elegido.base.tipo, a.datos).caja : null, alto = a?.alto ?? (c && !c.isEmpty() ? c.max.y * (a?.escala ?? 1) : 1); if (a) enfocar(a.en, alto, Math.max(5, alto * 2.2));
 }
+let apretado = 0; // los botones del mouse apretados
 let dejarDeTirar: (cancela?: boolean) => void = () => {};
 function manejar(lienzo: HTMLCanvasElement) {
   let x = 0, y = 0, x0 = 0, y0 = 0, corre = false, conTirador = false;
   lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
+  for (const q of ['pointermove', 'pointerdown', 'pointerup'] as const) addEventListener(q, (e) => { mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; apretado = e.buttons; }, true);
+  document.documentElement.addEventListener('pointerleave', () => { mouse = null; }); addEventListener('blur', () => { mouse = null; apretado = 0; });
   lienzo.addEventListener('pointerdown', (e) => {
     lienzo.focus(); x = x0 = e.clientX; y = y0 = e.clientY; conTirador = !!tirador?.axis || arrastra;
     if (!e.button && elegido?.que === 'cerco' && !(cercar.activa && cercar.modo === 'mano')) { const c = cercoDe(elegido.id); if (c && cercar.agarrar(rayoEn(x, y), c, x, y)) { conTirador = true; lienzo.setPointerCapture(e.pointerId); } }
@@ -342,7 +376,9 @@ function manejar(lienzo: HTMLCanvasElement) {
     if (casar.tira) { const t = casar.tirar(rayoEn(x, y)), h = elegido?.que === 'propia' && mundo.propias.de(elegido.id); if (h && t) { marca.visible = h.grupo.visible = tirador!.getHelper().visible = false; avisar(t, 1500); } return; }
     if ((elegido?.que === 'propia' || elegido?.que === 'edificio') && !mirando && !corre && !arrastra) { const o = !!(elegido.que === 'propia' ? casar : mudador).sobre(rayoEn(x, y)); if (tirador!.enabled === o) { tirador!.enabled = !o; if (o) tirador!.axis = null; pedirDibujo(); } lienzo.style.cursor = o ? 'grab' : ''; } else if (lienzo.style.cursor) lienzo.style.cursor = '';
     if (casar.activa && !mirando && !corre) casar.pasar(x, y); if (cercar.arrastra) return cercar.arrastrar(x, y); if (cercar.activa && !mirando && !corre) cercar.pasar(x, y);
-    if (mirando) { giro.y -= dx * 0.004; giro.x = T.MathUtils.clamp(giro.x - dy * 0.004, -1.55, 1.4); posarCamara(); }
+    if (iso && mirando) { giro.y -= dx * 0.006; posarIso(); }
+    else if (iso && corre) { const k = (2 * iso.lejos * Math.tan((NORMAL * Math.PI) / 360)) / lienzo.clientHeight, [a, b] = correr(-dx * k, (-dy * k) / Math.sin(-giro.x), giro.y); iso.foco.x += a; iso.foco.z += b; posarIso(); }
+    else if (mirando) { giro.y -= dx * 0.004; giro.x = T.MathUtils.clamp(giro.x - dy * 0.004, -1.55, 1.4); posarCamara(); }
     else if (corre) { const c = mundo.camara, k = Math.max(4, c.position.y - mundo.suelo(c.position.x, c.position.z)) * 0.0022; c.position.add(new T.Vector3(-dx * k, dy * k, 0).applyQuaternion(c.quaternion)); posarCamara(); }
   });
   /** Termina de tirar de una manija; `cancela` la deja como estaba. */
@@ -352,7 +388,10 @@ function manejar(lienzo: HTMLCanvasElement) {
   lienzo.addEventListener('pointercancel', (e) => { soltar(e); anchar.soltar(true); regar.soltar(true); regar.soltarTrazo(true); trazar.soltar(true); trazar.soltarTrazo(true); if (mudador.tira) dejarDeMudar(true); if (casar.tira) dejarDeTirar(true); }); addEventListener('blur', () => { anchar.soltar(true); regar.soltar(true); regar.soltarTrazo(true); trazar.soltar(true); trazar.soltarTrazo(true); if (mudador.tira) dejarDeMudar(true); if (casar.tira) dejarDeTirar(true); teclas.clear(); mirando = corre = corriendo = false; if (tirador) tirador.enabled = true; });
   lienzo.addEventListener('pointerleave', () => { if (brocha) sinPrevia(); });
   lienzo.addEventListener('wheel', (e) => {
-    e.preventDefault(); if (mirando) { empuje = T.MathUtils.clamp(empuje * (e.deltaY < 0 ? 1.25 : 0.8), 2, 400); avisar(`Velocidad: ${Math.round(empuje)} m/s`, 900); return; }
+    e.preventDefault(); if (iso) { // se acerca a lo que está bajo el cursor
+      const r = rayoEn(e.clientX, e.clientY), t = tocaSuelo(r, (a, b) => mundo.suelo(a, b), 6000), de = iso.lejos; iso.lejos = acotar(de * (e.deltaY < 0 ? 0.85 : 1 / 0.85)); if (t !== null) { const p = r.at(t, new T.Vector3()), k = 1 - iso.lejos / de; iso.foco.x += (p.x - iso.foco.x) * k; iso.foco.z += (p.z - iso.foco.z) * k; } return posarIso();
+    }
+    if (mirando) { empuje = T.MathUtils.clamp(empuje * (e.deltaY < 0 ? 1.25 : 0.8), 2, 400); avisar(`Velocidad: ${Math.round(empuje)} m/s`, 900); return; }
     const r = rayoEn(e.clientX, e.clientY), t = Math.min(blancos(r)[0]?.t ?? Infinity, tocaSuelo(r, (a, b) => mundo.suelo(a, b)) ?? 400); mundo.camara.position.addScaledVector(r.direction, e.deltaY < 0 ? Math.max(0.3, t * 0.16) : -Math.max(0.6, t * 0.2)); posarCamara();
   }, { passive: false });
   addEventListener('keydown', (e) => {
@@ -369,7 +408,7 @@ function manejar(lienzo: HTMLCanvasElement) {
     if (casar.activa && (casar.tecla(k) || k === 'Escape')) { if (k === 'Escape') usarHerramienta('elegir'); return; }
     if (brocha && k === 'Escape') { dejarMateriales(); return; }
     if (poniendo && (k === 'Escape' || k === 'KeyR')) { k === 'KeyR' ? girarFantasma() : dejarDePoner(); return; }
-    if (k === 'KeyF') enfocarElegido(); else if (k === 'KeyW') ponerModo('translate'); else if (k === 'KeyE') ponerModo('rotate'); else if (k === 'KeyR') ponerModo('scale'); else if (k === 'Delete' || k === 'Backspace') borrar(); else if (k === 'Escape') elegir(null);
+    if (k === 'KeyV') ponerIso(!iso); else if (iso && (k === 'Comma' || k === 'Period')) girarIso(k === 'Comma' ? -1 : 1); else if (k === 'KeyF') enfocarElegido(); else if (k === 'KeyW') ponerModo('translate'); else if (k === 'KeyE') ponerModo('rotate'); else if (k === 'KeyR') ponerModo('scale'); else if (k === 'Delete' || k === 'Backspace') borrar(); else if (k === 'Escape') elegir(null);
   });
   addEventListener('keyup', (e) => { teclas.delete(e.code); corriendo = e.shiftKey; alt = trazar.alt = regar.alt = e.altKey; });
 }
@@ -527,7 +566,7 @@ function traerMaterial(e: PointerEvent, m: Material) {
 // ---------- buscar
 let indice: { de: Ediciones; l: Sitio[] } | null = null, armando: Promise<void> | null = null;
 async function indexar() {
-  if (indice?.de === historia.actual) return; const de = historia.actual, { calles } = mundo, l: Sitio[] = [], yo: Lugar = [mundo.camara.position.x, -mundo.camara.position.z];
+  if (indice?.de === historia.actual) return; const de = historia.actual, { calles } = mundo, l: Sitio[] = [], yo: Lugar = [camaraNormal().x, -camaraNormal().z];
   for (const nombre of calles.nombres.keys()) l.push({ grupo: 'Calle', titulo: nombre, detalle: '', clave: llano(`${nombre} calle`), en: yo, alto: 2, lejos: 45, peso: 0 });
   for (const [clase, nombre, x, y] of mundo.lugares) l.push({ grupo: clase === 'cerro' ? 'Cerro' : 'Barrio', titulo: nombre, detalle: '', clave: llano(`${nombre} ${clase}`), en: [x, y], alto: 5, lejos: clase === 'cerro' ? 700 : 260, peso: 0 });
   for (const { k, d, objetos } of await mundo.todo()) {
@@ -541,7 +580,7 @@ async function indexar() {
 }
 /** Las especies salen de lo que está cargado alrededor: en todo el mapa hay tres millones. */
 function* arbolesCerca(): Generator<Sitio> {
-  const c = mundo.camara.position; for (const { p } of mundo.arboles?.puestosCerca(c.x, c.z, 700) ?? []) { const n = nombreDeArbol(p.tipo); yield { grupo: 'Árbol', titulo: n, detalle: '', clave: llano(`${n} arbol`), en: p.en, alto: p.alto, lejos: p.alto * 2.2, peso: 1, ir: () => { elegido = deArbol(p); } }; }
+  const c = camaraNormal(); for (const { p } of mundo.arboles?.puestosCerca(c.x, c.z, 700) ?? []) { const n = nombreDeArbol(p.tipo); yield { grupo: 'Árbol', titulo: n, detalle: '', clave: llano(`${n} arbol`), en: p.en, alto: p.alto, lejos: p.alto * 2.2, peso: 1, ir: () => { elegido = deArbol(p); } }; }
 }
 const TOPE = 40; let pedido = 0;
 async function pintarBusqueda() {
@@ -549,7 +588,7 @@ async function pintarBusqueda() {
   if (pocos) { caja.replaceChildren(hacer('p', {}, 'Escribí un nombre, una calle o un tipo de cosa. También juntos: «banco san martín», «farmacia», «araucaria».')); if (!t) return; }
   if (indice?.de !== historia.actual) { if (!indice) caja.replaceChildren(hacer('p', {}, 'Juntando lo que hay en el pueblo…')); try { await (armando ??= indexar().finally(() => { armando = null; })); } catch (e) { console.error(e); if (yo === pedido) caja.replaceChildren(hacer('p', {}, 'No se pudo leer el mapa. Fijate si el editor sigue abierto y volvé a escribir.')); return; } }
   if (yo !== pedido || pocos || !indice) return;
-  const c = mundo.camara.position, desde: Lugar = [c.x, -c.z], { calles } = mundo, especies = new Set((mundo.arboles?.tiposDeArbol ?? []).map((q) => llano(q.nombre))), palabra = llano(t), conArboles = palabra.length > 2 && ['arbol', ...especies].some((e) => ` ${e}`.includes(` ${palabra}`) || palabra.startsWith(e));
+  const c = camaraNormal(), desde: Lugar = [c.x, -c.z], { calles } = mundo, especies = new Set((mundo.arboles?.tiposDeArbol ?? []).map((q) => llano(q.nombre))), palabra = llano(t), conArboles = palabra.length > 2 && ['arbol', ...especies].some((e) => ` ${e}`.includes(` ${palabra}`) || palabra.startsWith(e));
   const l = buscar(conArboles ? [...indice.l, ...arbolesCerca()] : indice.l, t, desde);
   const ir = (s: Sitio) => { if (poniendo) dejarDePoner(); elegido = null; const en = s.grupo === 'Calle' ? calles.punto(s.titulo, desde) : s.en; s.ir?.(); enfocar(en, s.alto, Math.max(7, s.lejos), elegido && (elegido as Eleccion).que === 'edificio' ? (elegido as { id: string }).id : ''); marcar(); pintarPanel(); pedirDibujo(30); };
   const metros = (s: Sitio) => { const en = s.grupo === 'Calle' ? calles.punto(s.titulo, desde) : s.en, d = Math.hypot(en[0] - desde[0], en[1] - desde[1]); return d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; };
@@ -787,7 +826,7 @@ async function guardar(): Promise<boolean> {
 }
 async function verEnElJuego() {
   const v = window.open('', 'sma3d-juego'); if (!(await guardar())) { v?.close(); return; } // la ventana se pide antes de esperar, o el navegador la bloquea
-  const { x, y, z } = mundo.camara.position, u = `./?${Date.now()}#ver=${[x, -z, y - mundo.suelo(x, z), giro.y, giro.x].map((q) => redondo(q)).join()}`; if (v) v.location.href = new URL(u, location.href).href; else avisar('El navegador bloqueó la ventana del juego. Permitila y probá de nuevo.');
+  const { x, y, z } = camaraNormal(), u = `./?${Date.now()}#ver=${[x, -z, y - mundo.suelo(x, z), giro.y, giro.x].map((q) => redondo(q)).join()}`; if (v) v.location.href = new URL(u, location.href).href; else avisar('El navegador bloqueó la ventana del juego. Permitila y probá de nuevo.');
 }
 
 /** La Ayuda, en el tema de lo que se está haciendo. */
@@ -803,6 +842,8 @@ async function iniciar() {
   await mundo.abrir(lienzo, historia.actual, (t) => { $('estado').textContent = t; });
   casar.armar(); armarTirador(lienzo); manejar(lienzo); const medir = () => { mundo.medir(centro.clientWidth, centro.clientHeight); pedirDibujo(); }; new ResizeObserver(medir).observe(centro); medir();
   giro.y = -0.6; enfocar([60, 40], 4, 95); const vuelta = lugarGuardado(); if (vuelta) { mundo.camara.position.set(vuelta[0], vuelta[1], vuelta[2]); [, , , giro.y, giro.x] = vuelta; } /* después de actualizar, el mismo lugar */ pintarBarra(); pintarLista(); pintarPanel(); void revisar();
+  $('iso').onclick = () => ponerIso(!iso); $('bordes').onclick = () => { bordes = !bordes; pintarVista(); recordar(); }; $('girarI').onclick = () => girarIso(-1); $('girarD').onclick = () => girarIso(1);
+  try { const v = JSON.parse(localStorage.getItem('sma3d-editor-vista') ?? '{}'); bordes = v.bordes !== false; if (v.iso) ponerIso(true); } catch { /* sin memoria */ } pintarVista();
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => ponerModo(b.dataset.modo as 'translate')));
   $('deshacer').onclick = deshacer; $('rehacer').onclick = rehacer; $('guardar').onclick = () => void guardar(); $('juego').onclick = () => void verEnElJuego(); $('acerca').onclick = () => $<HTMLDialogElement>('dAcerca').showModal(); $('ayuda').onclick = ayudar;
   document.querySelector<HTMLElement>('[data-herramienta=casa]')!.onpointerdown = traerCasa;
@@ -812,16 +853,16 @@ async function iniciar() {
   document.querySelectorAll<HTMLElement>('[data-agregar]').forEach((b) => (b.onclick = () => abrirMateriales(b.dataset.agregar === 'materiales'))); pintarMateriales();
   $('buscaCosa').oninput = $('grupoCosa').onchange = () => pintarPaleta();
   let suelto = false; addEventListener('beforeunload', (e) => { if (historia.sucio && !suelto) e.preventDefault(); });
-  conectarPublicar({ sucio: () => historia.sucio, guardar, avisar, poner: (e) => { elegir(null); cambiar(e); } }); conectar({ sucio: () => historia.sucio, guardar, avisar, soltar: () => { suelto = true; }, lugar: () => { const { x, y, z } = mundo.camara.position; return [x, y, z, giro.y, giro.x]; } }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
+  conectarPublicar({ sucio: () => historia.sucio, guardar, avisar, poner: (e) => { elegir(null); cambiar(e); } }); conectar({ sucio: () => historia.sucio, guardar, avisar, soltar: () => { suelto = true; }, lugar: () => { const { x, y, z } = camaraNormal(); return [x, y, z, giro.y, giro.x]; } }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
   let antes = performance.now(), tapado = true, conArboles = false, conCasas = false; const inicio = antes;
   const cuadro = (ahora: number) => {
     const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conCasas && mundo.casas) { conCasas = true; pintarLista(); } if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol
     if (tapado) { $('estado').textContent = 'Armando el pueblo…'; if ((!mundo.chunks.faltan && mundo.arboles && ahora - inicio > 1500) || ahora - inicio > 25000) { tapado = false; $('carga').hidden = true; presentar(); } }
     if (!sucio && !faltan) return; cercar.medir(); casar.medir(); mudador.medir(); trazar.medir(); regar.medir(); anchar.medir(); if (sucio) sucio--; if (faltan) pedirDibujo(3); // quieto y con todo listo no se dibuja: la placa descansa
-    mundo.pegados.oculto = (elegido?.que === 'edificio' || elegido?.que === 'propia') && (arrastra || mudador.tira || casar.tira) ? elegido.id : null; mundo.dibujar(); if (!(paso++ % 6)) { const c = mundo.camara.position; $('donde').textContent = `E ${c.x.toFixed(0)} · N ${(-c.z).toFixed(0)} · ${(c.y - mundo.suelo(c.x, c.z)).toFixed(0)} m de alto`; }
+    mundo.pegados.oculto = (elegido?.que === 'edificio' || elegido?.que === 'propia') && (arrastra || mudador.tira || casar.tira) ? elegido.id : null; mundo.dibujar(); if (!(paso++ % 6)) { const c = camaraNormal(); $('donde').textContent = `E ${c.x.toFixed(0)} · N ${(-c.z).toFixed(0)} · ${(c.y - mundo.suelo(c.x, c.z)).toFixed(0)} m de alto`; }
   };
   mundo.render.setAnimationLoop(cuadro);
-  Object.assign(window, { editor: { mundo, cercar, casar, trazar, regar, anchar, usarHerramienta, get historia() { return historia; }, get elegido() { return elegido; }, get sueltos() { return sueltos; }, get mostrando() { return mostrando; }, blancos, rayoEn, enfocar, cuadro, elegir } });
+  Object.assign(window, { editor: { mundo, ponerIso, get iso() { return iso; }, cercar, casar, trazar, regar, anchar, usarHerramienta, get historia() { return historia; }, get elegido() { return elegido; }, get sueltos() { return sueltos; }, get mostrando() { return mostrando; }, blancos, rayoEn, enfocar, cuadro, elegir } });
 }
 $('version').textContent = `Versión ${novedades[0].version} · con SMA 3D ${__VERSION__}`;
 for (const v of novedades) $('novedades').append(hacer('p', {}, hacer('b', {}, `${v.version} · ${v.titulo}`), ` ${v.fecha.split('-').reverse().join('/')}`), hacer('ul', {}, ...v.cambios.map((c) => hacer('li', {}, c))));
