@@ -13,6 +13,7 @@ import shapely
 from PIL import Image
 from shapely import STRtree
 from arboles_vereda import cuadrado
+from estaciones import estaciones
 from zona import *
 
 LADO, FINO, HUNDE = 250, .02, .05      # metros del cuadrado, y precisión de los volúmenes lejanos (enteros de 16 bits: hasta 655 m); y cuánto baja la tierra al pie de un árbol
@@ -205,6 +206,6 @@ for k in sorted(chunks):
     print(nombre, len(c["edificios"]), "edificios,", len(c["veredas"]), "veredas,", sum(map(len, c["puestos"].values())), "muebles,", round(len(texto) / 1e3), "kB | lejos", partes[0][1], partes[1][1])
 (destino / "lejos.bin").write_bytes(zlib.compress(lejos, 9))
 hitos = [{q: e[q] for q in ("id", "piso", "anillos")} for e in casas["edificios"] if cat_casas["edificios"].get(e["id"], {}).get("hito")]
-(destino / "indice.json").write_text(json.dumps({"lado": LADO, "esquina": [X0, Y1], "fino": FINO, "alto": centro["alto"], "borde": centro["borde"], "tierra": centro["tierra"], "manzanas": centro["manzanas"], "rampas": centro["rampas"], "asfalto": centro["asfalto"], "hormigon": centro["hormigon"],
+(destino / "indice.json").write_text(json.dumps({"lado": LADO, "esquina": [X0, Y1], "fino": FINO, "alto": centro["alto"], "borde": centro["borde"], "tierra": centro["tierra"], "manzanas": centro["manzanas"], "rampas": centro["rampas"], "asfalto": centro["asfalto"], "hormigon": centro["hormigon"], "estaciones": estaciones(),
     "hitos": {"origen": [ox, oy], "edificios": hitos}, "chunks": indice}, separators=(",", ":")), encoding="utf-8")
 print(len(indice), "cuadrados |", sum(len(c["edificios"]) for c in chunks.values()), "edificios | lejos.bin", round((destino / "lejos.bin").stat().st_size / 1e3), "kB | indice", round((destino / "indice.json").stat().st_size / 1e3), "kB | hitos", len(hitos))

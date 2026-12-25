@@ -4,6 +4,7 @@ import { cola, traer } from './cola';
 import { lote } from './lote';
 import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo, type Rampas } from './centro';
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
+import type { Estacion } from './singulares';
 import { CERCA, acercar } from './normales';
 import { Muebles, type DatosMuebles } from './muebles';
 
@@ -14,6 +15,8 @@ export interface IndiceChunks {
   borde: number; tierra: Record<string, number[][]>;
   manzanas: number[][]; asfalto: number[][][]; hormigon: number[][]; rampas: Rampas;
   hitos: { origen: [number, number]; edificios: Pick<Edificio, 'id' | 'piso' | 'anillos'>[] };
+  /** Techos de surtidores (singulares.ts). */
+  estaciones: Estacion[];
   chunks: Record<string, { huella: string; base: number; casas: [number, number]; suelo: [number, number] }>;
 }
 /** datos/chunks/<columna>_<fila>.json: todo lo de un cuadrado, relativo a su esquina noroeste. */
