@@ -18,7 +18,7 @@ export interface Edificio {
   tejado: number[]; cierre: number[]; filo: number[];
   cerco?: [number, ...number[][]]; // casas sin ficha: tipo y tiras de x, y, altura del terreno (ver casas-rasgos.ts)
   obra?: number; // edificio sin terminar (ver obra.ts)
-  finales?: string[]; // colores de su ficha: en madera son el color que se quiere ver, no un tinte
+  finales?: string[]; // colores de su ficha: son el color que se quiere ver, no un tinte
   casa?: number[]; // casas sin ficha: lado de la puerta, metros desde su comienzo, rasgos (bits, ver casas-rasgos.ts) y lado de la leñera
 }
 /** Rasgos del frente. Los lados se nombran por su número en `caras`; las posiciones son metros desde el comienzo del lado. */
@@ -74,7 +74,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     let l = lotes.get(textura);
     if (!l) lotes.set(textura, (l = { pos: [], uv: [], col: [], basico: sumando ? 0 : undefined }));
     c.set(color);
-    if (finales?.includes(color) && /^(madera|tablas)/.test(textura)) aTinte(c);
+    if (finales?.includes(color)) aTinte(c, textura);
     pts.forEach((p, i) => { l.pos.push(p[0] + ox, p[2], -p[1] - oy); l.uv.push(uvs[i][0] + corre, uvs[i][1]); l.col.push(c.r, c.g, c.b); });
   };
   const rasgos: Parameters<Cara>[] = []; // se suman al final
@@ -143,12 +143,17 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   return lotes;
 }
 
-/** El color medio de las fotos de madera y tablas (`medio` en edificios.json). */
-export const MADERA = '#a68260';
-const medio = new T.Color(MADERA), TOPE = 3; // más que esto, el grano de la foto se quema
-/** El tinte que, puesto sobre la madera, da el color `c`. En lineal; puede pasar de 1 (un azul sobre miel). */
-export function aTinte(c: T.Color) {
-  return c.setRGB(Math.min(TOPE, c.r / medio.r), Math.min(TOPE, c.g / medio.g), Math.min(TOPE, c.b / medio.b));
+/** El color medio de las fotos (`medio` en edificios.json), de los materiales donde el color de una ficha es el que se ve. */
+export const MEDIOS: Record<string, string> = { madera: '#a68260', tablas: '#a68260', piedra: '#797975', bola: '#797975', revoque: '#dcdcdc', ladrillo: '#8f5f4d', chapa: '#cccccc' };
+const medios = new Map(Object.entries(MEDIOS).map(([t, c]) => [t, new T.Color(c)])), TOPE = 3; // más que esto, el grano de la foto se quema
+const PALIDO = 2.5, luz = (c: T.Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+/**
+ * El tinte que, puesto sobre la foto de `textura`, da el color `c`. En lineal; puede pasar de 1. El blanco es la foto tal cual, y un color
+ * PALIDO veces más claro que la foto (piedra o ladrillo "casi blancos") se anotó como tinte: queda como está, o la pared sale lavada.
+ */
+export function aTinte(c: T.Color, textura: string) {
+  const m = medios.get(textura.replace('-ventana', ''));
+  return m && luz(c) <= PALIDO * luz(m) ? c.setRGB(Math.min(TOPE, c.r / m.r), Math.min(TOPE, c.g / m.g), Math.min(TOPE, c.b / m.b)) : c;
 }
 
 export type Cara = (textura: string, color: string, pts: number[][], uvs: number[][]) => void;
