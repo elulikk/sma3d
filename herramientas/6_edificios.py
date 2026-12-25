@@ -529,11 +529,11 @@ for id_, t, p in lista:
         a, b = np.array(mano["senda"], float); L = np.linalg.norm(b - a); d_ = (b - a) / L; u_ = np.array([d_[1], -d_[0]])
         extra["senda"] = [[round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + .1, 2)]
                           for s in np.arange(.5, L - .4, 1.0) for q in (a + d_ * (s - .25) - u_ * 1.5, a + d_ * (s + .25) - u_ * 1.5, a + d_ * (s + .25) + u_ * 1.5, a + d_ * (s - .25) + u_ * 1.5)]
-    for a, b, c, d_ in mano.get("losas", ()):      # patio o pasaje embaldosado: cada paño son cuatro esquinas [este, norte], a derechas visto de arriba o no; en trozos de unos 2,4 m
+    for que, (a, b, c, d_) in [(q_, r_) for q_ in ("losas", "adoquin") for r_ in mano.get(q_, ())]:      # patio o pasaje embaldosado: cada paño son cuatro esquinas [este, norte], a derechas visto de arriba o no; en trozos de unos 2,4 m
         a, b, c, d_ = (np.array(q, float) for q in (a, b, c, d_))
         if (b - a)[0] * (d_ - a)[1] - (b - a)[1] * (d_ - a)[0] < 0: b, d_ = d_, b
         n_, m_ = (max(1, round(np.linalg.norm(q - a) / 2.4)) for q in (b, d_)); en = lambda i, j: (a + (b - a) * i) * (1 - j) + (d_ + (c - d_) * i) * j
-        extra.setdefault("losas", []).extend([round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + .19, 2)] for x in range(n_) for y in range(m_) for i, j in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)) for q in (en(i / n_, j / m_),))
+        extra.setdefault(que, []).extend([round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + .19, 2)] for x in range(n_) for y in range(m_) for i, j in ((x, y), (x + 1, y), (x + 1, y + 1), (x, y + 1)) for q in (en(i / n_, j / m_),))
     if mano.get("playa"):      # playa de estacionamiento delante: cuatro esquinas, las dos primeras junto a la pared; con las rayas de las cocheras
         a, b, c, d_ = (np.array(q, float) for q in mano["playa"])
         alto_ = lambda q, z: [round(float(q[0] - ox), 2), round(float(q[1] - oy), 2), round(float(del_juego(*q)) + z, 2)]

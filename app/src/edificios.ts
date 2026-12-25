@@ -41,6 +41,7 @@ export interface Detalle {
   cruz?: [number, number]; // cruz verde de farmacia: lado y metros desde su comienzo
   frontis?: [number, number, number, number, number, string]; // tablero sobre el alero: lado, centro, ancho, alto, cuánto sale y su cartel
   senda?: number[][]; // senda peatonal suelta: cuatro esquinas [x, y, altura] por barra
+  adoquin?: number[][]; // piso de adoquín en abanico: las mismas cuatro esquinas por paño
   losas?: number[][]; // piso de losas de un patio o pasaje: cuatro esquinas [x, y, altura] por paño de 2 x 2 losas
   playa?: number[][]; // playa de estacionamiento: cuatro esquinas [x, y, altura] por paño
   marco?: number; // marcos de ventanas y vidrieras: 1 miel, 2 blanco
@@ -294,6 +295,17 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     paño('revoque', '#5f574f', A, B, C, D, 1, 1);
     const sube = (q: number[]) => [q[0], q[1], q[2] + 0.015];
     for (let k = 0; k < 4; k++) { const u = (k & 1) / 2, v = (k >> 1) / 2; paño('revoque', ['#93877b', '#8a7e73', '#867b71', '#968b80'][(k + (i >> 2)) & 3], sube(en(u + J, v + J)), sube(en(u + 0.5 - J, v + J)), sube(en(u + 0.5 - J, v + 0.5 - J)), sube(en(u + J, v + 0.5 - J)), 0.6, 0.6); }
+  }
+  for (let i = 0; i + 3 < (f.adoquin?.length ?? 0); i += 4) {
+    const [A, B, C, D] = f.adoquin!.slice(i, i + 4), en = (u: number, v: number) => [0, 1, 2].map((k) => (A[k] * (1 - u) + B[k] * u) * (1 - v) + (D[k] * (1 - u) + C[k] * u) * v + (k === 2 ? 0.015 : 0));
+    paño('revoque', '#5c5852', A, B, C, D, 1, 1);
+    for (const [cu, cv] of [0, 0.25, 0.5, 0.75].flatMap((v) => [[0.25, v], [0.75, v]])) for (let r = 0; r < 3; r++) { // abanicos de medio paño de ancho: tres arcos de piedras
+      const r0 = 0.03 + r * 0.075, r1 = r0 + 0.063, n = 3 + r * 2;
+      for (let j = 0; j < n; j++) {
+        const a0 = ((j + 0.05) * Math.PI) / n, a1 = ((j + 0.95) * Math.PI) / n, q = (R: number, a: number) => en(cu + R * Math.cos(a), cv + R * Math.sin(a));
+        paño('revoque', ['#8d8880', '#7f7a73', '#99938a'][(j + r + (i >> 2)) % 3], q(r0, a0), q(r1, a0), q(r1, a1), q(r0, a1), 0.1, 0.1);
+      }
+    }
   }
   for (let i = 0; i + 3 < (f.playa?.length ?? 0); i += 4) { const [A, B, C, D] = f.playa!.slice(i, i + 4); paño('revoque', '#55575c', A, B, C, D, 1, 1); }
   for (let i = 0; i + 3 < (f.senda?.length ?? 0); i += 4) { const [A, B, C, D] = f.senda!.slice(i, i + 4); paño('revoque', '#cfcdc4', A, B, C, D, 0.2, 1); }

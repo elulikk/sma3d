@@ -99,7 +99,7 @@ print("sobre la vereda ancha:", acomodar(casas["edificios"], centro))      # cer
 for e in casas["edificios"]:
     a = np.array(e["anillos"][0]).reshape(-1, 2); k = cual(*(a.min(0) + a.max(0)) / 2 + (ox, oy))
     chunks[k]["edificios"].append({**e, "anillos": [mover(r, k, 2) for r in e["anillos"]], **{q: mover(e[q], k, 3) for q in ("tejado", "cierre", "filo")}, **({"detalle": {**e["detalle"], **{q: [np.array(mover(r, k, 3)).reshape(-1, 3).tolist() for r in e["detalle"][q]] if q == "cerco" else
-        np.array(mover(e["detalle"][q], k, 3)).reshape(-1, 3).tolist() for q in ("cerco", "chimeneas", "mastil", "portico", "senda", "playa", "losas") if e["detalle"].get(q)}}} if e.get("detalle") else {}), **({"cerco": [e["cerco"][0], *(mover(r, k, 3) for r in e["cerco"][1:])]} if e.get("cerco") else {})})
+        np.array(mover(e["detalle"][q], k, 3)).reshape(-1, 3).tolist() for q in ("cerco", "chimeneas", "mastil", "portico", "senda", "playa", "losas", "adoquin") if e["detalle"].get(q)}}} if e.get("detalle") else {}), **({"cerco": [e["cerco"][0], *(mover(r, k, 3) for r in e["cerco"][1:])]} if e.get("cerco") else {})})
 def repartir(puestos, donde):
     """Cada puesto, al cuadrado de su lugar; `donde(cuadrado)` es la lista por tipo que lo recibe."""
     for tipo, l in puestos.items():

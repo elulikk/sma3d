@@ -326,12 +326,13 @@ def arboledas(a):
 
 
 # (este, norte, alto, radio de copa, tipo). Estimados por las notas de la calle: el maitén grande de El Maitén y las coníferas detrás de la Escuela N° 5.
+# Siempre en medios metros (x.5, y.5): las teselas guardan el metro entero, y si no el cuadrado de tierra queda sin su árbol
 SUELTOS = [(172.5, 50.7, 6, 1.75, ORNAMENTAL), (178, 53, 6.5, 1.75, ORNAMENTAL), (184, 55.5, 6, 1.75, ORNAMENTAL),                 # los finos de 775, contra el cordón
            (278.5, 97.5, 12.5, 5.5, MAITEN), (548, 292, 21, 4, CONIFERA), (557, 297, 23, 4.2, CONIFERA), (567, 300, 20, 3.8, CONIFERA), (577, 304, 22, 4, CONIFERA),
            (611, 280, 20, 3.6, CONIFERA), (618, 289, 22, 3.8, CONIFERA),                 # las del patio de la escuela, vistas desde la esquina
            (497, 174, 6, 1.75, ORNAMENTAL), (115.6, 3.6, 11, 3, ORNAMENTAL), (121.5, -10, 11.5, 3, ORNAMENTAL), (126.1, -21, 10.5, 2.75, ORNAMENTAL),
-           (368.3, 399.2, 10.5, 3.5, ORNAMENTAL), (381.5, 405.2, 11, 3.5, ORNAMENTAL),                 # los dos grandes de Parques, sobre Perito Moreno
-           (635.3, 374.2, 10, 3, ORNAMENTAL), (642.6, 377.0, 10.5, 3, ORNAMENTAL)]     # un serbal en 1061 y los caducos de 801, contra el cordón
+           (368.5, 399.5, 10.5, 3.5, ORNAMENTAL), (381.5, 405.5, 11, 3.5, ORNAMENTAL),                 # los dos grandes de Parques, sobre Perito Moreno
+           (635.5, 374.5, 10, 3, ORNAMENTAL), (642.5, 377.5, 10.5, 3, ORNAMENTAL)]     # un serbal en 1061 y los caducos de 801, contra el cordón
 
 
 def sueltos_a_mano(a):
