@@ -1,7 +1,8 @@
 import * as T from 'three';
 import { RASGO } from './casas-rasgos';
 import { Edificios, type Edificio, type MaterialesEdificios } from './edificios';
-import { LIMITES, type CasaPropia, type Lugar } from './casaPropia';
+import { conFrentes, type Frente } from './ediciones';
+import { LIMITES, type CasaPropia, type Lugar, type Pared } from './casaPropia';
 import { alturaPareja, distancia, franja, muroDe, type Plano } from './planos';
 
 export * from './casaPropia';
@@ -24,6 +25,11 @@ export function contorno(c: CasaPropia): Lugar[] {
   const X = c.largo / 2, Y = c.fondo / 2; if (!c.ala || c.base === 'rect') return [[-X, -Y], [X, -Y], [X, Y], [-X, Y]];
   const l = c.ala.corre - c.ala.ancho / 2, r = c.ala.corre + c.ala.ancho / 2, F = -Y - c.ala.largo, izq = l < -X + 0.02, der = r > X - 0.02;
   return [...(izq ? [] : [[-X, -Y], [l, -Y]] as Lugar[]), [izq ? -X : l, F], [der ? X : r, F], ...(der ? [] : [[r, -Y], [X, -Y]] as Lugar[]), [X, Y], [-X, Y]];
+}
+/** El nombre de cada lado del contorno, en su orden. */
+export function paredes(c: CasaPropia): Pared[] {
+  const l = contorno(c), X = c.largo / 2, Y = c.fondo / 2, mid = (a: number, b: number) => Math.abs(a - b) < 0.015;
+  return l.map((p, i) => { const q = l[(i + 1) % l.length]; if (mid(p[1], q[1])) return q[0] < p[0] ? 'atras' : !mid(p[1], -Y) ? 'ala' : l.length === 4 ? 'frente' : mid(p[0], -X) ? 'frente-izquierda' : 'frente-derecha'; return q[1] > p[1] ? (mid(p[0], X) ? 'derecha' : 'ala-derecha') : mid(p[0], -X) ? 'izquierda' : 'ala-izquierda'; });
 }
 type P3 = [number, number, number];
 /** Techo, triángulos de pared bajo el techo y cenefas, con la altura desde el alero. Las aguas del ala entran en las del cuerpo hasta donde se cruzan, sin huecos ni sobras. */
@@ -65,11 +71,14 @@ export const alNivel = (c: CasaPropia, base: (x: number, z: number) => number): 
 export function aEdificio(c: CasaPropia, sube = 0): Edificio {
   const k = Math.cos(c.giro), s = Math.sin(c.giro), g = ([u, v]: readonly number[]) => [u * k - v * s, u * s + v * k], g3 = (p: P3) => [...g(p), p[2]], pts = contorno(c), t = techar(c);
   const frente = pts.map((p, i) => { const q = pts[(i + 1) % pts.length]; return { i, largo: q[0] - p[0], da: Math.abs(p[1] - q[1]) < 0.01 && q[0] > p[0], cuerpo: p[1] > -c.fondo / 2 - 0.01 }; }).filter((q) => q.da).sort((a, b) => +(b.cuerpo && b.largo >= 2.6) - +(a.cuerpo && a.largo >= 2.6) || b.largo - a.largo)[0];
-  return {
+  // Lo que se puso en el frente de un rectángulo pasa a la pared de la puerta si la base ahora es una L o una T
+  const nombres = paredes(c), de: Record<string, Frente> = {}; for (const [n, f] of Object.entries(c.frentes ?? {})) { const k = nombres.indexOf(n as Pared); if (k >= 0) de[k] = { ...de[k], ...f }; else if (n === 'frente') de[frente.i] = { ...f, ...de[frente.i] }; }
+  const puerta = de[frente.i], tapado = !!puerta?.galeria || !!puerta?.balcon?.some((p) => p === 1 && c.pisos > 1), e: Edificio = {
     id: c.id, nombre: '', piso: c.y + sube + ESCALON, fondo: c.y - 0.5, pisos: c.pisos, alto: ALTO, muro: c.muro, bajo: c.muro, color: c.color, color_bajo: c.color, techo: c.cubierta, tinte: c.color_cubierta, finales: [c.color, c.color_cubierta],
     anillos: [pts.flatMap(g)], caras: pts.map(() => 1), tejado: t.tejado.flatMap((q) => q.flatMap(g3)), cierre: t.cierre.flatMap((q) => q.flatMap(g3)), filo: t.filo.flatMap((q) => q.flatMap(g3)), forma: c.techo,
-    casa: [frente.i, frente.largo / 2, c.techo === 'plano' ? RASGO.zocalo : RASGO.porche | RASGO.chimenea | RASGO.zocalo, 0],
+    casa: [frente.i, frente.largo / 2, c.techo === 'plano' ? RASGO.zocalo : (tapado ? 0 : RASGO.porche) | RASGO.chimenea | RASGO.zocalo, 0], // la galería o el balcón hacen de porche
   };
+  if (Object.keys(de).length) e.detalle = conFrentes(e, de); return e;
 }
 /** Muros de piedra donde el desnivel es mucho para un talud: tramos de [x, z, abajo, arriba] en las dos puntas. `base`: el terreno sin la casa. */
 export function contener(p: Plano, base: (x: number, z: number) => number): [number, number, number, number, number, number, number, number][] {

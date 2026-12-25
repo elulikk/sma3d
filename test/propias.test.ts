@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { aCasa, aEdificio, aMundo, alNivel, contener, contorno, enMedida, planoDe, techar, type CasaPropia } from '../app/src/propias';
+import { aCasa, aEdificio, aMundo, alNivel, contener, contorno, enMedida, paredes, planoDe, techar, type CasaPropia } from '../app/src/propias';
 import { armarCaras } from '../app/src/edificios';
 
 const c = (m: Partial<CasaPropia> = {}): CasaPropia => enMedida({ id: 'a', en: [100, 50], giro: 0.3, base: 'rect', largo: 12, fondo: 8, pisos: 2, techo: 'dos-aguas', muro: 'madera', color: '#a68260', cubierta: 'chapa', color_cubierta: '#7a2f2a', y: 700, ...m });
@@ -17,6 +17,11 @@ describe('casa propia', () => {
   });
   it('respeta las medidas y no se rompe con cualquier cosa', () => { for (const largo of [-5, 0, 7, 200]) for (const ancho of [0, 50]) { const q = c({ base: 'T', largo, fondo: 40, ala: { ancho, largo: 99, corre: 99 } }); expect(q.fondo).toBeLessThanOrEqual(q.largo); expect(q.ala!.ancho).toBeLessThanOrEqual(q.fondo); expect(q.ala!.ancho / 2 + Math.abs(q.ala!.corre)).toBeLessThan(q.largo / 2); expect(enMedida(q)).toEqual(q); } });
   it('más larga, más ventanas, y todo es un número', () => { const ancho = (l: number) => Math.max(...[...armarCaras({ origen: [0, 0], edificios: [aEdificio(c({ largo: l }))] })].filter(([k]) => k.endsWith('-ventana')).flatMap(([, q]) => q.uv.filter((_, i) => !(i % 2)))); expect(ancho(24) - ancho(9)).toBeGreaterThan(3); for (const q of todas) for (const l of armarCaras({ origen: [0, 0], edificios: [aEdificio(q)] }).values()) expect(l.pos.every(Number.isFinite)).toBe(true); });
+  it('cada pared tiene su nombre, y lo que lleva la sigue al cambiar las medidas', () => {
+    expect(paredes(c())).toEqual(['frente', 'derecha', 'atras', 'izquierda']); expect(paredes(c({ base: 'L' }))).toEqual(['frente-izquierda', 'ala-izquierda', 'ala', 'derecha', 'atras', 'izquierda']); expect(new Set(paredes(c({ base: 'T' }))).size).toBe(8); for (const q of todas) expect(new Set(paredes(q)).size).toBe(contorno(q).length);
+    const f = { frentes: { atras: { cartel: 'La Casa', balcon: [1, 2] }, frente: { galeria: 2 } } }; for (const m of [{}, { largo: 25 }, { base: 'T' as const }, { base: 'L' as const, fondo: 6 }]) { const q = c({ ...f, ...m }), e = aEdificio(q); expect(paredes(q)[e.detalle!.cartel![0]]).toBe('atras'); expect(e.detalle!.balcon).toEqual([[e.detalle!.cartel![0], 1]]); expect(e.detalle!.galeria).toEqual([[e.casa![0], 2]]); expect(e.casa![2] & 1).toBe(0); }
+    expect(aEdificio(c()).detalle).toBeUndefined(); expect(aEdificio(c()).casa![2] & 1).toBe(1);
+  });
   it('va y vuelve del mundo a la casa', () => { const q = c(), [u, v] = aCasa(q, ...aMundo(q, 3, -2)); expect(u).toBeCloseTo(3); expect(v).toBeCloseTo(-2); });
   it('en ladera empinada pone muros arriba y abajo; en lo plano, ninguno', () => {
     const cuesta = (k: number) => (x: number) => 700 + (x - 100) * k, q = alNivel(c({ base: 'L' }), cuesta(0.5)), l = contener(planoDe(q), cuesta(0.5)); expect(l.some((m) => m[3] > q.y + 1)).toBe(true); expect(l.some((m) => m[2] < q.y - 1.5)).toBe(true); expect(contener(planoDe(alNivel(c(), cuesta(0.02))), cuesta(0.02))).toEqual([]);

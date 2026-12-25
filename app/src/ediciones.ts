@@ -5,7 +5,7 @@ import type { Detalle, Edificio } from './edificios';
 import type { Puesto } from './muebles';
 import type { Datos } from './sueltos';
 import { mudarPies, type Pie } from './pies';
-import { LIMITES, type CasaPropia } from './casaPropia';
+import { LIMITES, PAREDES, type CasaPropia } from './casaPropia';
 import { FORMAS, armarTecho, type Forma } from './techos';
 import type { TipoCerco } from './cercos';
 
@@ -55,9 +55,10 @@ export function validar(x: unknown): Ediciones {
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
     pisos: (v) => Number.isInteger(v) && num(v, 1, 12), forma: de(FORMAS), techo: de(TECHOS), color_techo: color, muro: de(MUROS), color, planta_baja: de(MUROS), color_bajo: color,
     vidriera: (v) => typeof v === 'boolean', balcon: (v) => Array.isArray(v) && v.every((n) => Number.isInteger(n) && num(n, 1, 12)), cartel: (v) => typeof v === 'string' && v.length <= 60,
-    frentes: (v) => objeto(v) && Number.isInteger(v.lados) && objeto(v.de) && Object.entries(v.de).every(([k, f]) => /^\d+$/.test(k) && +k < v.lados && objeto(f) && Object.keys(f).every((q) => ['cartel', 'galeria', 'balcon'].includes(q))
-      && (f.cartel === undefined || claves.cartel(f.cartel)) && (f.balcon === undefined || claves.balcon(f.balcon)) && (f.galeria === undefined || num(f.galeria, 0, 6))),
+    frentes: (v) => objeto(v) && Number.isInteger(v.lados) && objeto(v.de) && Object.entries(v.de).every(([k, f]) => /^\d+$/.test(k) && +k < v.lados && frente(f)),
   };
+  const frente = (f: unknown) => objeto(f) && Object.keys(f).every((q) => ['cartel', 'galeria', 'balcon'].includes(q))
+    && (f.cartel === undefined || claves.cartel(f.cartel)) && (f.balcon === undefined || claves.balcon(f.balcon)) && (f.galeria === undefined || num(f.galeria, 0, 6));
   for (const [id, e] of Object.entries(x.edificios)) {
     if (!objeto(e) || !lugar(e.en) || !objeto(e.cambios)) return mal(`edificio ${id}`);
     for (const [k, v] of Object.entries(e.cambios)) if (!Object.hasOwn(claves, k) || !claves[k as keyof CambioEdificio](v)) return mal(`edificio ${id}, \`${k}\``);
@@ -84,6 +85,7 @@ export function validar(x: unknown): Ediciones {
   for (const c of x.casas ?? []) {
     if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`casa ${objeto(c) ? c.id : '?'}`); vistos.add(c.id); const a = c.ala, L = LIMITES;
     if (!lugar(c.en) || !num(c.giro, -100, 100) || !['rect', 'L', 'T'].includes(c.base) || !num(c.largo, ...L.largo) || !num(c.fondo, ...L.fondo) || !Number.isInteger(c.pisos) || !num(c.pisos, ...L.pisos) || !de(FORMAS)(c.techo) || !de(MUROS)(c.muro) || !color(c.color) || !de(TECHOS)(c.cubierta) || !color(c.color_cubierta) || !num(c.y, 0, 7000)
+      || c.frentes !== undefined && !(objeto(c.frentes) && Object.entries(c.frentes).every(([k, f]) => (PAREDES as readonly string[]).includes(k) && frente(f)))
       || (c.base === 'rect' ? a !== undefined : !objeto(a) || !num(a.ancho, ...L.ala) || !num(a.largo, ...L.sale) || !num(a.corre, -20, 20))) return mal(`casa ${c.id}`);
   }
   return x as unknown as Ediciones;
@@ -145,7 +147,8 @@ export function aplicarEdificio(e: Edificio, c: CambioEdificio, origen: Lugar, e
   return n;
 }
 
-function conFrentes(e: Edificio, de: Record<string, Frente>): Detalle {
+/** Pone el cartel, la galería y los balcones de cada lado, por su número. */
+export function conFrentes(e: Edificio, de: Record<string, Frente>): Detalle {
   const d: Detalle = { ...e.detalle }, porLado = (a: number[], b: number[]) => a[0] - b[0];
   for (const [clave, f] of Object.entries(de)) {
     const k = +clave;
