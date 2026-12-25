@@ -14,6 +14,7 @@ from PIL import Image
 from shapely import STRtree
 from arboles_vereda import cuadrado
 from estaciones import estaciones
+from sobre_vereda import acomodar
 from zona import *
 
 LADO, FINO, HUNDE = 250, .02, .05      # metros del cuadrado, y precisión de los volúmenes lejanos (enteros de 16 bits: hasta 655 m); y cuánto baja la tierra al pie de un árbol
@@ -49,6 +50,8 @@ enteras = {s["id"]: s["v"] for s in centro["veredas"]}       # de lejos no se ve
 
 def en_triangulos(g, t, baja=0):
     """Un pedazo del triángulo `t`, en triángulos sobre su mismo plano."""
+    if abs(np.linalg.det(np.column_stack([t[:, :2], np.ones(3)]))) < 1e-4:
+        return []      # un triángulo sin superficie (puntos en fila al redondear): no hay nada que cortar
     M = np.linalg.solve(np.column_stack([t[:, :2], np.ones(3)]), t[:, 2]); out = []
     for p in getattr(g, "geoms", [g]):
         if p.geom_type == "Polygon" and p.area > 2e-4:
@@ -91,6 +94,7 @@ for capa in ("cordon", "pasto", "lote", "cebra", "umbria"):       # triángulo p
 for capa, l in al_pie.items():
     for t in l:
         chunks[cual(t[::3].mean() + ox, t[1::3].mean() + oy)]["al_pie"].append((capa, t))
+print("sobre la vereda ancha:", acomodar(casas["edificios"], centro))      # cercos y porches estimados; edificios.json no cambia
 for e in casas["edificios"]:
     a = np.array(e["anillos"][0]).reshape(-1, 2); k = cual(*(a.min(0) + a.max(0)) / 2 + (ox, oy))
     chunks[k]["edificios"].append({**e, "anillos": [mover(r, k, 2) for r in e["anillos"]], **{q: mover(e[q], k, 3) for q in ("tejado", "cierre", "filo")}, **({"detalle": {**e["detalle"], **{q: [np.array(mover(r, k, 3)).reshape(-1, 3).tolist() for r in e["detalle"][q]] if q == "cerco" else
