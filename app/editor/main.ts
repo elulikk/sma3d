@@ -14,16 +14,17 @@ import { FORMAS } from '../src/techos';
 import { conectar, lugarGuardado, ofrecerVolver } from './actualizar';
 import { conectarPublicar } from './publicar';
 import { buscar, llano, type Sitio } from './buscar';
-import { ladoCercano, tocaArbol, tocaCasa, tocaCerco, tocaEdificio, tocaForma, tocaSuelo, type Blanco } from './elegir';
+import { ladoCercano, tocaArbol, tocaCasa, tocaCerco, tocaEdificio, tocaParte, tocaForma, tocaSuelo, type Blanco } from './elegir';
 import { Casar, cambiada, detalles, encima as queEncima, principales } from './casar';
 import { alNivel, paredes, type CasaPropia } from '../src/propias';
 import { Mudador, conLugar } from './mudar';
-import { ajustarCasa, conCasa, llevarCasa, sinCasa, Historia, conArbol, conCosa, conPegado, copiarPegados, sinPegado, conCercos, conEdificio, conFrente, sinCamino, sinCerco, sinCosa, sinEdificio } from './historia';
+import { ajustarCasa, conCasa, llevarCasa, sinCasa, Historia, conArbol, conCosa, conPegado, copiarPegados, sinPegado, conCercos, conEdificio, conFrente, sinCamino, sinCerco, sinCosa, sinEdificio, sinVereda } from './historia';
 import { CLASES } from '../src/cercos';
 import { Cercar, deslizador, estiloDe, muestras, plano, tarjetas, type Cercable } from './cercar';
 import { TIPOS_CAMINO, curva, largoDe, type CaminoPropio } from '../src/caminoPropio';
 import { Trazar, conAncho, conTipo, reparos, tiposDeCamino } from './trazar';
 import { Mundo } from './mundo';
+import { COLORES, aplicar, borde, bordeCamino, bordeCasa, bordeCerco, bordeVereda, grupos as gruposDeMaterial, nombreDeVereda, parteDe, tinteDe, type Brocha, type Efecto, type Material, type Sitio as Apuntado } from './materiales';
 import { FORMA, MATERIALES, nombreDe } from './nombres';
 import { OBJETOS, deArbolado, deProps, filtrar, juntar, retratar, silueta, type Planta } from './paleta';
 import './estilo.css';
@@ -47,6 +48,7 @@ function cambiar(n: Ediciones, clave = '') { historia.hacer(n, clave); refrescar
 let mostrando: Promise<void> = Promise.resolve();
 /** Lleva lo que se ve a como dice el historial. `campos`: si hay que rehacer el panel (no, mientras se escribe en él). */
 function refrescar(campos = true) {
+  olvidarPrevia();
   mostrando = mundo.mostrar(historia.actual).then(() => { marcar(); if (campos) pintarPanel(); pedirDibujo(30); }, (e) => { console.error(e); avisar('No se pudo mostrar el cambio. Fijate si el servidor del editor sigue abierto.'); });
   pintarBarra(); pintarLista(); void revisar();
 }
@@ -125,6 +127,7 @@ function duplicar() {
 }
 /** Saca los cambios de algo: queda como vino del mapa. */
 function volver(id: string, edificio: boolean) {
+  if (Object.hasOwn(historia.actual.veredas ?? {}, id)) return cambiar(sinVereda(historia.actual, id));
   if (pegadoDe(id)) { if (elegido?.que === 'pegado' && elegido.id === id) elegido = null; return cambiar(sinPegado(historia.actual, id)); }
   if (propiaDe(id)) { if (elegido?.que === 'propia' && elegido.id === id) elegido = null; return cambiar(sinCasa(historia.actual, id)); }
   if (caminoDe(id)) return sacarCamino(id);
@@ -244,20 +247,20 @@ const escalaDe = (a: Puesta | null) => (elegido?.que === 'cosa' && elegido.base.
 const rayo = new T.Raycaster();
 function rayoEn(x: number, y: number) { const b = $('lienzo').getBoundingClientRect(); mundo.camara.updateMatrixWorld(); rayo.setFromCamera(new T.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), mundo.camara); return rayo.ray; }
 /** Todo lo que toca el rayo antes del suelo, del más cercano al más lejano. */
-function blancos(r: T.Ray, soloParedes = false): { t: number; b: Blanco }[] {
+function blancos(r: T.Ray, soloParedes = false, sinCosas = soloParedes): { t: number; b: Blanco }[] {
   const suelo = tocaSuelo(r, (x, z) => mundo.suelo(x, z)) ?? 1500, l: { t: number; b: Blanco }[] = [], pone = (t: number | null, b: Blanco) => { if (t !== null && t < suelo + 1.2) l.push({ t, b }); };
   const pasa = (x: number, z: number, m: number) => { const d = r.direction, q = Math.max(0, (x - r.origin.x) * d.x + (z - r.origin.z) * d.z) / (d.x * d.x + d.z * d.z || 1); return Math.hypot(r.origin.x + d.x * q - x, r.origin.z + d.z * q - z) < m; };
   for (const [k, d] of mundo.chunks.armados) {
     const [ox, oy] = d.origen;
     for (const e of d.edificios) { const [x, y] = medio(e, d.origen), a = e.anillos[0]; let m = 0; for (let i = 0; i < a.length; i += 2) m = Math.max(m, Math.hypot(a[i] + ox - x, a[i + 1] + oy - y)); if (pasa(x, -y, m + 1)) pone(tocaEdificio(r, e, d.origen), { que: 'edificio', k, e }); }
   }
-  if (!soloParedes) for (const [k] of mundo.chunks.armados) for (const o of mundo.objetos(k)) {
+  if (!sinCosas) for (const [k] of mundo.chunks.armados) for (const o of mundo.objetos(k)) {
     const x = o.en[0], z = -o.en[1]; if (!pasa(x, z, 6)) continue; const { caja, g } = modeloDe(o.tipo, o.puesto[4]); if (caja.isEmpty()) continue;
     const en = new T.Vector3(x, mundo.suelo(x, z), z), lejos = en.distanceTo(r.origin); if (lejos < 400) pone(tocaForma(r, g, caja, en, o.puesto[2], o.puesto[3], Math.min(0.5, lejos * 0.004)), { que: 'objeto', k, o });
   }
   const c = r.at(Math.min(suelo, 300), new T.Vector3());
-  if (!soloParedes) for (const p of historia.actual.pegados ?? []) { const d = sitioDe(p); if (d && pasa(d.x, d.z, 12)) { const { caja, g } = modeloDe(p.tipo, p.datos), en = new T.Vector3(d.x, d.y, d.z), lejos = en.distanceTo(r.origin); if (lejos < 400) pone(tocaForma(r, g, caja, en, d.giro, p.escala ?? 1, Math.min(0.3, lejos * 0.003)), { que: 'pegado', p }); } }
-  if (!soloParedes) for (const { p, y } of mundo.arboles?.puestosCerca((r.origin.x + c.x) / 2, (r.origin.z + c.z) / 2, Math.hypot(c.x - r.origin.x, c.z - r.origin.z) / 2 + 15) ?? []) if (pasa(p.en[0], -p.en[1], p.copa + 0.5)) pone(tocaArbol(r, p.en[0], y, -p.en[1], p.alto, p.copa), { que: 'arbol', p });
+  if (!sinCosas) for (const p of historia.actual.pegados ?? []) { const d = sitioDe(p); if (d && pasa(d.x, d.z, 12)) { const { caja, g } = modeloDe(p.tipo, p.datos), en = new T.Vector3(d.x, d.y, d.z), lejos = en.distanceTo(r.origin); if (lejos < 400) pone(tocaForma(r, g, caja, en, d.giro, p.escala ?? 1, Math.min(0.3, lejos * 0.003)), { que: 'pegado', p }); } }
+  if (!sinCosas) for (const { p, y } of mundo.arboles?.puestosCerca((r.origin.x + c.x) / 2, (r.origin.z + c.z) / 2, Math.hypot(c.x - r.origin.x, c.z - r.origin.z) / 2 + 15) ?? []) if (pasa(p.en[0], -p.en[1], p.copa + 0.5)) pone(tocaArbol(r, p.en[0], y, -p.en[1], p.alto, p.copa), { que: 'arbol', p });
   if (!soloParedes) for (const q of historia.actual.cercos ?? []) if (q.puntos.length) { let u = 0, v = 0, m = 0; for (const p of q.puntos) { u += p[0] / q.puntos.length; v += p[1] / q.puntos.length; } for (const p of q.puntos) m = Math.max(m, Math.hypot(p[0] - u, p[1] - v)); if (pasa(u, -v, m + 1)) pone(tocaCerco(r, q, (x, z) => mundo.suelo(x, z)), { que: 'cerco', c: q }); }
   for (const h of mundo.mudados.todos) if (pasa(h.centro[0], -h.centro[1], h.radio)) pone(tocaEdificio(r, h.e, h.origen), { que: 'edificio', k: '', e: h.e });
   for (const h of mundo.propias.todas) if (pasa(h.c.en[0], -h.c.en[1], 32)) pone(tocaEdificio(r, h.e, h.c.en), { que: 'propia', c: h.c });
@@ -267,7 +270,7 @@ function blancos(r: T.Ray, soloParedes = false): { t: number; b: Blanco }[] {
 }
 let ultimo = { x: 0, y: 0, n: 0 };
 function clic(x: number, y: number, juntar = false) {
-  if (poniendo) return plantar(x, y); if (casar.activa) return casar.clic(x, y); if (trazar.activa) return trazar.clic(x, y); if (cercar.activa) return cercar.clic(x, y, juntar);
+  if (brocha) return pintarCon(x, y); if (poniendo) return plantar(x, y); if (casar.activa) return casar.clic(x, y); if (trazar.activa) return trazar.clic(x, y); if (cercar.activa) return cercar.clic(x, y, juntar);
   const r = rayoEn(x, y).clone(), l = blancos(r), mismo = Math.hypot(x - ultimo.x, y - ultimo.y) < 4; ultimo = { x, y, n: mismo ? ultimo.n + 1 : 0 }; // repetir el clic elige lo de atrás
   const q = l[ultimo.n % (l.length || 1)]; ladoElegido = null;
   if (q?.b.que === 'edificio') { const { e } = q.b, d = edificioDe(e.id), p = r.at(q.t, new T.Vector3()); if (d) { const n = ladoCercano(e, d.origen, p.x, -p.z); if (mundo.lados(e, d.origen).some((f) => f.lado === n)) ladoElegido = n; } } // la pared donde se hizo clic
@@ -311,7 +314,7 @@ function manejar(lienzo: HTMLCanvasElement) {
     if (e.button === 2) { mirando = true; tirador!.enabled = false; } else if (e.button === 1) { corre = true; e.preventDefault(); } if (e.button) lienzo.setPointerCapture(e.pointerId);
   });
   lienzo.addEventListener('pointermove', (e) => {
-    const dx = e.clientX - x, dy = e.clientY - y; x = e.clientX; y = e.clientY; if (poniendo && !mirando && !corre) seguirFantasma(x, y);
+    const dx = e.clientX - x, dy = e.clientY - y; x = e.clientX; y = e.clientY; if (poniendo && !mirando && !corre) seguirFantasma(x, y); if (brocha && !mirando && !corre) seguirMaterial(x, y);
     trazar.alt = e.altKey; if (trazar.arrastra) return trazar.arrastrar(x, y); if (trazar.activa && !mirando && !corre) trazar.pasar(x, y);
     alt = e.altKey; if (mudador.tira) { const t = mudador.tirar(rayoEn(x, y), alt); marca.visible = tirador!.getHelper().visible = false; if (t) avisar(t, 1500); return; }
     if (casar.tira) { const t = casar.tirar(rayoEn(x, y)), h = elegido?.que === 'propia' && mundo.propias.de(elegido.id); if (h && t) { marca.visible = h.grupo.visible = tirador!.getHelper().visible = false; avisar(t, 1500); } return; }
@@ -325,6 +328,7 @@ function manejar(lienzo: HTMLCanvasElement) {
   const soltar = (e: PointerEvent) => { if (e.button === 2 || e.type !== 'pointerup') { mirando = false; tirador!.enabled = true; teclas.clear(); } corre = false; };
   lienzo.addEventListener('pointerup', (e) => { soltar(e); if (trazar.arrastra) return trazar.soltar(); if (trazar.trazando) return trazar.soltarTrazo(); if (mudador.tira) return dejarDeMudar(); if (casar.tira) return dejarDeTirar(); if (cercar.arrastra) return cercar.soltar(); if (!e.button && !conTirador && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) clic(e.clientX, e.clientY, e.shiftKey); });
   lienzo.addEventListener('pointercancel', (e) => { soltar(e); trazar.soltar(true); trazar.soltarTrazo(true); if (mudador.tira) dejarDeMudar(true); if (casar.tira) dejarDeTirar(true); }); addEventListener('blur', () => { trazar.soltar(true); trazar.soltarTrazo(true); if (mudador.tira) dejarDeMudar(true); if (casar.tira) dejarDeTirar(true); teclas.clear(); mirando = corre = corriendo = false; if (tirador) tirador.enabled = true; });
+  lienzo.addEventListener('pointerleave', () => { if (brocha) sinPrevia(); });
   lienzo.addEventListener('wheel', (e) => {
     e.preventDefault(); if (mirando) { empuje = T.MathUtils.clamp(empuje * (e.deltaY < 0 ? 1.25 : 0.8), 2, 400); avisar(`Velocidad: ${Math.round(empuje)} m/s`, 900); return; }
     const r = rayoEn(e.clientX, e.clientY), t = Math.min(blancos(r)[0]?.t ?? Infinity, tocaSuelo(r, (a, b) => mundo.suelo(a, b)) ?? 400); mundo.camara.position.addScaledVector(r.direction, e.deltaY < 0 ? Math.max(0.3, t * 0.16) : -Math.max(0.6, t * 0.2)); posarCamara();
@@ -339,6 +343,7 @@ function manejar(lienzo: HTMLCanvasElement) {
     if (cercar.activa && (cercar.tecla(k) || k === 'Escape' && !elegido)) { if (k === 'Escape' && !elegido && !cercar.fantasma.children.length) usarHerramienta('elegir'); return; }
     if (trazar.activa && (trazar.tecla(k) || k === 'Escape' && !elegido)) { e.preventDefault(); if (k === 'Escape' && !elegido && !trazar.fantasma.children.length) usarHerramienta('elegir'); return; }
     if (casar.activa && (casar.tecla(k) || k === 'Escape')) { if (k === 'Escape') usarHerramienta('elegir'); return; }
+    if (brocha && k === 'Escape') { dejarMateriales(); return; }
     if (poniendo && (k === 'Escape' || k === 'KeyR')) { k === 'KeyR' ? girarFantasma() : dejarDePoner(); return; }
     if (k === 'KeyF') enfocarElegido(); else if (k === 'KeyW') ponerModo('translate'); else if (k === 'KeyE') ponerModo('rotate'); else if (k === 'KeyR') ponerModo('scale'); else if (k === 'Delete' || k === 'Backspace') borrar(); else if (k === 'Escape') elegir(null);
   });
@@ -352,11 +357,12 @@ function pintarBarra() {
   $('guardar').textContent = guardando ? 'Guardando…' : historia.sucio ? 'Guardar' : 'Guardado'; document.title = `${historia.sucio ? '• ' : ''}SMA 3D Editor`;
 }
 function pintarLista() {
-  const { edificios } = historia.actual, cosas = historia.actual.cosas.filter((c) => !c.sigue || sueltos.has(c.id)), cercos = historia.actual.cercos ?? [], casas = historia.actual.casas ?? [], caminos = historia.actual.caminos ?? [], pegados = historia.actual.pegados ?? [], n = pegados.length + caminos.length + Object.keys(edificios).length + cosas.length + cercos.length + casas.length; $('cuantos').textContent = n ? String(n) : '';
+  const { edificios } = historia.actual, cosas = historia.actual.cosas.filter((c) => !c.sigue || sueltos.has(c.id)), cercos = historia.actual.cercos ?? [], casas = historia.actual.casas ?? [], caminos = historia.actual.caminos ?? [], pegados = historia.actual.pegados ?? [], veredas = Object.entries(historia.actual.veredas ?? {}), n = veredas.length + pegados.length + caminos.length + Object.keys(edificios).length + cosas.length + cercos.length + casas.length; $('cuantos').textContent = n ? String(n) : '';
   const fila = (id: string, titulo: string, que: string, ir: () => void, edificio: boolean) => { const falta = sueltos.has(id), b = hacer('button', { onclick: ir, className: falta ? 'falta' : '' }, titulo, hacer('small', {}, falta ? 'Sin dueño: ya no está en el mapa, o cambió su contorno' : que)); return hacer('li', {}, b, hacer('button', { textContent: '↺', title: 'Volver a como venía', ariaLabel: `Volver ${titulo} a como venía`, onclick: () => volver(id, edificio) })); };
   $('lista').replaceChildren(...Object.entries(edificios).map(([id, { en, nombre, cambios }]) => fila(id, nombre || (casaDe(id) ? 'Casa' : 'Edificio'), Object.keys(cambios).map((k) => ETIQUETAS[k as keyof CambioEdificio]).join(', '), () => { ladoElegido = null; elegido = { que: 'edificio', id, en }; enfocar(en, 5, 32, id); marcar(); pintarPanel(); }, true)),
     ...casas.map((c) => fila(c.id, 'Casa nueva', `${c.pisos === 1 ? '1 piso' : `${c.pisos} pisos`}, ${Math.round(c.largo)} × ${Math.round(c.fondo)} m`, () => { usarHerramienta('elegir'); elegido = { que: 'propia', id: c.id }; enfocarElegido(); marcar(); pintarPanel(); }, false)),
     ...caminos.map((c) => fila(c.id, TIPOS_CAMINO[c.tipo].nombre, `camino nuevo, ${Math.round(largoDe(curva(c)))} m`, () => { usarHerramienta('elegir'); elegido = { que: 'camino', id: c.id }; enfocarElegido(); marcar(); pintarPanel(); }, false)),
+    ...veredas.map(([id, v]) => fila(id, nombreDeVereda(id), 'baldosa de la vereda', () => { elegido = null; enfocar(mundo.lugarDeVereda(id) ?? v.en, 1, 25); marcar(); pintarPanel(); }, false)),
     ...pegados.map((c) => fila(c.id, nombreDeObjeto(c.tipo, c.datos), historia.actual.edificios[c.casa]?.cambios.fuera ? 'en una pared; su edificio está borrado' : 'en una pared', () => { usarHerramienta('elegir'); elegido = { que: 'pegado', id: c.id }; if (sitioDe(c)) enfocarElegido(); else enfocar(c.en, 4, 25, c.casa); marcar(); pintarPanel(); }, false)),
     ...cosas.map((c) => fila(c.id, c.clase === 'arbol' ? nombreDeArbol(c.tipo) : nombreDeObjeto(c.tipo, c.a?.datos), !c.a ? 'borrado' : c.de ? 'cambiado' : 'agregado', () => { const { a, ...base } = c; elegido = a ? { que: 'cosa', base } : null; enfocar((a?.en ?? c.de)!, a?.alto ?? 1, a?.alto ? a.alto * 2.2 : 10); marcar(); pintarPanel(); }, false)),
     ...cercos.map((c) => fila(c.id, c.puntos.length ? CLASES[c.tipo].nombre : 'Cerco', c.puntos.length ? c.casa ? 'cerco de un edificio' : 'cerco a mano' : 'sacado', () => { if (poniendo) dejarDePoner(); elegido = c.puntos.length ? { que: 'cerco', id: c.id } : null; enfocar(c.puntos.length ? medioDe(c) : c.en!, 2, 30, c.casa); marcar(); pintarPanel(); }, false)),
@@ -367,7 +373,7 @@ function pintarLista() {
 let poniendo: Planta | null = null, giroPuesto = 0, plantado: Eleccion | null = null, raton = { x: 0, y: 0 }, pendiente = false; const fantasma = new T.Group(); fantasma.visible = false; mundo.encima.add(fantasma);
 let mueve: string | null = null, apuntado: ReturnType<typeof apuntarPared> = null; // lo pegado que se pasa a otra pared, y dónde caería ahora
 function empezarAPoner(p: Planta) {
-  mueve = null; apuntado = null;
+  mueve = null; apuntado = null; if (brocha) dejarMateriales();
   if (cercar.activa || casar.activa || trazar.activa) usarHerramienta('elegir');
   if (poniendo === p) return dejarDePoner(); elegir(null); plantado = null; poniendo = p; giroPuesto = 0; for (const o of fantasma.children) if (o.userData.propia) (o as T.Mesh).geometry.dispose(); fantasma.clear(); fantasma.visible = false;
   const suma = (g: T.BufferGeometry, propia: boolean) => { const m = new T.Mesh(g, vidrio); m.userData.propia = propia; fantasma.add(m); return m; };
@@ -417,6 +423,79 @@ function pintarPaleta() {
     ...(sinProps ? [hacer('p', {}, `El mapa trae ${sinProps === 1 ? 'un objeto' : `${sinProps} objetos`} que este editor todavía no conoce. Actualizalo para usarlos.`)] : [])); caja.scrollTop = arriba;
 }
 
+// ---------- materiales
+let brocha: Brocha | null = null, colorMaterial = '', previa: { clave: string; ed: Ediciones | null } = { clave: '', ed: null }, demora = 0, turnoMaterial = false;
+const filo = new T.LineSegments(new T.BufferGeometry(), linea); filo.frustumCulled = false; filo.visible = false; mundo.encima.add(filo);
+/** Lo que se ve ya no es la vista previa: cambió el historial. */
+function olvidarPrevia() { clearTimeout(demora); previa = { clave: '', ed: null }; filo.visible = false; }
+/** Saca la vista previa y deja el mapa como está de verdad. */
+function sinPrevia() { const habia = previa.ed; olvidarPrevia(); if (habia) mostrarPrevia(historia.actual); pedirDibujo(); }
+function mostrarPrevia(ed: Ediciones) { mundo.mostrar(ed).then(() => pedirDibujo(30), (e) => console.warn('vista previa', e)); }
+/** Qué cambiaría el material en ese punto de la pantalla. */
+function efectoEn(q: Brocha, x: number, y: number): { clave: string; efecto: Efecto; filo: number[] } | null {
+  const r = rayoEn(x, y).clone(), suelo = (a: number, b: number) => mundo.suelo(a, b), l = blancos(r, false, true).filter(({ b }) => b.que !== 'camino' || q.m.donde === 'camino'), h = l[0], lejos = tocaSuelo(r, suelo, 1500);
+  let s: Apuntado | null = null, clave = '', marca: (e: Efecto) => number[] = () => [];
+  const zona = (e: Edificio, o: Lugar) => (f: Efecto) => ('zona' in f && f.zona ? borde(e, o, f.zona) : []);
+  if (h && (h.b.que === 'camino' || lejos === null || h.t <= lejos + 0.3)) {
+    const { b } = h;
+    if (b.que === 'edificio' || b.que === 'propia') {
+      const id = b.que === 'propia' ? b.c.id : b.e.id, d = b.que === 'propia' ? mundo.propias.de(id) && { e: mundo.propias.de(id)!.e, origen: mundo.propias.de(id)!.c.en } : edificioDe(id), p = d && tocaParte(r, d.e, d.origen); if (!d || !p) return null;
+      const parte = parteDe(d.e, p.en, r.at(p.t, new T.Vector3()).y); clave = `${id} ${parte}`; marca = zona(d.e, d.origen);
+      if (b.que === 'propia') { const c = propiaDe(id); if (!c) return null; s = { b: { que: 'propia', c }, parte }; }
+      else s = { b, parte, e: mundo.segun(historia.actual, id) ?? d.e, en: medio(d.e, d.origen), aMano: mundo.indice.hitos.edificios.some((k) => k.id === id) };
+    } else if (b.que === 'casa') { s = { b }; clave = b.c.id; marca = () => bordeCasa(b.c); }
+    else if (b.que === 'cerco') { s = { b }; clave = b.c.id; marca = () => bordeCerco(b.c, suelo); }
+    else if (b.que === 'camino') { s = { b }; clave = b.c.id; marca = () => bordeCamino(b.c, suelo); }
+  } else if (lejos !== null) { const p = r.at(lejos, new T.Vector3()), v = mundo.veredaEn([p.x, -p.z]); if (v) { s = { vereda: v }; clave = v.id; marca = () => bordeVereda(v.v, v.origen); } }
+  if (!s) return null; const efecto = aplicar(historia.actual, q, s, visto, (m) => mundo.catalogo.fotos?.[m]?.medio ?? MEDIOS[m] ?? '#ffffff'); return { clave: `${q.m.donde} ${q.m.clave} ${q.color} ${clave}`, efecto, filo: 'ed' in efecto ? marca(efecto) : [] };
+}
+function marcarFilo(v: number[]) { filo.geometry.dispose(); filo.geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(v, 3)); filo.visible = v.length > 0; }
+/** Resalta lo que va a cambiar y, si el cursor se queda un instante, lo muestra cambiado. */
+function seguirMaterial(x: number, y: number) {
+  raton = { x, y }; if (turnoMaterial) return; turnoMaterial = true;
+  requestAnimationFrame(() => {
+    turnoMaterial = false; if (!brocha) return; const a = efectoEn(brocha, raton.x, raton.y); if (!a) { if (previa.clave) sinPrevia(); return; } if (a.clave === previa.clave) return;
+    sinPrevia(); previa.clave = a.clave; marcarFilo(a.filo); const { efecto } = a; if ('ed' in efecto) { avisar(efecto.dice, 2500); demora = window.setTimeout(() => { previa.ed = efecto.ed; mostrarPrevia(efecto.ed); }, 110); } else if (efecto.no) avisar(efecto.no, 2500); pedirDibujo();
+  });
+}
+/** Lo deja puesto. Devuelve si cambió algo. */
+function pintarCon(x: number, y: number): boolean {
+  const a = brocha && efectoEn(brocha, x, y); if (!a) { avisar(brocha?.m.donde === 'vereda' ? 'Ahí no hay una vereda con baldosas.' : brocha?.m.donde === 'camino' ? 'Ahí no hay un camino dibujado con el editor.' : 'Ahí no hay nada para pintar. Probá en una pared o un techo.'); return false; }
+  const { efecto } = a; if (!('ed' in efecto)) { if (efecto.no) avisar(efecto.no); return false; }
+  const ed = previa.clave === a.clave && previa.ed ? previa.ed : efecto.ed; cambiar(ed); previa.clave = a.clave; marcarFilo(a.filo); avisar(`${efecto.dice}. Ctrl+Z lo deshace.`); return true;
+}
+function tomarMaterial(m: Material) {
+  if (brocha?.m === m) return dejarMateriales(); if (poniendo) dejarDePoner(); usarHerramienta('elegir'); if (elegido) elegir(null);
+  brocha = { m, color: colorMaterial }; $('centro').classList.add('poniendo'); marcarTelas(); pintarPanel(); pedirDibujo();
+}
+function dejarMateriales() { if (!brocha) return; brocha = null; sinPrevia(); $('centro').classList.remove('poniendo'); marcarTelas(); pintarPanel(); }
+let telas: { m: Material; boton: HTMLElement; tela: HTMLElement }[] = [];
+function vestir(t: HTMLElement, m: Material) { if (m.foto) { t.style.backgroundImage = `url("${m.foto}?v=${__VERSION__}")`; t.style.backgroundSize = `${Math.round((m.metros ?? 2) * 60)}%`; t.style.backgroundColor = tinteDe({ m, color: colorMaterial }); } else if (m.dibujo) t.innerHTML = `<svg viewBox="8 0 44 40" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${m.dibujo}</svg>`; }
+function marcarTelas() { for (const { m, boton, tela } of telas) { boton.setAttribute('aria-pressed', String(m === brocha?.m)); if (m.foto) vestir(tela, m); } }
+function abrirMateriales(si: boolean) {
+  if (si && poniendo) dejarDePoner(); if (!si && brocha) dejarMateriales(); document.querySelectorAll<HTMLElement>('[data-agregar]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.agregar === 'materiales') === si)));
+  $('materiales').hidden = !si; $('filtro').hidden = $('paleta').hidden = si;
+}
+function pintarMateriales() {
+  telas = []; const elige = (c: string) => { colorMaterial = c; if (brocha) { brocha = { ...brocha, color: c }; sinPrevia(); } marcarColor(); marcarTelas(); };
+  const puntos = COLORES.map((c) => { const b = hacer('button', { type: 'button', className: c ? '' : 'natural', title: c ? c : 'Natural', ariaLabel: c ? `Color ${c}` : 'Color natural', onclick: () => elige(c) }); if (c) b.style.background = c; return b; });
+  const otro = hacer('input', { type: 'color', value: '#a68260', ariaLabel: 'Otro color', oninput: () => elige(otro.value) }), rueda = hacer('label', { className: 'otro', title: 'Otro color' }, otro), marcarColor = () => { puntos.forEach((b, i) => b.setAttribute('aria-pressed', String(COLORES[i] === colorMaterial))); rueda.classList.toggle('puesto', !COLORES.includes(colorMaterial)); }; marcarColor();
+  $('materiales').replaceChildren(hacer('p', {}, 'Arrastrá una muestra al mapa. O tocala, y después cada edificio que quieras.'), hacer('h3', {}, 'Color'), hacer('div', { className: 'colores', role: 'group', ariaLabel: 'Color' }, ...puntos, rueda),
+    ...gruposDeMaterial(mundo.catalogo, mundo.catVeredas, MUROS, TECHOS).flatMap(([g, l]) => [hacer('h3', {}, g), hacer('div', { className: 'telas' }, ...l.map((m) => { const tela = hacer('span', { className: 'tela' }), boton = hacer('button', { type: 'button', title: 'Arrastrala al mapa', onpointerdown: (e: PointerEvent) => traerMaterial(e, m), onclick: () => { if (soltada) soltada = false; else tomarMaterial(m); } }, tela, hacer('span', {}, m.nombre)); vestir(tela, m); boton.setAttribute('aria-pressed', 'false'); telas.push({ m, boton, tela }); return boton; }))]));
+}
+let soltada = false; // el clic que llega después de arrastrar y volver a la misma muestra
+/** Traer una muestra con el botón apretado y soltarla en el mapa. */
+function traerMaterial(e: PointerEvent, m: Material) {
+  if (e.button) return; e.preventDefault(); soltada = false; const x0 = e.clientX, y0 = e.clientY, sobre = (q: PointerEvent) => document.elementFromPoint(q.clientX, q.clientY) === $('lienzo'); let mano: HTMLElement | null = null;
+  const pasa = (q: PointerEvent) => {
+    if (!mano) { if (Math.hypot(q.clientX - x0, q.clientY - y0) < 6) return; if (brocha?.m !== m) tomarMaterial(m); mano = hacer('span', { id: 'enMano', className: 'tela' }); vestir(mano, m); document.body.append(mano); }
+    mano.style.left = `${q.clientX}px`; mano.style.top = `${q.clientY}px`; if (sobre(q)) seguirMaterial(q.clientX, q.clientY); else if (previa.clave) sinPrevia();
+  };
+  const termina = () => { removeEventListener('pointermove', pasa); removeEventListener('pointerup', suelta); removeEventListener('pointercancel', cancela); removeEventListener('keydown', escapa, true); mano?.remove(); }, cancela = () => { termina(); if (mano) dejarMateriales(); };
+  const suelta = (q: PointerEvent) => { termina(); if (!mano) return; soltada = true; setTimeout(() => { soltada = false; }); if (sobre(q)) pintarCon(q.clientX, q.clientY); dejarMateriales(); }, escapa = (k: KeyboardEvent) => { if (k.code === 'Escape') { k.stopPropagation(); cancela(); } };
+  addEventListener('pointermove', pasa); addEventListener('pointerup', suelta); addEventListener('pointercancel', cancela); addEventListener('keydown', escapa, true);
+}
+
 // ---------- buscar
 let indice: { de: Ediciones; l: Sitio[] } | null = null, armando: Promise<void> | null = null;
 async function indexar() {
@@ -451,7 +530,7 @@ async function pintarBusqueda() {
 let pestania: 'buscar' | 'agregar' | 'cambios' = 'agregar';
 function abrirPestania(p: typeof pestania) {
   pestania = p; document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ficha === p))); for (const q of ['buscar', 'agregar', 'cambios']) $(`f-${q}`).hidden = q !== p;
-  if (p === 'agregar') pintarPaleta(); else if (poniendo) dejarDePoner(); if (p === 'buscar') { $('busca').focus(); void pintarBusqueda(); }
+  if (p === 'agregar') pintarPaleta(); else { if (poniendo) dejarDePoner(); if (brocha) dejarMateriales(); } if (p === 'buscar') { $('busca').focus(); void pintarBusqueda(); }
 }
 
 const MUDANZA = 'Las flechas lo mueven, Girar lo gira y las bolitas amarillas agrandan cada pared. Se pega solo a la vereda y al vecino; con Alt, no. En rojo no entra.';
@@ -464,6 +543,7 @@ const numero = (v: number, min: number, max: number, step: number, alCambiar: (v
 
 function pintarPanel() {
   const p = $('panel'), s = elegido;
+  if (brocha) { p.replaceChildren(hacer('h2', {}, `Pintar: ${brocha.m.nombre}`), hacer('p', {}, 'Cada clic en el mapa pinta uno. El borde naranja marca qué va a cambiar.'), hacer('p', {}, brocha.m.donde === 'vereda' ? 'Va en las veredas, de a una cuadra.' : brocha.m.donde === 'camino' ? 'Va en los caminos dibujados con el editor.' : 'Abajo cambia solo la planta baja. También va en cercos y en casas hechas con el editor; las casas simples toman el color.'), hacer('p', {}, 'Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarMateriales }))); return; }
   if (poniendo?.clase === 'pared') { p.replaceChildren(hacer('h2', {}, `${mueve ? 'Pasar a otra pared' : 'Agregar'}: ${poniendo.nombre}`), hacer('p', {}, 'Hacé clic en la pared donde lo quieras. Se acomoda a su altura de siempre; con Alt queda justo donde apuntás.'), hacer('p', {}, 'Va a acompañar al edificio si lo movés o lo agrandás. Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarDePoner }))); return; }
   if (poniendo) { p.replaceChildren(hacer('h2', {}, `Agregar: ${poniendo.nombre}`), hacer('p', {}, 'Hacé clic en el suelo donde lo quieras. Podés poner varios seguidos.'), hacer('p', {}, 'R lo gira. Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarDePoner }))); return; }
   if (!s) { p.replaceChildren(hacer('h2', {}, 'Propiedades'), hacer('p', {}, 'Hacé clic en algo del mapa para ver y cambiar sus propiedades. Si hay varias cosas una detrás de otra, repetí el clic.')); return; }
@@ -495,11 +575,12 @@ function parametrosDe(f: Prop, datos: Puesta['datos'], pon: (d: NonNullable<Pues
   });
 }
 function pintarPegado(p: HTMLElement, c: Pegado) {
+  // `base`: la altura de fábrica del modelo; el panel la suma a lo que se lo corrió, en un solo número
   const f = fichaDe(props, c.tipo, c.datos), base = Number(c.datos?.base ?? f?.parametros.find((q) => q.clave === 'base')?.inicial ?? 0), o = obraDe(c.casa), { cambios, nombre } = historia.actual.edificios[c.casa] ?? {}, de = edificioDe(c.casa)?.e.nombre || nombre, boton = (textContent: string, onclick: () => void) => hacer('button', { textContent, onclick });
   /** Cambia algo y lo vuelve a acomodar en la pared. */
   const pon = (n: Partial<Pegado>) => { const q = { ...c, ...n }, r = o && asentar(o, q, modeloDe(q.tipo, q.datos).caja); cambiar(conPegado(historia.actual, r ? r.p : q)); if (r && !r.entra) avisar('Es más ancho que la pared.'); };
   p.replaceChildren(hacer('h2', {}, f?.nombre ?? nombreDe(c.tipo)), hacer('p', {}, !hayModelo(c.tipo) ? 'Este editor no sabe dibujarlo: buscá una versión más nueva. No molesta en el mapa.' : cambios?.fuera ? 'Su edificio está borrado: vuelve a verse si lo recuperás.' : sueltos.has(c.id) ? 'Sin dueño: su pared ya no está en el mapa.' : `Pegado a ${de ? `${de}` : 'una pared'}. Las flechas lo corren por ella.`),
-    ...(f ? parametrosDe({ ...f, parametros: f.parametros.filter((q) => q.clave !== 'base') }, c.datos, (datos) => pon({ datos })) : []), fila('Altura (m)', numero(c.alto + base, 0, 40, 0.1, (v) => pon({ alto: v - base }))), // la altura de fábrica del modelo y lo que se lo corrió, en un solo número fila('Tamaño', numero(c.escala ?? 1, 0.2, 8, 0.1, (escala) => pon({ escala }))),
+    ...(f ? parametrosDe({ ...f, parametros: f.parametros.filter((q) => q.clave !== 'base') }, c.datos, (datos) => pon({ datos })) : []), fila('Altura (m)', numero(c.alto + base, 0, 40, 0.1, (v) => pon({ alto: v - base }))), fila('Tamaño', numero(c.escala ?? 1, 0.2, 8, 0.1, (escala) => pon({ escala }))),
     hacer('div', { className: 'botones' }, ...(hayModelo(c.tipo) ? [boton('Pasar a otra pared', () => { empezarAPoner({ nombre: f?.nombre ?? nombreDe(c.tipo), tipo: c.tipo, clase: 'pared', ...(c.datos ? { datos: c.datos } : {}) }); mueve = c.id; pintarPanel(); })] : []), boton('Enfocar', enfocarElegido), boton('Duplicar', duplicar), boton('Borrar', borrar)));
 }
 function pintarEdificio(p: HTMLElement, s: Extract<Eleccion, { que: 'edificio' }>) {
@@ -583,7 +664,7 @@ const cercar: Cercar = new Cercar({
   bajo: (x, y) => { const b = blancos(rayoEn(x, y).clone()).find((q) => q.b.que === 'edificio' || q.b.que === 'casa' || q.b.que === 'propia')?.b; if (b?.que === 'propia') return cercableDe(b.c.id); if (b?.que === 'edificio') return cercableDe(b.e.id); return b?.que === 'casa' ? cercableCasa(b.c) : null; },
   elegir: (id) => { elegido = id ? { que: 'cerco', id } : null; marcar(); pintarPanel(); pedirDibujo(30); },
 }, $('bandeja'));
-function usarHerramienta(h: string) { if (h === 'cercos' && poniendo) dejarDePoner(); if (h === 'cercos' && elegido && elegido.que !== 'cerco') elegir(null); if (h === 'casa') { if (poniendo) dejarDePoner(); if (elegido) elegir(null); } if (h === 'caminos') { if (poniendo) dejarDePoner(); if (elegido) elegir(null); } if (h !== 'cercos' && cercar.activa) cercar.usar(false); if (h !== 'caminos' && trazar.activa) trazar.usar(false); casar.usar(h === 'casa'); if (h === 'caminos') trazar.usar(true); $('centro').classList.toggle('trazando', h === 'caminos'); if (h === 'cercos') cercar.usar(true); $('centro').classList.toggle('casando', h === 'casa'); $('centro').classList.toggle('cercando', h === 'cercos'); document.querySelectorAll<HTMLElement>('[data-herramienta]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.herramienta === h))); }
+function usarHerramienta(h: string) { if (brocha) dejarMateriales(); if (h === 'cercos' && poniendo) dejarDePoner(); if (h === 'cercos' && elegido && elegido.que !== 'cerco') elegir(null); if (h === 'casa') { if (poniendo) dejarDePoner(); if (elegido) elegir(null); } if (h === 'caminos') { if (poniendo) dejarDePoner(); if (elegido) elegir(null); } if (h !== 'cercos' && cercar.activa) cercar.usar(false); if (h !== 'caminos' && trazar.activa) trazar.usar(false); casar.usar(h === 'casa'); if (h === 'caminos') trazar.usar(true); $('centro').classList.toggle('trazando', h === 'caminos'); if (h === 'cercos') cercar.usar(true); $('centro').classList.toggle('casando', h === 'casa'); $('centro').classList.toggle('cercando', h === 'cercos'); document.querySelectorAll<HTMLElement>('[data-herramienta]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.herramienta === h))); }
 /** Lo saca. Si el edificio venía con uno del mapa, ese tampoco vuelve: para eso está «Volver a como venía». */
 function sacarCerco(id: string) {
   const c = cercoDe(id); if (!c) return; elegido = null;
@@ -636,6 +717,7 @@ async function iniciar() {
   document.querySelectorAll<HTMLElement>('[data-herramienta]').forEach((b) => (b.onclick = () => usarHerramienta(b.dataset.herramienta!)));
   document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => (b.onclick = () => abrirPestania(b.dataset.ficha as typeof pestania))); let tecleo = 0; $('busca').oninput = () => { clearTimeout(tecleo); tecleo = window.setTimeout(() => void pintarBusqueda(), 150); };
   $('busca').onkeydown = (e) => { if (e.key === 'Enter') $('hallados').querySelector('button')?.click(); };
+  document.querySelectorAll<HTMLElement>('[data-agregar]').forEach((b) => (b.onclick = () => abrirMateriales(b.dataset.agregar === 'materiales'))); pintarMateriales();
   $('buscaCosa').oninput = $('grupoCosa').onchange = () => pintarPaleta();
   let suelto = false; addEventListener('beforeunload', (e) => { if (historia.sucio && !suelto) e.preventDefault(); });
   conectarPublicar({ sucio: () => historia.sucio, guardar, avisar, poner: (e) => { elegir(null); cambiar(e); } }); conectar({ sucio: () => historia.sucio, guardar, avisar, soltar: () => { suelto = true; }, lugar: () => { const { x, y, z } = mundo.camara.position; return [x, y, z, giro.y, giro.x]; } }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);

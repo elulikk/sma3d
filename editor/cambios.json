@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.10.0", "fecha": "2026-12-25", "titulo": "Materiales para arrastrar al mapa",
+    "cambios": [
+      "En Agregar, la parte Materiales: madera, piedra, ladrillo, revoque, chapa, tejuela y baldosas, con su foto y su color.",
+      "Arrastrá una muestra a una pared, un techo, un cerco o una vereda. El borde marca qué va a cambiar y lo ves antes de soltar.",
+      "Con un clic en la muestra, cada clic en el mapa pinta un edificio más.",
+      "Las veredas pueden cambiar de baldosa, de a una cuadra. Los caminos que dibujaste también cambian de material.",
+      "Arreglado: la planta baja vuelve a su material de antes aunque hayas cambiado las paredes.",
+      "Arreglado: vuelve el tamaño en las opciones de los objetos de pared."
+    ]
+  },
+  {
     "version": "0.9.0", "fecha": "2026-12-25", "titulo": "Objetos de los edificios, para usar donde quieras",
     "cambios": [
       "Lo que se modela para un edificio queda guardado y aparece solo en Agregar, con su miniatura y por categoría.",

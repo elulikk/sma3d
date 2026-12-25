@@ -19,7 +19,7 @@ const MODOS: [Modo, string, string, string][] = [
 ];
 const camino = (color: string, dentro = '') => `<rect width="60" height="40" rx="4" fill="#66793f"/><path d="M12 40 25 0h10l13 40z" fill="${color}"/>${dentro}`, TIERRA = '#a48a66';
 const barras = (y: number[], color: string, alto: number) => y.map((q) => { const m = 5 + (q / 40) * 13; return `<rect x="${30 - m}" y="${q}" width="${m * 2}" height="${alto * (0.5 + q / 60)}" fill="${color}"/>`; }).join('');
-const FOTO: Record<TipoCamino, string> = {
+export const FOTO: Record<TipoCamino, string> = {
   asfalto: camino('#55585c'), hormigon: camino('#a9a8a2', '<path d="M22 10h16M18.500 21h23M14.500 33h31M30 0v40" stroke="#7f7e79" stroke-width="1.200"/>'), ripio: camino('#a3927a', '<path d="M24 12h1m9 4h1m-13 9h1m14 3h1m-19 6h1m10 2h1m-3-18h1" stroke="#6f6350" stroke-width="2.500" stroke-linecap="round"/>'),
   huella: camino('#66793f', `<path d="M14 40 25 0h3L22 40zM38 40 32 0h3l11 40z" fill="${TIERRA}"/>`), tierra: `<rect width="60" height="40" rx="4" fill="#66793f"/><path d="M23 40c-6-14 14-18 7-40h3c8 22-10 26-1 40z" fill="${TIERRA}"/>`,
   pisada: `<rect width="60" height="40" rx="4" fill="#66793f"/><path d="M27 40c-5-14 12-20 4-40" fill="none" stroke="#8d8455" stroke-width="3.500" stroke-dasharray="7 1.500"/>`,

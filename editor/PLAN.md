@@ -98,3 +98,20 @@ Pedido del 25/12/2026: lo que se hace para un edificio queda guardado y se usa e
 - **Desconocidos:** no se dibujan y no rompen nada; en el editor se eligen por un cubo y se pueden borrar.
 - **Los de pared no frenan al caminar**, tampoco los postes de un pórtico.
 - **Falta al unir con el catálogo:** cargarlo también en el editor con `usarCatalogo`, porque los cuadrados pueden nombrar objetos por su clave.
+
+## Materiales para arrastrar (0.10.0)
+Pedido del 25/12/2026. Va antes que B2.
+- **Las cuentas** están en `app/editor/materiales.ts`: `aplicar` devuelve el estado nuevo y qué parte cambia. La vista previa es el mapa mostrando ese estado; al soltar se guarda el mismo, en un solo paso.
+- **Paredes:** soltado arriba, cambia también la planta baja si se veía igual. Soltado abajo, cambia solo la planta baja.
+- **Casas simples:** no tienen texturas; toman el color del material.
+- **Baldosas:** van en `veredas` de `ediciones.json` (formato 8), por el id de la vereda. Una textura nueva en `veredas.json` aparece sola.
+- **No se puede:** las calles del mapa (es B2), los modelos hechos a mano, el último piso con material propio y los cercos que ya traía el mapa.
+
+### Cuánto costaría por cada pared
+Poco: una entrega chica, parecida a la de carteles por frente.
+- Los datos ya tienen lugar: `frentes` guarda cosas por lado. Se suman `muro` y `color`, también para las casas propias, y el formato pasa a 9.
+- El dibujo es lo que falta: `armarCaras` (`edificios.ts`) usa un material para todas las paredes y hay que elegirlo por lado. No suma pasadas de dibujo.
+- `detalle.lados` ya pinta un lado con otro material, pero sin ventanas: no alcanza.
+- En el editor, el borde y la vista previa marcarían un solo lado; ya se sabe en cuál se hizo clic.
+- De lejos seguiría viéndose el color general.
+- **Conviene esperar:** `edificios.ts` lo está cambiando la sesión de edificios.

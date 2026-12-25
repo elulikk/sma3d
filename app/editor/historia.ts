@@ -106,10 +106,15 @@ export function sinCasa(ed: Ediciones, id: string): Ediciones { const { casas = 
 export const conCamino = (ed: Ediciones, c: CaminoPropio): Ediciones => ({ ...ed, caminos: (ed.caminos ?? []).some((q) => q.id === c.id) ? ed.caminos!.map((q) => (q.id === c.id ? c : q)) : [...(ed.caminos ?? []), c] });
 export function sinCamino(ed: Ediciones, id: string): Ediciones { const { caminos = [], ...n } = ed, l = caminos.filter((c) => c.id !== id); return l.length ? { ...n, caminos: l } : n; }
 
+/** Le pone una baldosa a una vereda. `en`: el medio de su cuadrado. */
+export const conVereda = (ed: Ediciones, id: string, en: Lugar, baldosa: string): Ediciones => ({ ...ed, veredas: { ...ed.veredas, [id]: { en, baldosa } } });
+export function sinVereda(ed: Ediciones, id: string): Ediciones { const { veredas = {}, ...n } = ed, { [id]: _, ...l } = veredas; return Object.keys(l).length ? { ...n, veredas: l } : n; }
+
 /** Qué cuadrados hay que rearmar y en qué lugares hay que replantar para pasar de un estado a otro. */
 export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadradoDe'>): { cuadrados: Set<string>; arboles: Lugar[] } {
   const cuadrados = new Set<string>(), arboles: Lugar[] = [], cosas = (e: Ediciones) => new Map(e.cosas.map((c) => [c.id, c])), A = cosas(a), B = cosas(b);
   for (const id of new Set([...Object.keys(a.edificios), ...Object.keys(b.edificios)])) if (a.edificios[id] !== b.edificios[id]) cuadrados.add(capa.cuadradoDe((b.edificios[id] ?? a.edificios[id]).en));
+  for (const id of new Set([...Object.keys(a.veredas ?? {}), ...Object.keys(b.veredas ?? {})])) if (a.veredas?.[id] !== b.veredas?.[id]) cuadrados.add(capa.cuadradoDe((b.veredas?.[id] ?? a.veredas![id]).en));
   const mudas = new Set([...Object.keys(a.edificios), ...Object.keys(b.edificios)].filter((id) => a.edificios[id]?.cambios.lugar !== b.edificios[id]?.cambios.lugar)); // dejan libre un lugar y tapan otro
   for (const id of mudas) for (const l of [a, b].map((e) => e.edificios[id]?.cambios.lugar)) if (l) for (const c of [marco(l.era).centro, marco(contornoMudado(l)).centro]) { arboles.push(c); if (l.plano !== undefined) for (const u of [-45, 0, 45]) for (const v of [-45, 0, 45]) cuadrados.add(capa.cuadradoDe([c[0] + u, c[1] + v])); }
   const cercadas = (e: Ediciones) => new Map((e.cercos ?? []).filter((c) => c.casa).map((c) => [c.casa!, c.en!])), CA = cercadas(a), CB = cercadas(b);

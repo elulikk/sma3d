@@ -11,7 +11,7 @@ import { Cortes, type DatosCaminos } from '../src/caminos';
 import { Sendas } from '../src/sendas';
 import { cola, pedidos, traer } from '../src/cola';
 import { Cercos } from '../src/cercos';
-import { Capa, frentes, ladosDe, mudanzas, type Cerco, type Ediciones, type Lugar, type Objeto } from '../src/ediciones';
+import { Capa, aplicarEdificio, frentes, ladosDe, mudanzas, type Cerco, type Ediciones, type Lugar, type Objeto } from '../src/ediciones';
 import { MaterialesEdificios, type CatalogoEdificios, type Edificio } from '../src/edificios';
 import { crearHitos } from '../src/hitos';
 import { conCuadrados } from '../src/pies';
@@ -47,7 +47,7 @@ const leerJson = async (u: string) => JSON.parse(await (await traer(u)).text());
 export class Mundo {
   readonly escena = new T.Scene(); readonly encima = new T.Scene(); readonly camara = new T.PerspectiveCamera(60, 1, 0.3, 60000);
   render!: T.WebGLRenderer; relieve!: Relieve; chunks!: Chunks; capa!: Capa; indice!: IndiceChunks; catalogo!: CatalogoEdificios; arboles?: Arboles; casas?: Casas; calles!: Calles; cercos!: Cercos; propias!: Propias; mudados!: Mudados; private suelos!: Suelos; lugares!: DatosMundo['lugares'];
-  sendas!: Sendas; pegados!: Pegados; buscarObra!: Buscar; datos!: DatosMundo; private cortes!: DatosCaminos; private tableros: ReturnType<typeof conRampa> = []; private propiosCortes: DatosCaminos['tramos'] = []; private caminos: readonly CaminoPropio[] = [];
+  catVeredas!: CatalogoVeredas; sendas!: Sendas; pegados!: Pegados; buscarObra!: Buscar; datos!: DatosMundo; private cortes!: DatosCaminos; private tableros: ReturnType<typeof conRampa> = []; private propiosCortes: DatosCaminos['tramos'] = []; private caminos: readonly CaminoPropio[] = [];
   private motor!: Motor; private portero!: ReturnType<typeof ponerPortero>; private terreno!: Terreno; private vias!: Vias; private arroyos!: Arroyos; private carteles!: Carteles; private hitos!: T.Group; private singulares!: ReturnType<typeof crearSingulares>;
   private crudos = new Map<string, Promise<DatosChunk>>(); private ed!: Ediciones; private iarboles?: IndiceArboles;
 
@@ -56,7 +56,7 @@ export class Mundo {
     const [z, foto, mundo, indice, veredas, edificios, carteles, arroyos, caminos] = await Promise.all([traer(dato('terreno.z')).then(inflar), traer(dato('satelite.jpg')).then((b) => createImageBitmap(b)),
       ...[dato('mundo.json'), dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('arroyos.json'), dato('caminos.json')].map(leerJson)]) as
       [Uint8Array, ImageBitmap, DatosMundo, IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos, DatosCaminos];
-    avance('Armando cerros y calles…'); this.indice = indice; this.catalogo = edificios; this.calles = new Calles(mundo.vias); this.lugares = mundo.lugares; this.datos = mundo; this.cortes = caminos; this.tableros = conRampa(arroyos);
+    avance('Armando cerros y calles…'); this.indice = indice; this.catalogo = edificios; this.catVeredas = veredas; this.calles = new Calles(mundo.vias); this.lugares = mundo.lugares; this.datos = mundo; this.cortes = caminos; this.tableros = conRampa(arroyos);
     const render = this.render = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
     render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05; render.setPixelRatio(Math.min(devicePixelRatio, 1.5)); this.camara.rotation.order = 'YXZ';
     this.portero = ponerPortero(render, this.escena, this.camara, () => this.motor.destino); this.motor = new Motor(render, this.escena); this.portero.alSombrear = () => this.motor.sombrasViejas();
@@ -128,6 +128,20 @@ export class Mundo {
     }
     return null;
   }
+  /** La vereda con baldosas que hay en un lugar. `en`: el medio de su cuadrado, para volver a encontrarla. */
+  veredaEn([x, y]: Lugar): { id: string; en: Lugar; origen: Lugar; v: number[] } | null {
+    for (const [k, { origen, veredas }] of this.crudosYa) {
+      const { lado } = this.indice, [ox, oy] = origen, a = x - ox, b = y - oy; if (!k || a < -lado || a > 2 * lado || b > lado || b < -2 * lado) continue;
+      for (const s of veredas) for (const v of [s.v, s.tapa ?? []]) for (let i = 0; i < v.length; i += 9) if (dentroDe([[v[i], v[i + 1], v[i + 3], v[i + 4], v[i + 6], v[i + 7]]], a, b)) return { id: s.id, en: [ox + lado / 2, oy - lado / 2], origen: origen as Lugar, v: s.v };
+    }
+    return null;
+  }
+  /** Por dónde pasa una vereda, o null si su cuadrado no está cargado. */
+  lugarDeVereda(id: string): Lugar | null { for (const { origen, veredas } of this.crudosYa.values()) { const s = veredas.find((q) => q.id === id), i = s && Math.floor(s.v.length / 18) * 9; if (s && s.v.length) return [s.v[i!] + origen[0], s.v[i! + 1] + origen[1]]; } return null; }
+  /** Un edificio con los cambios de `ed`, aunque en el mapa se esté viendo otra cosa. Null si su cuadrado no está cargado. */
+  segun(ed: Ediciones, id: string): Edificio | null {
+    const c = ed.edificios[id], suyo = c?.copia ?? id; for (const d of this.crudosYa.values()) { const e = d.edificios.find((q) => q.id === suyo); if (e) return { ...(c ? aplicarEdificio(e, c.cambios, d.origen as Lugar, this.enManzana) : e), id }; } return null;
+  }
   /** El cuadrado de tierra que hay al pie de un árbol. */
   pieDe([x, y]: Lugar): PieHallado | null {
     let mejor: Objeto | null = null, d = 0.9;
@@ -188,6 +202,7 @@ export class Mundo {
       let esta = false; for (const k of alrededor(c.en!)) if ((await this.crudo(k)).edificios.some((q) => q.id === c.casa)) { esta = true; break; }
       if (!esta) { await this.conCasas; if (this.casas && !this.casas.cruda(c.casa)) falta.add(c.id); }
     }
+    for (const [id, { en }] of Object.entries(ed.veredas ?? {})) if (!(await this.crudo(capa.cuadradoDe(en))).veredas.some((v) => v.id === id)) falta.add(id);
     for (const p of ed.pegados ?? []) { const o = await this.buscarObra(p.casa, p.en); if (o === null || o && !panoDe(o, p)) falta.add(p.id); }
     const objetos = ed.cosas.filter((c) => c.clase === 'objeto' && c.de), arboles = ed.cosas.filter((c) => c.clase === 'arbol' && c.de), hallados = new Set<string>();
     for (const k of new Set(objetos.flatMap((c) => alrededor(c.de!)))) for (const id of capa.objetos(k, await this.crudo(k)).hallados) hallados.add(id);
