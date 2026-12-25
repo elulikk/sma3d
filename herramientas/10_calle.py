@@ -316,6 +316,22 @@ for nombre in (AVENIDA,):
                         datos = {"color": "#1b1d1f"} if que == "tacho" else ({"con": ("arbustos", "pasto", "arbustos")[int(azar(float(p[0]), float(p[1]), 4) * 3)]} if que == "cantero-calle" else None)
                         poner(que, p, calle, radio, datos); break
                     s += cada
+# Bancos de espaldas a la calle, macetas y más tachos en la avenida; tachos sueltos en las otras calles de comercios (cantidades a ojo de las fotos).
+# Siempre en la franja del cordón, donde ya están los árboles: el paso de la gente queda como estaba
+for nombre, cosas in {AVENIDA: (("banco", 30, 58, .75, .8), ("maceton", 8, 44, .6, .4), ("tacho", 60, 55, .5, .3)), **{c: (("tacho", 30, 80, .5, .3), ("banco", 55, 130, .75, .8)) for c in ("Teniente General Roca", "General Villegas", "Perito Moreno", "Eduardo Elordi", "Capit00e1n Adolfo Drury")}}.items():
+    if nombre not in calles:
+        print("sin calle:", nombre)
+    for lado in (1, -1):
+        for l in calles.get(nombre, []):
+            for que, desde, cada, adentro, radio in cosas:
+                for s in np.arange(desde + (cada / 2 if lado < 0 else 0), l.length - 6, cada):
+                    for d in (0, 2, -2, 4, -4, 6, -6, 9, -9):
+                        q = al_cordon(l, min(max(s + d, 0), l.length), lado, adentro)
+                        if not q or not en_detalle(*q[0]) or math.dist(q[0], PLAZA) > 750:
+                            continue
+                        p, calle = q; t = np.array([calle[1], -calle[0]])
+                        if all(libre(p + t * u, .35 if radio > .5 else radio) for u in ((-.7, 0, .7) if radio > .5 else (0,))):
+                            poner(que, p, -calle if que == "banco" else calle, radio, {"color": "#1b1d1f"} if que == "tacho" else None); break
 # cestos que sí están en el mapa: a la vereda más cercana, si está a pocos metros
 cestos = 0
 for e in osm:

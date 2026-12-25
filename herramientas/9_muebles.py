@@ -8,7 +8,7 @@ import json, math, random
 import numpy as np
 from shapely.geometry import LineString, Point, Polygon
 from lector_osm import *
-from muebles_pueblo import AMARILLOS, LUGARES, RECORRIDOS
+from muebles_pueblo import AMARILLOS, ESQUINA_AMARILLA, LUGARES, RECORRIDOS
 
 azar = random.Random(1898)
 centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8")); O = np.array(centro["origen"])
@@ -117,13 +117,27 @@ for m in isletas:
             puestas.append((p, tam)); poner("arbusto" if azar.random() < .7 else "piedra", p, (azar.uniform(-1, 1), azar.uniform(-1, 1)), tam)
 manzanas = [Polygon([(x - O[0], y - O[1]) for x, y in zip(m[::2], m[1::2])]) for m in centro["manzanas"]]
 a_pintar = [(min(manzanas, key=lambda m: m.exterior.distance(q)), q, radio) for punto, radio in AMARILLOS for q in [Point(np.array(punto) - O)]]
+# Las demás esquinas de la avenida: en las fotos casi todas lo tienen, gastado. Largo a ojo
+cuadras = {}
+for s in centro["veredas"]:
+    if s["id"].startswith("san-martin-entre-") and s["v"]:
+        cuadras.setdefault(s["id"].split("-", 2)[0] + s["id"].rstrip("-0123456789"), (np.array(s["eje"]), []))[1].append(np.array(s["v"]).reshape(-1, 3)[:, :2] + (centro["origen"] - O))
+gastadas = []
+for eje, partes in cuadras.values():
+    v = np.concatenate(partes); n = np.array([eje[1], -eje[0]]); borde = np.percentile(v @ n, 95)
+    for t in (v @ eje).min(), (v @ eje).max():
+        q = Point(eje * t + n * borde); m = min(manzanas, key=lambda m: m.exterior.distance(q))
+        if all(q.distance(o) > r + 5 for _, o, r in a_pintar) and m.exterior.distance(q) < 4:
+            gastadas.append((m, q, ESQUINA_AMARILLA))
+a_pintar += gastadas; print("esquinas de la avenida con cordón amarillo, además de las anotadas:", len(gastadas))
 a_pintar += [(m, m.centroid, 1e3) for m in isletas] + [(en_o(centro["separador"]), Point(np.array((899, 353)) - O), 45)]      # el separador, solo cerca del cruce
+azar_pintura = np.random.default_rng(5)      # aparte, para no correr los demás sorteos
 lotes = [en_o(a) for a in centro["lotes"]]      # las veredas a mano: se pinta el cordón de la calle, no el borde de atrás
 for m, q, radio in a_pintar:
     l = m.exterior
     for s in np.arange(.2, l.length, .35):                        # tramos cortos, para que sigan la curva
         p = l.interpolate(s)
-        if p.distance(q) < radio and not any(z.buffer(-.1).contains(p) for z in lotes):
+        if p.distance(q) < radio and not (radio == ESQUINA_AMARILLA and azar_pintura.random() < .14) and not any(z.buffer(-.1).contains(p) for z in lotes):
             a, b = (np.array(l.interpolate((s + k) % l.length).coords[0]) for k in (-.18, .18)); t = (b - a) / (np.linalg.norm(b - a) or 1); n = np.array([t[1], -t[0]])
             if m.contains(Point(np.array(p.coords[0]) + n * .3)):
                 n = -n                                                            # n: hacia la calle
