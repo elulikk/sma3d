@@ -1,0 +1,62 @@
+# Pruebas en la nube, para no cargar la compu: tipos, pruebas y armado en cada rama. A mano, además, abre el juego y saca capturas.
+name: Pruebas
+
+on:
+  push:
+    branches: ['claude/**', 'pruebas/**']
+  workflow_dispatch:
+    inputs:
+      vistas:
+        description: 'Capturas: modo,este,norte,rumbo,inclinación,alto separadas por ; (vacío = ninguna)'
+        default: ''
+      calidades:
+        description: 'Calidades a revisar, separadas por coma'
+        default: 'media'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruebas-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    if: github.event_name == 'push' || inputs.vistas == ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tipos y pruebas
+        run: npm run check
+      - name: Armado
+        run: npm run build
+
+  mirar:
+    if: github.event_name == 'workflow_dispatch' && inputs.vistas != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1 && npx playwright install --with-deps chromium
+      - name: Abrir el juego y sacar capturas
+        env:
+          VISTAS: ${{ inputs.vistas }}
+          CALIDADES: ${{ inputs.calidades }}
+        run: node herramientas/mirar.mjs
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: capturas
+          path: capturas/
+          retention-days: 5

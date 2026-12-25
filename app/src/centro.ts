@@ -12,7 +12,7 @@ import { Mapa, RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './no
  */
 export interface DatosSuelo {
   origen: [number, number];
-  veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[]; borde?: number[]; /** La baldosa que falta en los cuadrados de tierra: se dibuja cuando no hay árboles. */ tapa?: number[] }[];
+  veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[]; borde?: number[]; /** La baldosa que falta en los cuadrados de tierra: se dibuja cuando no hay árboles. */ tapa?: number[]; /** La textura puesta con el editor, en vez de la del catálogo. */ baldosa?: string }[];
   cordon: number[]; pasto: number[]; lote: number[]; cebra: number[]; /** Piso de una plaza tupida: tierra y hojas, con poco pasto. */ umbria?: number[];
 }
 /** texturas/veredas.json: qué piso lleva cada vereda. Se edita a mano (ver texturas/LEEME.md). */
@@ -78,7 +78,7 @@ export class Suelo {
     const tierra: number[] = [], subida: number[] = [];
     for (const v of d.veredas) {
       for (let i = 0; i < (v.borde?.length ?? 0); i += 4) { tierra.push(v.borde![i], v.borde![i + 1], v.borde![i + 2]); subida.push(v.borde![i + 3]); }
-      const nombre = texturaDe(m.catalogo, v.id), { metros } = m.catalogo.texturas[nombre];
+      const nombre = v.baldosa && Object.hasOwn(m.catalogo.texturas, v.baldosa) ? v.baldosa : texturaDe(m.catalogo, v.id), { metros } = m.catalogo.texturas[nombre];
       for (const [en, puntos] of [[porTextura, v.v], [tapas, v.tapa ?? []]] as const) {
         if (!puntos.length) continue;
         let l = en.get(nombre); if (!l) en.set(nombre, (l = { pos: [], uv: [] }));

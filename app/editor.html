@@ -16,7 +16,7 @@
 </header>
 <aside id="izquierda" aria-label="Agregar, buscar y cambios">
   <div id="fichas" role="tablist"><button role="tab" data-ficha="agregar" aria-selected="true">Agregar</button><button role="tab" data-ficha="buscar" aria-selected="false">Buscar</button><button role="tab" data-ficha="cambios" aria-selected="false">Cambios <span id="cuantos"></span></button></div>
-  <section id="f-agregar" role="tabpanel"><div id="paleta"><p>Cargando las especies…</p></div></section>
+  <section id="f-agregar" role="tabpanel"><div class="tres" id="queAgregar" role="group" aria-label="Qué agregar"><button type="button" data-agregar="cosas" aria-pressed="true">Objetos</button><button type="button" data-agregar="materiales" aria-pressed="false">Materiales</button></div><div id="materiales" hidden></div><div id="filtro"><input id="buscaCosa" type="search" placeholder="Buscar un objeto" aria-label="Buscar un objeto para agregar" autocomplete="off"><select id="grupoCosa" aria-label="Categoría"></select></div><div id="paleta"><p>Cargando las especies…</p></div></section>
   <section id="f-buscar" role="tabpanel" hidden><input id="busca" type="search" placeholder="Nombre, calle o cosa" aria-label="Buscar en el mapa" autocomplete="off"><div id="hallados"></div></section>
   <section id="f-cambios" role="tabpanel" hidden><ul id="lista"></ul><button id="respaldos" type="button">Guardados anteriores</button></section>
 </aside>
@@ -31,6 +31,8 @@
 <ul><li><b>Moverte:</b> mantené apretado el botón derecho para mirar y usá W A S D para avanzar. La rueda acerca y aleja.</li>
 <li><b>Cambiar algo:</b> hacele clic. Sus opciones aparecen en Propiedades, y las flechas de colores lo mueven.</li>
 <li><b>Sumar o encontrar cosas:</b> están en Agregar y en Buscar.</li>
+<li><b>Toldos, carteles y pérgolas:</b> elegilos en Agregar, en Partes de frente, y hacé clic en una pared. Quedan pegados: si movés o agrandás el edificio, van con él.</li>
+<li><b>Materiales:</b> en Agregar, arrastrá una muestra hasta una pared, un techo, un cerco o una vereda. El borde marca qué va a cambiar. Con un clic en la muestra, cada clic en el mapa pinta uno más.</li>
 <li><b>Casa:</b> arrastrala desde la barra de abajo a cualquier lugar, también la montaña. Mientras la llevás, R la gira. Después, las bolitas amarillas estiran cada pared. El suelo se pone plano solo, y vuelve a como estaba si la movés o la borrás.</li>
 <li><b>Caminos:</b> dibujá calles y senderos con un clic por curva o a mano alzada. Cerca de otra calle, la punta se une sola. Después, las bolitas corrigen el recorrido y el ancho.</li>
 <li><b>Si te equivocás:</b> Ctrl+Z deshace. Nada cambia en el mapa hasta que tocás Guardar, y en Cambios están los guardados anteriores.</li>
