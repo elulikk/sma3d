@@ -207,6 +207,16 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
   /** Defensa de caño en U invertida. */
   'defensa-cano': { radio: 0.1, bultos: ({ ancho = 1.1 }) => enFila(ancho, 0.1), modelo: ({ color = '#e0b423', ancho = 1.1, alto = 0.95 }: Datos = {}) => { const p = new Piezas(); defensa(p, 0, 0, 0, ancho, alto, color); return p; } },
 
+  /** Refugio de parada: cuatro postes, techo a un agua, fondo de tablas y banco. Abierto hacia -z. */
+  refugio: { radio: 0.4, bultos: ({ ancho = 3, hondo = 1.4 }) => [...enFila(ancho, 0.12).map(([x, , r]) => [x, hondo / 2 - 0.1, r]), ...[-1, 1].map((s) => [(s * ancho) / 2 - s * 0.08, -hondo / 2 + 0.08, 0.1])], modelo: ({ color = '#7a5334', fondo = '#3f4a48', ancho = 3, hondo = 1.4, alto = 2.3 }: Datos = {}) => {
+    const p = new Piezas(), x = ancho / 2 - 0.08, z = hondo / 2 - 0.08;
+    for (const s of [-1, 1]) { p.caja('pintado', 0.12, alto + 0.12, 0.12, s * x, 0, -z, tono(color, 0.8)); p.caja('pintado', 0.12, alto - 0.08, 0.12, s * x, 0, z, tono(color, 0.8)); p.caja('pintado', 0.04, 0.9, hondo - 0.2, s * x, 0.5, 0, color); }
+    for (let i = 0; i < 7; i++) p.caja('pintado', ancho - 0.2, 0.2, 0.04, 0, 0.3 + i * 0.24, z, tono(color, i % 2 ? 1.05 : 0.95));
+    p.suma('pintado', new T.BoxGeometry(ancho + 0.5, 0.08, hondo + 0.6).rotateX(0.13).translate(0, alto + 0.12, 0), fondo);
+    p.caja('pintado', ancho - 0.5, 0.06, 0.4, 0, 0.44, z - 0.28, tono(color, 1.15)); for (const s of [-1, 1]) p.caja('pintado', 0.08, 0.44, 0.36, s * (x - 0.5), 0, z - 0.28, tono(color, 0.8));
+    return p;
+  } },
+
   /** Reja baja alrededor de un árbol o un cantero. */
   'reja-cantero': { radio: 0.3, bultos: ({ largo = 1.3, ancho = 1.3 }) => [-1, 1].flatMap((s) => [[0, (s * ancho) / 2, 0.08], [(s * largo) / 2, 0, 0.08], [(s * largo) / 2, (s * ancho) / 2, 0.08], [(s * largo) / 2, (-s * ancho) / 2, 0.08]]), modelo: ({ color = '#2b2d2f', largo = 1.3, ancho = 1.3, alto = 0.5 }: Datos = {}) => {
     const p = new Piezas();
