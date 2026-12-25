@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.15.0", "fecha": "2026-12-25", "titulo": "Las calles se angostan y se ensanchan por partes",
+    "cambios": [
+      "Hacé clic en una calle del mapa: ahora aparecen bolitas naranjas. Elegí una y cambiá el ancho solo en ese lugar, con las amarillas o con el deslizador.",
+      "Las grises suman un punto. Arrastrando una naranja, el cambio se corre a lo largo de la calle.",
+      "El ancho pasa de a poco de un punto al otro, y el cordón, la vereda, los postes y los árboles acompañan. Las casas no se mueven.",
+      "Cada lugar tiene su propio límite: una casa cerca de la calle ya no frena a toda la cuadra."
+    ]
+  },
+  {
     "version": "0.14.0", "fecha": "2026-12-25", "titulo": "Ayuda completa y aviso del mapa",
     "cambios": [
       "Ayuda, arriba a la derecha o con F1, explica todo lo que se puede hacer: un tema por herramienta, con dibujo, pasos y teclas. Se abre en el tema de lo que estás haciendo.",
