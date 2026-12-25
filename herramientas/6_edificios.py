@@ -189,7 +189,7 @@ def rasgos(mano, p, lados):
         v = mano["ventanas"]
         d["vanos"] = [[k, *q] for k in calle for q in v.get(str(k), v.get("*", []))]
     if mano.get("zocalo"):
-        d["zocalo"] = [mano["zocalo"], list(calle)]
+        d["zocalo"] = [mano["zocalo"], list(calle), *([mano["color_zocalo"]] if mano.get("color_zocalo") else [])]
     if mano.get("celosia"):
         d["celosia"] = [[int(k), round(f * float(np.linalg.norm(calle[int(k)][1] - calle[int(k)][0])), 2), 2.6] for k, f in mano["celosia"].items()]
     if mano.get("lados"):
@@ -505,6 +505,8 @@ for id_, t, p in lista:
     largo_k = lambda k: float(np.linalg.norm(lados[k][2] - lados[k][1]))
     if mano.get("frentes"):       # las mismas piezas sobre otras paredes; `en`, fracción del lado
         extra["frentes"] = [{**q, "en": round(q.get("en", .5) * largo_k(q["lado"]), 2), "sobre": True} for q in mano["frentes"]]
+    if mano.get("lisas"):
+        extra["lisas"] = mano["lisas"]
     if mano.get("volumenes"):
         extra["volumenes"] = [{**q, "en": round(q["en"] * largo_k(q["lado"]), 2)} for q in mano["volumenes"]]
     if mano.get("cerco"):       # muro con reja por el borde de la vereda (puntos en metros este, norte), cortado donde hay casa

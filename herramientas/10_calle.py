@@ -20,6 +20,7 @@ from shapely.ops import linemerge
 from arboles_vereda import cuadrado
 from lector_osm import *
 from muebles_pueblo import PATIOS
+from props import prop
 
 AVENIDA = "Avenida San Martín"
 PASO_POSTES = 30, 25, 35            # metros entre postes: lo buscado y los límites
@@ -270,7 +271,8 @@ for k in range(int(borde.length // 27)):
 # ---------- los patios de los bares (muebles_pueblo.py): van acá, y no con los muebles, para que en Potato se apaguen junto con lo demás de la calle
 for lugar, patio in PATIOS.items():
     (e, n), mira = patio["centro"], math.radians(patio["mira"]); fuera = np.array([math.sin(mira), math.cos(mira)]); derecha = np.array([-fuera[1], fuera[0]])
-    for que, s, o, giro, datos in patio["cosas"]:
+    for clave, s, o, giro, datos in patio["cosas"]:      # claves del catálogo de props
+        que, datos = prop(clave, datos)
         p = np.array([e, n]) + derecha * s + fuera * o; g = mira + math.radians(giro)
         poner(que, p, (math.sin(g), math.cos(g)), RADIO_PATIO.get(que, .5), datos)
 

@@ -278,6 +278,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `salida` en `main.ts` (E 912 N 365, rumbo 233); `DESPEGUE` en `jugador.ts` (3,3 m en 0,9 s).
 - Sigue: detallar toda esa zona (YPF, 1301, 1398 y las cuatro esquinas), que es lo primero que se ve.
 
+### Avenida San Martín con detalle (v0.62, hecho)
+- Rosas y Pérez, Drury, Belgrano, Paseo del Solar, Rivadavia y 1261 a 1398. Catálogo `texturas/props.json`.
+- Sigue: el cruce del arranque (YPF y 1398), y después plazas y edificios públicos.
+- A corregir: cantero sobre el asfalto en el cruce del arranque; vidrieras con mercadería en la Policía Federal; letrero de Turismo con poco contraste.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

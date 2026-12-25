@@ -69,20 +69,120 @@ AMARILLOS = [
 # Cada cosa: (tipo, metros a la derecha de quien mira el frente, metros hacia la calle, giro sobre `mira`, datos). Todo estimado a ojo.
 # Entre los canteros y el cordón quedan más de 2,5 m para caminar, y el medio queda libre hasta la puerta.
 OSCURA = dict(color="#3a3430")         # mesa y sillas de madera oscura
+
 PATIOS = {
+    "Patagonia Plaza Hotel": dict(centro=(-102.0, -62.1), mira=157, cosas=[
+        ("ligustro", -5.6, 1.2, 0, dict(largo=3.4, alto=1.3)), ("ligustro", 5.6, 1.2, 0, dict(largo=3.4, alto=1.3)), ("maceton", -1.7, .7, 0, None), ("maceton", 1.7, .7, 0, None),
+    ]),
+    "Merken, San Martín y Rivadavia": dict(centro=(-128.5, -97.25), mira=23, cosas=[
+        ("maceton", -1.5, .7, 0, None), ("maceton", 1.5, .7, 0, None), ("cartel-pared", 0, .05, 0, dict(fondo="#3a4a5c", marco="#26292b", ancho=3.4, alto=1.8, base=3.4)),
+    ]),
+    "Merken, sobre la avenida": dict(centro=(-132.4, -97.15), mira=338, cosas=[("mesa-sombrilla", -.4, 1.7, 0, dict(banda="#ece8dc"))]),
+    "836631006, San Martín": dict(centro=(-144.55, -80.75), mira=158, cosas=[("cruz-pared", 2.4, .05, 0, None), ("cantero-arbustos", -5, 1.7, 0, None)]),
+    "1261 San Martín": dict(centro=(735.25, 292.45), mira=158, cosas=[
+        ("cantero-arbustos", -8, 2.9, 0, None), ("cantero-rosas", -2, 2.9, 0, None), ("cantero-arbustos", 4, 2.9, 0, None), ("cantero-rosas", 10, 2.9, 0, None),
+    ]),
+    "1301 San Martín, sobre la avenida": dict(centro=(752.4, 299.4), mira=158, cosas=[("ligustro", 0, 2.6, 0, dict(largo=5, alto=.9))]),
+    "1301 San Martín, sobre el costado": dict(centro=(754.9, 315.8), mira=67, cosas=[("cantero-arbustos", -4, 1.9, 0, None), ("cantero-arbustos", 3, 1.9, 0, None)]),
+    "1398 San Martín": dict(centro=(888.0, 364.2), mira=208, cosas=[("cantero-arbustos", -4, 3.2, 0, None), ("cantero-arbustos", 4, 3.2, 0, None)]),
+    "Paseo del Solar": dict(centro=(368.8, 117.85), mira=337, cosas=[
+        ("pizarra", -2.3, 1.9, -10, None), ("mesa-bar", 4.6, 1.2, 0, None), ("maceton", 2.2, 1.2, 0, None), ("maceton", -4.6, 1.2, 0, None),
+    ]),
+    "Nevada Ski Rental": dict(centro=(366.2, 134.95), mira=157, cosas=[("cantero-arbustos", 4.6, 2.2, 0, None), ("pizarra-blanca", -2.4, 1.6, 12, None)]),
+    "815761710, San Martín": dict(centro=(473.7, 162.5), mira=337, cosas=[
+        ("cantero-arbustos", -12, 1.4, 0, None), ("cantero-arbustos", -3, 1.4, 0, None), ("cantero-arbustos", 6, 1.4, 0, None), ("banco", 1.5, 1.3, 0, None),
+    ]),
+    "836846970, San Martín": dict(centro=(504.0, 175.05), mira=337, cosas=[
+        ("bandera-colgante", -2.2, 0.05, 0, dict(con="lisa", color="#2f5f9e", base=3.2, alto=2)), ("piedra", 4.3, 2.4, 30, None), ("cantero-pasto", 0, 2.5, 0, dict(largo=3)),
+    ]),
+    "BBVA, sobre la avenida": dict(centro=(537.1, 189.2), mira=337, cosas=[("ligustro", 0, .9, 0, dict(largo=5))]),
+    "La Vieja Aldea, la puerta": dict(centro=(322.05, 96.35), mira=28, cosas=[("conejo", 2.1, 1.0, -10, None)]),
+    "La Vieja Aldea, sobre la avenida": dict(centro=(308.05, 92.35), mira=337, cosas=[
+        *[("jardinera-pared", s, 1.1, 0, dict(largo=1.6, base=3.3)) for s in (-9, -3, 3, 9)],
+        ("maceton", -6, 1.3, 0, None), ("maceton", 0, 1.3, 0, None), ("maceton", 6, 1.3, 0, None),
+    ]),
+    "La Vieja Aldea, sobre Belgrano": dict(centro=(327.4, 87.05), mira=68, cosas=[
+        *[("jardinera-pared", s, 1.1, 0, dict(largo=1.6, base=3.3)) for s in (-5.5, 0, 5.5)], ("banco", 2.6, 1.4, 0, None),
+    ]),
+    "815953944, sobre Belgrano": dict(centro=(346.05, 92.05), mira=249, cosas=[
+        ("bandera-pared", 9, 0.05, 0, dict(base=3.1)),
+    ]),
+    "Mamuschka, sobre Belgrano": dict(centro=(312.0, 123.65), mira=67, cosas=[
+        ("muneca-rusa", 0.43, 0.62, 0, dict(base=3.55, alto=1.25)), ("cantero-rosas", -6.3, .8, 0, dict(largo=2.6)), ("cantero-rosas", 6.6, .8, 0, dict(largo=2.6)),
+        ("banco", 2.6, .5, 0, None),
+    ]),
+    "Riche Patagonia, sobre la avenida": dict(centro=(233.7, 61.15), mira=337, cosas=[
+        ("cantero-madera", -3.2, 1.35, 0, dict(largo=2.8)), ("cantero-madera", 3.2, 1.35, 0, dict(largo=2.8)), ("banco", 0, .5, 0, None),
+    ]),
+    "Riche Patagonia, sobre Drury": dict(centro=(229.95, 50.0), mira=247, cosas=[
+        ("cantero-madera", -2.6, 3.3, 0, dict(largo=2.8)), ("cantero-madera", 1.4, 3.3, 0, dict(largo=2.8)),
+    ]),
+    "Riche Patagonia, la puerta": dict(centro=(228.55, 56.8), mira=281, cosas=[("farol-pared", -2.3, 0.05, 0, None), ("farol-pared", 2.3, 0.05, 0, None)]),
+    "Tío Paco, sobre la avenida": dict(centro=(202.85, 48.1), mira=337, cosas=[
+        *[("poste-galeria", s, 1.0, 0, None) for s in (-4.6, -1.55, 1.55, 4.6)], *[("jardinera-pared", s, 1.1, 0, dict(con="hojas", base=3.25, largo=1.2)) for s in (-3.1, 0, 3.1)],
+        ("mesa-bar", -3.1, 1.25, 0, None), ("mesa-bar", 3.1, 1.25, 0, None),      # la vereda tiene 2,3 m; sobre Drury, nada
+    ]),
+    "Tío Paco, la puerta": dict(centro=(209.9, 49.55), mira=14, cosas=[
+        ("poste-galeria", 2.1, 1.0, 0, None), ("astas", 0, 0.56, 0, dict(base=5.75)),
+        ("bolardo", 1.5, 1.3, 0, None),      # del otro lado la pared da casi al asfalto
+    ]),
+    "Registro Civil, sobre la avenida": dict(centro=(190.6, 64.7), mira=157, cosas=[("cartelera", 2.6, 2.4, 0, None)]),
+    "Turismo, sobre la avenida": dict(centro=(154.5, 51.7), mira=158, cosas=[
+        ("murete", 3.2, 2.7, 0, dict(largo=9)),
+        ("cantero-arbustos", -0.2, 1.9, 0, None),
+        ("cantero-arbustos", 2, 1.9, 0, None),
+        ("cantero-arbustos", 4.2, 1.9, 0, None),
+        ("cantero-arbustos", 6.4, 1.9, 0, None),
+        ("murete", -7.4, 2.7, 0, dict(largo=1.6)),
+    ]),
+    "Turismo, sobre Rosas": dict(centro=(145.5, 51.9), mira=248, cosas=[
+        ("murete", 0, 2.7, 0, dict(largo=6)),
+        ("cantero-arbustos", -2, 1.9, 0, None),
+        ("cantero-arbustos", 0.2, 1.9, 0, None),
+        ("cantero-arbustos", 2.4, 1.9, 0, None),
+    ]),
+    "Artesanías Neuquinas": dict(centro=(145.2, 63.1), mira=248, cosas=[
+        ("busto", -4.3, 4.2, 0, None), ("cartel-tallado", 1.1, 4.4, 0, dict(texto="Artesanías|Neuquinas")),
+    ]),
+    "775 San Martín": dict(centro=(167.1, 56.7), mira=158, cosas=[
+        ("murete", 0.3, 3.2, 0, dict(largo=8.4)),
+        ("cantero-arbustos", -0.8, 2.3, 0, None),
+        ("cantero-arbustos", 1.4, 2.3, 0, None),
+        ("cantero-arbustos", 3.6, 2.3, 0, None),
+        ("cartel-madera", -2.2, 4.6, 0, dict(color="#8a5a33", ancho=1.1, alto=0.7, base=0.7)),
+        ("cartelera", 7.6, 3.4, 0, None),
+    ]),
+    "Farmacia Lácar": dict(centro=(170.1, 34.6), mira=338, cosas=[
+        ("cantero-arbustos", -5.2, 1.6, 0, None),
+    ]),
+    "815953965, Pérez": dict(centro=(102.3, -12.7), mira=67, cosas=[
+        ("cantero-arbustos", 3.5, 1.3, 0, None),
+        ("cantero-arbustos", 5.7, 1.3, 0, None),
+        ("cantero-arbustos", -3, 1.3, 0, None),
+        ("cantero-arbustos", -5.2, 1.3, 0, None),
+        ("piedra", 8.6, 1.8, 20, None),
+    ]),
+    "815953961, Pérez": dict(centro=(126.6, -14.2), mira=248, cosas=[
+        ("cantero-arbustos", -16, 1.6, 0, None),
+        ("cantero-arbustos", -10, 1.6, 0, None),
+        ("cantero-arbustos", -4, 1.6, 0, None),
+        ("cantero-arbustos", 3, 1.6, 0, None),
+        ("maceton", -21.5, 1.9, 0, dict(color="#e9e6de", ancho=0.8)),
+    ]),
     "836631011, San Martín y Mariano Moreno": dict(centro=(-23.8, -26.15), mira=102, cosas=[
         ("cantero-madera", 1.6, .75, 0, dict(largo=2.6)), ("cartel-madera", -3.4, 3.2, 20, dict(color="#a8733f", ancho=0.8, alto=1.7, base=0.5)),
         ("cartel-madera", 4.6, 3.4, -20, dict(color="#a8733f", ancho=0.8, alto=1.7, base=0.5)),
     ]),
     "Galería de 578 San Martín": dict(centro=(-45.25, -58.8), mira=338, cosas=[
+        ("pergola", 0, -1.3, 0, dict(ancho=5.0, alto=5.2, hondo=2.6)),
         ("banco", -3.6, -1.5, 90, None), ("banco", 3.6, -1.5, -90, None), ("cartel-madera", -3.2, 2.4, 0, dict(color="#2b2826", ancho=0.7, alto=1.3, base=0.4)),
     ]),
     "Dublin, San Martín y Mariano Moreno": dict(centro=(-14.81, -52.40), mira=22.4, cosas=[
-        ("mesa-bar", -3.1, 4.0, 8, dict(con="sombrilla")), ("mesa-bar", 3.1, 4.0, -6, dict(con="sombrilla")),
-        ("mesa-bar", -2.8, 1.5, 0, OSCURA), ("mesa-bar", 2.8, 1.5, 0, None), ("mesa-bar", -5.6, 1.7, 4, dict(con="sombrilla")), ("mesa-bar", 5.6, 1.7, -4, OSCURA),
+        ("mesa-sombrilla", -3.1, 4.0, 8, None), ("mesa-sombrilla", 3.1, 4.0, -6, None),
+        ("mesa-bar", -2.8, 1.5, 0, OSCURA), ("mesa-bar", 2.8, 1.5, 0, None), ("mesa-sombrilla", -5.6, 1.7, 4, None), ("mesa-bar", 5.6, 1.7, -4, OSCURA),
         ("cantero-madera", -3.0, 5.8, 0, dict(largo=3.2)), ("cantero-madera", 3.0, 5.8, 0, dict(largo=3.2)),
-        ("barril", -2.8, 9.0, 0, None), ("barril", 3.5, 9.2, 0, dict(con="flores")), ("barril", -3.95, 8.4, 0, dict(con="flores")),
-        ("pizarra", -5.3, 5.3, -12, None), ("pizarra", 5.3, 5.2, 12, dict(fondo="#dad7cb", letra="#3c434b")),
+        ("barril", -2.8, 9.0, 0, None), ("barril-flores", 3.5, 9.2, 0, None), ("barril-flores", -3.95, 8.4, 0, None),
+        ("pizarra", -5.3, 5.3, -12, None), ("pizarra-blanca", 5.3, 5.2, 12, None),
         ("cartel-madera", -7.5, 1.5, 0, dict(color="#a8733f", ancho=0.9, alto=0.5, base=0.4)), ("cartel-madera", 7.5, 1.5, 0, dict(color="#a8733f", ancho=0.9, alto=0.5, base=0.4)),
         ("farola", 5.1, 8.3, -45, None),                             # la de brazo curvo, a la derecha de la esquina
         ("parada", -4.45, 7.8, 45, None),                            # y la parada, a la izquierda, sobre Moreno

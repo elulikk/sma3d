@@ -46,6 +46,7 @@ export interface Detalle {
   pilar?: number; // pilares de las vidrieras: 1 tablas, 2 revoque; si no, piedra
   frente_ochava?: FrenteOchava; // el frente principal en la esquina cortada (ver ochava.ts)
   frentes?: FrenteOchava[]; // las mismas piezas, sumadas a otras paredes
+  lisas?: number[]; // lados sin las ventanas ni la vidriera de la textura: las ponen `frentes`
   volumenes?: Volumen[]; // cuerpos que se suman, con techo de una caída
   faja?: [string, number[]]; // color y lados: remate de madera
   voladizo?: [number, number, number, number][]; // lado, cuánto sale arriba, y lo que se alarga en cada punta
@@ -55,7 +56,7 @@ export interface Detalle {
   ochava?: [number, string, string];
   base?: number[][]; // en ladera: lado y hasta qué altura llega el zócalo de piedra; arriba sigue la pared
   vanos?: number[][]; // ventanas a medida: lado, piso, separación entre ejes, ancho, alto, antepecho (metros); reemplazan a las de la textura
-  zocalo?: [number, number[]]; // altura de piedra sobre el piso y lados
+  zocalo?: [number, number[], string?]; // altura de piedra sobre el piso, lados y color
   chimeneas?: number[][]; // x, y, altura sobre el alero
 }
 export interface DatosEdificios { origen: [number, number]; edificios: Edificio[] }
@@ -118,7 +119,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
         muro('piedra', '#ffffff', a, b, e.fondo, zocalo, largo / MODULO, (zocalo - e.fondo) / PISO);
         if (zocalo < e.piso) muro(e.muro, e.color, a, b, zocalo, e.piso, largo / MODULO, (e.piso - zocalo) / PISO);
       }
-      const medida = (p: number) => !liso && d?.vanos?.some((q) => q[0] === k && q[1] === p); // ahí la pared va sola
+      const medida = (p: number) => !liso && (d?.lisas?.includes(k) || d?.vanos?.some((q) => q[0] === k && q[1] === p)); // ahí la pared va sola
       for (let p = 0; p < e.pisos; p++) {
         const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;
         const hueco = medida(p);
@@ -250,7 +251,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     const l = ladoDe(e, k), { p, largo } = l, z0 = cielo + 0.15, z1 = cielo - 0.4;
     paño('chapa', tinte, p(0, sale, z1), p(largo, sale, z1), p(largo, 0.02, z0), p(0, 0.02, z0), largo / MODULO, sale / MODULO);
     paño('madera', marron, p(0, sale, z1 - 0.2), p(largo, sale, z1 - 0.2), p(largo, sale, z1), p(0, sale, z1), largo / MODULO, 0.07);
-    if (sale > 1.3) { const n = Math.max(1, Math.round(largo / 3.6)); for (let q = 0; q <= n; q++) { const s = 0.12 + (largo - 0.24) * q / n; caja(l, s - 0.09, s + 0.09, sale - 0.3, sale - 0.12, e.fondo, z1 + 0.05); } }
+    if (sale > 1.3) { const m = Math.max(1, Math.round(largo / 3.6)), n = f.pasaje?.[0] === k && m % 2 === 0 ? m - 1 : m; /* sin poste en medio del pasaje */ for (let q = 0; q <= n; q++) { const s = 0.12 + (largo - 0.24) * q / n; caja(l, s - 0.09, s + 0.09, sale - 0.3, sale - 0.12, e.fondo, z1 + 0.05); } }
     const sig = g[i + 1] ?? g[0], b = ladoDe(e, sig[0]); // esquina: une las dos galerías
     if (g.length > 1 && Math.hypot(b.a[0] - p(largo, 0, 0)[0], b.a[1] - p(largo, 0, 0)[1]) < 0.05) {
       const A = p(largo, sale, z1), B = b.p(0, sig[1], z1), C = p(largo, 0.02, z0), v = Math.hypot(A[0] - B[0], A[1] - B[1]);
@@ -325,7 +326,7 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
       hojas(l, c - a / 2, c + a / 2, o + 0.06, z, z + alto);
     }
   }
-  if (f.zocalo) for (const k of f.zocalo[1]) { const l = ladoDe(e, k); caja(l, 0, l.largo, -0.04, 0.09, e.fondo, e.piso + f.zocalo[0], '#ffffff', 'piedra'); }
+  if (f.zocalo) for (const k of f.zocalo[1]) { const l = ladoDe(e, k); caja(l, 0, l.largo, -0.04, 0.09, e.fondo, e.piso + f.zocalo[0], f.zocalo[2] ?? '#ffffff', 'piedra'); }
   for (const [x, y, sube] of f.chimeneas ?? []) { // de piedra, con su tapa
     const z = alero + sube, r = 0.32, q = [[x - r, y - r], [x + r, y - r], [x + r, y + r], [x - r, y + r]];
     q.forEach((a, i) => { const b = q[(i + 1) % 4]; paño('piedra', '#ffffff', [...a, alero], [...b, alero], [...b, z], [...a, z], (2 * r) / MODULO, sube / PISO); });
@@ -406,14 +407,6 @@ function armarFrente(e: Edificio, f: Detalle, cara: Cara) {
     };
     const A = [x0, y0, z + alto], B = [x1, y1, z + alto], C = [mx, my, z + alto + L * 0.45];
     for (const [p, zz] of [[A, z0], [B, z1]] as [number[], number][]) { viga([p[0] - 0.01, p[1], p[2]], [p[0] + 0.01, p[1], p[2]], p[2] - zz); paño('madera', '#9a6038', [p[0] - nx, p[1] - ny, zz], [p[0] + nx, p[1] + ny, zz], [p[0] + nx, p[1] + ny, p[2]], [p[0] - nx, p[1] - ny, p[2]], 0.1, 2); paño('madera', '#9a6038', [p[0] - ny, p[1] + nx, zz], [p[0] + ny, p[1] - nx, zz], [p[0] + ny, p[1] - nx, p[2]], [p[0] - ny, p[1] + nx, p[2]], 0.1, 2); }
-    // la pérgola: otro par de cabios 3 m adentro del pasaje, y listones de uno a otro
-    const F = 3 / 0.14, adentro = (p: number[], k = 1, dz = 0) => [p[0] - nx * F * k, p[1] - ny * F * k, p[2] + dz], [A2, B2, C2] = [A, B, C].map((p) => adentro(p));
-    viga(A2, B2, 0.3); viga(A2, C2, 0.3); viga(C2, B2, 0.3);
-    for (const p of [A, B]) for (let i = 1; i <= 8; i++) {
-      const t = (i - 0.5) / 8, m = [p[0] + (C[0] - p[0]) * t, p[1] + (C[1] - p[1]) * t, p[2] + (C[2] - p[2]) * t + 0.12], w = 0.07, ux = nx / 0.14, uy = ny / 0.14, lx = -uy * w, ly = ux * w, e0 = adentro(m, -0.15), e1 = adentro(m, 1.1);
-      for (const [dz, s] of [[0, 1], [-0.1, -1]]) paño('madera', '#b0713f', [e0[0] - lx * s, e0[1] - ly * s, e0[2] + dz], [e0[0] + lx * s, e0[1] + ly * s, e0[2] + dz], [e1[0] + lx * s, e1[1] + ly * s, e1[2] + dz], [e1[0] - lx * s, e1[1] - ly * s, e1[2] + dz], 0.1, 1.5);
-      paño('madera', '#b0713f', [e0[0] - lx, e0[1] - ly, e0[2] - 0.1], [e0[0] + lx, e0[1] + ly, e0[2] - 0.1], [e0[0] + lx, e0[1] + ly, e0[2]], [e0[0] - lx, e0[1] - ly, e0[2]], 0.1, 0.1);
-    }
     viga(A, B, 0.3); viga(A, C, 0.3); viga(C, B, 0.3); viga([mx - 0.1 * (x1 - x0) / L, my - 0.1 * (y1 - y0) / L, C[2]], [mx + 0.1 * (x1 - x0) / L, my + 0.1 * (y1 - y0) / L, C[2]], C[2] - A[2]);
   }
   for (const tramo of f.cerco ?? []) for (let i = 0; i + 1 < tramo.length; i++) { // muro bajo de piedra y reja negra

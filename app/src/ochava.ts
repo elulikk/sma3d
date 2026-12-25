@@ -185,7 +185,7 @@ export function armarOchava(e: Edificio, f: FrenteOchava, cara: Cara, pilar: num
  * Cuerpo que se suma al edificio, con techo de una sola caída: `en`, su centro en metros desde el comienzo del lado; sale `sale` de la pared y entra
  * `hondo`; va de `desde` a `alto` metros sobre el piso, y `atras` es la altura del fondo.
  */
-export interface Volumen { lado: number; en: number; ancho: number; sale: number; hondo: number; desde: number; alto: number; atras: number; muro: string; color: string; techo?: string }
+export interface Volumen { lado: number; en: number; ancho: number; sale: number; hondo: number; desde: number; alto: number; atras: number; muro: string; color: string; techo?: string; ventanas?: { s: number; z: number; ancho: number; alto: number }[]; marco?: string }
 export function armarVolumen(e: Edificio, v: Volumen, cara: Cara) {
   const l = ladoDe(e, v.lado), m = v.ancho / 2, z0 = v.desde ? e.piso + v.desde : e.fondo, z1 = e.piso + v.alto, z2 = e.piso + v.atras, w = v.ancho / MODULO, h = v.sale + v.hondo, g = h / MODULO, y = (z: number) => (z - z0) / PISO;
   const q = (s: number, o: number, z: number) => l.p(v.en + s, o, z), cuatro = (t: string, color: string, P: number[][], uv: number[][]) => cara(t, color, [0, 1, 2, 0, 2, 3].map((i) => P[i]), [0, 1, 2, 0, 2, 3].map((i) => uv[i]));
@@ -194,8 +194,16 @@ export function armarVolumen(e: Edificio, v: Volumen, cara: Cara) {
   for (const s of [-m, m]) cuatro(v.muro, v.color, [q(s, v.sale, z0), q(s, -v.hondo, z0), q(s, -v.hondo, z2), q(s, v.sale, z1)], [[0, 0], [g, 0], [g, y(z2)], [0, y(z1)]]);
   const b = 0.18, k = ((z2 - z1) / h) * b, T = [q(-m - b, v.sale + b, z1 - k + 0.05), q(m + b, v.sale + b, z1 - k + 0.05), q(m + b, -v.hondo, z2 + 0.05), q(-m - b, -v.hondo, z2 + 0.05)];
   cuatro('chapa', v.techo ?? e.tinte, T, [[0, 0], [w, 0], [w, g], [0, g]]); cuatro('chapa', v.techo ?? e.tinte, [T[0], T[1], T[1], T[0]].map((r, i) => (i < 2 ? [r[0], r[1], r[2] - 0.16] : r)), [[0, 0], [w, 0], [w, 0.05], [0, 0.05]]);
+  for (const { s, z, ancho, alto } of v.ventanas ?? []) { // al frente; `s`, desde el centro; `z`, sobre el piso del edificio
+    const a = ancho / 2, y0 = e.piso + z, y1 = y0 + alto, n = Math.max(1, Math.round(ancho)), r = 0.08, { u0, u1, v0, v1 } = PAÑO, plano = (t: string, color: string, s0: number, s1: number, o: number, h0: number, h1: number, uv: number[][]) => cuatro(t, color, [q(s0, o, h0), q(s1, o, h0), q(s1, o, h1), q(s0, o, h1)], uv);
+    plano('madera', v.marco ?? e.detalle?.madera ?? '#c4935c', s - a - r, s + a + r, v.sale + 0.03, y0 - r, y1 + r, [[0, 0], [ancho / MODULO, 0], [ancho / MODULO, alto / PISO], [0, alto / PISO]]);
+    for (let i = 0; i < n; i++) plano('vidriera', '#ffffff', s - a + (i * ancho) / n + 0.03, s - a + ((i + 1) * ancho) / n - 0.03, v.sale + 0.05, y0, y1, [[i + u0, v0], [i + u1, v0], [i + u1, v1], [i + u0, v1]]);
+  }
   if (v.desde) cuatro(v.muro, v.color, [q(-m, -v.hondo, z0), q(m, -v.hondo, z0), q(m, v.sale, z0), q(-m, v.sale, z0)], [[0, 0], [w, 0], [w, g], [0, g]]);
 }
+
+/** Un marco casi blanco no sale sobre la foto de la madera: queda marrón. Va sobre la del revoque. */
+const pintura = (color: string) => ([1, 3, 5].every((i) => parseInt(color.slice(i, i + 2), 16) > 190) && color !== '#ffffff' ? 'revoque' : 'madera');
 
 /** Frente de un local común en la ochava: pared, vidriera, puerta, ventanas, hastial, pórtico y tablero del letrero (las letras, en edificios.ts). */
 function armarLocal(e: Edificio, f: FrenteOchava, cara: Cara) {
@@ -204,7 +212,7 @@ function armarLocal(e: Edificio, f: FrenteOchava, cara: Cara) {
   const pared = (t: string, color: string, [s0, o0]: P2, [s1, o1]: P2, z0: number, z1: number) => paño(t, color, p(s0, o0, z0), p(s1, o1, z0), p(s1, o1, z1), p(s0, o0, z1), Math.hypot(s1 - s0, o1 - o0) / MODULO, (z1 - z0) / PISO);
   const piso = (t: string, color: string, s0: number, s1: number, o0: number, o1: number, z: number) => paño(t, color, p(s0, o0, z), p(s1, o0, z), p(s1, o1, z), p(s0, o1, z), (s1 - s0) / MODULO, (o1 - o0) / MODULO);
   /** Sin la cara de atrás. */
-  const caja = (color: string, s0: number, s1: number, o0: number, o1: number, z0: number, z1: number, t = 'madera') => {
+  const caja = (color: string, s0: number, s1: number, o0: number, o1: number, z0: number, z1: number, t = pintura(color)) => {
     pared(t, color, [s0, o1], [s1, o1], z0, z1); pared(t, color, [s1, o1], [s1, o0], z0, z1); pared(t, color, [s0, o0], [s0, o1], z0, z1); piso(t, color, s0, s1, o0, o1, z1); piso(t, color, s0, s1, o0, o1, z0);
   };
   /** Viga entre dos puntos (s, z) de un plano paralelo al frente; `g`: su alto. */
@@ -270,7 +278,7 @@ function armarLocal(e: Edificio, f: FrenteOchava, cara: Cara) {
   }
   if (pu) {
     const w = pu.ancho / 2, color = pu.color ?? miel, z0 = e.piso + 0.02, r = pu.arco ? w : 0, z1 = e.piso + pu.alto - r;
-    caja(color, -w - 0.12, w + 0.12, o, o + 0.08, z0, z1 + (r ? 0 : 0.12)); if (r) { arco(0, z1, w + 0.12, o + 0.08, 'madera', color); arco(0, z1, w, o + 0.1, 'vidriera', '#ffffff'); }
+    caja(color, -w - 0.12, w + 0.12, o, o + 0.08, z0, z1 + (r ? 0 : 0.12)); if (r) { arco(0, z1, w + 0.12, o + 0.08, pintura(color), color); arco(0, z1, w, o + 0.1, 'vidriera', '#ffffff'); }
     const hojas = pu.ancho > 1.15 ? 2 : 1, paso = pu.ancho / hojas;
     for (let i = 0; i < hojas; i++) { // cada hoja: vidrio con su marco y zócalo, y un manijón
       const a = -w + i * paso, b = a + paso, mano = hojas === 1 ? b - 0.13 : i ? a + 0.13 : b - 0.13;
@@ -291,7 +299,7 @@ function armarLocal(e: Edificio, f: FrenteOchava, cara: Cara) {
     }
     const n = Math.max(1, Math.round(v.ancho / 1.0)), paso = v.ancho / n;
     for (let i = 0; i < n; i++) vidrio(v.s - w + i * paso + 0.03, v.s - w + (i + 1) * paso - 0.03, q + 0.07, z0, z1, i);
-    if (v.tipo === 'arco') { arco(v.s, z1, w + 0.09, q + 0.05, 'madera', color); arco(v.s, z1 + 0.03, w - 0.03, q + 0.07, 'vidriera', '#ffffff'); }
+    if (v.tipo === 'arco') { arco(v.s, z1, w + 0.09, q + 0.05, pintura(color), color); arco(v.s, z1 + 0.03, w - 0.03, q + 0.07, 'vidriera', '#ffffff'); }
   }
 
   if (f.portico) {

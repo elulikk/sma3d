@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.62.0",
+    "fecha": "2026-12-25",
+    "titulo": "La avenida San Martín, con detalle",
+    "cambios": [
+      "Más de veinte edificios del centro rehechos o completados: Turismo, Tío Paco, Riche, La Vieja Aldea, Mamuschka, Registro Civil, Paseo del Solar, Farmacia Lácar, Artesanías Neuquinas, BBVA, Patagonia Plaza y otros",
+      "Vereda con más vida: mesas, pizarras, canteros, faroles, bolardos, macetones y carteles",
+      "37 objetos quedan guardados en un catálogo, que se va a poder usar en el editor"
+    ]
+  },
+  {
     "version": "0.61.1",
     "fecha": "2026-12-25",
     "titulo": "Arranque en la entrada al centro",
