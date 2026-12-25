@@ -219,10 +219,10 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
   } },
 
   /** Cerco vivo de matas mezcladas, verdes con alguna roja o amarilla. */
-  'seto-variado': { radio: 0.5, bultos: ({ largo = 4, ancho = 1 }) => enFila(largo, ancho / 2), modelo: ({ color = '#4a6430', fondo = '#8a3a2c', largo = 4, ancho = 1, alto = 1.9 }: Datos = {}) => {
+  'seto-variado': { radio: 0.5, bultos: ({ largo = 4, ancho = 1 }) => enFila(largo, ancho / 2), modelo: ({ color = '#4a6430', fondo = '#643a2c', largo = 4, ancho = 1, alto = 1.9 }: Datos = {}) => {
     const p = new Piezas(), n = Math.max(2, Math.round(largo / 0.7));
     for (let i = 0; i < n; i++) {
-      let k = 0; const azar = () => azarDe(i * 7 + k++, Math.round(largo * 10 + alto * 100)), h = alto * (0.78 + 0.22 * azar()), q = azar(), c = q < 0.2 ? fondo : q < 0.32 ? '#9a8a34' : tono(color, 0.8 + 0.4 * azar());
+      let k = 0; const azar = () => azarDe(i * 7 + k++, Math.round(largo * 10 + alto * 100)), h = alto * (0.78 + 0.22 * azar()), q = azar(), c = q < 0.13 ? fondo : q < 0.22 ? '#6f6c34' : tono(color, 0.8 + 0.4 * azar());
       for (const [y, r] of [[h * 0.3, 0.56], [h * 0.72, 0.46]]) p.suma('pintado', new T.IcosahedronGeometry(1, 1).scale((largo / n) * (r + 0.24), h * 0.34, ancho * r).rotateY(azar() * 0.6 - 0.3).translate(((i + 0.5) / n - 0.5) * largo, y, (azar() - 0.5) * 0.12), c);
     }
     return p;
