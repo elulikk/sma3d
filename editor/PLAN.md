@@ -42,3 +42,12 @@ El programa corre desde una copia propia; el mapa, `ediciones.json` y los respal
 - **Seguridad:** solo 127.0.0.1, con el mismo control de origen que para guardar. La página pide «buscar», «empezar», «cancelar», «reiniciar» o «volver», y nada más: lo que venga en el pedido no se lee.
 - **Límites:** una falla que solo se ve al dibujar no la encuentra la revisión. Para repartirlo a otra persona haría falta un instalador NSIS con Node adentro.
 - **Para probar:** `EDITOR_PUERTO`, `EDITOR_CASA` (otra carpeta en lugar de `SMA3D-Editor`) y `EDITOR_BUSCAR_MS`.
+
+## Cercos (0.4.0, en curso)
+Orden pedido: cercos, después edificios (A), calles (B) e interfaz (C). Cada una se entrega aparte. Las herramientas nuevas nacen con el estilo de C: barra abajo, tarjetas con imagen, muestras de color.
+
+- **Guardado:** `cercos` en `ediciones.json`, opcional y con el mismo `formato: 1`: el editor anterior lo conserva sin entenderlo, así que se puede volver atrás. Cada uno: `id`, `casa` (id del edificio, si rodea uno), `cerrado`, `puntos` en metros del mundo, `sin` (lados sin cerco), `huecos` (lo que se corta solo: árbol, vereda, cerco del vecino), `porton`, `tipo`, `alto`, `color`. Con `casa` y sin puntos: solo saca el que venía.
+- **Dibujo:** módulo propio `app/src/cercos.ts`, por celdas, para todo el mapa (las casas simples no están en ningún cuadrado). De cerca, completo, con las texturas de los edificios; de lejos y en Papa, un paño de color por tramo. No depende de los generadores.
+- **Lote:** no hay parcelas en los datos. Sale del rectángulo del edificio: cada lado crece hasta la vereda o la calle, hasta la mitad de lo que hay al vecino, o hasta un tope. El frente sigue la línea de la vereda. Lo que igual pise algo queda como hueco.
+- **Choque:** frenan los de 1,3 m o más.
+- **Herramienta:** «Cercos» en la barra de abajo, con tres modos: un edificio, la cuadra, a mano. Con Mayúsculas se juntan varios. En el panel, un plano chico para prender y apagar lados; en el mapa, manijas para correr cada lado y el portón.
