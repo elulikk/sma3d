@@ -452,6 +452,16 @@ export function estiloCartel(nombre: string) {
   return ESTILOS[h % ESTILOS.length];
 }
 
+/** El borde del alero delante de un punto de un lado: cuánto sale y hasta qué altura baja su cenefa. Nada si ahí no hay. */
+function delAlero(e: Edificio, k: number, s: number): [number, number] | null {
+  const l = ladoDe(e, k), [x, y] = l.p(1, 0, 0), dx = x - l.a[0], dy = y - l.a[1], f = e.filo, arriba = e.piso + e.pisos * e.alto - 0.16;
+  for (let i = 0; i < f.length; i += 6) {
+    const en = (j: number) => { const u = f[i + j] - l.a[0], v = f[i + j + 1] - l.a[1]; return [u * dx + v * dy, u * dy - v * dx]; }, A = en(0), B = en(3);
+    if (Math.abs(A[1] - B[1]) < 0.05 && A[1] > 0.1 && A[1] < 1.5 && Math.min(A[0], B[0]) < s && Math.max(A[0], B[0]) > s) return [A[1], arriba + Math.min(f[i + 2], f[i + 5])];
+  }
+  return null;
+}
+
 /**
  * Dónde va el cartel de un comercio: ancho, alto, base, centro a lo largo del lado y cuánto sale. Casi todo el paño, con la base cerca de 2,6 m
  * sobre el piso (medidas a ojo de las fotos), siempre por delante de la galería o el balcón y sin pasar el alero ni una abertura del piso alto.
@@ -477,7 +487,9 @@ export function lugarCartel(e: Edificio, k: number, centro: number | undefined, 
   const [x, y] = p(largo, 0, 0), punta = e.cierre.some((_, i) => i % 9 === 0 && [0, 3, 6].every((j) => Math.abs((e.cierre[i + j] - a[0]) * (y - a[1]) - (e.cierre[i + j + 1] - a[1]) * (x - a[0])) < 0.1 * largo));
   const puertas = d.vanos?.some((q) => q[0] === k && q[1] === 1 && q[5] < 0.5), tope = vuela ? e.alto - 0.05 : e.pisos > 1 ? e.alto + (puertas ? 0 : 0.55) : punta ? Infinity : e.alto - 0.2;
   const hAca = Math.min(h, Math.max(0.5, tope - 2.6)); // en una pared baja, más angosto antes que más abajo
-  return [w, hAca, e.piso + Math.min(2.65, tope - hAca), medio(c, w), o];
+  const z = e.piso + Math.min(2.65, tope - hAca), alero = delAlero(e, k, medio(c, w));
+  return [w, hAca, z, medio(c, w), alero && alero[1] < z + hAca ? alero[0] + 0.08 : o]; // si el alero lo taparía, cuelga de su borde
+
 }
 
 /** Carteles de madera con el nombre del comercio: una sola imagen y una sola pasada por cuadrado. */

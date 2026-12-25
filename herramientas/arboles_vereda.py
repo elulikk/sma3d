@@ -22,7 +22,7 @@ FILAS = [
     ("san-martin-entre-adolfo-drury-y-belgrano-norte", .6, 1),
     ("san-martin-entre-adolfo-drury-y-belgrano-sur", 1, .12),
     ("san-martin-entre-belgrano-y-eduardo-elordi-sur", .9, .75),
-    ("san-martin-entre-eduardo-elordi-y-sarmiento-sur", .9, .75),
+    ("san-martin-entre-eduardo-elordi-y-sarmiento-sur", .5, 1),
     ("san-martin-entre-eduardo-elordi-y-sarmiento-norte", 0, 0),         # la plaza Sarmiento ya tiene los suyos
     ("san-martin-entre-emilio-frei-y-moreno-norte", 0, 0),               # Parques Nacionales, también
     ("san-martin-entre-adolfo-drury-", .8, .7),                          # supuesto: las dos cuadras de al lado de Drury
