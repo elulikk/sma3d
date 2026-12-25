@@ -37,14 +37,14 @@ export class Archivo {
 }
 
 /** Atiende /api/ediciones. `alPedir` avisa que hay alguien usando el editor. */
-export function atender(archivo: Archivo, alPedir = () => {}) {
+export function atender(archivo: Archivo, alPedir = () => {}, carpeta = '') {
   return async (q: IncomingMessage, r: ServerResponse, seguir: () => void) => {
     alPedir();
     const url = q.url?.split('?')[0]; if (!url?.startsWith('/api/')) return seguir();
     const decir = (estado: number, x: unknown) => { r.statusCode = estado; r.setHeader('content-type', 'application/json; charset=utf-8'); r.setHeader('cache-control', 'no-store'); r.end(JSON.stringify(x)); };
     const host = q.headers.host ?? ''; if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return decir(403, { error: 'solo desde esta compu' });
     try {
-      if (url === '/api/quien') return decir(200, { app: 'sma3d-editor' });
+      if (url === '/api/quien') return decir(200, { app: 'sma3d-editor', carpeta: huella(carpeta.toLowerCase()) });
       if (url !== '/api/ediciones') return decir(404, { error: 'no existe' });
       if (q.method === 'GET') return decir(200, archivo.leer());
       if (q.method !== 'PUT') return decir(405, { error: 'no se puede' });

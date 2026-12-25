@@ -17,6 +17,20 @@ npm run build     # arma dist/
 Cada push a `main` publica en GitHub Pages. La versión sale de `package.json`; las novedades, de `app/cambios.json`
 (se ven en "Acerca de" y en el botón de actualizar). Al cambiar los datos hay que subir la versión.
 
+## SMA 3D Editor
+
+Aplicación aparte para editar el mapa en 3D: edificios, árboles y objetos de la calle. No se publica con el juego.
+
+```
+powershell -ExecutionPolicy Bypass -File editor\crear-acceso.ps1   # ícono en el escritorio
+node editor/abrir.mjs                                              # o abrirlo a mano
+```
+
+Abre http://127.0.0.1:5203/editor.html (el juego con los cambios está en http://127.0.0.1:5203/). Guarda en
+`app/public/datos/ediciones.json`, con copia previa en `datos/respaldos/`. Ese archivo se aplica encima de los datos generados al cargar, en el
+juego y en el editor: ningún generador lo escribe, así que regenerar no borra nada. Después de cambiar pisos, techos o colores conviene correr
+`11_chunks.py`, que pasa el cambio a los volúmenes lejanos y avisa si alguno quedó sin dueño. Las decisiones están en `editor/PLAN.md`.
+
 ## Datos
 
 La zona (24 x 24 km) y la proyección están en `herramientas/zona.py`. El mundo se mide en metros, con origen en la plaza

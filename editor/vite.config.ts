@@ -18,7 +18,7 @@ export default defineConfig({
     name: 'editor', apply: 'serve',
     configureServer(s) {
       let visto = Date.now();
-      s.middlewares.use(atender(new Archivo(join(raiz, 'app/public/datos/ediciones.json'), join(raiz, 'datos/respaldos')), () => { visto = Date.now(); }));
+      s.middlewares.use(atender(new Archivo(join(raiz, 'app/public/datos/ediciones.json'), join(raiz, 'datos/respaldos')), () => { visto = Date.now(); }, raiz));
       if (process.env.EDITOR_SE_CIERRA) setInterval(() => { if (Date.now() - visto > MINUTOS * 60000) process.exit(0); }, 30000).unref();
     },
   }],

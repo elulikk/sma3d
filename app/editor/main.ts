@@ -166,13 +166,15 @@ function posarCamara() {
   const c = mundo.camara, m = mundo.relieve, borde = 200; c.position.x = T.MathUtils.clamp(c.position.x, m.x0 + borde, m.x0 + m.lado - borde); c.position.z = T.MathUtils.clamp(c.position.z, m.z0 + borde, m.z0 + m.lado - borde);
   c.position.y = T.MathUtils.clamp(c.position.y, mundo.suelo(c.position.x, c.position.z) + 0.5, 6000); c.rotation.set(giro.x, giro.y, 0); pedirDibujo();
 }
-/** Lleva la cámara a mirar un lugar, a `lejos` metros. */
-function enfocar(en: Lugar, alto: number, lejos: number) {
+/** Lleva la cámara a mirar un lugar, a `lejos` metros. Si en el medio hay un edificio que no sea `salvo`, mira desde otro lado. */
+function enfocar(en: Lugar, alto: number, lejos: number, salvo = '') {
   const c = mundo.camara, p = new T.Vector3(en[0], mundo.suelo(en[0], -en[1]) + alto / 2, -en[1]); giro.x = T.MathUtils.clamp(giro.x, -0.9, -0.35);
+  const de = { ...giro }, tapado = () => { const a = new T.Vector3(0, 0, 1).applyEuler(new T.Euler(giro.x, giro.y, 0, 'YXZ')); return blancos(new T.Ray(p.clone(), a)).some((q) => q.b?.que === 'edificio' && q.b.e.id !== salvo && q.t < lejos + 1); };
+  probar: for (const x of [de.x, -1.15]) for (const y of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.5, -2.5, Math.PI]) { giro.x = x; giro.y = de.y + y; if (!tapado()) break probar; if (y === Math.PI) Object.assign(giro, de); }
   c.rotation.set(giro.x, giro.y, 0); c.position.copy(p).addScaledVector(c.getWorldDirection(new T.Vector3()), -lejos); posarCamara();
 }
 function enfocarElegido() {
-  if (!elegido) return; if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(elegido.en, q ? q.e.pisos * q.e.alto : 4, 32); }
+  if (!elegido) return; if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(elegido.en, q ? q.e.pisos * q.e.alto : 4, 32, elegido.id); }
   const a = puestaDe(elegido), c = elegido.base.clase === 'objeto' && a ? modeloDe(elegido.base.tipo, a.datos).caja : null, alto = a?.alto ?? (c && !c.isEmpty() ? c.max.y * (a?.escala ?? 1) : 1); if (a) enfocar(a.en, alto, Math.max(5, alto * 2.2));
 }
 function manejar(lienzo: HTMLCanvasElement) {
@@ -280,9 +282,9 @@ async function iniciar() {
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => ponerModo(b.dataset.modo as 'translate')));
   $('deshacer').onclick = deshacer; $('rehacer').onclick = rehacer; $('guardar').onclick = () => void guardar(); $('juego').onclick = () => void verEnElJuego(); $('acerca').onclick = () => $<HTMLDialogElement>('dAcerca').showModal();
   addEventListener('beforeunload', (e) => { if (historia.sucio) e.preventDefault(); }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
-  let antes = performance.now(), tapado = true; const inicio = antes;
+  let antes = performance.now(), tapado = true, conArboles = false; const inicio = antes;
   const cuadro = (ahora: number) => {
-    const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan;
+    const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); } // recién ahí se sabe cómo se llama cada árbol
     if (tapado) { $('estado').textContent = 'Armando el pueblo…'; if ((!mundo.chunks.faltan && mundo.arboles && ahora - inicio > 1500) || ahora - inicio > 25000) { tapado = false; $('carga').hidden = true; } }
     if (!sucio && !faltan) return; if (sucio) sucio--; if (faltan) pedirDibujo(3); // quieto y con todo listo no se dibuja: la placa descansa
     mundo.dibujar(); if (!(paso++ % 6)) { const c = mundo.camara.position; $('donde').textContent = `E ${c.x.toFixed(0)} · N ${(-c.z).toFixed(0)} · ${(c.y - mundo.suelo(c.x, c.z)).toFixed(0)} m de alto`; }
