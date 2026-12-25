@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 import { Archivo, atender } from './servidor';
 
 const raiz = resolve(import.meta.dirname, '..'), version: string = JSON.parse(readFileSync(join(raiz, 'package.json'), 'utf-8')).version;
-const deThree = dirname(createRequire(import.meta.url).resolve('three/package.json'));
+const deThree = dirname(createRequire(import.meta.url).resolve('three'));
 const MINUTOS = 10; // abierto desde el ícono, el servidor se cierra solo cuando no queda ninguna ventana
 
 /** El editor y el juego local, en el mismo servidor: http://127.0.0.1:5203/editor.html y http://127.0.0.1:5203/ */

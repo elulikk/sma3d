@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Quaternion, Ray, Vector3 } from 'three';
+import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Ray, Raycaster, Vector3, type BufferGeometry } from 'three';
 import type { Edificio } from '../src/edificios';
 import type { ArbolPuesto, Objeto } from '../src/ediciones';
 
@@ -23,6 +23,17 @@ export function tocaCaja(r: Ray, caja: Box3, en: Vector3, giro: number, escala: 
   M.compose(en, Q.setFromAxisAngle(ARRIBA, giro), A.setScalar(escala)); R.copy(r).applyMatrix4(M.clone().invert());
   const c = caja.clone().expandByScalar(holgura / escala); if (c.containsPoint(R.origin) || !R.intersectBox(c, P)) return null;
   return P.applyMatrix4(M).distanceTo(r.origin);
+}
+const forma = new Mesh(undefined, new MeshBasicMaterial({ side: DoubleSide })), rayos = new Raycaster();
+/** Distancia hasta la forma de verdad de un objeto. Prueba también a `holgura` metros a cada lado, para acertarle a un caño. */
+export function tocaForma(r: Ray, figuras: BufferGeometry[], caja: Box3, en: Vector3, giro: number, escala: number, holgura: number): number | null {
+  if (tocaCaja(r, caja, en, giro, escala, holgura) === null) return null;
+  forma.matrixWorld.compose(en, Q.setFromAxisAngle(ARRIBA, giro), A.setScalar(escala)); const u = new Vector3().crossVectors(r.direction, ARRIBA).normalize(), v = new Vector3().crossVectors(u, r.direction), medio = en.distanceTo(r.origin);
+  for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [0.5, 0], [-0.5, 0]]) {
+    const hacia = r.at(medio, new Vector3()).addScaledVector(u, a * holgura).addScaledVector(v, b * holgura).sub(r.origin).normalize(); rayos.set(r.origin, hacia);
+    let t = Infinity; for (const g of figuras) { forma.geometry = g; for (const q of rayos.intersectObject(forma, false)) t = Math.min(t, q.distance); } if (t < Infinity) return t;
+  }
+  return null;
 }
 /** Distancia hasta un árbol: un tronco y un huevo de hojas. */
 export function tocaArbol(r: Ray, x: number, y: number, z: number, alto: number, copa: number): number | null {

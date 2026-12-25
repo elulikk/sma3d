@@ -5,7 +5,7 @@ import { MUROS, TECHOS, type ArbolPuesto, type CambioEdificio, type Cosa, type E
 import { MEDIOS, armarCaras, type Edificio } from '../src/edificios';
 import { MUEBLES } from '../src/muebles';
 import { FORMAS } from '../src/techos';
-import { tocaArbol, tocaCaja, tocaEdificio, tocaSuelo, type Blanco } from './elegir';
+import { tocaArbol, tocaEdificio, tocaForma, tocaSuelo, type Blanco } from './elegir';
 import { Historia, conCosa, conEdificio, sinCosa, sinEdificio } from './historia';
 import { Mundo } from './mundo';
 import { FORMA, MATERIALES, nombreDe } from './nombres';
@@ -140,8 +140,8 @@ function blancos(r: T.Ray): { t: number; b: Blanco | null; casa?: string }[] {
     for (const e of d.edificios) { const [x, y] = medio(e, d.origen), a = e.anillos[0]; let m = 0; for (let i = 0; i < a.length; i += 2) m = Math.max(m, Math.hypot(a[i] + ox - x, a[i + 1] + oy - y)); if (pasa(x, -y, m + 1)) pone(tocaEdificio(r, e, d.origen), { que: 'edificio', k, e }); }
   }
   for (const [k] of mundo.chunks.armados) for (const o of mundo.objetos(k)) {
-    const x = o.en[0], z = -o.en[1]; if (!pasa(x, z, 6)) continue; const { caja } = modeloDe(o.tipo, o.puesto[4]); if (caja.isEmpty()) continue;
-    const en = new T.Vector3(x, mundo.suelo(x, z), z), lejos = en.distanceTo(r.origin); if (lejos < 400) pone(tocaCaja(r, caja, en, o.puesto[2], o.puesto[3], Math.min(0.5, lejos * 0.004)), { que: 'objeto', k, o });
+    const x = o.en[0], z = -o.en[1]; if (!pasa(x, z, 6)) continue; const { caja, g } = modeloDe(o.tipo, o.puesto[4]); if (caja.isEmpty()) continue;
+    const en = new T.Vector3(x, mundo.suelo(x, z), z), lejos = en.distanceTo(r.origin); if (lejos < 400) pone(tocaForma(r, g, caja, en, o.puesto[2], o.puesto[3], Math.min(0.5, lejos * 0.004)), { que: 'objeto', k, o });
   }
   const c = r.at(Math.min(suelo, 300), new T.Vector3());
   for (const { p, y } of mundo.arboles?.puestosCerca((r.origin.x + c.x) / 2, (r.origin.z + c.z) / 2, Math.hypot(c.x - r.origin.x, c.z - r.origin.z) / 2 + 15) ?? []) if (pasa(p.en[0], -p.en[1], p.copa + 0.5)) pone(tocaArbol(r, p.en[0], y, -p.en[1], p.alto, p.copa), { que: 'arbol', p });
@@ -173,7 +173,7 @@ function enfocar(en: Lugar, alto: number, lejos: number) {
 }
 function enfocarElegido() {
   if (!elegido) return; if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(elegido.en, q ? q.e.pisos * q.e.alto : 4, 32); }
-  const a = puestaDe(elegido); if (a) enfocar(a.en, a.alto ?? 1, a.alto ? a.alto * 2.2 : 8);
+  const a = puestaDe(elegido), c = elegido.base.clase === 'objeto' && a ? modeloDe(elegido.base.tipo, a.datos).caja : null, alto = a?.alto ?? (c && !c.isEmpty() ? c.max.y * (a?.escala ?? 1) : 1); if (a) enfocar(a.en, alto, Math.max(5, alto * 2.2));
 }
 function manejar(lienzo: HTMLCanvasElement) {
   let x = 0, y = 0, x0 = 0, y0 = 0, corre = false, conTirador = false;
