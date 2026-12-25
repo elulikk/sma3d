@@ -48,7 +48,7 @@ type Visto = (color: string, material: string, finales: string[] | undefined) =>
 export function aplicar(ed: Ediciones, q: Brocha, s: Sitio, visto: Visto, medios: (material: string) => string): Efecto {
   const { m } = q, color = colorPara(q), nombre = m.nombre.toLowerCase();
   if ('vereda' in s) return m.donde === 'vereda' ? { ed: conVereda(ed, s.vereda.id, s.vereda.en, m.clave), dice: `Vereda: ${nombre}` } : { no: 'Esto no va en una vereda.' };
-  if ('calle' in s) { const { c } = s.calle; return Object.hasOwn(TIPOS_CALLE, m.clave) ? { ed: conCuadras(ed, [s.calle], { tipo: m.clave as TipoCalle }), dice: `${c.nombre || 'Calle'}: ${nombre}` } : { no: 'Las calles del mapa pueden ser de asfalto, hormigón o ripio.' }; }
+  if ('calle' in s) { const { c, m: hoy } = s.calle; if (hoy.ruta) return { no: hoy.porque }; return Object.hasOwn(TIPOS_CALLE, m.clave) ? { ed: conCuadras(ed, [s.calle], { tipo: m.clave as TipoCalle }), dice: `${c.nombre || 'Calle'}: ${nombre}` } : { no: 'Las calles del mapa pueden ser de asfalto, hormigón o ripio.' }; }
   const { b } = s; if (m.donde === 'vereda') return { no: 'Las baldosas van en una vereda.' };
   if (b.que === 'camino') return m.donde === 'camino' ? { ed: conCamino(ed, conTipo(b.c, m.clave as TipoCamino)), dice: `Camino: ${nombre}` } : { no: 'Esto va en paredes y techos.' };
   if (m.donde === 'camino') return { no: 'Esto va en una calle o en un camino.' };

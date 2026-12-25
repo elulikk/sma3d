@@ -24,9 +24,11 @@ import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
-import { conCalles, conIndice, pisosDe } from './callesCambiadas';
+import { conCalles, conIndice, pisosDe, rutasPartidas } from './callesCambiadas';
 import { conCaminos, cortesDe, losas, pisado } from './caminoPropio';
 import { Sendas } from './sendas';
+import { Rutas } from './rutas';
+import type { DatosRutas } from './rutasDatos';
 import { Pegados, buscador } from './pegados';
 import { capaDelMapa, manchas } from './mapa';
 import { Mudados, planosDe } from './mudados';
@@ -75,11 +77,11 @@ function avisar(t: string) {
   clearTimeout(reloj); reloj = window.setTimeout(() => { a.classList.remove('ver'); a.hidePopover?.(); }, 3500);
 }
 
-type Extra = [IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos];
+type Extra = [IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos, DatosRutas];
 /** Todo lo que hace falta para armar el mundo. Lo que falla se reintenta solo (ver `traer`). */
 async function bajar(alAvanzar: (p: number) => void) {
   const lista: [string, number][] = [[dato('terreno.z'), 1.16e6], [dato(FOTO), CHICA ? 1.24e6 : 4.06e6], [dato('mundo.json'), 0.76e6], [dato('chunks/indice.json'), 0.3e6],
-    [`./texturas/veredas.json?v=${__VERSION__}`, 5e3], [`./texturas/edificios.json?v=${__VERSION__}`, 2e4], [dato('carteles.json'), 7e4], [dato('arroyos.json'), 2.3e5], [`./texturas/props.json?v=${__VERSION__}`, 1e4]];
+    [`./texturas/veredas.json?v=${__VERSION__}`, 5e3], [`./texturas/edificios.json?v=${__VERSION__}`, 2e4], [dato('carteles.json'), 7e4], [dato('arroyos.json'), 2.3e5], [dato('rutas.json'), 1.2e5], [`./texturas/props.json?v=${__VERSION__}`, 1e4]];
   const leidos = lista.map(() => 0), total = lista.reduce((n, [, p]) => n + p, 0);
   const [t, s, ...json] = await Promise.all(lista.map(([u, peso], i) => traer(u, { alLlegar: (n) => { leidos[i] = Math.min(n, peso); alAvanzar(leidos.reduce((a, b) => a + b) / total); } })));
   const [mundo, ...extra] = await Promise.all(json.map(async (b) => JSON.parse(await b.text()))) as [Mundo, ...Extra, Catalogo];
@@ -106,7 +108,7 @@ async function iniciar() {
   const ediciones = traerEdiciones();
   const { mundo: crudo, extra, alturas, foto, imagen } = await carga.insistir(() => bajar((p) => carga.etapa('bajar', p)));
   const { calles } = await ediciones, mundo = conCalles(crudo, calles); // las calles del mapa que cambió el editor
-  const [indiceCrudo, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = extra, indice = conIndice(indiceCrudo, calles);
+  const [indiceCrudo, catalogo, catalogoEdificios, datosCarteles, datosArroyos, rutasCrudas] = extra, indice = conIndice(indiceCrudo, calles), datosRutas = rutasPartidas(crudo, rutasCrudas, calles);
   carga.etapa('armar', 0); await respirar();
 
   const render = new T.WebGLRenderer({ canvas: $<HTMLCanvasElement>('lienzo'), antialias: ajustes.valores.suavizado, powerPreference: 'high-performance' });
@@ -126,7 +128,7 @@ async function iniciar() {
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
-  const ripio = cargarRipio(__VERSION__), nuevos = (await ediciones).caminos ?? [], conNuevos = conCaminos(mundo, nuevos), vias = new Vias(conNuevos, indice.asfalto, indice.hormigon, datosArroyos.huecos, 8, [...conRampa(datosArroyos), ...nuevos.flatMap(losas), ...pisosDe(calles)]), terreno = new Terreno(relieve, satelite, vias, ripio);
+  const ripio = cargarRipio(__VERSION__), nuevos = (await ediciones).caminos ?? [], conNuevos = conCaminos(mundo, nuevos), vias = new Vias(conNuevos, indice.asfalto, indice.hormigon, datosArroyos.huecos, 8, [...conRampa(datosArroyos), ...nuevos.flatMap(losas), ...pisosDe(calles)], datosRutas), terreno = new Terreno(relieve, satelite, vias, ripio);
   let datosCaminos = await caminos, pidiendoCaminos = false;
   const alCortar: (() => void)[] = []; // lo que ya estaba apoyado en el suelo se vuelve a apoyar
   const verCaminos = (si: boolean) => {
@@ -153,6 +155,7 @@ async function iniciar() {
   if (mudas.length) { chunks.vaciar(mudas.flatMap((m) => (m.era ? [m.era] : []))); void pedidos.seguir(mudados.editar(capa.ed)).then(() => motor.sombrasViejas(), (e) => console.warn('mudados', e)); }
   const pegados = new Pegados(buscador({ ed: () => capa.ed, propias, mudados, traer: traerEdificio, casas: () => casas }), granito); pegados.editar(capa.ed); pegados.alArmar = () => motor.sombrasViejas();
   const sendas = new Sendas((x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); sendas.editar(nuevos); if (nuevos.length) alCortar.push(() => sendas.apoyar());
+  const rutas = new Rutas(datosRutas, relieve, (x, z) => pisado(nuevos, x, -z)); alCortar.push(() => rutas.apoyar());
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
@@ -161,13 +164,13 @@ async function iniciar() {
   carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, propias.grupo, mudados.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];
-  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, cercos.grupo, propias.grupo, mudados.grupo, pegados.grupo, sendas.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
+  camara.add(bici.grupo); escena.add(terreno.grupo, chunks.grupo, rutas.grupo, cercos.grupo, propias.grupo, mudados.grupo, pegados.grupo, sendas.grupo, hitos, singulares.grupo, tapas.grupo, arroyos.grupo, carteles3D.grupo, cielo, agua.grupo, lluvia.grupo, trajeVuelo.grupo, trajeVuelo.polvo, camara);
   const sacudon = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0.2 : 1; // quien pidió menos movimiento en Windows casi no lo nota
   let aterrizaje: Aterrizaje | undefined; const aterrizar = () => { if (jugando && j.modo === 'volar' && !aterrizaje) aterrizaje = new Aterrizaje(j); };
   let vueloTerceraPersona = ajustes.valores.vueloTerceraPersona;
   ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; }); ajustes.registrar('propulsores', trajeVuelo.propulsores);
 
-  const suelos = new Suelos(relieve, conNuevos, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
+  const suelos = new Suelos(relieve, conNuevos, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos, datosRutas), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   if (propias.planos.length) suelos.sumarCasas((capa.ed.casas ?? []).map((c) => contorno(c).flatMap(([u, v]) => aMundo(c, u, v))));
   if (mudas.length) suelos.sumarCasas(mudas.flatMap((m) => (m.es ? [m.es] : [])));
   suelos.sumarCasas(contornos(indice.estaciones));
@@ -265,6 +268,7 @@ async function iniciar() {
   ajustes.registrar('relieve', usarRelieve);
   ajustes.registrar('banderines', usarBanderines);
   ajustes.registrar('calle', (si) => { usarCalle(si); motor.sombrasViejas(); });
+  ajustes.registrar('lineasRuta', (v) => rutas.lineas(v)); ajustes.registrar('alambrados', (si) => { rutas.alambrar(si); motor.sombrasViejas(); });
   ajustes.registrar('efectosClima', (v) => { clima.efectos = v; });
   ajustes.registrar('clima', (v) => { clima.elegir(v); if (!jugando) clima.saltar(); });
   ajustes.registrar('efectosHora', (v) => { hora.efectos = v; hora.saltar(); });
@@ -419,7 +423,7 @@ async function iniciar() {
     vias.seguir(j.x, j.z, alto); sendas.actualizar(camara.position); pegados.actualizar(camara.position.x, camara.position.z); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
     const plaza = !jugando && !carga.tapado, centro = jugando || !plaza ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
-    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas(); if (cercos.actualizar(camara.position.x, camara.position.z)) motor.sombrasViejas();
+    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas(); if (cercos.actualizar(camara.position.x, camara.position.z)) motor.sombrasViejas(); if (rutas.actualizar(camara.position)) motor.sombrasViejas();
     if ((jugando && alto < 60) || carga.adelanta) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     singulares.actualizar(camara.position, ajustes.valores.detalleCasas);
@@ -469,7 +473,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, bici.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { carga, portero, cola, vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { carga, portero, cola, vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }

@@ -88,7 +88,7 @@ Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, de
    - **Falta:** adentro de las manzanas del centro lo pintado no se ve (ahí el piso es otro); no hace puentes: avisa si cruza agua; el ripio y la tierra se pintan igual.
 5. **B2, calles existentes:** ancho y tipo; acompañan cordón, vereda, sendas, postes y árboles; límite y aviso si no entra.
    - **Hecho en 0.11.0**, de a una cuadra en vez de con nodos. `ediciones.json` las guarda en `calles` (formato 9): recorrido, cómo era y cómo queda. `app/src/callesCambiadas.ts` tiene las cuentas: lo que está al costado se corre (`Correr`), lo que gana la calzada lo cede la vereda, y a 6 m del cordón ya no se mueve nada. `app/editor/cuadras.ts` busca la cuadra, mide el ancho real entre cordones y pone el límite.
-   - **Falta:** los nodos, para que una cuadra cambie de ancho a lo largo; las cuadras con puente no cambian de ancho; en la montaña, el corte de la ladera queda con el ancho de antes; el volumen lejano de las manzanas no cambia.
+   - **Falta:** los nodos, para que una cuadra cambie de ancho a lo largo; las cuadras con puente no cambian de ancho; las rutas (`rutas.json`) no se cambian, y al partir una calle `rutasPartidas` les corre los metros; en la montaña, el corte de la ladera queda con el ancho de antes; el volumen lejano de las manzanas no cambia.
 6. **B3, ríos y arroyos:** los mismos nodos; el agua siempre baja; el puente se alarga o se avisa. Esperar a que los puentes estén en main antes de tocar `arroyo.ts` y `12_arroyo.py`. El lago, afuera.
 7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.
 

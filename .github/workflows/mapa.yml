@@ -1,0 +1,60 @@
+# Regenera el mapa en la nube, para no cargar la compu. Se lanza a mano sobre una rama:
+#   gh workflow run mapa.yml --ref claude/mi-rama -f guardar=true
+# Baja los datos base del release "datos-base", corre la cadena entera y, si se pide, guarda el resultado en esa misma rama (nunca en main).
+name: Mapa
+
+on:
+  workflow_dispatch:
+    inputs:
+      guardar:
+        description: 'Guardar lo regenerado en la rama (en main no se puede)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mapa-${{ github.ref }}
+
+jobs:
+  mapa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONIOENCODING: utf8
+      PYTHONUTF8: '1'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: herramientas/requirements.txt
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: pip install -r herramientas/requirements.txt
+      - name: Datos base
+        run: |
+          mkdir -p datos/crudo && gh release download datos-base -p base-mapa.tgz -O - | tar -xz -C datos/crudo
+          python - <<'P'
+          import numpy as np
+          for f in ('copas', 'arboles_base', 'arboles'): np.save(f'datos/crudo/{f}.npy', np.load(f'datos/crudo/{f}.npz')['a'])
+          P
+      - name: Regenerar
+        run: |
+          for s in 5_centro.py 7_carteles.py 6_edificios.py 9_muebles.py "10_arboles.py veredas" 10_calle.py 11_chunks.py 13_edificios_lejos.py 15_puentes.py; do
+            t=$SECONDS; python herramientas/$s > salida.txt 2>&1 || { tail -30 salida.txt; echo "FALLA $s"; exit 1; }; echo "$s: $((SECONDS-t)) s"
+          done; rm salida.txt; git status -s | wc -l; git diff --stat | tail -15
+      - run: npm ci
+      - name: Tipos y pruebas
+        run: npm run check
+      - name: Guardar en la rama
+        if: inputs.guardar && github.ref != 'refs/heads/main'
+        run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add app/public && git reset -q -- app/public/datos/ediciones.json
+          git diff --cached --quiet && echo "nada cambió" || { git commit -qm "Datos regenerados en la nube"; git push; }

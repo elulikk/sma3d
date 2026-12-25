@@ -1,5 +1,6 @@
 import type { Rampa } from './rampas';
 import type { Mundo } from './relieve';
+import { contornoRuta, sinRutas, type DatosRutas } from './rutasDatos';
 
 /**
  * Calles y arroyos pintados en un lienzo que sigue al jugador. Rojo = asfalto, verde = tierra, azul = agua.
@@ -9,10 +10,12 @@ import type { Mundo } from './relieve';
  * azul, 0,3 donde se estaciona y 1 en los parches.
  * Sobre el asfalto, verde alto (HORMIGON) dice que la calzada es de hormigón y para qué lado van los paños; y el azul, cuánto se
  * apartan de la traza del centro (ver `panos`).
+ * Fuera del asfalto, un poco de azul (BANQUINA) con el verde dice que esa tierra es ripio gris de banquina; terreno.ts se lo resta a los dos.
  * El verde lleva además el detalle de la tierra: hasta TIERRA, cuánta hay (de cerca, en degradé hacia el borde, para que
  * terreno.ts lo recorte irregular); de TIERRA a 1, las huellas de las ruedas.
  */
 export const TIERRA = 0.7;
+export const BANQUINA = 0.2;
 /**
  * Las calles de hormigón (herramientas/5_centro.py las saca de OpenStreetMap; la avenida además se ve así en fotos libres).
  * `rumbo`: el de la traza del centro, en grados desde el este; con él van casi todas. `verde`: paños largos a lo largo de la traza o
@@ -25,6 +28,7 @@ export function panos([e1, n1, e2, n2]: number[]): [eje: number, giro: number] {
   return [a < 90 ? 0 : 1, (a % 90) - 45];
 }
 const verde = (v: number) => `rgb(0,${Math.round(v * 255)},0)`;
+const banquina = (cuanta: number) => `rgb(0,${Math.round((cuanta * TIERRA + BANQUINA) * 255)},${Math.round(BANQUINA * 255)})`;
 /** Cuánta tierra hay según lo que sobra del ancho de la calle, en metros. Se mete un poco debajo de los bordes de manzana, para que no quede luz. */
 const ORILLA = [[2.4, 0.2], [1.8, 0.4], [1.2, 0.6], [0.7, 0.8], [0.2, 1]];
 /** Anchos entre los que queda cada par de huellas: un auto por el medio, o uno por mano si entran dos. */
@@ -51,7 +55,7 @@ interface Trazo { tipo: number; ancho: number; path: Path2D; parches: Path2D; x0
 const COLOR = ['#f00', verde(TIERRA), '#00f'];
 type Lapiz = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** Lo que hace falta para pintar. */
-export interface DatosCalles { vias: Mundo['vias']; rios: number[][][]; asfalto: number[][][]; cauces: number[][][]; /** (e1, n1, e2, n2, ancho), en orden de pintado. */ hormigon: number[][]; tableros?: Tablero[] }
+export interface DatosCalles { vias: Mundo['vias']; rios: number[][][]; asfalto: number[][][]; cauces: number[][][]; /** (e1, n1, e2, n2, ancho), en orden de pintado. */ hormigon: number[][]; tableros?: Tablero[]; rutas?: DatosRutas }
 /** Puente de calle con rampa: el piso en triángulos y su eje. */
 export interface Tablero { piso: number[]; rampa: Rampa; /** En vez de un puente, una cuadra de ripio adentro del asfalto del centro (editor). */ ripio?: { ancho: number; puntos: number[] } }
 /** Un pedazo de mapa: `ox`, `oz` esquina noroeste y `lado` en metros; `px` de lienzo; `minPx` lo más fino que se dibuja; `fina`: la de cerca. */
@@ -59,7 +63,7 @@ export interface Hoja { ox: number; oz: number; lado: number; px: number; minPx:
 
 /** Pinta calles y arroyos. No usa three.js ni la página, para poder andar en un hilo aparte (calles.worker.ts). */
 export class Pintor {
-  private trazos: Trazo[]; private rios: Path2D; private calzada: Path2D; private huecos: Path2D; private hormigon: number[][]; private tableros: Tablero[]; private losa: Path2D;
+  private trazos: Trazo[]; private rios: Path2D; private calzada: Path2D; private huecos: Path2D; private hormigon: number[][]; private tableros: Tablero[]; private losa: Path2D; private rutas: { x0: number; z0: number; x1: number; z1: number; asfalto: Path2D; /** De más ancha a más justa, como ORILLA; la última, justa. */ banquina: Path2D[] }[];
   constructor(d: DatosCalles) {
     const relleno = (pols: number[][][]) => {
       const f = new Path2D();
@@ -69,7 +73,7 @@ export class Pintor {
       }
       return f;
     };
-    this.trazos = d.vias.map(([tipo, ancho, , p], k): Trazo => {
+    this.trazos = sinRutas(d.vias, d.rutas).map(([[tipo, ancho, , p], k]): Trazo => {
       const t: Trazo = { tipo, ancho, path: new Path2D(), parches: relleno(tipo ? [] : [parches(ancho, p, k)]), x0: Infinity, z0: Infinity, x1: -Infinity, z1: -Infinity };
       for (let i = 0; i < p.length; i += 2) {
         const x = p[i], z = -p[i + 1];
@@ -79,6 +83,10 @@ export class Pintor {
       }
       return t;
     }).sort((a, b) => (b.tipo - a.tipo) || (a.ancho - b.ancho)); // el asfalto y lo más ancho, arriba
+    this.rutas = (d.rutas?.tramos ?? []).map(({ p }) => {
+      const e = p.filter((_, i) => i % 5 === 0), n = p.filter((_, i) => i % 5 === 1), m = 12, camino = (sobra?: number) => relleno([[contornoRuta(p, sobra)]]);
+      return { x0: Math.min(...e) - m, x1: Math.max(...e) + m, z0: -Math.max(...n) - m, z1: -Math.min(...n) + m, asfalto: camino(), banquina: [...ORILLA.map(([sobra]) => sobra / 2), 0].map(camino) };
+    });
     this.rios = relleno(d.rios); this.calzada = relleno(d.asfalto); this.huecos = relleno(d.cauces); this.hormigon = d.hormigon; this.tableros = d.tableros ?? [];
     this.losa = relleno([this.tableros.flatMap(({ piso: p }) => Array.from({ length: p.length / 6 }, (_, i) => { // todos para el mismo lado: así no quedan rayas entre uno y otro
       const [ax, ay, bx, by, ex, ey] = p.slice(i * 6, i * 6 + 6); return (bx - ax) * (ey - ay) > (ex - ax) * (by - ay) ? [ax, ay, bx, by, ex, ey] : [ax, ay, ex, ey, bx, by];
@@ -101,8 +109,14 @@ export class Pintor {
     };
     aca.filter((v) => v.tipo === 2 || (v.tipo === 1 && !fina)).forEach(trazar);
     c.globalAlpha = 1;
+    const rutas = this.rutas.filter((v) => !(v.x1 < ox || v.z1 < oz || v.x0 > ox + lado || v.z0 > oz + lado));
+    if (!fina) { c.fillStyle = banquina(1); for (const v of rutas) c.fill(v.banquina.at(-1)!); }
     if (fina) { c.lineWidth = 5; c.strokeStyle = '#000'; c.stroke(huecos); } // la orilla no lleva agua pintada
     if (fina) this.tierra(c, aca.filter((v) => v.tipo === 1));
+    if (fina && rutas.length) { // después de los caminos de tierra: en la boca, sus huellas llegan hasta el asfalto
+      c.globalCompositeOperation = 'lighten'; ORILLA.forEach(([, cuanta], i) => { c.fillStyle = banquina(cuanta); for (const v of rutas) c.fill(v.banquina[i]); }); c.globalCompositeOperation = 'source-over';
+    }
+    c.fillStyle = COLOR[0]; for (const v of rutas) c.fill(v.asfalto);
     aca.filter((v) => v.tipo === 0).forEach(trazar); // el asfalto, arriba de la tierra
     c.globalAlpha = 1; c.fillStyle = COLOR[0]; c.fill(calzada, 'evenodd');
     if (fina) this.uso(c, aca.filter((v) => v.tipo === 0 && v.ancho >= 5));

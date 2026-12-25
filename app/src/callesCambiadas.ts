@@ -2,6 +2,7 @@ import type { Tablero } from './calles';
 import type { DatosChunk, IndiceChunks } from './chunks';
 import type { Lugar } from './ediciones';
 import type { Mundo } from './relieve';
+import type { DatosRutas } from './rutasDatos';
 
 /*
  * Las calles del mapa con otro ancho u otro piso (editor). Se guarda de a una cuadra, con su recorrido y cómo era, así no depende del orden de los datos.
@@ -88,14 +89,20 @@ const chato = (p: Lugar[]) => p.flat().map((v) => Math.round(v * 100) / 100);
 export const entreBocas = (c: CalleCambiada) => tramo(c.puntos, c.bocas[0], largo(c.puntos) - c.bocas[1]);
 
 /** Las calles del mapa con los cambios. Los pedazos nuevos van al final: así las demás conservan su número, y con él sus parches. */
-export function conCalles(m: Mundo, calles?: Calles): Mundo {
-  if (!calles) return m; const vias = [...m.vias];
+export const conCalles = (m: Mundo, calles?: Calles): Mundo => partidas(m, calles).m;
+/** Las rutas, que se ubican por número de calle y metros, sobre las calles ya partidas. */
+export const rutasPartidas = (m: Mundo, d: DatosRutas, calles?: Calles): DatosRutas => partidas(m, calles, d).d!;
+function partidas(m: Mundo, calles?: Calles, d?: DatosRutas): { m: Mundo; d?: DatosRutas } {
+  if (!calles) return { m, d }; const vias = [...m.vias], tramos = d && { ...d.vias };
   for (const c of Object.values(calles)) for (let i = 0, n = vias.length; i < n; i++) {
     const v = vias[i], [tipo, , nombre, p, clase, puente] = v; if (tipo > 1 || nombre !== c.nombre) continue; const l = pares(p); if (!cerca(l, c)) continue; const q = partir(l, c); if (!q) continue;
     const nuevas = q.map(({ puntos, adentro }) => (adentro ? [c.tipo === 'ripio' ? 1 : 0, c.ancho, nombre, chato(puntos), clase, puente] : [...v.slice(0, 3), chato(puntos), ...v.slice(4)]) as Mundo['vias'][number]);
+    const saca = tramos?.[i]; if (tramos && saca) { // cada pedazo se queda con lo suyo, contado desde donde empieza
+      let va = 0; delete tramos[i]; q.forEach(({ puntos }, j) => { const L = largo(puntos), l = saca.flatMap(([a, b]): [number, number][] => (Math.min(b, va + L) - Math.max(a, va) > 0.01 ? [[Math.max(a, va) - va, Math.min(b, va + L) - va]] : [])); if (l.length) tramos[j ? vias.length + j - 1 : i] = l; va += L; });
+    }
     vias[i] = nuevas[0]; vias.push(...nuevas.slice(1));
   }
-  return { ...m, vias };
+  return { m: { ...m, vias }, d: d && { ...d, vias: tramos! } };
 }
 /** Lo que calles.ts pinta encima del asfalto: el hormigón en tramos cortos, como `losas` de caminoPropio.ts, y el ripio de las cuadras del centro. */
 export function pisosDe(calles: Calles = {}): Tablero[] {

@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { Cuadras, bordeCalle, conCuadras, medir, nombreDeCuadra, sinCuadras, type Cuadra, type Entorno, type Medida } from '../app/editor/cuadras';
 import { Historia, diferencias } from '../app/editor/historia';
 import { Manzanas, lejania } from '../app/src/centro';
-import { Correr, conCalles, conIndice, correrPiso, largo, partir, pisosDe, tramo, type CalleCambiada } from '../app/src/callesCambiadas';
+import { Correr, conCalles, conIndice, correrPiso, largo, partir, pisosDe, rutasPartidas, tramo, type CalleCambiada } from '../app/src/callesCambiadas';
 import { Capa, VACIAS, estaVacia, validar, type Lugar } from '../app/src/ediciones';
 import type { DatosChunk, IndiceChunks } from '../app/src/chunks';
 import type { Mundo } from '../app/src/relieve';
+import { sinRutas, type DatosRutas } from '../app/src/rutasDatos';
 import { escribir } from '../editor/servidor';
 import { resumir } from '../editor/resumir';
 
@@ -74,5 +75,11 @@ describe('cambiar una cuadra', () => {
   it('el piso: hormigón en tramos, ripio encima del asfalto del centro, sin meterse en los cruces', () => {
     expect(pisosDe({ a: calle({ tipo: 'ripio' }) })).toMatchObject([{ ripio: { ancho: 13, puntos: [5, 0, 95, 0] } }]); expect(pisosDe({ a: calle({ tipo: 'hormigon' }) })[0].rampa.hormigon).toBeCloseTo(13.6); expect(pisosDe({ a: calle() })).toEqual([]); expect(pisosDe({ a: calle({ tipo: 'ripio', era: { ancho: 7, tipo: 'asfalto' } }) })).toEqual([]);
     expect(nombreDeCuadra('Cuadra', ['Roca', 'Moreno'])).toBe('Cuadra, entre Roca y Moreno'); expect(bordeCalle([[0, 0], [20, 0]], 10, () => 0).length % 6).toBe(0);
+  });
+  it('partir una calle no corre las rutas, y las rutas no se cambian', () => {
+    const rutas = json('rutas.json') as DatosRutas; expect(rutasPartidas(mundo, rutas)).toBe(rutas); const largoVias = (w: Mundo, d: DatosRutas) => sinRutas(w.vias, d).reduce((t, [v]) => { for (let i = 0; i + 3 < v[3].length; i += 2) t += Math.hypot(v[3][i + 2] - v[3][i], v[3][i + 3] - v[3][i + 1]); return t; }, 0);
+    let hay = 0; for (const k of Object.keys(rutas.vias)) { const v = mundo.vias[+k], q = cuadras.de(v[2]).find((c) => c.ancho === v[1]); if (!q) continue; const calles = { [q.clave]: { nombre: q.nombre, puntos: q.puntos, bocas: q.bocas, era: { ancho: q.ancho, tipo: 'asfalto' as const }, ancho: q.ancho, tipo: 'asfalto' as const } }, w = conCalles(mundo, calles); if (w.vias.length === mundo.vias.length) continue; hay++; expect(Math.abs(largoVias(w, rutasPartidas(mundo, rutas, calles)) - largoVias(mundo, rutas))).toBeLessThan(2); }
+    expect(hay).toBeGreaterThan(3);
+    const r = medir(avenida, { ...entorno, ruta: () => true }); expect(r.ruta).toBe(true); expect(conCuadras(VACIAS, [{ c: avenida, m: r }], { ancho: 12, tipo: 'ripio' })).toEqual(VACIAS);
   });
 });
