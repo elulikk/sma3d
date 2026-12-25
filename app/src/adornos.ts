@@ -207,6 +207,41 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
   /** Defensa de caño en U invertida. */
   'defensa-cano': { radio: 0.1, bultos: ({ ancho = 1.1 }) => enFila(ancho, 0.1), modelo: ({ color = '#e0b423', ancho = 1.1, alto = 0.95 }: Datos = {}) => { const p = new Piezas(); defensa(p, 0, 0, 0, ancho, alto, color); return p; } },
 
+  /** Reja baja alrededor de un árbol o un cantero. */
+  'reja-cantero': { radio: 0.3, bultos: ({ largo = 1.3, ancho = 1.3 }) => [-1, 1].flatMap((s) => [[0, (s * ancho) / 2, 0.08], [(s * largo) / 2, 0, 0.08], [(s * largo) / 2, (s * ancho) / 2, 0.08], [(s * largo) / 2, (-s * ancho) / 2, 0.08]]), modelo: ({ color = '#2b2d2f', largo = 1.3, ancho = 1.3, alto = 0.5 }: Datos = {}) => {
+    const p = new Piezas();
+    const lado = (L: number, giro: number, lejos: number) => {
+      const pon = (w: number, h: number, x: number, y: number) => p.suma('pintado', new T.BoxGeometry(w, h, 0.02).translate(x, y + h / 2, lejos).rotateY(giro), color);
+      pon(L, 0.025, 0, alto - 0.06); pon(L, 0.025, 0, 0.08); const n = Math.max(3, Math.round(L / 0.16)); for (let i = 0; i <= n; i++) pon(0.02, i % n ? alto - 0.02 : alto + 0.06, (i / n - 0.5) * L, 0);
+    };
+    for (const g of [0, Math.PI]) { lado(largo, g, ancho / 2); lado(ancho, g + Math.PI / 2, largo / 2); }
+    return p;
+  } },
+
+  /** Cerco vivo de matas mezcladas, verdes con alguna roja o amarilla. */
+  'seto-variado': { radio: 0.5, bultos: ({ largo = 4, ancho = 1 }) => enFila(largo, ancho / 2), modelo: ({ color = '#4a6430', fondo = '#8a3a2c', largo = 4, ancho = 1, alto = 1.9 }: Datos = {}) => {
+    const p = new Piezas(), n = Math.max(2, Math.round(largo / 0.7));
+    for (let i = 0; i < n; i++) {
+      let k = 0; const azar = () => azarDe(i * 7 + k++, Math.round(largo * 10 + alto * 100)), h = alto * (0.78 + 0.22 * azar()), q = azar(), c = q < 0.2 ? fondo : q < 0.32 ? '#9a8a34' : tono(color, 0.8 + 0.4 * azar());
+      for (const [y, r] of [[h * 0.3, 0.56], [h * 0.72, 0.46]]) p.suma('pintado', new T.IcosahedronGeometry(1, 1).scale((largo / n) * (r + 0.24), h * 0.34, ancho * r).rotateY(azar() * 0.6 - 0.3).translate(((i + 0.5) / n - 0.5) * largo, y, (azar() - 0.5) * 0.12), c);
+    }
+    return p;
+  } },
+
+  /** Cartel que sale de la pared, para leerlo caminando por la vereda: `redondo`, o una banderola con las letras una abajo de la otra. */
+  'cartel-colgante': { radio: 0, bultos: enPared, modelo: ({ texto, con = 'banderola', fondo = '#8a5c38', letra = '#f4ead2', color = '#2b2d2f', ancho = 0.6, alto = 1, base = 2.8 }: Datos = {}) => {
+    const p = new Piezas(), z = -0.12 - ancho / 2, alta = con === 'redondo' ? ancho : alto;
+    p.caja('pintado', 0.03, 0.03, ancho + 0.14, 0, base + alta + 0.02, -(ancho + 0.14) / 2, color);
+    if (con === 'redondo') p.suma('pintado', new T.CylinderGeometry(ancho / 2, ancho / 2, 0.06, 18).rotateZ(Math.PI / 2).translate(0, base + ancho / 2, z), fondo); else p.caja('pintado', 0.05, alto, ancho, 0, base, z, fondo);
+    const letras = con === 'redondo' ? [texto ?? ''] : [...(texto ?? '')], paso = (alta - 0.1) / Math.max(1, letras.length);
+    for (const giro of [Math.PI / 2, -Math.PI / 2]) letras.forEach((l, i) => {
+      if (!l.trim()) return;
+      const cara = new Piezas(); letrero(cara, l, con === 'redondo' ? ancho * 0.72 : ancho * 0.6, con === 'redondo' ? ancho * 0.3 : paso * 0.8, 0, -0.036, letra);
+      for (const [m, g] of cara.juntas()) p.suma(m, g.rotateY(giro).translate(0, con === 'redondo' ? base + ancho / 2 : base + alta - 0.05 - (i + 0.5) * paso, z), letra);
+    });
+    return p;
+  } },
+
   /** Ciervo de bronce sobre un zócalo de piedra, mirando hacia +x con la cabeza en alto. `fondo`: el zócalo. */
   ciervo: { radio: 0.5, bultos: () => enFila(2, 0.45), modelo: ({ color = '#6b5a3c', fondo = '#8f8c84', alto = 0.7 }: Datos = {}) => {
     const p = new Piezas(), y = alto, pon = (g: T.BufferGeometry, c: T.ColorRepresentation = color) => p.suma('pintado', g, c);

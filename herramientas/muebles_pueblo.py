@@ -82,10 +82,18 @@ PATIOS = {
     "Merken, sobre la avenida": dict(centro=(-132.4, -97.15), mira=338, cosas=[("mesa-sombrilla", -.4, 1.7, 0, dict(banda="#ece8dc"))]),
     "836631006, San Martín": dict(centro=(-144.55, -80.75), mira=158, cosas=[("cruz-pared", 2.4, .05, 0, None), ("cantero-arbustos", -5, 1.7, 0, None)]),
     "1261 San Martín": dict(centro=(735.25, 292.45), mira=158, cosas=[
-        ("cantero-arbustos", -8, 2.9, 0, None), ("cantero-rosas", -2, 2.9, 0, None), ("cantero-arbustos", 4, 2.9, 0, None), ("cantero-rosas", 10, 2.9, 0, None),
+        ("cantero-arbustos", -7.5, 2.9, 0, None), ("cantero-rosas", 0, 2.9, 0, None), ("cantero-arbustos", 3.4, 2.9, 0, None), ("cantero-rosas", 10, 2.9, 0, None),
+        *[("reja-cantero", s, o, 0, None) for s, o in ((-10.72, 3.17), (-3.1, 3.0), (6.74, 2.67))],      # alrededor de los tres árboles
+        ("cartel-colgante", 8.6, 1.15, 0, dict(con="redondo", ancho=.8, base=3, fondo="#efe6cf", letra="#4a2c18")),
     ]),
     "1301 San Martín, sobre la avenida": dict(centro=(752.4, 299.4), mira=158, cosas=[("ligustro", 0, 2.6, 0, dict(largo=5, alto=.9))]),
     "1301 San Martín, sobre el costado": dict(centro=(754.9, 315.8), mira=67, cosas=[("cantero-arbustos", -4, 1.9, 0, None), ("cantero-arbustos", 3, 1.9, 0, None)]),
+    # Enfrente, el lote de la esquina: cerco vivo de unos 2 m y un cartel de tablas sin letras (el de la foto no se leía)
+    "Frente al 1301, la esquina": dict(centro=(787.5, 292.5), mira=300, cosas=[
+        ("cartel-madera", 0, -1.6, 0, dict(ancho=3, alto=1.5, base=.55)), *[("piedra", s, o, g, None) for s, o, g in ((-1.9, -.7, 20), (-.6, -.5, 75), (.9, -.6, 140), (2, -.8, 200))],
+    ]),
+    "Frente al 1301, sobre la avenida": dict(centro=(803.0, 299.4), mira=336, cosas=[("seto-variado", s, -.7, 0, dict(largo=6, alto=a)) for s, a in ((9.5, 1.8), (3.5, 2), (-2.5, 1.9), (-8.5, 2.05), (-14.5, 1.8))]),
+    "Frente al 1301, sobre el costado": dict(centro=(792.1, 281.4), mira=247.5, cosas=[("seto-variado", s, -.7, 0, dict(largo=5.5, alto=a)) for s, a in ((5.2, 1.9), (-.3, 2), (-5.8, 1.8))]),
     "1398 San Martín, la puerta": dict(centro=(888.0, 364.2), mira=208, cosas=[
         ("ligustro", -3, 1.7, 0, dict(largo=4.4, ancho=.9, alto=.95)), ("cantero-pasto", -3, 3.1, 0, dict(largo=4.2)), ("ligustro", 4.7, 1.9, -14, dict(largo=2.4, ancho=1.3, alto=1.2)),
     ]),
@@ -102,6 +110,8 @@ PATIOS = {
     "1398 San Martín, sobre Koessler": dict(centro=(897.8, 364.4), mira=163, cosas=[("maceton", 1.9, .75, 0, None), ("maceton", -1.9, .75, 0, None)]),
     "Paseo del Solar": dict(centro=(368.8, 117.85), mira=337, cosas=[
         ("pizarra", -2.3, 1.9, -10, None), ("mesa-bar", 4.6, 1.2, 0, None), ("maceton", 2.2, 1.2, 0, None), ("maceton", -4.6, 1.2, 0, None),
+        ("cartel-colgante", 4.2, 1.12, 0, dict(texto="PASEO DEL SOLAR", ancho=.5, alto=2.4, base=3)),
+        *[("cartel-colgante", s, 1.12, 0, dict(alto=1, base=3, fondo=c)) for s, c in ((-7, "#b3402f"), (-4.2, "#d9a441"), (7, "#2f5f7e"))],      # banderolas en la baranda
     ]),
     "Nevada Ski Rental": dict(centro=(366.2, 134.95), mira=157, cosas=[("cantero-arbustos", 4.6, 2.2, 0, None), ("pizarra-blanca", -2.4, 1.6, 12, None)]),
     "815761710, San Martín": dict(centro=(473.7, 162.5), mira=337, cosas=[
@@ -124,6 +134,7 @@ PATIOS = {
     ]),
     "Mamuschka, sobre Belgrano": dict(centro=(312.0, 123.65), mira=67, cosas=[
         ("muneca-rusa", 0.43, 0.62, 0, dict(base=3.55, alto=1.25)), ("cantero-rosas", -6.3, .8, 0, dict(largo=2.6)), ("cantero-rosas", 6.6, .8, 0, dict(largo=2.6)),
+        *[("reja-cantero", s, .8, 0, dict(color="#c4302a", largo=2.8, ancho=.8, alto=.42)) for s in (-6.3, 6.6)],
         ("banco", 2.6, .5, 0, None),
     ]),
     "Riche Patagonia, sobre la avenida": dict(centro=(233.7, 61.15), mira=337, cosas=[
