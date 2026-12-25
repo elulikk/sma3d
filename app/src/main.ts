@@ -136,7 +136,7 @@ async function iniciar() {
   const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
   const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => relieve.piso(capa.chunk(k, await bajarChunk(k, h)))); chunks.rampas = relieve.rampas;
   chunks.alistar = (g) => portero.preparar(g);
-  const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z)); propias.editar(capa.ed.casas ?? []); if (propias.planos.length) { relieve.aplanar(propias.planos); terreno.caminos.rehacer(); alCortar.push(() => propias.apoyar()); }
+  const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z), terreno.material); propias.editar(capa.ed.casas ?? []); if (propias.planos.length) { relieve.aplanar(propias.planos); terreno.caminos.rehacer(); alCortar.push(() => propias.apoyar()); }
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);

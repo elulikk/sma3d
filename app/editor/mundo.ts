@@ -61,7 +61,7 @@ export class Mundo {
     this.capa = this.nuevaCapa(ed);
     const casas = new MaterialesEdificios(edificios, __VERSION__);
     this.chunks = new Chunks(indice, null, new MaterialesSuelo(veredas, ruido, ripio, __VERSION__), casas, granito, altura, async (k) => { const d = await this.crudo(k); this.crudosYa.set(k, d); return relieve.piso(this.capa.chunk(k, d)); }); this.chunks.rampas = relieve.rampas;
-    this.propias = new Propias(casas, (x, z) => relieve.natural(x, z), escalon); this.ponerCasas(ed);
+    this.propias = new Propias(casas, (x, z) => relieve.natural(x, z), escalon, this.terreno.material); this.ponerCasas(ed);
     this.chunks.alistar = (g) => this.portero.preparar(g);
     this.cercos = new Cercos(ed.cercos ?? [], casas, (x, z) => this.suelo(x, z)); this.cercos.alistar = this.chunks.alistar;
     this.suelos = new Suelos(mundo, this.enManzana, (x, z) => this.arroyos.enHueco(x, z), (x, z) => (this.propias.en(x, z, 0.15) ?? this.chunks.edificioEn(x, z, 0.15) ?? this.casas?.en(x, z, 0.15))?.id ?? null);

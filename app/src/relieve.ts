@@ -43,7 +43,7 @@ export class Relieve {
   altura(x: number, z: number): number { return this.rampas ? this.llano(x, z) + this.rampas.en(x, z) : this.llano(x, z); }
   /** Con los cortes de los caminos, pero sin las rampas de los puentes. */
   llano(x: number, z: number): number {
-    const c = this.cortada(x, z); if (!c) return this.base(x, z);
+    const c = this.cortada(x, z); if (!c) return this.base(x, z); const k = this.cortes!, b0 = this.base(x, z); if (k.fino?.(c, x, z, b0)) return k.exacta!(c, x, z, b0);
     // Los mismos triángulos chicos que dibuja caminosMalla.ts, con la misma diagonal
     const p = this.paso / PARTES, u = (x - this.x0) / p, v = (z - this.z0) / p, i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j;
     const en = (i: number, j: number) => { const X = this.x0 + i * p, Z = this.z0 + j * p; return this.cortes!.en(c, X, Z, this.base(X, Z)); };

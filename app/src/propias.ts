@@ -2,7 +2,7 @@ import * as T from 'three';
 import { RASGO } from './casas-rasgos';
 import { Edificios, type Edificio, type MaterialesEdificios } from './edificios';
 import { LIMITES, type CasaPropia, type Lugar } from './casaPropia';
-import { alturaPareja, distancia, muroDe, type Plano } from './planos';
+import { alturaPareja, distancia, franja, muroDe, type Plano } from './planos';
 
 export * from './casaPropia';
 
@@ -89,7 +89,7 @@ interface Puesta { c: CasaPropia; e: Edificio; plano: Plano; obra: Edificios; gr
 export class Propias {
   readonly grupo = new T.Group(); private hechas = new Map<string, Puesta>(); planos: Plano[] = [];
   /** `base`: el terreno con los caminos y sin las casas. */
-  constructor(private me: MaterialesEdificios, private base: (x: number, z: number) => number, private escalon: (x: number, z: number) => number = () => 0) {}
+  constructor(private me: MaterialesEdificios, private base: (x: number, z: number) => number, private escalon: (x: number, z: number) => number = () => 0, private suelo?: T.Material) {}
   /** Una casa puesta, tal como quedó armada. */
   de(id: string) { return this.hechas.get(id); }
   get todas() { return this.hechas.values(); }
@@ -104,7 +104,13 @@ export class Propias {
   apoyar() { const l = [...this.hechas.values()].map((h) => h.c); this.editar([]); this.editar(l); }
   /** Para la vista previa: la casa suelta, sin suelo ni choque. */
   armar(c: CasaPropia, conMuro = true): Puesta {
-    const e = aEdificio(c, conMuro ? this.escalon(c.en[0], -c.en[1]) : 0), plano = planoDe(c), obra = new Edificios({ origen: c.en, edificios: [e] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo); if (conMuro) { const m = this.muro(plano); if (m) grupo.add(m); } return { c, e, plano, obra, grupo };
+    const e = aEdificio(c, conMuro ? this.escalon(c.en[0], -c.en[1]) : 0), plano = planoDe(c), obra = new Edificios({ origen: c.en, edificios: [e] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo); if (conMuro) for (const m of [this.muro(plano), this.orilla(plano)]) if (m) grupo.add(m); return { c, e, plano, obra, grupo };
+  }
+  /** El suelo pegado al muro, con el material del terreno. */
+  private orilla(p: Plano): T.Mesh | null {
+    const v = this.suelo ? franja(p, this.base) : []; if (!v.length) return null; const g = new T.BufferGeometry(), corte = new Int8Array((v.length / 3) * 4); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
+    const n = g.getAttribute('normal'); for (let i = 0; i < n.count; i++) { corte[i * 4] = n.getX(i) * 127; corte[i * 4 + 1] = v[i * 3 + 1] > p.y + 0.1 ? 40 : 45; corte[i * 4 + 2] = n.getZ(i) * 127; } g.setAttribute('corte', new T.BufferAttribute(corte, 4, true));
+    const m = new T.Mesh(g, this.suelo); m.receiveShadow = true; m.renderOrder = 5; return m;
   }
   private muro(p: Plano): T.Mesh | null {
     const l = contener(p, this.base); if (!l.length) return null; const pos: number[] = [], uv: number[] = [], G = 0.38; let s = 0;
@@ -126,5 +132,5 @@ export class Propias {
     return false;
   }
   /** Dónde no puede quedar un árbol, una mata ni una piedra. */
-  ocupa(x: number, z: number, aire = 0.5): boolean { return this.planos.some((p) => Math.abs(x - p.rect[0][0]) < 60 && Math.abs(z - p.rect[0][1]) < 60 && distancia(p, x, z) < aire); }
+  ocupa(x: number, z: number, aire = 2): boolean { return this.planos.some((p) => Math.abs(x - p.rect[0][0]) < 60 && Math.abs(z - p.rect[0][1]) < 60 && distancia(p, x, z) < aire); }
 }
