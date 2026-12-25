@@ -1,1 +1,28 @@
-{"formato":1,"edificios":{},"cosas":[]}
+{
+  "formato": 1,
+  "edificios": {},
+  "cosas": [
+    {"id":"2138d60b","clase":"arbol","tipo":"ornamental","de":[102.5,-2.5],"a":{"en":[103.75,-1.01],"giro":1.821,"alto":11,"copa":4.5,"azar":0.289879,"podado":true}},
+    {"id":"73e77937","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[102.5,-2.5],"sigue":"2138d60b","a":{"en":[103.75,-1.01],"giro":1.967,"escala":0.95}},
+    {"id":"4011bcd7","clase":"arbol","tipo":"ornamental","de":[106.5,-8.5],"a":{"en":[107.2,-8.22],"giro":1.96,"alto":12,"copa":6,"azar":0.311892,"podado":true}},
+    {"id":"de68fa5c","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[106.5,-8.5],"sigue":"4011bcd7","a":{"en":[107.2,-8.22],"giro":1.967,"escala":1.1,"datos":{"con":"yuyo"}}},
+    {"id":"4f57aa83","clase":"arbol","tipo":"ornamental","de":[108.5,-15.5],"a":{"en":[109.48,-14.25],"giro":0.844,"alto":12,"copa":5,"azar":0.134339,"podado":true}},
+    {"id":"a66b95a9","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[108.5,-15.5],"sigue":"4f57aa83","a":{"en":[109.48,-14.25],"giro":1.967,"escala":1.15}},
+    {"id":"0e9f84e2","clase":"arbol","tipo":"ornamental","de":[110.5,-21.5],"a":{"en":[112.47,-20.85],"giro":-2.978,"alto":12,"copa":4.5,"azar":0.52597,"podado":true}},
+    {"id":"a565c9e5","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[110.5,-21.5],"sigue":"0e9f84e2","a":{"en":[112.47,-20.85],"giro":1.967,"escala":1.15,"datos":{"con":"yuyo"}}},
+    {"id":"a53d0a40","clase":"arbol","tipo":"ornamental","de":[112.5,-30.5],"a":{"en":[116.24,-29.37],"giro":-1.187,"alto":11,"copa":3.75,"azar":0.811112,"podado":true}},
+    {"id":"1adbe182","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[112.5,-30.5],"sigue":"a53d0a40","a":{"en":[116.24,-29.37],"giro":1.967,"escala":1.1,"datos":{"con":"piedra"}}},
+    {"id":"5fc46a9b","clase":"arbol","tipo":"ornamental","de":[118.5,-39.5],"a":{"en":[120.17,-38.85],"giro":-0.517,"alto":10.5,"copa":4,"azar":0.917684,"podado":true}},
+    {"id":"df6cb0c2","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[118.5,-39.5],"sigue":"5fc46a9b","a":{"en":[120.17,-38.85],"giro":1.967,"escala":1.15,"datos":{"con":"yuyo"}}},
+    {"id":"b91eacfe","clase":"arbol","tipo":"ornamental","de":[121.5,-50.5],"a":{"en":[124.66,-49.35],"giro":-0.72,"alto":10.5,"copa":3.5,"azar":0.885373,"podado":true}},
+    {"id":"5288748c","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[121.5,-50.5],"sigue":"b91eacfe","a":{"en":[124.66,-49.35],"giro":1.967,"escala":1.05}},
+    {"id":"bc1318e0","clase":"arbol","tipo":"ornamental","de":[125.5,-54.5],"a":{"en":[126.57,-54.36],"giro":1.914,"alto":10.5,"copa":3.75,"azar":0.304683,"podado":true}},
+    {"id":"9551caf7","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[125.5,-54.5],"sigue":"bc1318e0","a":{"en":[126.57,-54.36],"giro":1.967,"escala":1.1,"datos":{"con":"yuyo"}}},
+    {"id":"a07c13fb","clase":"arbol","tipo":"ornamental","de":[127.5,-61.5],"a":{"en":[129.44,-60.55],"giro":-1.182,"alto":11,"copa":2.5,"azar":0.811906,"podado":true}},
+    {"id":"aa4bf183","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[127.5,-61.5],"sigue":"a07c13fb","a":{"en":[129.44,-60.55],"giro":1.967,"escala":1.09}},
+    {"id":"6ab0878f","clase":"objeto","tipo":"fuente","capa":"puestos","a":{"en":[471.64,239.85],"giro":0.446,"escala":1.58}},
+    {"id":"4d01f06d","clase":"objeto","tipo":"farola","capa":"puestos","a":{"en":[368.29,317.51],"giro":-1.155,"escala":1}},
+    {"id":"e58e6bfe","clase":"arbol","tipo":"lenga","a":{"en":[368.45,316.51],"giro":-0.095,"alto":12.98,"copa":3.25,"azar":0.863716,"podado":false}},
+    {"id":"e58e6bfe-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"e58e6bfe","a":{"en":[368.45,316.51],"giro":1.987,"escala":1.3}}
+  ]
+}

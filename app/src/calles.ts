@@ -1,8 +1,10 @@
+import type { Rampa } from './rampas';
 import type { Mundo } from './relieve';
 
 /**
  * Calles y arroyos pintados en un lienzo que sigue al jugador. Rojo = asfalto, verde = tierra, azul = agua.
  * Verde y azul juntos, solo de cerca: donde se saca el terreno porque el cauce va hundido (arroyo.ts).
+ * Los tres juntos, también solo de cerca: el tablero de un puente con rampa. El terreno se saca igual, y lo dibuja rampasMalla.ts más arriba.
  * Donde hay asfalto, y solo de cerca, verde y azul dicen otra cosa (ver asfalto.ts): verde, hasta 0,45, cuánto pisan las ruedas;
  * azul, 0,3 donde se estaciona y 1 en los parches.
  * Sobre el asfalto, verde alto (HORMIGON) dice que la calzada es de hormigón y para qué lado van los paños; y el azul, cuánto se
@@ -49,13 +51,15 @@ interface Trazo { tipo: number; ancho: number; path: Path2D; parches: Path2D; x0
 const COLOR = ['#f00', verde(TIERRA), '#00f'];
 type Lapiz = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** Lo que hace falta para pintar. */
-export interface DatosCalles { vias: Mundo['vias']; rios: number[][][]; asfalto: number[][][]; cauces: number[][][]; /** (e1, n1, e2, n2, ancho), en orden de pintado. */ hormigon: number[][] }
+export interface DatosCalles { vias: Mundo['vias']; rios: number[][][]; asfalto: number[][][]; cauces: number[][][]; /** (e1, n1, e2, n2, ancho), en orden de pintado. */ hormigon: number[][]; tableros?: Tablero[] }
+/** Puente de calle con rampa: el piso en triángulos y su eje. */
+export interface Tablero { piso: number[]; rampa: Rampa }
 /** Un pedazo de mapa: `ox`, `oz` esquina noroeste y `lado` en metros; `px` de lienzo; `minPx` lo más fino que se dibuja; `fina`: la de cerca. */
 export interface Hoja { ox: number; oz: number; lado: number; px: number; minPx: number; fina: boolean }
 
 /** Pinta calles y arroyos. No usa three.js ni la página, para poder andar en un hilo aparte (calles.worker.ts). */
 export class Pintor {
-  private trazos: Trazo[]; private rios: Path2D; private calzada: Path2D; private huecos: Path2D; private hormigon: number[][];
+  private trazos: Trazo[]; private rios: Path2D; private calzada: Path2D; private huecos: Path2D; private hormigon: number[][]; private tableros: Tablero[]; private losa: Path2D;
   constructor(d: DatosCalles) {
     const relleno = (pols: number[][][]) => {
       const f = new Path2D();
@@ -75,7 +79,10 @@ export class Pintor {
       }
       return t;
     }).sort((a, b) => (b.tipo - a.tipo) || (a.ancho - b.ancho)); // el asfalto y lo más ancho, arriba
-    this.rios = relleno(d.rios); this.calzada = relleno(d.asfalto); this.huecos = relleno(d.cauces); this.hormigon = d.hormigon;
+    this.rios = relleno(d.rios); this.calzada = relleno(d.asfalto); this.huecos = relleno(d.cauces); this.hormigon = d.hormigon; this.tableros = d.tableros ?? [];
+    this.losa = relleno([this.tableros.flatMap(({ piso: p }) => Array.from({ length: p.length / 6 }, (_, i) => { // todos para el mismo lado: así no quedan rayas entre uno y otro
+      const [ax, ay, bx, by, ex, ey] = p.slice(i * 6, i * 6 + 6); return (bx - ax) * (ey - ay) > (ex - ax) * (by - ay) ? [ax, ay, bx, by, ex, ey] : [ax, ay, ex, ey, bx, by];
+    }))]);
   }
   pintar(c: Lapiz, { ox, oz, lado, px, minPx, fina }: Hoja) {
     const { trazos, rios, calzada, huecos } = this, e = px / lado;
@@ -100,7 +107,13 @@ export class Pintor {
     c.globalAlpha = 1; c.fillStyle = COLOR[0]; c.fill(calzada, 'evenodd');
     if (fina) this.uso(c, aca.filter((v) => v.tipo === 0 && v.ancho >= 5));
     this.losas(c, ox, oz, lado, fina);
-    if (fina) { c.fillStyle = '#0ff'; c.fill(huecos, 'evenodd'); }
+    for (const { rampa: { eje, hormigon } } of this.tableros) if (hormigon) { // la rampa también en paños
+      const m = Math.floor(eje.length / 6) * 3, [lado, giro] = panos([eje[m - 3], eje[m - 2], eje[m + 3], eje[m + 4]]); c.lineCap = 'butt'; c.lineWidth = hormigon;
+      c.strokeStyle = calle(HORMIGON.verde[lado], fina ? 0.25 + Math.max(-40, Math.min(40, giro)) / 180 : 0); c.beginPath();
+      for (let i = 0; i < eje.length; i += 3) i ? c.lineTo(eje[i], -eje[i + 1]) : c.moveTo(eje[i], -eje[i + 1]);
+      c.stroke();
+    }
+    if (fina) { c.fillStyle = '#0ff'; c.fill(huecos, 'evenodd'); c.fillStyle = '#fff'; c.fill(this.losa); }
     // Borde negro: fuera de la ventana no hay nada.
     c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#000'; c.lineWidth = 4; c.strokeRect(0, 0, px, px);
   }

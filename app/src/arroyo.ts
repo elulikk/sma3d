@@ -4,6 +4,8 @@ import { ENCIMA, cajaDe } from './centro';
 import { dentroDe } from './relieve';
 import { definir } from './ambiente';
 import { Mapa, shaderConRelieve } from './normales';
+import type { Tablero } from './calles';
+import type { Rampa } from './rampas';
 
 /**
  * datos/arroyos.json (herramientas/12_arroyo.py), en (este, norte). `e`: una estación cada 2 m, aguas abajo, de a siete números:
@@ -11,9 +13,13 @@ import { Mapa, shaderConRelieve } from './normales';
  */
 export interface DatosArroyos {
   cauces: { nombre: string; e: number[] }[]; huecos: number[][][];
-  puentes: { piso: number[]; lados: number[][]; vereda: boolean }[];
+  /** Los que cruza una calle traen `rampa` (herramientas/15_puentes.py), y líneas de hormigón: bajo las puntas del tablero, contra el cauce y de cordón. */
+  puentes: { piso: number[]; lados: number[][]; vereda: boolean; rampa?: Rampa; estribos?: number[][]; aletas?: number[][]; cordon?: number[][] }[];
   pasarelas: number[][]; // dos puntas, ancho, y altura de cada punta
 }
+
+/** Los puentes que suben por una rampa. */
+export const conRampa = (d: DatosArroyos) => d.puentes.filter((p): p is typeof p & Tablero => !!p.rampa);
 
 const POR = 7, CADA = 2, TRAMO = 64; // estaciones por tramo: 128 m, lo que se descarta junto
 /** Corte del cauce, de orilla a orilla: posición (-1 a 1) y altura (1 = arriba, 0 = nivel del agua, negativo = metros abajo del agua). */
@@ -98,9 +104,11 @@ export class Arroyos {
 
   /** Si en ese punto el terreno está sacado. */
   enHueco(x: number, z: number) { return this.d.huecos.some((h, i) => { const c = this.cajas[i]; return x > c.x0 && x < c.x1 && -z > c.y0 && -z < c.y1 && dentroDe(h, x, -z); }); }
+  /** Si ahí se camina por el cauce, y no por arriba de un puente o una pasarela. */
+  private enCauce(x: number, z: number) { return this.enHueco(x, z) && !this.sobre.some((s) => x > s.x0 && x < s.x1 && -z > s.y0 && -z < s.y1 && dentroDe(s.a, x, -z)); }
   /** Cuánto baja el piso respecto del terreno: en el cauce, hasta el lecho; sobre una pasarela o un puente, nada. */
   hondura(x: number, z: number, terreno: number) {
-    if (!this.enHueco(x, z) || this.sobre.some((s) => x > s.x0 && x < s.x1 && -z > s.y0 && -z < s.y1 && dentroDe(s.a, x, -z))) return 0;
+    if (!this.enCauce(x, z)) return 0;
     let mejor = Infinity, y = terreno;
     for (const c of this.cauces) for (let i = 0; i < c.n; i++) {
       const o = i * POR, { e } = c, ax = e[o], ay = e[o + 1], dx = e[o + 2] - ax, dy = e[o + 3] - ay, q = Math.min(1, Math.max(0, ((x - ax) * dx + (-z - ay) * dy) / (dx * dx + dy * dy))), l = Math.hypot(ax + dx * q - x, ay + dy * q + z);
@@ -108,8 +116,8 @@ export class Arroyos {
     }
     return Math.max(0, terreno - y);
   }
-  /** Si un paso choca contra una piedra grande. */
-  choca(x: number, z: number) { return this.piedras.some((l) => l.some((p) => p.r > 0.45 && Math.abs(p.x - x) < 1 && Math.hypot(p.x - x, p.z - z) < p.r * 0.8)); }
+  /** Si un paso choca contra una piedra grande. Desde arriba de un puente, no. */
+  choca(x: number, z: number) { return this.piedras.some((l) => l.some((p) => p.r > 0.45 && Math.abs(p.x - x) < 1 && Math.hypot(p.x - x, p.z - z) < p.r * 0.8)) && this.enCauce(x, z); }
 
   /** Texturas que todavía no se pidieron: se bajan al acercarse por primera vez a un arroyo. */
   private faltan: [T.Texture, string][] = [];
@@ -190,7 +198,7 @@ export class Arroyos {
 
   /** Tableros de hormigón con baranda donde pasa una calle, y pasarelas de madera. */
   private puentes(altura: (x: number, z: number) => number, escalon: (x: number, z: number) => number) {
-    const lotes = { hormigon: [] as number[], madera: [] as number[], metal: [] as number[] }, G = 0.42;
+    const lotes = { hormigon: [] as number[], madera: [] as number[], metal: [] as number[], tablon: [] as number[] }, G = 0.42;
     const cuad = (l: number[], a: number[], b: number[], c: number[], d: number[]) => l.push(...a, ...b, ...c, ...a, ...c, ...d);
     /** Viga de sección w × h entre dos puntos, apoyada en y. */
     const viga = (l: number[], a: number[], b: number[], w: number, h: number) => {
@@ -207,12 +215,19 @@ export class Arroyos {
         pts.push([l[l.length - 2], -l[l.length - 1]]);
         const y = pts.map(([x, z]) => altura(x, z) + Math.max(0.15, escalon(x, z)) + 0.05);
         for (let i = 0; i < pts.length; i++) {
-          const a = [pts[i][0], y[i], pts[i][1]]; poste(lotes.metal, a[0], a[1], a[2], 0.08, 1);
+          const a = [pts[i][0], y[i], pts[i][1]]; if (p.rampa) poste(lotes.tablon, a[0], a[1], a[2], 0.11, 0.88); else poste(lotes.metal, a[0], a[1], a[2], 0.08, 1);
           if (!i) continue; const b = [pts[i - 1][0], y[i - 1], pts[i - 1][1]];
           viga(lotes.hormigon, [b[0], b[1] - G - 0.25, b[2]], [a[0], a[1] - G - 0.25, a[2]], 0.3, G + 0.3);
-          for (const h of [0.32, 0.62, 0.95]) viga(lotes.metal, [b[0], b[1] + h, b[2]], [a[0], a[1] + h, a[2]], 0.06, 0.06);
+          if (p.rampa) for (const h of [0.2, 0.46, 0.72]) viga(lotes.tablon, [b[0], b[1] + h, b[2]], [a[0], a[1] + h, a[2]], 0.06, 0.13); // baranda baja de tablones claros
+          else for (const h of [0.32, 0.62, 0.95]) viga(lotes.metal, [b[0], b[1] + h, b[2]], [a[0], a[1] + h, a[2]], 0.06, 0.06);
         }
       }
+      /** Los puntos de una línea, cada 70 cm, apoyados en el suelo ya levantado. */
+      const seguir = (l: number[]) => { const s: number[][] = []; for (let i = 0; i + 3 < l.length; i += 2) { const n = Math.max(1, Math.ceil(Math.hypot(l[i + 2] - l[i], l[i + 3] - l[i + 1]) / 0.7)); for (let q = i ? 1 : 0; q <= n; q++) { const x = l[i] + (l[i + 2] - l[i]) * q / n, z = -l[i + 1] - (l[i + 3] - l[i + 1]) * q / n; s.push([x, altura(x, z) + escalon(x, z), z]); } } return s; };
+      const con = (a: number[], h: number) => [a[0], a[1] + h, a[2]];
+      for (const l of p.estribos ?? []) seguir(l).forEach((b, i, s) => { if (i) cuad(lotes.hormigon, con(s[i - 1], -2.2), con(b, -2.2), con(b, -0.03), con(s[i - 1], -0.03)); });
+      for (const l of p.aletas ?? []) seguir(l).forEach((b, i, s) => { if (i) viga(lotes.hormigon, con(s[i - 1], -1.6), con(b, -1.6), 0.22, 1.74); });
+      for (const l of p.cordon ?? []) seguir(l).forEach((b, i, s) => { if (i) viga(lotes.hormigon, con(s[i - 1], -0.2), con(b, -0.2), 0.16, 0.34); });
     }
     for (const [ax, ay, bx, by, ancho, ha, hb] of this.d.pasarelas) {
       const L = Math.hypot(bx - ax, by - ay), dx = (bx - ax) / L, dz = -(by - ay) / L, en = (s: number, o: number, h = 0) => { const x = ax + dx * s - dz * o, z = -ay + dz * s + dx * o; return [x, Math.max(ha + (hb - ha) * s / L, altura(ax + dx * s, -ay + dz * s)) + OJOS_PUENTE + h, z]; };
@@ -223,7 +238,7 @@ export class Arroyos {
         const m = Math.round(L / 1.8); for (let i = 0; i <= m; i++) { const p = en(i * L / m, o, -0.3); poste(lotes.madera, p[0], p[1], p[2], 0.11, 1.4); if (i) for (const h of [0.5, 1]) viga(lotes.madera, en((i - 1) * L / m, o, h), en(i * L / m, o, h), 0.07, 0.11); }
       }
     }
-    const r = new T.Group(), colores = { hormigon: 0x9b9890, madera: 0x7d5636, metal: 0x59666a };
+    const r = new T.Group(), colores = { hormigon: 0x9b9890, madera: 0x7d5636, metal: 0x59666a, tablon: 0xc9c5b8 };
     for (const [k, v] of Object.entries(lotes) as [keyof typeof lotes, number[]][]) {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
       const m = new T.Mesh(g, new T.MeshLambertMaterial({ color: colores[k], side: T.DoubleSide })); m.castShadow = m.receiveShadow = true; m.name = `puentes-${k}`; r.add(m);

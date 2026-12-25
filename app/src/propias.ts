@@ -100,6 +100,8 @@ export class Propias {
     for (const c of l) if (!this.hechas.has(c.id)) { const h = this.armar(c); this.hechas.set(c.id, h); this.grupo.add(h.grupo); tocados.push(h.plano); }
     this.planos = [...this.hechas.values()].map((h) => h.plano); return tocados;
   }
+  /** Rehace los muros después de cambiar el terreno de abajo. */
+  apoyar() { const l = [...this.hechas.values()].map((h) => h.c); this.editar([]); this.editar(l); }
   /** Para la vista previa: la casa suelta, sin suelo ni choque. */
   armar(c: CasaPropia, conMuro = true): Puesta {
     const e = aEdificio(c, conMuro ? this.escalon(c.en[0], -c.en[1]) : 0), plano = planoDe(c), obra = new Edificios({ origen: c.en, edificios: [e] }, this.me), grupo = new T.Group(); grupo.add(obra.grupo); if (conMuro) { const m = this.muro(plano); if (m) grupo.add(m); } return { c, e, plano, obra, grupo };

@@ -35,11 +35,11 @@ export function cambiada(c: CasaPropia, n: Partial<CasaPropia>, base: (x: number
   const mano = c.y - alNivel(c, base).y; return { ...q, y: Math.round((alNivel(q, base).y + mano) * 100) / 100 };
 }
 /** Qué pisa la casa, para avisar. Nunca lo impide. */
-export function encima(c: CasaPropia, mundo: Pick<Mundo, 'pisa'>): string {
-  const pisa = mundo.pisa(c.id, []), X = c.largo / 2, Y = c.fondo / 2, hay = new Set<string>(), mira = (u: number, v: number) => hay.add(pisa(...aMundo(c, u, v)));
+export function encima(c: CasaPropia, mundo: Pick<Mundo, 'pisa' | 'enPuente'>): string {
+  const pisa = mundo.pisa(c.id, []), X = c.largo / 2, Y = c.fondo / 2, hay = new Set<string>(), mira = (u: number, v: number) => { const p = aMundo(c, u, v); hay.add(pisa(...p)); if (mundo.enPuente(p)) hay.add('puente'); };
   for (let u = -X; u <= X + 0.01; u += (2 * X) / Math.ceil(2 * X)) for (let v = -Y; v <= Y + 0.01; v += (2 * Y) / Math.ceil(2 * Y)) mira(u, v);
   if (c.ala) for (let u = -0.5; u <= 0.51; u += 1 / Math.ceil(c.ala.ancho)) for (let v = 0; v <= 1.01; v += 1 / Math.ceil(c.ala.largo)) mira(c.ala.corre + u * c.ala.ancho, -Y - v * c.ala.largo);
-  const l = ([['calle', 'una calle'], ['vereda', 'una vereda'], ['agua', 'el agua'], ['vecino', 'otro edificio']] as const).filter(([k]) => hay.has(k)).map(([, t]) => t); return l.length ? `Queda sobre ${l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0]}.` : '';
+  const l = ([['puente', 'la rampa de un puente'], ['calle', 'una calle'], ['vereda', 'una vereda'], ['agua', 'el agua'], ['vecino', 'otro edificio']] as const).filter(([k]) => hay.has(k)).map(([, t]) => t); return l.length ? `Queda sobre ${l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0]}.` : '';
 }
 /** Hacia dónde conviene ponerla: en una ladera, a lo largo de la curva de nivel y con el frente cuesta abajo; en lo plano, de frente a la cámara. */
 export function orientar([e, n]: Lugar, base: (x: number, z: number) => number, camara: { x: number; z: number }): number {

@@ -35,6 +35,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Pocahullo, Trabunco y Calbuco (`CAUCES` en `zona.py`). Trazado de OpenStreetMap; ancho real solo en el Pocahullo, 5,4 m supuestos en los otros.
 - `4_hornear.py` corrige el relieve hasta 90 m del cauce para que el agua siempre baje: el de origen tenía lomas falsas de hasta 15 m. Después hay que correr 5, 6, 9, 11 y 12.
 - El terreno se recorta donde va el cauce solo a menos de unos 200 m; de más lejos se ve el agua pintada.
+- Puentes de calle con rampa (`15_puentes.py`, después de `12_arroyo.py`; `rampas.ts` y `rampasMalla.ts`): 12 de los 26. Los otros 14 son franjas de vereda que asoman sobre el cauce. Alturas y largos estimados, en `REGLA`; uno solo se corrige en `EXCEPCIONES`.
 - Supuesto: profundidad, piedras y modelo de los puentes. Se corrigen con fotos. Falta: que la baranda frene, sonido de agua, vegetación de orilla.
 
 ### Pasto, relieve, casas simples y ajustes (v0.13, hecho)
@@ -232,6 +233,23 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 
 ### Troncos del derecho (v0.54.1, hecho)
 - Las caras de la corteza miraban hacia adentro en los nueve modelos de árbol. Corregido en los archivos y en `arboles_realistas.py`, con prueba en `test/troncos.test.ts`.
+
+### Primeros cambios con el editor (v0.55, hecho)
+- `ediciones.json` ya trae cambios del usuario: no pisarlo ni vaciarlo.
+- Editor 0.3: se actualiza solo desde una copia en `%USERPROFILE%/SMA3D-Editor`.
+- Encargado, en este orden: cercos, mover y agrandar edificios, calles, interfaz con barra de íconos.
+
+### Modo Potato (v0.55.1, hecho)
+- Cambió solo el nombre visible; en el código sigue siendo `papa`, para no perder el ajuste guardado de nadie.
+
+### Árboles junto al cordón y monte alto (v0.56, hecho)
+- `arboles_vereda.py`: los detectados por satélite se corren hasta 6 m a lo largo de la vereda para quedar junto al cordón, con 3,5 m entre troncos; los que el usuario movió con el editor no se tocan. Quitados 91 que no entraban.
+- `10_arboles.py`: fuera de los barrios, el doble de altos (tope 45 m), con 120 m de transición. Falta el bosque tupido y centenario, guardado para cuando el usuario lo pida.
+
+### Dublin, puentes con rampa y editor 0.5 (v0.57, hecho)
+- Dublin en la ochava (`ochava.ts`, `patio.ts`). Falta revisar las demás esquinas con frente en diagonal.
+- Puentes: `15_puentes.py`, siempre al final (después de `12_arroyo.py` y de regenerar calles). La baranda todavía no frena, y el editor los muestra planos.
+- Editor 0.4 (cercos) y 0.5 (Publicar, guardados anteriores). Sigue la casa propia con el suelo que se aplana.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

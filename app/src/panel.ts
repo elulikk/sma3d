@@ -4,7 +4,7 @@ const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...de
   const e = document.createElement(tipo); if (clase) e.className = clase; e.append(...dentro); return e;
 };
 
-const NOMBRES: [Exclude<Preajuste, 'propia'>, string][] = [['automatica', 'Automática'], ['papa', 'Papa'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']];
+const NOMBRES: [Exclude<Preajuste, 'propia'>, string][] = [['automatica', 'Automática'], ['papa', 'Potato'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']];
 const EXPLICA: Record<Preajuste, string> = {
   automatica: 'Según tu equipo; la nitidez se ajusta sola',
   papa: 'Todo apagado, para que ande en cualquier cosa',

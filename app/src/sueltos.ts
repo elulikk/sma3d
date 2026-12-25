@@ -53,6 +53,9 @@ const barra = (r: number, desde: number, hasta: number, lados = 8) => new T.Cyli
 /** Círculos (x, z, radio) a lo largo de algo largo. */
 const enFila = (largo: number, r: number) => { const n = Math.max(1, Math.ceil((largo - 2 * r) / (r * 1.6))); return Array.from({ length: n + 1 }, (_, i) => [(i / n - 0.5) * Math.max(0, largo - 2 * r), 0, r]); };
 
+/** Las cuatro sillas de una mesa de bar: hacia dónde queda cada una, algo corridas, y a cuántos metros del centro. Las usa también patio.ts. */
+export const LEJOS_SILLA = 0.7, giroSilla = (i: number) => (i * Math.PI) / 2 + (azarDe(i, 5) - 0.5) * 0.3;
+
 export const SUELTOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: (d: Datos) => number[][] }> = {
   /** Tacho de rejilla con bolsa; con `tablas`, canasto de madera. */
   tacho: { radio: 0.26, modelo: ({ color = '#1b1d1f', alto = 0.82, ancho = 0.48, tablas = false }: Datos = {}) => {
@@ -177,6 +180,60 @@ export const SUELTOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     else for (let i = 0; i < 4; i++) {
       const x = (i - 1.5) * largo * 0.22, r = 0.2 + 0.05 * azarDe(i, 13);
       p.suma('pintado', new T.IcosahedronGeometry(r, 1).scale(1.05, 0.85, 0.85).translate(x, 0.12 + r * 0.6, (azarDe(i, 17) - 0.5) * 0.06), ['#3f5c2c', '#4c6b31', '#355228', '#5a6e33'][i]);
+    }
+    return p;
+  } },
+
+  // ---------- patio de un bar en la vereda (herramientas/muebles_pueblo.py, PATIOS)
+  /** Mesa plegable con cuatro sillas; con `con: 'sombrilla'`, lleva una de `banda`. De cerca, todo esto lo reemplaza patio.ts. */
+  'mesa-bar': { radio: 0.42, bultos: () => [[0, 0, 0.42], ...[0, 1, 2, 3].map((i) => [Math.sin(giroSilla(i)) * LEJOS_SILLA, Math.cos(giroSilla(i)) * LEJOS_SILLA, 0.22])], modelo: ({ color = '#a56a38', banda = '#234a80', con }: Datos = {}) => {
+    const p = new Piezas(), hierro = '#3b3d3f', pata = (g: T.BufferGeometry, giro = 0, z = 0) => p.suma('pintado', g.translate(0, 0, z).rotateY(giro), hierro);
+    p.caja('pintado', 0.69, 0.035, 0.69, 0, 0.69, 0, color);
+    for (const s of [-1, 1]) for (const x of [-0.26, 0.26]) pata(new T.BoxGeometry(0.022, 0.9, 0.022).rotateX(s * 0.7).translate(x, 0.34, 0));
+    for (let i = 0; i < 4; i++) { // silla: asiento, respaldo y dos costados en cruz
+      const giro = giroSilla(i), tabla = (h: number, f: number, y: number, z: number) => p.suma('pintado', new T.BoxGeometry(0.4, h, f).translate(0, y, z + LEJOS_SILLA).rotateY(giro), color);
+      tabla(0.02, 0.32, 0.44, -0.05); tabla(0.3, 0.02, 0.69, 0.2);
+      for (const x of [-0.2, 0.2]) { pata(new T.BoxGeometry(0.02, 0.92, 0.024).rotateX(0.45).translate(x, 0.43, 0.04), giro, LEJOS_SILLA); pata(new T.BoxGeometry(0.02, 0.6, 0.024).rotateX(-0.75).translate(x, 0.21, 0.02), giro, LEJOS_SILLA); }
+    }
+    if (con === 'sombrilla') { // ocho gajos y su faldón, por fuera y por dentro
+      p.suma('pintado', barra(0.023, 0, 2.8, 5), '#b98a52'); p.suma('pintado', new T.CylinderGeometry(0.27, 0.27, 0.07, 10).translate(0, 0.03, 0), '#3a3d40');
+      const lona = (g: () => T.BufferGeometry, y: number, k: number) => { const gira = -Math.PI / 2; p.suma('pintado', g().rotateY(gira).translate(0, y, 0), tono(banda, k)); p.suma('pintado', g().scale(-0.995, 1, 0.995).rotateY(gira).translate(0, y - 0.01, 0), tono(banda, k * 0.7)); };
+      lona(() => new T.ConeGeometry(1.42, 0.54, 8, 1, true), 2.47, 1); lona(() => new T.CylinderGeometry(1.42, 1.42, 0.15, 8, 1, true), 2.125, 0.88);
+    }
+    return p;
+  } },
+
+  /** Cantero largo de tablas con un seto recortado. */
+  'cantero-madera': { radio: 0.32, bultos: ({ largo = 3.2 }) => enFila(largo, 0.3), modelo: ({ color = '#a9743a', largo = 3.2, ancho = 0.56, alto = 0.52 }: Datos = {}) => {
+    const p = new Piezas(), n = 3, h = alto / n, tramos = Math.max(1, Math.round(largo / 1.6));
+    for (let i = 0; i < n; i++) p.caja('pintado', largo - 0.03, h - 0.012, ancho - 0.04, 0, i * h - (i ? 0 : 0.06), 0, tono(color, 0.92 + 0.16 * azarDe(i, largo))); // tablas
+    for (let i = 0; i <= tramos; i++) for (const z of [-1, 1]) p.caja('pintado', i % tramos ? 0.2 : 0.11, alto + 0.06, 0.06, (i / tramos - 0.5) * (largo - (i % tramos ? 0 : 0.11)), -0.06, z * (ancho / 2 - 0.03), tono(color, 0.86));
+    const verde = ['#33491f', '#3a5324', '#2f441d'], trozos = Math.max(3, Math.round(largo / 0.4)), a = (largo - 0.16) / trozos; // el seto: cajas de alturas apenas distintas, con el lomo más angosto
+    for (let i = 0; i < trozos; i++) { const x = ((i + 0.5) / trozos - 0.5) * (largo - 0.16), t = 0.02 * azarDe(i, 7); p.caja('pintado', a, 0.42 + t, 0.48 + t, x, alto - 0.05, 0, verde[i % 3]); p.caja('pintado', a, 0.05, 0.38, x, alto + 0.37 + t, 0, tono(verde[(i + 1) % 3], 1.2)); }
+    return p;
+  } },
+
+  /** Barril de vino parado, con aros y una planta arriba (`con: 'flores'`, florida). */
+  barril: { radio: 0.4, modelo: ({ color = '#5f3a27', con }: Datos = {}) => {
+    const p = new Piezas(), r = (y: number) => 0.305 + 0.082 * Math.sin((Math.PI * y) / 0.92);
+    p.suma('pintado', torno([-0.05, 0.12, 0.3, 0.46, 0.62, 0.8, 0.92].map((y) => [r(Math.max(0, y)), y]), 14), color);
+    for (const y of [0.05, 0.14, 0.3, 0.62, 0.78, 0.87]) p.suma('pintado', torno([[r(y) + 0.008, y - 0.022], [r(y) + 0.01, y + 0.022]], 14), '#37393b');
+    p.suma('pintado', new T.CircleGeometry(0.3, 14).rotateX(-Math.PI / 2).translate(0, 0.888, 0), tono(color, 0.8));
+    for (let i = 0; i < 8; i++) { const a = i * 2.4, d = i ? 0.17 : 0; p.suma('pintado', new T.IcosahedronGeometry(0.1 + 0.04 * azarDe(i, 9), 0).scale(1, 0.75, 1).translate(Math.cos(a) * d, 0.97 + 0.08 * azarDe(i, 11), Math.sin(a) * d), con === 'flores' && i % 3 === 0 ? '#8f4038' : ['#4d6b30', '#3c5a2a', '#5f7f38'][i % 3]); }
+    return p;
+  } },
+
+  /** Pizarra de pie de dos hojas, con remate curvo; `fondo` y `letra` para la blanca. */
+  pizarra: { radio: 0.3, bultos: () => enFila(0.78, 0.24), modelo: ({ color = '#7a4a30', fondo = '#1f2221', letra = '#dcdad0' }: Datos = {}) => {
+    const p = new Piezas(), alto = 1.27, cae = 0.245;
+    for (const s of [-1, 1]) {
+      const hoja = (g: T.BufferGeometry, c: string) => { g.translate(0, 0, 0.012).rotateX(-cae); if (s < 0) g.rotateY(Math.PI); p.suma('pintado', g.translate(0, 0, s * 0.31), c); };
+      hoja(new T.BoxGeometry(0.66, 0.96, 0.02).translate(0, 0.76, 0), fondo);
+      for (const x of [-1, 1]) hoja(new T.BoxGeometry(0.06, alto + 0.03, 0.045).translate(x * 0.355, alto / 2, 0), color);
+      for (const y of [0.26, alto - 0.03]) hoja(new T.BoxGeometry(0.66, 0.06, 0.04).translate(0, y, 0), color);
+      const luna = new T.Shape(); luna.absellipse(0, 0, 0.35, 0.2, 0, Math.PI, false);
+      hoja(new T.ShapeGeometry(luna, 8).translate(0, alto, 0.008), fondo); hoja(new T.TorusGeometry(0.36, 0.024, 4, 12, Math.PI).scale(1, 0.6, 1).translate(0, alto, 0), color);
+      for (let i = 0; i < 6; i++) { const a = 0.52 * (0.55 + 0.45 * azarDe(i, 31)); hoja(new T.PlaneGeometry(a, i ? 0.028 : 0.05).translate((a - 0.54) / 2, 1.12 - i * 0.125, 0.012), letra); }
     }
     return p;
   } },

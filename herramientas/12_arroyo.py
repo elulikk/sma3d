@@ -1,4 +1,4 @@
-"""Cauce de los arroyos del pueblo -> datos/arroyos.json. Se corre después de 5_centro.py (usa sus manzanas).
+"""Cauce de los arroyos del pueblo -> datos/arroyos.json. Se corre después de 5_centro.py (usa sus manzanas); después de este, 15_puentes.py.
 
 - Trazado: OpenStreetMap. El ancho del Pocahullo sale de su contorno mapeado; el de los otros es un supuesto (ANCHO).
 - Nivel del agua y profundidad del cauce: estimados. El relieve es de 30 m y no ve el cauce, así que se hunde a partir de las orillas,

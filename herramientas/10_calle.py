@@ -19,6 +19,7 @@ from shapely.geometry import LineString, MultiLineString, Point, Polygon
 from shapely.ops import linemerge
 from arboles_vereda import cuadrado
 from lector_osm import *
+from muebles_pueblo import PATIOS
 
 AVENIDA = "Avenida San Martín"
 PASO_POSTES = 30, 25, 35            # metros entre postes: lo buscado y los límites
@@ -29,6 +30,7 @@ AL_LARGO, CRUCE, BAJADA = 0, 1, 2   # tipos de tendido (ver app/src/calle.ts)
 
 PASTO, ARBUSTOS, ROSAS = ({"con": c} for c in ("pasto", "arbustos", "rosas"))
 NEGRO, VERDE_POSTE, CONTENEDOR = {"color": "#1b1d1f"}, {"color": "#3f6b45", "ancho": .42}, {"color": "#2f5a34", "alto": 1.05, "ancho": .72}
+RADIO_PATIO = {"mesa-bar": 1.0, "cantero-madera": 1.7, "farola": .2, "parada": .3}       # lo que ocupa cada cosa, para que lo que va por regla la esquive
 # Canteros y tachos anotados en la comparación con fotos, cuadra por cuadra: (desde dónde se miraba (E, N), rumbo, qué hay). A ojo.
 LUGARES = {
     "1301": ((773, 297), 90, [("cantero-calle", PASTO)] * 4),
@@ -264,6 +266,13 @@ for k in range(int(borde.length // 27)):
         p = (a + b) / 2 - n * .5
         if avenida.distance(Point(p)) > 14 and libre(p, .2) and not any(math.dist(p, q) < 6 for q, *_ in postes):
             poner("farola", p, n, .2); break
+
+# ---------- los patios de los bares (muebles_pueblo.py): van acá, y no con los muebles, para que en Potato se apaguen junto con lo demás de la calle
+for lugar, patio in PATIOS.items():
+    (e, n), mira = patio["centro"], math.radians(patio["mira"]); fuera = np.array([math.sin(mira), math.cos(mira)]); derecha = np.array([-fuera[1], fuera[0]])
+    for que, s, o, giro, datos in patio["cosas"]:
+        p = np.array([e, n]) + derecha * s + fuera * o; g = mira + math.radians(giro)
+        poner(que, p, (math.sin(g), math.cos(g)), RADIO_PATIO.get(que, .5), datos)
 
 # ---------- lo anotado en cada lugar: en el cordón más cercano a lo que se miraba, en fila, donde entre
 sin_lugar = []

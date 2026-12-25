@@ -35,6 +35,7 @@ from verdes import ARBOLEDAS_POL, CORRIDO, crecio, verdes
 TIPOS = ["lenga", "coihue", "nire", "pino", "ornamental", "alamo", "conifera", "araucaria", "maiten", "ciruelo"]     # el orden es el número guardado en las teselas
 LENGA, COIHUE, NIRE, PINO, ORNAMENTAL, ALAMO, CONIFERA, ARAUCARIA, MAITEN, CIRUELO = range(10)      # hasta 32: tres bits van con la copa y dos con el este
 MIN_ALTO = 3                # metros: por debajo son arbustos
+MONTE_TOPE = 45             # metros: lo más que crece un árbol de montaña (los coihues grandes andan por ahí)
 TESELA, CELDA = 1000, 25    # metros
 BLOQUE, AIRE = 2000, 16
 SUAVE = 0.9
@@ -77,14 +78,17 @@ postes_xy = [q[:2] for q in json.loads((SALIDA / "carteles.json").read_text(enco
 postes = [Point(q).buffer(1.2) for q in postes_xy]
 entradas = [Point(31.4 + ox, 64.8 + oy).buffer(3.6), Point(-65 + ox, -30.5 + oy).buffer(4.5)]
 centro_a_mano = [g for g in partes(shapely.union_all([g.buffer(.02) for g in pisos if g.area > 1e-3])) if g.area > .5] + muebles + postes + entradas
-galerias, puertas = [], []       # techos sobre la vereda, de 6_edificios.py; y el paso a cada entrada: donde hay porche o cartel de comercio
+galerias, puertas, patios = [], [], []       # patios: lo que hay delante de un frente en ochava, hasta el cordón, sin árboles.
+# techos sobre la vereda, de 6_edificios.py; y el paso a cada entrada: donde hay porche o cartel de comercio
 for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]:
     f = e.get("detalle", {}); lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
     for k, en in [(q[0], q[1]) for q in f.get("porches", [])] + [(q[0], None) for q in [f.get("cartel")] if q] + [(q[0], q[1]) for q in f.get("carteles", [])]:
         p, q = lados[k]; d = (q - p) / np.linalg.norm(q - p); m = (p + q) / 2 if en is None else p + d * en; puertas.append(LineString([m, m + np.array([d[1], -d[0]]) * 5]))
     if "galeria" in f:
         galerias += [LineString(lados[k]).buffer(sale + .6) for k, sale in f["galeria"]]
-prohibido = edificios + calles + centro_a_mano + galerias + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py
+    if "frente_ochava" in f:
+        p, q = lados[f["frente_ochava"]["lado"]]; d = (q - p) / np.linalg.norm(q - p) * 1.5; n = np.array([d[1], -d[0]]) * 9; patios.append(Polygon([p - d, p - d + n, q + d + n, q + d]))
+prohibido = edificios + calles + centro_a_mano + galerias + patios + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py
 indice = STRtree(prohibido)
 espacios = verdes(osm)
 manzanas = shapely.union_all([pol([m]) for m in centro["manzanas"]]).buffer(12)
@@ -423,6 +427,11 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
     a = de_vereda(a, centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO)
     ciudad = en(urbano, a[:, 0], a[:, 1]); q = np.nonzero(ciudad & (a[:, 5] == PINO))[0]; ciudad[q[np.unique(pinares.query(shapely.points(a[q, :2]), predicate="within")[0])]] = False      # los pinares plantados no se podan
     a = urbanos(a, centro, ciudad, espacios, [pol(q) for q in mundo["rios"]], edificios + galerias + [p for _, p in faltantes()], range(10), azar)
+    # ---------- en la montaña, el doble de altos: el mapa de copas (1 m, de satélite) aplana los árboles grandes, y el monte real es mucho más alto.
+    # Lo pidió el usuario, que vive ahí. Crece de a poco en los primeros metros fuera de los barrios, y las copas ensanchan menos que lo que suben
+    crece = np.clip((en(nd.distance_transform_edt(~urbano) * G, a[:, 0], a[:, 1]) - 30) / 120, 0, 1)
+    a[:, 2] = np.maximum(a[:, 2], np.minimum(a[:, 2] * (1 + crece), MONTE_TOPE)); a[:, 3] = np.minimum(a[:, 3] * (1 + .45 * crece), np.maximum(a[:, 3], 7.75))
+    print("monte: con la altura al doble", int((crece == 1).sum()), "| a medio crecer", int(((crece > 0) & (crece < 1)).sum()), "| altura mediana", round(float(np.median(a[crece == 1, 2])), 1))
     dibujados = json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]
     casas_todas = edificios + [p for _, p in faltantes()] + [Polygon(np.array(e["anillos"][0]).reshape(-1, 2) + (ox, oy)).buffer(0) for e in dibujados]
     a = separar(a, centro, casas_todas, prohibido, puertas, postes_xy, dibujados); puntos = shapely.points(a[:, 0], a[:, 1])

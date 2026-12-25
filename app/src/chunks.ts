@@ -6,6 +6,7 @@ import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo, type Rampas 
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
 import type { Estacion } from './singulares';
 import { CERCA, acercar } from './normales';
+import type { Rampas as Alzadas } from './rampas';
 import { Muebles, type DatosMuebles } from './muebles';
 
 /** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
@@ -75,6 +76,9 @@ export class Chunks {
   /** Los edificios sin detalle (casas.ts), que llegan después del arranque. */
   lejanas?: { en(x: number, z: number, margen?: number): Bulto | null };
 
+  /** Los puentes de calle, para levantar el piso de lejos (el de cerca ya viene levantado de `pedir`). */
+  rampas?: Alzadas;
+
   /** `lejos` (lejos.bin) puede llegar después, con `ponerLejos`. */
   constructor(private d: IndiceChunks, lejos: Uint8Array | null, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
@@ -89,7 +93,7 @@ export class Chunks {
   ponerLejos(b: Uint8Array) {
     const v = leerLejos(b, this.d);
     const casas = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.casas)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
-    const suelo = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.suelo)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA }));
+    const suelo = lote(this.cuadrados.map((c) => geometria(this.rampas ? this.rampas.volumen(v.get(c.k)!.suelo) : v.get(c.k)!.suelo)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA }));
     suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.lejos = { casas, suelo }; this.grupo.add(suelo, casas);
   }
 
@@ -110,7 +114,7 @@ export class Chunks {
       if (c.d > RADIO.suelta && c.estado !== 'lejos' && c.estado !== 'bajando') { cambio ||= c.estado === 'completo'; this.soltar(c); }
       const simple = c.estado !== 'completo' && (this.verLejanos || c.estado !== 'lejos');
       this.lejos?.casas.setVisibleAt(c.n, simple); this.lejos?.suelo.setVisibleAt(c.n, simple && this.lejania(c, camara) < SUELO_LEJOS);
-      if (c.estado === 'completo') { const cerca = this.lejania(c, camara) < CERCA; for (const p of Object.values(c.partes)) acercar(p.grupo, cerca); }
+      if (c.estado === 'completo') { const cerca = this.lejania(c, camara) < CERCA; for (const p of Object.values(c.partes)) acercar(p.grupo, cerca); if (c.partes.muebles?.mirar(camara, this.alistar)) cambio = true; }
     }
     let bajando = this.cuadrados.filter((c) => c.estado === 'bajando').length;
     const costo = (c: Cuadrado) => c.d - 0.3 * ((c.x + lado / 2 - centro.x) * rumbo.x + (c.z + lado / 2 - centro.z) * rumbo.z);
@@ -138,8 +142,8 @@ export class Chunks {
       ]);
     } catch (e) { console.warn('cuadrado', c.k, e); if (c.estado === 'armando') this.soltar(c); c.estado = 'lejos'; c.espera = performance.now() + 15000; }
   }
-  /** Cambia los datos de un cuadrado completo y rearma lo que haga falta (editor). Uno a medio armar vuelve a empezar. */
-  renovar(k: string, d: DatosChunk) {
+  /** Cambia los datos de un cuadrado completo y rearma lo que haga falta (editor). `apoyar`: se movió el suelo, y los muebles se vuelven a apoyar. Uno a medio armar vuelve a empezar. */
+  renovar(k: string, d: DatosChunk, apoyar = false) {
     const c = this.cuadrados.find((q) => q.k === k); if (c?.estado === 'armando') this.soltar(c); if (c?.estado !== 'completo') return;
     const antes = c.datos!, cambiar = (parte: keyof Completo, nueva: Completo[keyof Completo]) => {
       const vieja = c.partes[parte]!; this.grupo.remove(vieja.grupo); vieja.soltar(); Object.assign(c.partes, { [parte]: nueva }); this.grupo.add(nueva.grupo);
@@ -147,7 +151,7 @@ export class Chunks {
     c.datos = d;
     if (antes.veredas !== d.veredas || antes.pasto !== d.pasto || antes.umbria !== d.umbria) cambiar('suelo', new Suelo(d, this.ms));
     if (antes.edificios !== d.edificios) cambiar('edificios', new Edificios(d, this.me));
-    if (antes.puestos !== d.puestos || antes.calle !== d.calle || antes.arbolado !== d.arbolado) cambiar('muebles', new Muebles(d, (x, z) => this.altura(x, z) + this.escalon(x, z), this.granito));
+    if (apoyar || antes.puestos !== d.puestos || antes.calle !== d.calle || antes.arbolado !== d.arbolado) cambiar('muebles', new Muebles(d, (x, z) => this.altura(x, z) + this.escalon(x, z), this.granito));
   }
   /** Los cuadrados completos, con sus datos. */
   get armados(): [string, DatosChunk][] { return this.cuadrados.filter((c) => c.estado === 'completo').map((c) => [c.k, c.datos!]); }

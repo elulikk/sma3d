@@ -7,3 +7,5 @@ __pycache__/
 datos/crudo/
 # Copias de ediciones.json que deja el editor
 datos/respaldos/
+# Capturas de referencia (muchas de Google Maps): solo en esta compu, nunca al repositorio
+referencias/

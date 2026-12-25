@@ -1,5 +1,44 @@
 [
   {
+    "version": "0.57.0",
+    "fecha": "2026-12-25",
+    "titulo": "Dublin en la esquina, puentes con rampa y cercos",
+    "cambios": [
+      "Dublin tiene el frente en diagonal a la esquina, con muro de vidrio, dos torres y su patio: mesas, sombrillas, canteros, barriles y pizarras",
+      "Los puentes de calle están elevados: la calle llega plana y el puente sube y baja con sus propias rampas",
+      "El juego ya muestra los cercos que se pongan con el editor",
+      "Cuando se publica un cambio del mapa, el juego abierto avisa y ofrece actualizar"
+    ]
+  },
+  {
+    "version": "0.56.0",
+    "fecha": "2026-12-25",
+    "titulo": "Árboles junto al cordón y montaña más alta",
+    "cambios": [
+      "Los árboles de las veredas ya no quedan atravesados: están en fila junto al cordón, con el paso libre",
+      "En la montaña los árboles son el doble de altos, con troncos más gruesos",
+      "Cerca de los barrios la altura crece de a poco, sin escalón"
+    ]
+  },
+  {
+    "version": "0.55.1",
+    "fecha": "2026-12-25",
+    "titulo": "Modo Potato",
+    "cambios": [
+      "La calidad más liviana de los ajustes gráficos ahora se llama «Potato»"
+    ]
+  },
+  {
+    "version": "0.55.0",
+    "fecha": "2026-12-25",
+    "titulo": "Los primeros cambios hechos con el editor",
+    "cambios": [
+      "Una fuente en el centro de la plaza Sarmiento",
+      "Nueve árboles acomodados sobre Teniente Coronel Pérez, y una lenga y una farola nuevas",
+      "La escuela de ladrillo de Gabriel Obeid"
+    ]
+  },
+  {
     "version": "0.54.1",
     "fecha": "2026-12-25",
     "titulo": "Troncos del derecho",
@@ -86,7 +125,7 @@
     "cambios": [
       "Más de 3.800 casas de todos los barrios ahora tienen puerta de madera hacia la calle y, según la casa, porche, chimenea, zócalo de piedra, buhardilla o leñera",
       "Techos de chapa de más colores, distintos entre vecinas",
-      "En calidad Baja y Papa estos agregados no se dibujan, para que siga liviano"
+      "En calidad Baja y Potato estos agregados no se dibujan, para que siga liviano"
     ]
   },
   {
@@ -130,7 +169,7 @@
       "Todos los árboles de la ciudad tienen el tronco pelado hasta casi 3 metros, como los podan acá; la montaña queda como estaba",
       "La avenida San Martín es de hormigón, con sus juntas, y las esquinas tienen rampas donde llega cada senda peatonal",
       "Edificios nuevos o corregidos en la avenida: Hotel Rosa de los Viajes, la farmacia Lácar y varios locales, con más canteros y tachos",
-      "En calidad Papa ya no quedan cuadrados de tierra vacíos en las veredas"
+      "En calidad Potato ya no quedan cuadrados de tierra vacíos en las veredas"
     ]
   },
   {
@@ -192,7 +231,7 @@
       "Postes de luz con sus cables en las calles del pueblo, con cruces en las esquinas",
       "Faroles altos de brazo curvo en la avenida y la plaza Sarmiento, que se prenden de noche",
       "Canteros con arbustos, tachos y postes de parada en la avenida, y más cordones amarillos en las esquinas",
-      "Un ajuste nuevo, «Postes, cables y cosas de la calle», para apagarlos; en calidad Papa vienen apagados"
+      "Un ajuste nuevo, «Postes, cables y cosas de la calle», para apagarlos; en calidad Potato vienen apagados"
     ]
   },
   {
@@ -243,7 +282,7 @@
     "titulo": "Caminos que cortan la montaña",
     "cambios": [
       "Los caminos de montaña cortan la ladera: calzada plana, talud de piedra o tierra arriba y relleno abajo",
-      "Se prenden o apagan en Ajustes, Paisaje, «Caminos de montaña»; en Papa vienen apagados"
+      "Se prenden o apagan en Ajustes, Paisaje, «Caminos de montaña»; en Potato vienen apagados"
     ]
   },
   {
@@ -331,7 +370,7 @@
       "Al volar se ve el traje desde atrás: flota parado y se acuesta hacia adelante cuando avanza",
       "La cámara queda cerca a cualquier velocidad",
       "Con F, volando, aterrizás de un golpe y seguís a pie. En el celular, tocando Caminar",
-      "Se puede volver a la primera persona en Ajustes, grupo Vuelo. En Papa viene apagado"
+      "Se puede volver a la primera persona en Ajustes, grupo Vuelo. En Potato viene apagado"
     ]
   },
   {
@@ -364,7 +403,7 @@
       "Con lluvia, las nubes bajan y tapan los cerros, el piso se moja y se forman charcos. Bajo las galerías queda seco",
       "Viento con ráfagas en árboles, arbustos, pasto y lago",
       "Pájaros, pocos: bandurrias en el pasto, alguna bandada que cruza y zorzales entre las copas",
-      "Todo se puede apagar en Ajustes. En Papa viene apagado"
+      "Todo se puede apagar en Ajustes. En Potato viene apagado"
     ]
   },
   {
@@ -388,7 +427,7 @@
     "cambios": [
       "Madera, tejuela, piedra, ladrillo, revoque y chapa se ven con fotos reales, a su tamaño verdadero y sin que se note la repetición",
       "Cada edificio conserva sus colores, ventanas y vidrieras",
-      "Se prende en Media y Alta junto con el relieve. En Baja y Papa no baja ni gasta nada",
+      "Se prende en Media y Alta junto con el relieve. En Baja y Potato no baja ni gasta nada",
       "Las fotos son de ambientCG y Poly Haven, de uso libre (CC0)"
     ]
   },
@@ -444,11 +483,11 @@
   {
     "version": "0.14.0",
     "fecha": "2026-12-23",
-    "titulo": "Montañas tupidas, arbustos y el modo Papa",
+    "titulo": "Montañas tupidas, arbustos y el modo Potato",
     "cambios": [
       "Las montañas se ven tapadas de bosque hasta el fondo: ya no asoma el piso entre las copas. Donde hay roca, nieve o claros, quedan como estaban",
       "Arbustos, coirones, yuyos y piedras sueltas en el terreno abierto, las laderas, las calles de tierra y la orilla de los arroyos. Son decorado: no salen de un mapa",
-      "Modo «Papa» en los ajustes gráficos (tecla G): apaga de un toque todo lo que se puede apagar, para equipos flojos",
+      "Modo «Potato» en los ajustes gráficos (tecla G): apaga de un toque todo lo que se puede apagar, para equipos flojos",
       "Cada efecto se prende y se apaga por separado: sombras, relieve, agua, bruma, nubes, árboles, bosque lejano, arbustos, pasto y edificios lejanos",
       "Lo que está apagado desde el arranque tampoco se descarga"
     ]
