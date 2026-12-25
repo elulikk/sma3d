@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.82.0",
+    "fecha": "2026-12-25",
+    "titulo": "La costa del Lácar, sin dientes",
+    "cambios": [
+      "La orilla del lago Lácar sigue su contorno real y se ve lisa, de cerca y de lejos: antes el agua la cortaba en zigzag",
+      "Los árboles que quedaban del lado del agua ya no se plantan"
+    ]
+  },
+  {
     "version": "0.81.0",
     "fecha": "2026-12-25",
     "titulo": "Lava de verdad y megameteoritos",

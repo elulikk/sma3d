@@ -11,7 +11,7 @@ import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
-import { cotaAgua, Relieve, abrirAlturas, type Mundo } from './relieve';
+import { bajoElLago, cotaAgua, Relieve, abrirAlturas, type Mundo } from './relieve';
 import type { DatosCaminos } from './caminos';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
@@ -199,7 +199,7 @@ async function iniciar() {
   let pidiendo = false;
   const traerArboles = () => {
     pidiendo = true;
-    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z) || pisado(nuevos, x, -z), ajustes.valores.arbolesRealistas, capa, false, new Ribera(conNuevos, datosArroyos.cauces, relieve))).then((a) => {
+    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => bajoElLago(mundo.lagos, relieve, x, z) || arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z) || pisado(nuevos, x, -z), ajustes.valores.arbolesRealistas, capa, false, new Ribera(conNuevos, datosArroyos.cauces, relieve))).then((a) => {
       arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); a.verOrillas(ajustes.valores.orillas); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };

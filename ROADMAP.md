@@ -393,6 +393,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Largan lava los dos volcanes más nuevos; los anteriores se apagan. Falta: que el tsunami la enfríe.
 - Onda de los meteoritos: `expandir` en `desastres.ts`; alcance, `ONDA` (radios de cráter).
 
+### La costa del Lácar (v0.82, hecho: `herramientas/costa.py`)
+- El terreno tiene un punto cada 20 m y la orilla era un escalón: el agua la cortaba en zigzag. Ahora los puntos pegados a la costa guardan la proporción de su distancia al contorno de OpenStreetMap.
+- Lo corre `4_hornear.py`. El `terreno.bin` actual se corrigió aparte, dejando quieto lo que sostiene veredas, edificios y arroyos.
+- Falta: la bahía de la boca del Pocahullo sale más en punta que la real, en algunas barrancas la costa se aparta varios metros, y la playa del pueblo no tiene el pedregullo ni el agua clara de La Islita.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

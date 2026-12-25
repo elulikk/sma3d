@@ -118,6 +118,11 @@ export function cotaAgua(lagos: Lago[], x: number, z: number): number {
   return -Infinity;
 }
 
+/** Si ese punto está bajo el Lácar. Mira primero la altura: buscar en el contorno del lago cuesta mucho más. */
+export function bajoElLago(lagos: Lago[], r: Relieve, x: number, z: number): boolean {
+  const y = r.altura(x, z); return y < 641 && cotaAgua(lagos, x, z) > y;
+}
+
 /** Punto más cercano sobre una calle asfaltada, mirando a lo largo de ella hacia el lago (oeste). */
 export function calleCercana(m: Mundo, x: number, z: number) {
   let mejor = Infinity, r = { x, z, giro: Math.PI / 2 };

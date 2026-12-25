@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { aGeo, aLocal, leerCoordenadas } from '../app/src/geo';
-import { Relieve, abrirAlturas, calleCercana, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
+import { Relieve, abrirAlturas, calleCercana, bajoElLago, cotaAgua, dentroDe, type Mundo } from '../app/src/relieve';
 import { Manzanas, MaterialesSuelo, Suelo, lejania, texturaDe, type CatalogoVeredas } from '../app/src/centro';
 import { panos } from '../app/src/calles';
 import { huellas, parches } from '../app/src/vias';
@@ -686,9 +686,10 @@ describe('árboles', () => {
   it('en el pueblo no hay troncos en la calzada, adentro de una casa ni en el agua', () => {
     const casas = [...datosChunk.values()].map((d) => new Edificios(d, new MaterialesEdificios(catEdificios, 'x'))), enCasa = (x: number, z: number) => casas.some((c) => c.en(x, z));
     for (const k of ['10_8', '11_8', '10_9', '11_9', '11_7', '12_7', '12_8']) {
-      const a = leer(k); let mal = 0;
-      for (let i = 0; i < a.n; i++) if (indiceChunks.asfalto.some((p) => dentroDe(p, a.x[i], -a.z[i])) || enCasa(a.x[i], a.z[i]) || cotaAgua(mundo.lagos, a.x[i], a.z[i]) > r.altura(a.x[i], a.z[i])) mal++;
-      expect(mal, k).toBe(0);
+      const a = leer(k); let mal = 0, mojados = 0;
+      for (let i = 0; i < a.n; i++) if (bajoElLago(mundo.lagos, r, a.x[i], a.z[i])) mojados++; // el juego no los planta (main.ts)
+      else if (indiceChunks.asfalto.some((p) => dentroDe(p, a.x[i], -a.z[i])) || enCasa(a.x[i], a.z[i]) ) mal++;
+      expect(mal, k).toBe(0); expect(mojados, k).toBeLessThan(6);
     }
   });
   it('la plaza Sarmiento está rodeada de maitenes grandes, con coníferas más altas adentro', () => {

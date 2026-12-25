@@ -11,6 +11,7 @@ from shapely import STRtree
 from lector_osm import *
 from superficies import clasificar
 from llanos import aplanar
+from costa import a_la_costa, alisar, apoyados, con_algo, lacar
 
 PASO, N = 20, 1201
 h = np.load(CRUDO / "elevacion.npy").astype("float64")
@@ -77,6 +78,9 @@ for vuelta in range(12):
         h[j0:j1, i0:i1] += (w * falta).sum(-1) / np.maximum(w.sum(-1), 1e-9) * peso
     if vuelta in (0, 11):
         print("cauces, vuelta", vuelta, "| corrección máxima", np.abs(h - antes).max().round(2), "| puntos movidos más de 1 m", int((np.abs(h - antes) > 1).sum()))
+
+# La orilla del Lácar, lisa. Va después de los arroyos, que también mueven la tierra de la costa.
+h = alisar(h, a_la_costa(lacar(osm), X0, Y1, PASO, N), 641, con_algo(apoyados(osm), X0, Y1, PASO, N))
 
 ANCHO = dict(primary=9, primary_link=6, secondary=8, secondary_link=6, tertiary=7.5, tertiary_link=6, residential=7,
              unclassified=6, living_street=5.5, service=4, track=3, pedestrian=5, cycleway=2, footway=1.8, path=1.2, steps=1.8)
