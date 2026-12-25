@@ -41,6 +41,7 @@ CADA, CASCO = 9, 700            # metros entre lugares, y a cuánto de la plaza 
 CANTERO_MEDIO = .65             # canteros del medio de la calle: parte de ciruelos (púrpuras y verdes mezclados en las fotos)
 PARED = .85                     # de un tronco nuevo a la pared: más cerca, la copa se mete en la casa
 MARGEN = .1                     # del cuadrado al cordón o al borde de la vereda
+PASO_LIBRE = 1.3                # del cuadrado de un árbol a la pared: por ahí se camina
 
 
 def cuadrado(x, y, eje, lado):
@@ -72,6 +73,8 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
         x, y, alto = a[i, :3]; lado = float(np.clip(.75 + .05 * alto, .95, 1.3)); puestos.discard((int(np.floor(x)), int(np.floor(y))))
         for dx, dy in pasos:
             p = Point(x + dx, y + dy); suya = arbol_pisos.query(p.buffer(.45), predicate="intersects")
+            if len(suya) and float(pared.query_nearest(p, return_distance=True)[1][0]) < lado / 2 + PASO_LIBRE:
+                continue                              # taparía el paso entre el árbol y la pared
             if toca(veda, p.buffer(.3)) or toca(frente, p) or any((int(np.floor(x)) + dx + u, int(np.floor(y)) + dy + v) in puestos for u in (-1, 0, 1) for v in (-1, 0, 1)):
                 continue
             if not len(suya):                         # del todo afuera de lo embaldosado: nace del pasto o del lote

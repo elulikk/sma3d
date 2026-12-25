@@ -1,5 +1,8 @@
 """Manzanas con cordón y vereda en las zonas con detalle (zona.py) -> datos/crudo/centro.json (lo reparte 11_chunks.py).
 
+Las veredas son anchas, de ANCHA metros desde el cordón (dato local: entran varias personas a la par). Se ganan sobre el lote y, si la pared está
+antes, llegan hasta la pared. Donde en el centro igual no entraban, se angostó la calzada (CALZADA).
+
 Sobre las calles de tierra (superficies.py) no hay cordón ni laja: el borde sube de a poco, de la altura de la calle a la del lote.
 En las zonas sumadas al casco, las manzanas grandes o casi vacías quedan "abiertas": terreno natural, sin vereda ni borde.
 
@@ -14,19 +17,25 @@ import numpy as np
 import shapely
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import polygonize, unary_union
-from lector_osm import poligono
+from lector_osm import faltantes, poligono
+from muebles_pueblo import RECORRIDOS
 from verdes import cerrado
 from zona import *
 
 CENTRO = PLAZA
-CORDON, ALTO, VEREDA = 0.15, 0.15, 3.0
+CORDON, ALTO, VEREDA = 0.15, 0.15, 3.0     # VEREDA: la franja del borde de la manzana, la que tiene tierra donde la calle es de tierra
+ANCHA = 6.0                         # desde la calzada hasta donde llega la baldosa donde hay lugar, con el cordón incluido
+HUECO = 2.0                         # entre la baldosa y una pared no quedan tiras de pasto más angostas que esto
+# Las calles de 12 m son lo que anota 4_hornear.py. En estas del centro, con fotos de calle de Mapillary (Kaart_Local, 17/2/2025) se ven un auto
+# estacionado a cada lado y dos carriles, y con 12 m la vereda no entraba entre las casas: van de 10. Villegas, con estacionamiento en ángulo, queda en 12.
+# La avenida, Elordi y Roca se miraron; Belgrano y Pérez se suponen iguales.
+CALZADA = {"Avenida San Martín": 10.0, "Eduardo Elordi": 10.0, "Teniente General Roca": 10.0, "Manuel Belgrano": 10.0, "Teniente Coronel Pérez": 10.0}
 ESQUINA = 5.0                       # radio de giro del cordón en las esquinas
 BORDE = CORDON + VEREDA             # ancho en que el borde de tierra llega a la altura del lote
 ABIERTA = 30000, .15                # manzana abierta: más de estos m2, o menos de esta parte construida
 # Sendas peatonales por regla: en cada boca de las esquinas de estas calles, hasta tantos metros de la plaza (ver `bocas`)
 CON_SENDAS = {"Avenida San Martín", "Teniente General Roca", "General Villegas"}
 RADIO_SENDAS = 420
-AL_RAS = re.compile(r"san-martin-entre-(adolfo-drury|emilio-frei|belgrano|moreno-y-perez|moreno-y-rivadavia|eduardo-elordi)")
 LARGO_SENDA = 3.0                   # largo de las barras, a lo largo del tránsito; van de 50 cm, una por metro
 BARRA_MINIMA = 1.2                  # una barra que el cordón deja más corta que esto no se pinta
 # Rampa donde llega cada senda: metros que baja hacia adentro, parte de la altura que queda en el filo, y metros sin bajada a cada punta de la senda. Estimado.
@@ -42,6 +51,12 @@ a_mano = json.loads((RAIZ / "app/public/texturas/veredas.json").read_text(encodi
 grande = unary_union([Point(c).buffer(r + 160) for c, r in DETALLE])
 casco = Point(DETALLE[0][0]).buffer(DETALLE[0][1], quad_segs=64)
 casas = [g for g in (poligono(e) for e in osm if e["type"] != "node" and "building" in e.get("tags", {})) if not g.is_empty]; arbol_casas = shapely.STRtree(casas)
+# Las paredes hasta donde puede llegar la baldosa: las de los edificios que se dibujan (los techos sueltos, como los de las estaciones, no)
+paredes = [g for g in (poligono(e) for e in osm if e["type"] != "node" and e.get("tags", {}).get("building", "roof") != "roof") if not g.is_empty] + [p for _, p in faltantes()]
+arbol_paredes = shapely.STRtree(paredes)
+# Muretes y cercos de tablas puestos a mano: la baldosa tampoco los pasa (los muros con reja del catálogo, en cambio, los corre sobre_vereda.py)
+ECO_AVENTURA = [(-496.4, -347.7), (-485.8, -362.8), (-475.1, -358.5)]      # el cerco de tablas de app/src/singulares.ts
+limites = [puntos for tipo, puntos, *_ in RECORRIDOS if tipo == "murete"] + [ECO_AVENTURA]
 
 def abierta(m):
     if casco.contains(m.centroid):
@@ -51,6 +66,8 @@ def abierta(m):
 calles, nombres, tipos, asfaltadas, de_tierra = [], [], [], [], []
 for tipo, ancho, nombre, p, *_ in mundo["vias"]:
     l = LineString(list(zip(p[::2], p[1::2])))
+    if tipo == 0:
+        ancho = min(ancho, CALZADA.get(nombre, ancho))
     if tipo in (0, 1) and ancho >= 5 and l.intersects(grande):      # las de tierra también separan manzanas
         calles.append((l, ancho)); nombres.append(nombre); tipos.append(tipo)
         if tipo == 0:
@@ -61,6 +78,7 @@ calzada = unary_union([l.buffer(a / 2) for l, a in calles])
 asfaltada = unary_union(asfaltadas)
 # Parte de cada manzana que da a una calle de tierra; en la esquina con una de pavimento manda el cordón
 da_a_tierra = unary_union([l.buffer(a / 2 + BORDE + 2.5) for l, a in de_tierra]).difference(asfaltada.buffer(BORDE + 1))
+tierra_ancha = unary_union([l.buffer(a / 2 + ANCHA + 2.5) for l, a in de_tierra]).difference(asfaltada.buffer(ANCHA + 1))      # ahí no se ensancha
 aros = lambda a: [list(zip(r[::2], r[1::2])) for r in a]
 agua = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in map(aros, mundo["rios"])] + [LineString(list(zip(p[::2], p[1::2]))).buffer(a / 2) for t, a, _, p, *_ in mundo["vias"] if t == 2]).intersection(grande).buffer(1)
 # Las manzanas son lo que encierran las calles; lo angosto que queda entre dos calzadas es un cantero.
@@ -205,6 +223,34 @@ def lados(m):
         yield (f"{n[i]}-entre-{'-y-'.join(sorted([n[i - 1], n[j]]))}-{rumbo}", d[i], c[i],
                Polygon([fuera[i], fuera[j], adentro[j], adentro[i]]))
 
+def ensanche(m, dentro, partes, tierra):
+    """Lo que la vereda gana sobre el lote: hasta ANCHA metros de la calzada o hasta la pared. Solo a lo largo de donde ya hay baldosa."""
+    base = dentro.difference(dentro.buffer(-VEREDA))
+    no = [tierra_ancha, agua]
+    for nombre, _, _, region in partes:      # lo que veredas.json dice a mano manda
+        if a_mano.get(nombre) == "tierra":
+            no.append(region)
+        elif a_mano.get(nombre) == "vereda":
+            no[0] = no[0].difference(region)
+    no = unary_union(no + [tierra.buffer(ANCHA - BORDE + .5)])
+    base = limpio(base.difference(tierra))
+    banda = dentro.difference(dentro.buffer(-(ANCHA - CORDON + HUECO - .5)))
+    muros = limpio(unary_union([paredes[k] for k in arbol_paredes.query(banda, "intersects")]).intersection(dentro))
+    # del otro lado de un cerco o un murete: 4 m hacia adentro de la manzana
+    for a, b in [(np.array(a, float), np.array(b, float)) for l in limites for a, b in zip(l, l[1:])]:
+        if not banda.intersects(LineString([a, b])):
+            continue
+        n = np.array([a[1] - b[1], b[0] - a[0]]) / (np.linalg.norm(b - a) or 1)
+        if m.exterior.distance(Point((a + b) / 2 + n)) < m.exterior.distance(Point((a + b) / 2 - n)):
+            n = -n
+        muros = muros.union(Polygon([a, b, b + n * 4, a + n * 4]))
+    gana = limpio(dentro.buffer(-VEREDA + .01).difference(dentro.buffer(-(ANCHA - CORDON))).difference(no).difference(muros))
+    # entre la baldosa y la pared no queda una tira: se cierran los huecos angostos
+    junto = unary_union([base, gana, muros]).buffer(HUECO / 2, join_style="mitre").buffer(-HUECO / 2, join_style="mitre")
+    gana = limpio(unary_union([gana, junto.intersection(banda).difference(dentro.difference(dentro.buffer(-VEREDA))).difference(no).difference(muros)]))
+    cerca = base.buffer(.2)
+    return unary_union([p for p in getattr(gana, "geoms", [gana]) if p.geom_type == "Polygon" and p.intersects(cerca)])
+
 ox, oy = CENTRO
 def plano(t):
     v = np.concatenate(t)
@@ -232,10 +278,6 @@ usados, contornos, orillas, formas = {}, [], [], []       # contornos: por manza
 manzanas.sort(key=lambda m: (not casco.contains(m.centroid), m.centroid.distance(Point(CENTRO))))       # las del centro se quedan con el nombre sin número
 for m in manzanas:
     dentro = m.buffer(-CORDON)
-    fondo = dentro.buffer(-VEREDA).difference(agua)      # por donde pasa el arroyo no hay lote
-    plaza = fondo.intersection(verdes)
-    if plaza.area > .6 * fondo.area:        # la manzana entera es plaza
-        plaza = fondo
     partes = []
     for nombre, *resto in lados(m):         # si dos veredas se llaman igual, la segunda lleva número
         usados[nombre] = usados.get(nombre, 0) + 1
@@ -253,6 +295,11 @@ for m in manzanas:
     tierra = limpio(tierra.intersection(unary_union(borde).buffer(BORDE * 1.5))) if borde else Polygon()
     contornos.append([[round(v, 2) for p in l.coords for v in p] for l in borde])
     orillas.append(dentro.difference(dentro.buffer(-VEREDA)).difference(tierra))
+    gana = ensanche(m, dentro, partes, tierra)
+    fondo = dentro.buffer(-VEREDA).difference(agua).difference(gana)      # por donde pasa el arroyo no hay lote
+    plaza = fondo.intersection(verdes)
+    if plaza.area > .6 * fondo.area:        # la manzana entera es plaza
+        plaza = fondo
     plaza = limpio(plaza)
     redondel = plaza.intersection(explanada)
     camino = limpio(plaza.intersection(sendas).difference(explanada))
@@ -262,11 +309,7 @@ for m in manzanas:
         if borde:               # sobre la tierra no hay baldosas que emparejar: queda pasto
             flaco = flaco.difference(subida.tierra.buffer(BORDE * 3))
         camino = limpio(camino.union(limpio(flaco)))
-    # En la avenida, entre Rivadavia y Sarmiento, la baldosa llega hasta la pared: la vereda se ensancha sobre el lote
-    al_ras = unary_union([r for n, _, _, r in partes if AL_RAS.match(n)])
-    al_ras = limpio(dentro.buffer(-VEREDA + .01).difference(dentro.buffer(-VEREDA - 2.5)).intersection(al_ras).difference(plaza).difference(agua)) if plaza.is_empty else Polygon()
-    fondo = fondo.difference(al_ras)
-    formas.append((m, dentro, fondo, plaza, partes, borde, tierra, al_ras, redondel, camino))
+    formas.append((m, dentro, fondo, plaza, partes, borde, tierra, gana, redondel, camino))
 
 solidos = manzanas + canteros
 zona = unary_union(manzanas).buffer(14)
@@ -394,11 +437,11 @@ for l in cruces:
             d = d / (np.linalg.norm(d) or 1)
             rampa(LineString([p - d * 2.5, p + d * 2.5]).buffer(1.5 - RAMPA["margen"], cap_style="flat"))
 rampas = {k: unary_union(v) for k, v in filos.items() if v}
-for k, (m, dentro, fondo, plaza, partes, borde, tierra, al_ras, redondel, camino) in enumerate(formas):
+for k, (m, dentro, fondo, plaza, partes, borde, tierra, gana, redondel, camino) in enumerate(formas):
     subida = Subida(unary_union(borde) if borde else None, rampas.get(k)) if borde or k in rampas else PAREJA
     capas["cordon"] += tapa(limpio(m.difference(dentro).difference(tierra.buffer(.02))) if borde else m.difference(dentro), subida=subida) + frente(m, subida)
     for nombre, eje, desde, region in partes:
-        vereda(nombre, eje, desde, limpio(unary_union([dentro.difference(dentro.buffer(-VEREDA)).difference(tierra).intersection(region), al_ras.intersection(region)])), limpio(tierra.intersection(region)), subida)
+        vereda(nombre, eje, desde, limpio(unary_union([dentro.difference(dentro.buffer(-VEREDA)).difference(tierra).intersection(region), gana.intersection(region)])), limpio(tierra.intersection(region)), subida)
     vereda("caminos-" + partes[0][0], partes[0][1], partes[0][2], camino)
     vereda("explanada-plaza-san-martin", partes[0][1], partes[0][2], redondel)
     for nombre, g in (("pasto", limpio(plaza.difference(camino.union(limpio(redondel))))), ("lote", limpio(limpio(fondo).difference(plaza)))):

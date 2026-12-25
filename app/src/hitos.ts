@@ -335,12 +335,15 @@ function banco(): Piezas {
   p.caja('madera', 1.8, 2.4, 0.12, -5.2, -0.1, z - 0.2); p.caja('tronco', 0.04, 2.3, 0.14, -5.2, -0.1, z - 0.22);
   // césped con rosales adelante del anexo, franja verde entre la vereda y el cordón, y cordón amarillo
   p.caja('hoja', 6.6, 0.1, 9, -3.6, -0.14, z - 5.2);
-  p.caja('hoja', W + 6, 0.1, 0.8, W / 2 - 3, -0.17, -2.4); p.caja('amarillo', W + 8, 0.22, 0.16, W / 2 - 3, -0.3, -2.95);
+  // El cordón pasa de 4,2 a 4,5 m del frente (un poco cruzado): la franja va pegada a él, y la vereda ancha queda entera contra la pared
+  const cordon = (x: number) => -4.23 - 0.0127 * x, largo = (m: 'hoja' | 'amarillo', ancho: number, alto: number, grueso: number, y: number, adentro: number) =>
+    p.suma(m, new T.BoxGeometry(ancho, alto, grueso).translate(0, alto / 2, 0).rotateY(0.0127).translate(W / 2 - 3, y, cordon(W / 2 - 3) + adentro));
+  largo('hoja', W + 6, 0.1, 0.8, -0.17, 0.55); largo('amarillo', W + 8, 0.22, 0.16, -0.3, 0.07);
   const rosal = (x: number, zr: number, i: number) => {
     p.suma('hoja', new T.IcosahedronGeometry(0.3, 0).translate(x, 0.12, zr));
     for (let k = 0; k < 3; k++) p.suma(i % 2 ? 'rosa' : 'blanco', new T.IcosahedronGeometry(0.075, 0).translate(x + Math.cos(k * 2.1) * 0.2, 0.34 + 0.05 * k, zr + Math.sin(k * 2.1) * 0.2));
   };
-  for (let i = 0; i < 17; i++) rosal(0.8 + i * 1.4, -2.4, i);
+  for (let i = 0; i < 17; i++) rosal(0.8 + i * 1.4, cordon(0.8 + i * 1.4) + 0.55, i);
   for (let i = 0; i < 9; i++) rosal(-6.3 + (i % 3) * 2.6, z - 8 + Math.floor(i / 3) * 2.4, i);
   return p;
 }
