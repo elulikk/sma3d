@@ -1,6 +1,7 @@
 import { parchar } from './parches';
 import { PATIOS_GLSL } from './patios';
 import * as T from 'three';
+import { marcar } from './dios/dano';
 import { seguirArbolado } from './calle';
 import { dentroDe } from './relieve';
 import { RIPIO } from './ripio';
@@ -56,13 +57,14 @@ export class MaterialesSuelo {
       lote: granulado(ruido, ...LOTE, 'cesped', true),
       cebra: pintura(ruido), umbria: granulado(ruido, ...UMBRIA, 'cesped'),
     };
+    marcar([this.borde, ...Object.values(this.capas)], 'DANO_SUELO');
   }
   vereda(nombre: string) {
     let m = this.pisos.get(nombre);
     if (!m) {
       const map = this.cargador.load(`./texturas/veredas/${this.catalogo.texturas[nombre].archivo}?v=${this.version}`);
       map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
-      this.pisos.set(nombre, (m = new T.MeshLambertMaterial({ map, ...ENCIMA })));
+      this.pisos.set(nombre, (m = new T.MeshLambertMaterial({ map, ...ENCIMA }))); marcar(m, 'DANO_SUELO');
       if (nombre === 'comun') tonos(m, this.catalogo.texturas[nombre].metros);
       const { relieve } = this.catalogo.texturas[nombre]; if (relieve) darRelieve(m as T.MeshLambertMaterial, `./texturas/veredas/${relieve}?v=${this.version}`);
     }

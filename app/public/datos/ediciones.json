@@ -1,6 +1,8 @@
 {
-  "formato": 1,
-  "edificios": {},
+  "formato": 11,
+  "edificios": {
+    "815953953": {"en":[235.81,54.35],"nombre":"Riche Patagonia","cambios":{"lugar":{"era":[238.41,63.1,229.04,59.16,228.07,54.36,231.85,45.6,243.55,50.64],"crece":[0,-0.18,0.12,0],"piso":650.33,"fondo":649.44}}}
+  },
   "cosas": [
     {"id":"2138d60b","clase":"arbol","tipo":"ornamental","de":[102.5,-2.5],"a":{"en":[103.75,-1.01],"giro":1.821,"alto":11,"copa":4.5,"azar":0.289879,"podado":true}},
     {"id":"73e77937","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[102.5,-2.5],"sigue":"2138d60b","a":{"en":[103.75,-1.01],"giro":1.967,"escala":0.95}},
@@ -23,6 +25,28 @@
     {"id":"6ab0878f","clase":"objeto","tipo":"fuente","capa":"puestos","a":{"en":[471.64,239.85],"giro":0.446,"escala":1.58}},
     {"id":"4d01f06d","clase":"objeto","tipo":"farola","capa":"puestos","a":{"en":[368.29,317.51],"giro":-1.155,"escala":1}},
     {"id":"e58e6bfe","clase":"arbol","tipo":"lenga","a":{"en":[368.45,316.51],"giro":-0.095,"alto":12.98,"copa":3.25,"azar":0.863716,"podado":false}},
-    {"id":"e58e6bfe-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"e58e6bfe","a":{"en":[368.45,316.51],"giro":1.987,"escala":1.3}}
-  ]
+    {"id":"e58e6bfe-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"e58e6bfe","a":{"en":[368.45,316.51],"giro":1.987,"escala":1.3}},
+    {"id":"14c705a6","clase":"objeto","tipo":"banco","capa":"puestos","a":{"en":[412.56,254.24],"giro":1.967,"escala":1}},
+    {"id":"4eb4cd14","clase":"objeto","tipo":"banco","capa":"puestos","a":{"en":[433.49,257.28],"giro":2.745,"escala":1}},
+    {"id":"68fa3d28","clase":"objeto","tipo":"banco","capa":"puestos","a":{"en":[453.08,245.81],"giro":-0.445,"escala":1}},
+    {"id":"2a070763","clase":"objeto","tipo":"cantero-calle","capa":"puestos","a":{"en":[381.74,314.42],"giro":1.968,"escala":1,"datos":{"con":"pasto"}}},
+    {"id":"1f37a0f5","clase":"objeto","tipo":"cantero-calle","capa":"puestos","a":{"en":[383.19,311.13],"giro":1.968,"escala":1,"datos":{"con":"pasto"}}},
+    {"id":"b2e93108","clase":"objeto","tipo":"parada","capa":"puestos","a":{"en":[447.98,424.42],"giro":1.967,"escala":1}},
+    {"id":"1e3d8146","clase":"objeto","tipo":"pizarra","capa":"calle","de":[370.17,120.5],"a":{"en":[369.8,120.51],"giro":0.576,"escala":1}},
+    {"id":"1b48d85a","clase":"objeto","tipo":"murete","capa":"calle","de":[361.59,116.32],"a":{"en":[361.42,117.04],"giro":0.401,"escala":1,"datos":{"color":"#9a5a42","largo":0.5,"alto":1.3}}},
+    {"id":"5b93295c","clase":"objeto","tipo":"mesa-bar","capa":"calle","de":[364.1,117.16],"a":{"en":[363.65,117.97],"giro":0.401,"escala":1}},
+    {"id":"69e297b7","clase":"objeto","tipo":"maceton","capa":"calle","de":[366.31,118.09],"a":{"en":[365.56,118.47],"giro":0.401,"escala":1}},
+    {"id":"879f332e","clase":"objeto","tipo":"maceton","capa":"calle","de":[372.57,120.75],"a":{"en":[373.94,121.87],"giro":0.401,"escala":1}},
+    {"id":"3080cc91","clase":"objeto","tipo":"cantero-calle","capa":"calle","de":[371.29,134.72],"a":{"en":[369.39,133.05],"giro":-2.74,"escala":1,"datos":{"con":"arbustos"}}},
+    {"id":"c1f161a4","clase":"objeto","tipo":"pizarra","capa":"calle","de":[364.62,132.54],"a":{"en":[367.02,132.14],"giro":2.012,"escala":1,"datos":{"fondo":"#dad7cb","letra":"#3c434b"}}}
+  ],
+  "cercos": [
+    {"id":"9f681ff5","puntos":[[173.09,57.61],[186.73,63.22]],"tipo":"reja","alto":1.55,"color":"#23272a","huecos":[[0,14.35,14.75]]},
+    {"id":"c10002e1","puntos":[[173.01,57.52],[171.66,56.87],[172.17,55.73]],"tipo":"reja","alto":1.55,"color":"#23272a"},
+    {"id":"f773c66d","puntos":[[172.94,59.13],[185.42,64.4]],"tipo":"ligustro","alto":1.85,"color":"#7ba84a"}
+  ],
+  "calles": {
+    "214_61_326_109": {"nombre":"Avenida San Martín","puntos":[[213.58,60.87],[326.32,108.66]],"bocas":[6,5.85],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":9.84,"tipo":"hormigon","nodos":[{"s":6,"ancho":10},{"s":33.65,"ancho":9.22},{"s":61.3,"ancho":10},{"s":88.95,"ancho":10},{"s":116.6,"ancho":10}]},
+    "278_223_326_109": {"nombre":"Manuel Belgrano","puntos":[[277.92,222.7],[326.3,108.7],[326.32,108.66]],"bocas":[5.95,6],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":9.76,"tipo":"hormigon","nodos":[{"s":5.95,"ancho":10},{"s":33.93,"ancho":10},{"s":61.92,"ancho":10},{"s":89.9,"ancho":10},{"s":117.89,"ancho":8.79}]}
+  }
 }

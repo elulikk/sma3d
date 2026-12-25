@@ -40,7 +40,9 @@ export class Relieve {
     // Diagonal de NE a SO
     return a + b <= 1 ? no + a * (ne - no) + b * (so - no) : se + (1 - a) * (so - se) + (1 - b) * (ne - se);
   }
-  altura(x: number, z: number): number { return this.rampas ? this.llano(x, z) + this.rampas.en(x, z) : this.llano(x, z); }
+  altura(x: number, z: number): number { const y = this.rampas ? this.llano(x, z) + this.rampas.en(x, z) : this.llano(x, z); return this.alza ? this.alza(x, z, y) : y; }
+  /** Cráteres y volcanes del modo dios: recibe la altura de siempre y devuelve la de ahora. */
+  alza?: (x: number, z: number, y: number) => number;
   /** Con los cortes de los caminos, pero sin las rampas de los puentes. */
   llano(x: number, z: number): number {
     const c = this.cortada(x, z); if (!c) return this.base(x, z); const k = this.cortes!, b0 = this.base(x, z); if (k.fino?.(c, x, z, b0)) return k.exacta!(c, x, z, b0);

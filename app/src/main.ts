@@ -64,6 +64,9 @@ import { ajustes } from './ajustes';
 import { usarManto } from './manto';
 import { engancharGraficos } from './graficos';
 import { crearBrujula, crearPanel } from './panel';
+import { ModoDios } from './dios/modo';
+import { intocable } from './dios/dano';
+import { texturaAlturas } from './entorno';
 
 declare const __VERSION__: string;
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
@@ -204,7 +207,8 @@ async function iniciar() {
   ajustes.registrar('arbolesRealistas', (si) => arboles && pedidos.seguir(arboles.realistas(si)).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
   ajustes.registrar('arbolesRealistas', (si) => maleza && pedidos.seguir(maleza.realistas(si)).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => { const y = tablas(x, z); return y === null ? chunks.escalon(x, z) : Math.max(0, y - relieve.altura(x, z)); }, (x, z, abajo) => chunks.choca(x, z) || chocaMuelle(x, z, j.x, j.z) || arroyos.choca(x, z, j.x, j.z, abajo) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
+  let dios: ModoDios | undefined;
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => { const y = tablas(x, z); return y === null ? chunks.escalon(x, z) : Math.max(0, y - relieve.altura(x, z)); }, (x, z, abajo) => arroyos.choca(x, z, j.x, j.z, abajo) || !dios?.arrasado(x, z) && (chunks.choca(x, z) || chocaMuelle(x, z, j.x, j.z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z)), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
   const pajaros = new Pajaros({
     suelo: (x, z) => j.suelo(x, z), copas: (...c) => arboles?.copas(...c),
     cesped: (x, z) => {
@@ -213,6 +217,7 @@ async function iniciar() {
       return r.value.en(x, z) && r.value.clase === CLASE.pasto && r.value.casa > 5;
     },
   });
+  intocable(pajaros.grupo); intocable(bici.grupo); intocable(trajeVuelo.grupo); intocable(trajeVuelo.polvo);
   escena.add(pajaros.grupo); ajustes.registrar('pajaros', (si) => { pajaros.activos = si; });
   const comienzo = hechas.inicio ?? INICIO, salida = { x: comienzo.en[0], z: -comienzo.en[1], giro: comienzo.giro, cabeceo: comienzo.cabeceo, alto: comienzo.alto }; // lo primero que se ve; se elige con el editor
   carga.proponer(hechas.inicio);
@@ -321,8 +326,14 @@ async function iniciar() {
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
     if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('bici'); else if (k === 'Digit3') elegir('volar'); else if (k === 'KeyF') aterrizar();
     else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyG') abrir('dAjustes'); else if (k === 'KeyC') copiar();
-    else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres);
+    else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres); else if (k === 'KeyP') dios?.alternar();
   });
+  dios = new ModoDios({
+    render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), boton: $('bDios'), lugar: $('dios'),
+    jugando: () => jugando && !carga.tapado, rumbo: () => Math.atan2(-Math.cos(j.giro), -Math.sin(j.giro)), sombras: () => motor.sombrasViejas(), nublar: (si) => clima.elegir(si ? 'nublado' : ajustes.valores.clima), apoyar: () => { for (const f of alCortar) f(); },
+    otras: () => { const l = casas?.todas ?? []; if (l.length !== otras.n) otras = { n: l.length, a: [...l.map((c) => c.anillo), ...indice.hitos.edificios.map((e) => e.anillos[0].map((v, i) => v + indice.hitos.origen[i % 2]))] }; return otras.a; },
+    tapar: () => { carga.que = 'el modo dios'; carga.cambio(['sombras']); },
+  }); escena.add(dios.grupo); let otras: { n: number; a: number[][] } = { n: -1, a: [] };
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => {
     if (document.body.classList.contains('inicio')) carga.elegir(b.dataset.modo as Modo);
     else if (j.modo === 'volar' && b.dataset.modo === 'caminar' && matchMedia('(pointer: coarse)').matches) aterrizar(); // en el celular no hay tecla F
@@ -411,6 +422,9 @@ async function iniciar() {
         camara.position.set(j.x, j.y + pie, j.z);
         camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
       }
+      const ola = dios?.desastres?.aguaEn(j.x, j.z) ?? -Infinity;
+      if (ola > j.suelo() + 1 && j.modo !== 'volar') { const [vx, vz] = dios!.desastres!.empuje(j.x, j.z), nx = j.x + vx * dt, nz = j.z + vz * dt; if (relieve.adentro(nx, nz, 30)) { j.x = nx; j.z = nz; } camara.position.y = Math.max(camara.position.y, ola + 0.5 + Math.sin(t * 2.1) * 0.25); camara.rotation.z += Math.sin(t * 1.7) * 0.06 * sacudon; } // la ola se lo lleva flotando
+      const tiembla = (dios?.desastres?.sacude ?? 0) ** 2 * sacudon; if (tiembla > 1e-4) { camara.position.x += Math.sin(t * 61) * 0.22 * tiembla; camara.position.y += Math.sin(t * 73 + 1) * 0.22 * tiembla; camara.rotation.z += Math.sin(t * 47) * 0.014 * tiembla; camara.rotation.x += Math.sin(t * 53 + 2) * 0.01 * tiembla; }
       if (aterrizaje) { const [lado, sube, gira] = aterrizaje.temblor; camara.position.x += Math.cos(j.giro) * lado * sacudon; camara.position.z -= Math.sin(j.giro) * lado * sacudon; camara.position.y += sube * sacudon; camara.rotation.z += gira * sacudon; }
       if (j.modo === 'bici') {
         bici.grupo.position.set(0, -0.5, -0.86); bici.grupo.rotation.x = -j.cabeceo; bici.grupo.position.applyAxisAngle(new T.Vector3(1, 0, 0), -j.cabeceo);
@@ -427,7 +441,7 @@ async function iniciar() {
     salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
     const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
-    camara.updateMatrixWorld();
+    camara.updateMatrixWorld(); if (control.suelto !== dios!.abierto) control.suelto = dios!.abierto; if (!carga.tapado) dios!.paso(dt);
     vias.seguir(j.x, j.z, alto); sendas.actualizar(camara.position); pegados.actualizar(camara.position.x, camara.position.z); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
     const plaza = !jugando && !carga.tapado, centro = jugando || !plaza ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
@@ -445,7 +459,7 @@ async function iniciar() {
     if (jugando) { if (siembra) pasto.actualizar(camara, alto, t); } else if (plaza) pasto.preparar(salida.x, salida.z, t);
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, bici.grupo, trajeVuelo.grupo, trajeVuelo.polvo, salpica.malla]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, bici.grupo, trajeVuelo.grupo, trajeVuelo.polvo, salpica.malla, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
@@ -481,7 +495,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, bici.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { carga, portero, cola, vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }

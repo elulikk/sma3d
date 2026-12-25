@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { marcar } from './dios/dano';
 import { llenar } from './portero';
 import { ENCIMA, cajaDe } from './centro';
 import { dentroDe } from './relieve';
@@ -316,7 +317,7 @@ const VARYING = 'varying vec3 vMundo;';
 
 /** Barranca y lecho: pasto arriba, tierra en el talud y canto rodado abajo, mojado cerca del agua. */
 function materialLecho(x: Texturas, ruido: T.Texture) {
-  const m = shaderConRelieve(new T.MeshLambertMaterial({ ...ENCIMA, side: T.DoubleSide }));
+  const m = shaderConRelieve(new T.MeshLambertMaterial({ ...ENCIMA, side: T.DoubleSide })); marcar(m, 'DANO_SUELO');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tLecho: { value: x.lecho }, tLechoN: LECHO_N.textura, cuantoN: LECHO_N.cuanto, tRui: { value: ruido } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float alto; varying float vAlto; ${VARYING}`).replace('#include <begin_vertex>', '#include <begin_vertex>\nvMundo = position; vAlto = alto;');
@@ -340,7 +341,7 @@ function materialLecho(x: Texturas, ruido: T.Texture) {
 
 /** Piedra: textura proyectada desde tres lados, mojada y oscura contra el agua, con musgo arriba en algunas. */
 function materialRoca(x: Texturas) {
-  const m = shaderConRelieve(new T.MeshLambertMaterial());
+  const m = shaderConRelieve(new T.MeshLambertMaterial()); marcar(m, 'DANO_SUELO');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tRoca: { value: x.roca }, tRocaN: ROCA_N.textura, cuantoN: ROCA_N.cuanto });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute float agua; varying float vAgua; varying vec3 vNor; ${VARYING}`)
@@ -368,7 +369,7 @@ function materialRoca(x: Texturas) {
  * teñido según la profundidad), cielo reflejado según el ángulo, brillo del sol, y espuma en las piedras y los rápidos.
  */
 function materialAgua(x: Texturas, espuma: T.Texture, t: { value: number }, bruma: T.Color, sol: T.Vector3) {
-  const m = new T.MeshLambertMaterial({ transparent: true, depthWrite: false });
+  const m = new T.MeshLambertMaterial({ transparent: true, depthWrite: false }); marcar(m, 'DANO_SUELO');
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tLecho: { value: x.lecho }, tAgua: { value: x.agua }, tEsp: { value: espuma }, t, bruma: { value: bruma }, sol: { value: sol } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 flujo; attribute vec2 uvE, rumbo; varying vec4 vFlujo; varying vec2 vUvE, vRumbo; ${VARYING}`)

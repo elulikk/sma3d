@@ -3,6 +3,7 @@ import type { Entrada, Jugador } from './jugador';
 /** Teclado, mouse y pantalla táctil, todo termina en una misma `Entrada`. */
 export class Controles {
   activo = false;
+  /** El mouse queda suelto, para apuntar: se mira arrastrando. */ suelto = false;
   private teclas = new Set<string>();
   private palanca = { x: 0, y: 0, correr: false }; private vertical = 0;
   private bola = document.querySelector<HTMLElement>('#palanca i')!;
@@ -41,7 +42,7 @@ export class Controles {
     lienzo.addEventListener('pointerdown', (e) => {
       if (!this.activo || dedo >= 0) return;
       dedo = e.pointerId; x = e.clientX; y = e.clientY; lienzo.setPointerCapture(dedo);
-      if (e.pointerType === 'mouse') Promise.resolve(lienzo.requestPointerLock?.()).catch(() => {}); // si no se puede, se mira arrastrando
+      if (e.pointerType === 'mouse' && !this.suelto) Promise.resolve(lienzo.requestPointerLock?.()).catch(() => {}); // si no se puede, se mira arrastrando
     });
     lienzo.addEventListener('pointermove', (e) => {
       if (document.pointerLockElement === lienzo) return girar(e.movementX, e.movementY, 0.0022);

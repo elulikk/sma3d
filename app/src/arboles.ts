@@ -561,7 +561,7 @@ function volumen() {
 }
 
 function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, colores: { value: T.Color[] }) {
-  const m = new T.MeshLambertMaterial({ flatShading: true }); // facetado, como los modelos
+  const m = new T.MeshLambertMaterial({ flatShading: true }); m.defines = { ...m.defines, DANO_PIE: 'aPos.xyz' }; // facetado, como los modelos
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       ojo: uOjo, alcance: uAlcance, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },

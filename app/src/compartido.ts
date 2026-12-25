@@ -10,5 +10,5 @@ export function compartir(u: Record<string, T.IUniform>) {
   Object.assign(comunes, u);
   if (puesto) return;
   puesto = true; const copiar = T.UniformsUtils.clone;
-  T.UniformsUtils.clone = ((s: Record<string, T.IUniform>) => { const c = copiar(s); return 'directionalLightShadows' in s || 'fogColor' in s ? Object.assign(c, comunes) : c; }) as typeof copiar;
+  T.UniformsUtils.clone = ((s: Record<string, T.IUniform>) => { const c = copiar(s); return 'directionalLightShadows' in s || 'fogColor' in s || 'danoHondo' in s ? Object.assign(c, comunes) : c; }) as typeof copiar;
 }

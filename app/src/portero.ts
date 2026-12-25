@@ -115,13 +115,13 @@ export class Portero {
   }
 
   private compilar(f: Falta) {
-    const { render, escena } = this, { mat, obj } = f, m = mat as any, antes = render.getRenderTarget(), eran = LADOS.map((l) => m[l]), { fog, environment } = escena;
+    const { render, escena } = this, { mat, obj } = f, m = mat as any, antes = render.getRenderTarget(), eran = LADOS.map((l) => m[l]), { fog, environment } = escena, cortes = render.clippingPlanes;
     const uno = Object.create(obj, { material: { value: mat } }), falso = { traverse: (fn: (o: unknown) => void) => fn(uno), traverseVisible: () => {} };
-    if (!f.esc) { LADOS.forEach((l) => { m[l] = f.lados[l]; }); escena.fog = null; escena.environment = null; } // los mapas de sombra se dibujan sin escena
+    if (!f.esc) { LADOS.forEach((l) => { m[l] = f.lados[l]; }); escena.fog = null; escena.environment = null; render.clippingPlanes = []; } // los mapas de sombra se dibujan sin escena
     render.setRenderTarget(f.objetivo);
     try { render.compile(falso as unknown as T.Object3D, f.cam, (f.esc ?? escena) as T.Scene); } catch (e) { console.warn('sombreador', mat.name || mat.type, e); }
     render.setRenderTarget(antes);
-    if (!f.esc) { LADOS.forEach((l, i) => { m[l] = eran[i]; }); escena.fog = fog; escena.environment = environment; }
+    if (!f.esc) { LADOS.forEach((l, i) => { m[l] = eran[i]; }); escena.fog = fog; escena.environment = environment; render.clippingPlanes = cortes; }
     const p = this.props.get(mat).currentProgram as Programa | undefined;
     this.compilando.push({ f, p: p ?? { isReady: () => true }, desde: performance.now() });
   }
