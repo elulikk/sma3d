@@ -301,6 +301,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Municipalidad y plaza San Martín con más detalle; el ciervo suma al catálogo (40 props). Lugares del ciervo, rosales, bolardos y cartel: estimados.
 - Editor 0.11.0: ancho y piso de las calles del mapa, por cuadra o calle entera (`ediciones.json` formato 9). Sigue: ríos y arroyos con nodos.
 
+### Carteles y árboles a su altura, arroyos en el editor (v0.66.0, hecho)
+- Alturas estimadas a ojo contra puertas y personas de las fotos (`referencias/REPASO.md`).
+- Editor 0.12.0: arroyos con nodos (`ediciones.json` formato 10). Falta mover puentes y desembocaduras.
+- Mobiliario de vereda y cordón amarillo en esquinas de San Martín.
+- Editor 0.13.0: lee una copia completa del último mapa publicado y guarda en el mismo `ediciones.json`.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

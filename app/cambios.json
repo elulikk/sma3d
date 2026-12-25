@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.66.0",
+    "fecha": "2026-12-25",
+    "titulo": "Carteles, vidrieras y árboles a su altura",
+    "cambios": [
+      "Los carteles de los comercios van más arriba, por encima de la cabeza de la gente, y son más grandes",
+      "Vidrieras y puertas más altas, con su zócalo y marcos distintos según el local",
+      "Los árboles de vereda de la avenida San Martín y Lácar son más altos y finos, con el tronco pelado abajo y contra el cordón",
+      "Bancos, tachos, macetas y canteros en las veredas del centro, y cordón amarillo en las esquinas de San Martín",
+      "El editor (0.13) mueve, ensancha y dibuja arroyos con nodos, y siempre abre el mapa entero, aunque se esté rehaciendo"
+    ]
+  },
+  {
     "version": "0.65.0",
     "fecha": "2026-12-25",
     "titulo": "Plaza San Martín y Municipalidad",
