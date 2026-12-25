@@ -27,7 +27,7 @@ export function metrosDe(eje: readonly (readonly number[])[]): number[] { const 
 
 export class CampoCauce {
   readonly s: number[]; readonly largo: number; /** Las orillas donde quedan, por estación. */ readonly es: [number, number, number, number][];
-  readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; private aires: [number, number][];
+  readonly x0: number; readonly y0: number; readonly x1: number; readonly y1: number; readonly aires: [number, number][];
   constructor(readonly c: CauceCambiado) {
     const s = this.s = metrosDe(c.eje), L = this.largo = s[s.length - 1], l = [...c.nodos].filter((n) => n.s > 0.01 && n.s < L - 0.01).sort((a, b) => a.s - b.s), S = [0, ...l.map((n) => n.s), L], en = (f: (n: NodoCauce) => number, punta: number) => repartir(S, [punta, ...l.map(f), punta]);
     const dx = en((n) => n.mueve[0], 0), dy = en((n) => n.mueve[1], 0), k = en((n) => n.k, 1), ai = en((n) => n.aire[0], l[0]?.aire[0] ?? 6), ad = en((n) => n.aire[1], l[0]?.aire[1] ?? 6);

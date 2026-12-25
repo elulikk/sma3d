@@ -13,7 +13,7 @@ interface Con {
 }
 const hacer = <K extends keyof HTMLElementTagNameMap>(que: K, props: Record<string, unknown> = {}, ...hijos: (Node | string)[]) => { const e = Object.assign(document.createElement(que), props); e.append(...hijos); return e; };
 const r2 = (v: number) => Math.round(v * 100) / 100;
-const MODOS: [Modo, string, string, string][] = [
+export const MODOS: [Modo, string, string, string][] = [
   ['clic', 'Clic a clic', 'Un clic por cada curva. Doble clic o Enter termina; Retroceso saca el último. Cerca de otra calle, la punta se une sola; con Alt, no.', '<path d="M6 32 16 14 28 24 38 8" class="t"/><circle cx="6" cy="32" r="3.5"/><circle cx="16" cy="14" r="3.5"/><circle cx="28" cy="24" r="3.5"/><circle cx="38" cy="8" r="3.5"/>'],
   ['mano', 'A mano alzada', 'Mantené apretado el botón y dibujá el recorrido. Al soltar queda hecho. Cerca de otra calle, la punta se une sola; con Alt, no.', '<path d="M4 31c7-20 11-20 14-11s8 12 12 0 6-12 10-12" class="t"/>'],
 ];

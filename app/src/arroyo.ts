@@ -91,11 +91,13 @@ const PX = 8, FILAS = 48; // el mapa de espuma: 8 puntos por metro a lo largo, 4
 
 export class Arroyos {
   readonly grupo = new T.Group();
-  readonly piedras: Piedra[][];
-  private cauces: Cauce[]; private cajas: { x0: number; y0: number; x1: number; y1: number }[]; private sobre: { a: number[][]; x0: number; y0: number; x1: number; y1: number }[];
+  piedras!: Piedra[][];
+  private cauces!: Cauce[]; private cajas!: { x0: number; y0: number; x1: number; y1: number }[]; private sobre!: { a: number[][]; x0: number; y0: number; x1: number; y1: number }[];
   private mAgua?: T.Material; private uT = { value: 0 }; private tramos: { x: number; z: number; piedras: T.Object3D[]; todo: T.Object3D }[] = [];
 
-  constructor(readonly d: DatosArroyos) {
+  constructor(public d: DatosArroyos) { this.poner(d); }
+  private poner(d: DatosArroyos) {
+    this.d = d;
     this.cauces = d.cauces.map((c) => new Cauce(c.nombre, c.e));
     this.cajas = d.huecos.map((h) => cajaDe(h[0]));
     this.sobre = d.pasarelas.map((p) => { const a = [tabla(p)]; return { a, ...cajaDe(a[0]) }; });
@@ -122,13 +124,20 @@ export class Arroyos {
   /** Texturas que todavía no se pidieron: se bajan al acercarse por primera vez a un arroyo. */
   private faltan: [T.Texture, string][] = [];
 
+  /** Otros cauces, con las mismas texturas (editor). */
+  cambiar(d: DatosArroyos) {
+    this.poner(d); const simple = !!this.mAgua?.defines && 'SIMPLE' in this.mAgua.defines; this.grupo.traverse((o) => { const m = o as T.InstancedMesh; m.geometry?.dispose(); if (m.isInstancedMesh) m.dispose(); }); this.grupo.clear(); this.tramos = []; this.tEspuma?.dispose(); this.mAgua?.dispose(); this.rehacer?.(); if (simple) this.simple(true);
+  }
+  private rehacer?: () => void; private tEspuma?: T.Texture;
+
   armar(altura: (x: number, z: number) => number, escalon: (x: number, z: number) => number, ruido: T.Texture, bruma: T.Color, sol: T.Vector3, version: string) {
     const cargar = (f: string, color: boolean) => { const t = new T.Texture(); this.faltan.push([t, `./texturas/suelos/${f}?v=${version}`]); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; if (color) t.colorSpace = T.SRGBColorSpace; return t; };
-    const tex = { lecho: cargar('lecho.jpg', true), roca: cargar('roca.jpg', true), agua: cargar('agua.png', false) };
+    const tex = { lecho: cargar('lecho.jpg', true), roca: cargar('roca.jpg', true), agua: cargar('agua.png', false) }, mLecho = materialLecho(tex, ruido), mRoca = materialRoca(tex);
+    this.rehacer = () => {
     const total = this.cauces.reduce((s, c) => s + Math.ceil((c.n - 1) / TRAMO), 0), W = (TRAMO * CADA) * PX, espuma = new Uint8Array(W * FILAS * total * 4), tE = new T.DataTexture(espuma, W, FILAS * total);
     tE.minFilter = tE.magFilter = T.LinearFilter; tE.needsUpdate = true;
-    const mLecho = materialLecho(tex, ruido), mAgua = materialAgua(tex, tE, this.uT, bruma, sol), mRoca = materialRoca(tex), formas = [0, 1, 2, 3].map(roca);
-    this.mAgua = mAgua; let fila = 0;
+    const mAgua = materialAgua(tex, tE, this.uT, bruma, sol), formas = [0, 1, 2, 3].map(roca);
+    this.mAgua = mAgua; this.tEspuma = tE; let fila = 0;
     this.cauces.forEach((c, k) => {
       for (let i0 = 0; i0 < c.n - 1; i0 += TRAMO, fila++) {
         const i1 = Math.min(c.n - 1, i0 + TRAMO), grupo = new T.Group();
@@ -154,6 +163,8 @@ export class Arroyos {
     });
     tE.needsUpdate = true;
     this.grupo.add(this.puentes(altura, escalon));
+    };
+    this.rehacer();
     return this;
   }
 

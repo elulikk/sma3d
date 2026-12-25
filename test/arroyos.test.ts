@@ -6,6 +6,8 @@ import { Capa, VACIAS, estaVacia, validar, type Ediciones, type Lugar } from '..
 import { dentroDe } from '../app/src/relieve';
 import { escribir } from '../editor/servidor';
 import { resumir } from '../editor/resumir';
+import { diferencias } from '../app/editor/historia';
+import { Tramos, conAire, conK, conNodos, conTramo, fallaArroyo, fallaTramo, limitar, lugarEnTramo, medirLibre, quieto, sumarNodo, unirArroyo } from '../app/editor/tramos';
 import type { DatosChunk } from '../app/src/chunks';
 import { indice, json, mundo, r } from './suelo';
 
@@ -73,3 +75,27 @@ describe('guardar', () => {
     const capa = new Capa(ed, indice, () => false), k = capa.cuadradoDe(medioDe(M)), q = json(`chunks/${k}.json`) as DatosChunk, n = capa.chunk(k, q); expect(n.edificios).toBe(q.edificios); expect(new Capa(ed, indice, () => false).correr).toBe(capa.correr); const p: Lugar = [M[0] + lado[0], M[1] + lado[1]]; expect(capa.correr.ir(p)).not.toBe(p); const v = capa.correr.vuelta(capa.correr.ir(p)); expect(Math.hypot(v[0] - p[0], v[1] - p[1])).toBeLessThan(0.02);
   });
 });
+
+describe('los tramos en el editor', () => {
+  const tr = new Tramos(d), t = tr.lista.filter((q) => q.nombre === POCA.nombre).sort((a, b) => b.largo - a.largo)[0], c = conNodos(t), nada = () => false, libre = medirLibre(t, nada), med = (n: number) => { const s = c.nodos[n].s, a = lugarEnTramo(c, s - 2), b = lugarEnTramo(c, s + 2), w = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / w, (b[0] - a[0]) / w]; };
+  const corrido = (n: number, m: number) => { const u = med(n); return { ...c, nodos: c.nodos.map((o, i) => (i === n ? { ...o, mueve: [u[0] * m, u[1] * m] as Lugar } : o)) }; };
+  it('cada arroyo se parte en los puentes, con claves distintas, y como viene está bien', () => {
+    expect(tr.lista.length).toBeGreaterThan(12); expect(new Set(tr.lista.map((q) => q.clave)).size).toBe(tr.lista.length); expect(tr.en(medioDe(t.eje[20]))).toBe(t); expect(tr.en([0, 9000])).toBeNull();
+    for (const q of tr.lista) { const l = medirLibre(q, nada), n = conAire(conNodos(q), l); expect(quieto(n)).toBe(true); expect(fallaTramo(n, l, tr.cauce(q), alto), q.clave).toBe(''); }
+  });
+  it('se mueve lo que se puede y dice qué lo frena', () => {
+    const cauce = tr.cauce(t), bien = limitar(c, corrido(4, 2), libre, cauce, alto); expect(bien.porque).toBe(''); expect(Math.hypot(...bien.c.nodos[4].mueve)).toBeCloseTo(2, 1);
+    const pared = medirLibre(t, (x, y) => { const q = lugarEnTramo(c, c.nodos[4].s), u = med(4); return (x - q[0]) * u[0] + (y - q[1]) * u[1] > q[2] / 2 + 5 && Math.hypot(x - q[0], y - q[1]) < 30; }), mal = limitar(c, corrido(4, 25), pared, cauce, alto); expect(mal.porque).toContain('casa'); const m = Math.hypot(...mal.c.nodos[4].mueve); expect(m).toBeGreaterThan(0.5); expect(m).toBeLessThan(5); expect(fallaTramo(mal.c, pared, cauce, alto)).toBe('');
+  });
+  it('sumar un punto no cambia lo demás, y el ancho no se pasa', () => { const n = sumarNodo(c, 3, lugarEnTramo(c, (c.nodos[2].s + c.nodos[3].s) / 2).slice(0, 2) as Lugar); expect(n.nodos).toHaveLength(c.nodos.length + 1); expect(quieto(n)).toBe(true); expect(conK(c, null, 99).nodos.every((o) => o.k === 3)).toBe(true); });
+  it('lo agregado en la orilla acompaña, y volver lo deja donde estaba', () => {
+    const q = t.eje[campo(t.eje, c.nodos[4].s)], en: Lugar = [q[0] + (q[0] - q[2]) * 0.1, q[1] + (q[1] - q[3]) * 0.1], ed: Ediciones = { ...VACIAS, cosas: [{ id: 'b', clase: 'objeto', tipo: 'banco', a: { en, giro: 0 } } as Ediciones['cosas'][number]] }, m = limitar(c, corrido(4, 3), libre, tr.cauce(t), alto).c;
+    const n = conTramo(ed, t.clave, m); expect(Math.hypot(n.cosas[0].a!.en[0] - en[0], n.cosas[0].a!.en[1] - en[1])).toBeGreaterThan(1.5); const v = conTramo(n, t.clave, null); expect(v.cauces).toBeUndefined(); expect(Math.hypot(v.cosas[0].a!.en[0] - en[0], v.cosas[0].a!.en[1] - en[1])).toBeLessThan(0.05);
+    expect(diferencias(ed, n, new Capa(ed, indice, () => false)).cuadrados.size).toBeGreaterThan(0);
+  });
+  it('un arroyo nuevo no pasa sobre casas ni sube, y la punta se une al que tiene cerca', () => {
+    const a: ArroyoPropio = { id: 'z', ancho: 3, puntos: [[0, 0], [40, 0]] }, plano = (x: number) => 700 - x * 0.05, lomo = (x: number) => 700 + 12 * Math.exp(-(((x - 20) / 6) ** 2)), m = { vias: [], lagos: [] };
+    expect(fallaArroyo(a, [], m, plano, () => '')).toBe(''); expect(fallaArroyo(a, [], m, plano, () => 'casa')).toContain('casa'); expect(fallaArroyo(a, [], m, lomo, () => '')).not.toBe(''); const q = medioDe(t.eje[30]); expect(unirArroyo([q[0] + 1, q[1]], d.cauces)).not.toBeNull(); expect(unirArroyo([q[0] + 900, q[1] + 3000], d.cauces)).toBeNull();
+  });
+});
+function campo(eje: number[][], s: number) { const m = metrosDe(eje); let i = 0; while (m[i] < s) i++; return i; }
