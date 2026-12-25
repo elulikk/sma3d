@@ -77,6 +77,10 @@ export function limitar(antes: CauceCambiado, pide: CauceCambiado, l: Libre, cau
   let a = 0, b = 1, bien = { c: antes, porque: '' }; for (let i = 0; i < 7; i++) { const f = (a + b) / 2, q = ver(en(f)); if (q.porque) b = f; else { a = f; bien = q; } } return { c: bien.c, porque: todo.porque };
 }
 export const conK = (c: CauceCambiado, i: number | null, k: number): CauceCambiado => ({ ...c, nodos: c.nodos.map((n, j) => (i === null || i === j ? { ...n, k: r2(Math.min(ANCHO_K[1], Math.max(ANCHO_K[0], k))) } : n)) });
+/** Todo el tramo `k` veces como venía. Donde no entra, cada nodo llega hasta donde puede. */
+export function ensanchar(c: CauceCambiado, k: number, l: Libre, cauce: readonly number[][], alto: (x: number, y: number) => number): { c: CauceCambiado; porque: string } {
+  const todo = conAire(conK(c, null, k), l); if (!fallaTramo(todo, l, cauce, alto)) return { c: todo, porque: '' }; let q = c; for (let i = 0; i < c.nodos.length; i++) q = limitar(q, conK(q, i, k), l, cauce, alto).c; return { c: q, porque: 'En los lugares donde no entra quedó más angosto.' };
+}
 
 /** Pone, cambia o saca (null) un tramo. Lo que se agregó en la orilla la acompaña. */
 export function conTramo(ed: Ediciones, clave: string, c: CauceCambiado | null): Ediciones {

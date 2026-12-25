@@ -24,7 +24,7 @@ import { CLASES } from '../src/cercos';
 import { Cercar, deslizador, estiloDe, muestras, plano, tarjetas, type Cercable } from './cercar';
 import { TIPOS_CAMINO, curva, largoDe, type CaminoPropio } from '../src/caminoPropio';
 import { Regar, type Regado } from './regar';
-import { conArroyo, conK, conTramo, lugarEnTramo, quieto, sinArroyo, type TramoCauce } from './tramos';
+import { conArroyo, conTramo, lugarEnTramo, quieto, sinArroyo, type TramoCauce } from './tramos';
 import { ANCHOS_ARROYO, type ArroyoPropio } from '../src/arroyosCambiados';
 import { ANCHO_K, medioDe as medioCauce } from '../src/campoCauce';
 import { FOTO, Trazar, conAncho, conTipo, reparos, tiposDeCamino } from './trazar';
@@ -693,7 +693,7 @@ const BOLITAS = 'Las bolitas celestes mueven el arroyo y las grises suman una cu
 function pintarRio(p: HTMLElement, t: TramoCauce) {
   const c = regar.de(t), n = regar.nodo, m = n === null ? undefined : c.nodos[n], listo = regar.listo, era = m ? lugarEnTramo({ ...c, nodos: [] }, m.s)[2] : t.eje.reduce((s, q) => s + Math.hypot(q[0] - q[2], q[1] - q[3]), 0) / t.eje.length, k = m ? m.k : c.nodos.reduce((s, q) => s + q.k, 0) / c.nodos.length; let espera = 0;
   p.replaceChildren(hacer('h2', {}, t.nombre), hacer('p', {}, `Tramo de ${Math.round(t.largo)} m, entre puentes`), ...(listo ? [
-    deslizador(redondo(era * k), redondo(era * ANCHO_K[0]), redondo(era * ANCHO_K[1]), (v) => { clearTimeout(espera); espera = window.setTimeout(() => { const ya = regar.de(t), r = regar.limitar(t, ya, conK(ya, regar.nodo, v / era)); if (r.porque) avisar(r.porque, 2500); historia.hacer(conTramo(historia.actual, t.clave, r.c), `${t.clave} ancho`); refrescar(false); marcar(); }, 150); }, m ? 'Ancho acá' : 'Ancho')] : [hacer('p', {}, 'Midiendo hasta dónde se puede mover…')]),
+    deslizador(redondo(era * k), redondo(era * ANCHO_K[0]), redondo(era * ANCHO_K[1]), (v) => { clearTimeout(espera); espera = window.setTimeout(() => { const r = regar.ensanchar(t, v / era); if (r.porque) avisar(r.porque, 2500); historia.hacer(conTramo(historia.actual, t.clave, r.c), `${t.clave} ancho`); refrescar(false); marcar(); }, 150); }, m ? 'Ancho acá' : 'Ancho')] : [hacer('p', {}, 'Midiendo hasta dónde se puede mover…')]),
     hacer('p', {}, m ? ELEGIDA : BOLITAS), hacer('p', {}, 'Los puentes y las puntas quedan donde están.'),
     ...(m ? [hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Sacar este punto', onclick: () => regar.sacarNodo() }))] : []),
     hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Volver a como venía', disabled: quieto(c), onclick: () => volver(t.clave, false) })));

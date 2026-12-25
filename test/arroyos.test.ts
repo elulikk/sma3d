@@ -7,7 +7,7 @@ import { dentroDe } from '../app/src/relieve';
 import { escribir } from '../editor/servidor';
 import { resumir } from '../editor/resumir';
 import { diferencias } from '../app/editor/historia';
-import { Tramos, conAire, conK, conNodos, conTramo, fallaArroyo, fallaTramo, limitar, lugarEnTramo, medirLibre, quieto, sumarNodo, unirArroyo } from '../app/editor/tramos';
+import { Tramos, conAire, conK, conNodos, conTramo, ensanchar, fallaArroyo, fallaTramo, limitar, lugarEnTramo, medirLibre, quieto, sumarNodo, unirArroyo } from '../app/editor/tramos';
 import type { DatosChunk } from '../app/src/chunks';
 import { indice, json, mundo, r } from './suelo';
 
@@ -86,6 +86,9 @@ describe('los tramos en el editor', () => {
   it('se mueve lo que se puede y dice qué lo frena', () => {
     const cauce = tr.cauce(t), bien = limitar(c, corrido(4, 2), libre, cauce, alto); expect(bien.porque).toBe(''); expect(Math.hypot(...bien.c.nodos[4].mueve)).toBeCloseTo(2, 1);
     const pared = medirLibre(t, (x, y) => { const q = lugarEnTramo(c, c.nodos[4].s), u = med(4); return (x - q[0]) * u[0] + (y - q[1]) * u[1] > q[2] / 2 + 5 && Math.hypot(x - q[0], y - q[1]) < 30; }), mal = limitar(c, corrido(4, 25), pared, cauce, alto); expect(mal.porque).toContain('casa'); const m = Math.hypot(...mal.c.nodos[4].mueve); expect(m).toBeGreaterThan(0.5); expect(m).toBeLessThan(5); expect(fallaTramo(mal.c, pared, cauce, alto)).toBe('');
+  });
+  it('al ensanchar todo, donde no entra queda más angosto', () => {
+    const q = lugarEnTramo(c, c.nodos[4].s), l = medirLibre(t, (x, y) => Math.hypot(x - q[0], y - q[1]) > q[2] / 2 + 1 && Math.hypot(x - q[0], y - q[1]) < 12), n = ensanchar(c, 1.6, l, tr.cauce(t), alto); expect(n.porque).not.toBe(''); expect(n.c.nodos[4].k).toBeLessThan(1.4); expect(Math.max(...n.c.nodos.map((o) => o.k))).toBeCloseTo(1.6, 1); expect(fallaTramo(n.c, l, tr.cauce(t), alto)).toBe('');
   });
   it('sumar un punto no cambia lo demás, y el ancho no se pasa', () => { const n = sumarNodo(c, 3, lugarEnTramo(c, (c.nodos[2].s + c.nodos[3].s) / 2).slice(0, 2) as Lugar); expect(n.nodos).toHaveLength(c.nodos.length + 1); expect(quieto(n)).toBe(true); expect(conK(c, null, 99).nodos.every((o) => o.k === 3)).toBe(true); });
   it('lo agregado en la orilla acompaña, y volver lo deja donde estaba', () => {

@@ -5,7 +5,7 @@ import { alBorde, curva, largoDe } from '../src/caminoPropio';
 import type { Ediciones, Lugar } from '../src/ediciones';
 import { deslizador } from './cercar';
 import type { Mundo } from './mundo';
-import { conArroyo, conK, conNodos, conTramo, limitar, lugarEnTramo, medirLibre, sumarNodo, unirArroyo, type Libre, type TramoCauce } from './tramos';
+import { conArroyo, conK, conNodos, conTramo, ensanchar, limitar, lugarEnTramo, medirLibre, sumarNodo, unirArroyo, type Libre, type TramoCauce } from './tramos';
 import { MODOS, simplificar, type Modo } from './trazar';
 
 interface Con {
@@ -118,6 +118,7 @@ export class Regar {
     for (const o of this.manijas.children) o.visible = false; this.con.dibujar();
   }
   limitar(t: TramoCauce, antes: CauceCambiado, pide: CauceCambiado) { const { mundo } = this.con; return limitar(antes, pide, this.libres.get(t.clave)!, mundo.tramos.cauce(t), mundo.alto); }
+  ensanchar(t: TramoCauce, k: number) { const { mundo } = this.con, c = this.de(t); return this.nodo === null ? ensanchar(c, k, this.libres.get(t.clave)!, mundo.tramos.cauce(t), mundo.alto) : this.limitar(t, c, conK(c, this.nodo, k)); }
   soltar(cancela = false) {
     const g = this.agarre, q = this.que; this.agarre = null; if (!g || !q) return; if (cancela || !g.movio) { if (!cancela) this.nodo = g.que === 'medio' ? null : this.nodo === g.k && g.que === 'nodo' ? null : g.k; this.marcar(q); this.con.pintar(); return this.con.dibujar(); }
     if (g.c && 'tramo' in q) { this.nodo = g.c.nodos.length > g.k ? g.k : null; return this.con.cambiar(conTramo(this.con.ed(), q.tramo.clave, g.c)); }
