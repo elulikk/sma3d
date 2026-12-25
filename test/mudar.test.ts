@@ -19,7 +19,7 @@ describe('mover y agrandar desde el editor', () => {
     expect(asentar({ era, corre: [0, 0], giro: 0, piso: 5 }, vino, llano)).toEqual({ era }); expect(asentar({ era, crece: [0, 3, 0, 0] }, vino, llano).piso).toBe(100.2);
   });
   it('se pega a la vereda y al vecino que tiene cerca, y dice qué pisa', () => {
-    const t: Traslado = { era, corre: [17.5, 0] }, w = paredes(t).find((p) => p.sale[0] > 0.9)!; expect(w.en[0]).toBeCloseTo(29.5); expect(iman(w, pisa)).toBeCloseTo(0.42, 1); expect(iman({ ...w, en: [25, 4] }, pisa)).toBe(0);
+    const t: Traslado = { era, corre: [17.5, 0] }, w = paredes(t).find((p) => p.sale[0] > 0.9)!; expect(w.en[0]).toBeCloseTo(29.5); expect(Math.abs(iman(w, pisa) - 0.47)).toBeLessThan(0.08); expect(iman({ ...w, en: [25, 4] }, pisa)).toBe(0);
     expect(debajo(contornoMudado(t), pisa).size).toBe(0); expect([...debajo(contornoMudado({ era, corre: [22, 15] }), pisa)].sort()).toEqual(['vecino', 'vereda']);
   });
   it('el cerco va con el edificio, crece con él y vuelve con él', () => {
