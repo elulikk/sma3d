@@ -1,0 +1,70 @@
+"""Los cambios hechos con SMA 3D Editor (app/public/datos/ediciones.json). La app los aplica sola al cargar (app/src/ediciones.ts): acá solo hace falta
+ponerlos en los volúmenes lejanos (11_chunks.py) y avisar si alguno se quedó sin su edificio, árbol u objeto. Nada de esto escribe en ese archivo."""
+import json, math
+import numpy as np
+from shapely.geometry import LineString, Polygon
+from shapely.geometry.polygon import orient
+from techos import PEGADO, techo_dos_aguas, techo_faldones
+from zona import SALIDA
+
+TOLERANCIA = 1.5        # metros: igual que en ediciones.ts
+_f = SALIDA / "ediciones.json"
+EDICIONES = json.loads(_f.read_text(encoding="utf-8")) if _f.exists() else {"formato": 1, "edificios": {}, "cosas": []}
+assert EDICIONES["formato"] == 1, "ediciones.json: formato desconocido"
+
+
+def techo(e, forma):
+    """Techo nuevo para un edificio ya armado, en los ejes de su contorno."""
+    p = orient(Polygon(*(lambda r: (r[0], r[1:]))([np.array(a).reshape(-1, 2) for a in e["anillos"]])).buffer(0), 1)
+    r = p.minimum_rotated_rectangle.exterior.coords; W = min(LineString(c).length for c in zip(r, r[1:])); pend = min(math.tan(math.radians(38)), 5.5 / (W / 2)); pegado = 0 in e["caras"]
+    t = techo_dos_aguas(p, PEGADO if pegado else .5, pend) if forma == "dos-aguas" else techo_faldones(p, PEGADO if pegado else .45, pend) if forma == "faldones" else None
+    if not t:
+        import shapely
+        t = [[[x, y, 0] for x, y in list(k.exterior.coords)[:3]] for k in shapely.constrained_delaunay_triangles(p).geoms], [], []
+    return [[float(v) for k in q for punto in k for v in punto] for q in t[:3]]
+
+
+def con_cambios(e):
+    """El edificio como lo dejó el editor, en lo que se nota de lejos."""
+    c = EDICIONES["edificios"].get(e["id"])
+    if not c:
+        return e
+    c = c["cambios"]; n = {**e}; finales = set(e.get("finales", ()))
+    def visto(color):
+        if color.lower() != "#ffffff":
+            finales.add(color)
+        return color
+    n["pisos"] = c.get("pisos", e["pisos"])
+    if c.get("muro", e["muro"]) != e["muro"]:
+        n["muro"] = c["muro"]; n["color"] = "#ffffff"; n["bajo"] = c["muro"] if e["bajo"] == e["muro"] else e["bajo"]
+    if "color" in c:
+        n["color"] = visto(c["color"])
+    if c.get("planta_baja", e["bajo"]) != e["bajo"]:
+        n["bajo"] = c["planta_baja"]; n.pop("color_bajo", None)
+    if "color_bajo" in c:
+        n["color_bajo"] = visto(c["color_bajo"])
+    if c.get("techo", e["techo"]) != e["techo"]:
+        n["techo"] = c["techo"]; n["tinte"] = "#ffffff"
+    if "color_techo" in c:
+        n["tinte"] = visto(c["color_techo"])
+    if c.get("forma", e["forma"]) != e["forma"]:
+        n["forma"] = c["forma"]; n["tejado"], n["cierre"], n["filo"] = techo(e, c["forma"])
+    if finales:
+        n["finales"] = sorted(finales)
+    return n
+
+
+def sin_duenio(clase, hay):
+    """Los cambios cuyo original ya no está. `hay`: {tipo: [(este, norte), ...]} de todo lo generado."""
+    sale = []
+    for c in EDICIONES["cosas"]:
+        if c["clase"] == clase and "de" in c:
+            l = np.array(hay.get(c["tipo"], []), float).reshape(-1, 2)
+            if not len(l) or np.hypot(*(l - c["de"]).T).min() > TOLERANCIA:
+                sale.append(f"{c['tipo']} en E {c['de'][0]:.0f} N {c['de'][1]:.0f}")
+    return sale
+
+
+def avisar(que, sale):
+    if sale:
+        print(f"ATENCIÓN: {len(sale)} cambios del editor sin su {que}: {'; '.join(sale)}. Abrí el editor para revisarlos.")

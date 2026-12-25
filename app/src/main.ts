@@ -23,7 +23,8 @@ import { BRUMA, LUZ, crearAgua, crearCielo, definir } from './ambiente';
 import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
-import { Chunks, cargarLejos, type IndiceChunks } from './chunks';
+import { Capa, VACIAS, validar, type Ediciones } from './ediciones';
+import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
 import { contornos, crearSingulares } from './singulares';
@@ -76,11 +77,15 @@ async function bajar(alAvanzar: (p: number) => void) {
   return { mundo, extra, alturas, foto, imagen: await createImageBitmap(foto) };
 }
 
+/** Lo cambiado con el editor (ediciones.ts). Si falta o está roto, el mapa va como vino. */
+const traerEdiciones = (): Promise<Ediciones> => traer(dato('ediciones.json')).then(async (b) => validar(JSON.parse(await b.text()))).catch((e) => { console.warn(e); return VACIAS; });
+
 async function iniciar() {
   abrirAparte();
   const carga = new Carga();
   const traerCaminos = (): Promise<DatosCaminos | null> => traer(dato('caminos.json')).then(async (b) => JSON.parse(await b.text())).catch((e) => { console.warn(e); return null; });
   const caminos = ajustes.valores.caminos ? traerCaminos() : null; // apagados, ni se bajan; si falla, quedan pintados sobre la ladera
+  const ediciones = traerEdiciones();
   const { mundo, extra, alturas, foto, imagen } = await carga.insistir(() => bajar((p) => carga.etapa('bajar', p)));
   const [indice, catalogo, catalogoEdificios, datosCarteles, datosArroyos] = extra;
   carga.etapa('armar', 0); await respirar();
@@ -118,7 +123,8 @@ async function iniciar() {
   ajustes.registrar('caminos', verCaminos);
   carga.etapa('armar', 0.4); await respirar();
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
-  const chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z));
+  const capa = new Capa(await ediciones, indice, (x, z) => chunks.escalon(x, z) > 0);
+  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), new MaterialesEdificios(catalogoEdificios, __VERSION__), granito, (x, z) => relieve.altura(x, z), async (k, h) => capa.chunk(k, await bajarChunk(k, h)));
   chunks.alistar = (g) => portero.preparar(g);
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
@@ -151,7 +157,7 @@ async function iniciar() {
   let pidiendo = false;
   const traerArboles = () => {
     pidiendo = true;
-    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas)).then((a) => {
+    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => arroyos.enHueco(x, z), ajustes.valores.arbolesRealistas, capa)).then((a) => {
       arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };

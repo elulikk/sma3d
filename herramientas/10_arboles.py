@@ -25,6 +25,7 @@ from scipy import ndimage as nd
 from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import Point, Polygon, box
+import ediciones
 from arboles_urbanos import urbanos
 from arboles_vereda import de_vereda, sin_coniferas
 from copas_paredes import separar
@@ -457,3 +458,4 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
     contar("zona completa", np.ones(len(a), bool))
     print(len(teselas), "teselas,", round(peso / 1e6, 1), "MB | la más pesada", max(teselas.values()), "árboles")
     np.save(CRUDO / "arboles.npy", a)
+    ediciones.avisar("árbol", ediciones.sin_duenio("arbol", {t: np.c_[np.floor(a[a[:, 5] == i, 0] - X0) + X0 + .5, Y1 - np.floor(Y1 - a[a[:, 5] == i, 1]) - .5] for i, t in enumerate(TIPOS)} if ediciones.EDICIONES["cosas"] else {}))

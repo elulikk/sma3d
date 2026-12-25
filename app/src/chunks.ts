@@ -138,6 +138,18 @@ export class Chunks {
       ]);
     } catch (e) { console.warn('cuadrado', c.k, e); if (c.estado === 'armando') this.soltar(c); c.estado = 'lejos'; c.espera = performance.now() + 15000; }
   }
+  /** Cambia los datos de un cuadrado completo y rearma lo que haga falta (editor). Uno a medio armar vuelve a empezar. */
+  renovar(k: string, d: DatosChunk) {
+    const c = this.cuadrados.find((q) => q.k === k); if (c?.estado === 'armando') this.soltar(c); if (c?.estado !== 'completo') return;
+    const antes = c.datos!, cambiar = (parte: 'edificios' | 'muebles', nueva: Edificios | Muebles) => {
+      const vieja = c.partes[parte]!; this.grupo.remove(vieja.grupo); vieja.soltar(); Object.assign(c.partes, { [parte]: nueva }); this.grupo.add(nueva.grupo);
+    };
+    c.datos = d;
+    if (antes.edificios !== d.edificios) cambiar('edificios', new Edificios(d, this.me));
+    if (antes.puestos !== d.puestos || antes.calle !== d.calle || antes.arbolado !== d.arbolado) cambiar('muebles', new Muebles(d, (x, z) => this.altura(x, z) + this.escalon(x, z), this.granito));
+  }
+  /** Los cuadrados completos, con sus datos. */
+  get armados(): [string, DatosChunk][] { return this.cuadrados.filter((c) => c.estado === 'completo').map((c) => [c.k, c.datos!]); }
   private completar(c: Cuadrado) {
     c.estado = 'completo'; this.lejos?.casas.setVisibleAt(c.n, false); this.lejos?.suelo.setVisibleAt(c.n, false);
     for (const p of Object.values(c.partes)) this.grupo.add(p.grupo);
@@ -196,7 +208,7 @@ function geometria(v: Volumen) {
 }
 
 /** La huella cambia solo si cambió el contenido: lo que sigue igual sale de la memoria del navegador, aun con versión nueva. */
-async function bajarChunk(k: string, huella: string): Promise<DatosChunk> {
+export async function bajarChunk(k: string, huella: string): Promise<DatosChunk> {
   return JSON.parse(await (await traer(`./datos/chunks/${k}.json?h=${huella}`, { veces: 2 })).text());
 }
 
