@@ -476,7 +476,8 @@ export function lugarCartel(e: Edificio, k: number, centro: number | undefined, 
   // En un solo piso el alero baja delante de la pared, salvo donde termina en punta; en los demás, hasta el antepecho de arriba
   const [x, y] = p(largo, 0, 0), punta = e.cierre.some((_, i) => i % 9 === 0 && [0, 3, 6].every((j) => Math.abs((e.cierre[i + j] - a[0]) * (y - a[1]) - (e.cierre[i + j + 1] - a[1]) * (x - a[0])) < 0.1 * largo));
   const puertas = d.vanos?.some((q) => q[0] === k && q[1] === 1 && q[5] < 0.5), tope = vuela ? e.alto - 0.05 : e.pisos > 1 ? e.alto + (puertas ? 0 : 0.55) : punta ? Infinity : e.alto - 0.2;
-  return [w, h, e.piso + Math.min(2.65, tope - h), medio(c, w), o];
+  const hAca = Math.min(h, tope - 2.2); // en un kiosco bajo, más angosto antes que a la altura de la cara
+  return [w, hAca, e.piso + Math.min(2.65, tope - hAca), medio(c, w), o];
 }
 
 /** Carteles de madera con el nombre del comercio: una sola imagen y una sola pasada por cuadrado. */
