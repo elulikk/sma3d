@@ -9,6 +9,7 @@ import { TIPOS_CAMINO, type CaminoPropio } from './caminoPropio';
 import { LIMITES, PAREDES, type CasaPropia } from './casaPropia';
 import { FORMAS, armarTecho, type Forma } from './techos';
 import type { TipoCerco } from './cercos';
+import { datosSanos, type Pegado } from './pegado';
 import { contornoMudado, llevar, marco, type Traslado } from './mudanza';
 
 /*
@@ -38,13 +39,13 @@ export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; cap
  */
 export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
 const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1 };
-/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`; 6: trae `caminos`. Sin ninguno se guarda como 1, igual que antes. */
+/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`; 6: trae `caminos`; 7: trae `pegados`. Sin ninguno se guarda como 1, igual que antes. */
 /** `en`: dónde estaba al venir. `copia`: es uno nuevo, igual a ese edificio; su clave empieza con la del original. */
 export interface Cambiado { en: Lugar; nombre?: string; copia?: string; cambios: CambioEdificio }
-export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5 | 6; caminos?: CaminoPropio[]; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
+export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5 | 6 | 7; /** Lo pegado a las paredes. */ pegados?: Pegado[]; caminos?: CaminoPropio[]; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
 
 export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
-export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !e.casas?.length && !e.caminos?.length && !Object.keys(e.edificios).length;
+export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !e.casas?.length && !e.caminos?.length && !e.pegados?.length && !Object.keys(e.edificios).length;
 /** Metros que puede haberse corrido algo al regenerar y seguir siendo lo mismo. */
 export const TOLERANCIA = 1.5;
 export const MUROS = ['madera', 'tablas', 'revoque', 'piedra', 'bola', 'ladrillo', 'chapa'], TECHOS = ['chapa', 'tejuela'];
@@ -54,7 +55,7 @@ const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
 export function validar(x: unknown): Ediciones {
   const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
-  if (!objeto(x) || ![1, 2, 3, 4, 5, 6].includes(x.formato)) return mal('formato desconocido');
+  if (!objeto(x) || ![1, 2, 3, 4, 5, 6, 7].includes(x.formato)) return mal('formato desconocido');
   if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
   const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
@@ -101,6 +102,12 @@ export function validar(x: unknown): Ediciones {
     if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`camino ${objeto(c) ? c.id : '?'}`); vistos.add(c.id);
     if (!Object.hasOwn(TIPOS_CAMINO, c.tipo) || !num(c.ancho, 0.3, 20) || !Array.isArray(c.puntos) || c.puntos.length < 2 || c.puntos.length > 600 || !c.puntos.every((p: unknown) => Array.isArray(p) && (p.length === 2 || p.length === 3 && num(p[2], 0.3, 20)) && num(p[0]) && num(p[1]))
       || c.libre !== undefined && !(Array.isArray(c.libre) && c.libre.every((n: unknown) => num(n, 0, 100)))) return mal(`camino ${c.id}`);
+  }
+  if (x.pegados !== undefined && !Array.isArray(x.pegados)) return mal('`pegados`');
+  for (const c of x.pegados ?? []) {
+    if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`objeto de pared ${objeto(c) ? c.id : '?'}`); vistos.add(c.id);
+    if (typeof c.tipo !== 'string' || typeof c.casa !== 'string' || !lugar(c.en) || !(typeof c.lado === 'string' ? (PAREDES as readonly string[]).includes(c.lado) : entero(c.lado, 2000) && entero(c.lados, 2000) && c.lado < c.lados) || !num(c.s, 0, 1) || !num(c.alto, -5, 60)
+      || c.escala !== undefined && !num(c.escala, 0.05, 20) || c.datos !== undefined && !datosSanos(c.datos)) return mal(`objeto de pared ${c.id}`);
   }
   return x as unknown as Ediciones;
 }

@@ -89,3 +89,12 @@ Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, de
 5. **B2, calles existentes:** los mismos nodos para ancho y tipo; acompañan cordón, vereda, sendas, postes y árboles; límite y aviso si no entra.
 6. **B3, ríos y arroyos:** los mismos nodos; el agua siempre baja; el puente se alarga o se avisa. Esperar a que los puentes estén en main antes de tocar `arroyo.ts` y `12_arroyo.py`. El lago, afuera.
 7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.
+
+## Objetos del catálogo (0.9.0)
+Pedido del 25/12/2026: lo que se hace para un edificio queda guardado y se usa en el editor. Va antes que B2.
+- **Catálogo:** `app/public/texturas/props.json`, de la sesión de edificios. Lo lee `app/editor/catalogo.ts`. Un objeto nuevo aparece solo; uno que el programa no sabe dibujar se saltea y se cuenta abajo de la paleta.
+- **Los del suelo** son `cosas`, como siempre. **Los de pared** van en `pegados` (formato 7): edificio, lado, `s` (0 a 1, a lo largo) y cuánto se subieron. Las cuentas están en `app/src/pegado.ts` y el dibujo, en `pegados.ts`.
+- **Se guarda el modelo con todos sus datos**, no la clave: cambiar el catálogo no cambia lo ya puesto.
+- **Desconocidos:** no se dibujan y no rompen nada; en el editor se eligen por un cubo y se pueden borrar.
+- **Los de pared no frenan al caminar**, tampoco los postes de un pórtico.
+- **Falta al unir con el catálogo:** cargarlo también en el editor con `usarCatalogo`, porque los cuadrados pueden nombrar objetos por su clave.

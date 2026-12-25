@@ -1,11 +1,14 @@
 import * as T from 'three';
 import type { Capa3 } from '../src/ediciones';
-import { MUEBLES } from '../src/muebles';
+import { juntasDe } from '../src/muebles';
+import { DE_PATIO } from '../src/patio';
+import { deFabrica, type Prop } from './catalogo';
+import { llano } from './buscar';
 import { conColor, materialDe } from '../src/piezas';
 import type { Datos } from '../src/sueltos';
 
 /** Algo que se puede agregar. Los objetos llevan `capa`; los árboles, alto y copa de ejemplar corriente. */
-export interface Planta { nombre: string; tipo: string; clase: 'objeto' | 'arbol'; capa?: Capa3; datos?: Datos; alto?: number; copa?: number }
+export interface Planta { nombre: string; tipo: string; clase: 'objeto' | 'arbol' | 'pared'; capa?: Capa3; datos?: Datos; alto?: number; copa?: number }
 const o = (nombre: string, tipo: string, datos?: Datos, capa: Capa3 = 'puestos'): Planta => ({ nombre, tipo, clase: 'objeto', capa, ...(datos ? { datos } : {}) });
 
 export const OBJETOS: [grupo: string, cosas: Planta[]][] = [
@@ -16,6 +19,21 @@ export const OBJETOS: [grupo: string, cosas: Planta[]][] = [
   ['Canteros y plantas', [o('Cantero con arbustos', 'cantero-calle', { con: 'arbustos' }), o('Cantero con rosas', 'cantero-calle', { con: 'rosas' }), o('Cantero con pasto', 'cantero-calle', { con: 'pasto' }), o('Cantero redondo', 'cantero'), o('Macetón', 'maceton', { color: '#a8603a', ancho: 0.6 }), o('Arbusto', 'arbusto'), o('Piedra', 'piedra'), o('Murete', 'murete', { color: '#968d80', largo: 2 })]],
   ['Plaza y feria', [o('Puesto de feria rojo', 'puesto-feria'), o('Puesto de feria azul', 'puesto-feria-2'), o('Fuente', 'fuente'), o('Monolito', 'monolito'), o('Monumento', 'monumento'), o('Monumento de la esquina', 'monumento-esquina'), o('Gabinete', 'gabinete', { color: '#e2e1db' }), o('Cordón amarillo', 'cordon-amarillo', { color: '#d9b02a', largo: 0.38 }, 'calle')]],
 ];
+type Grupo = [grupo: string, cosas: Planta[]];
+/** Lo del catálogo, por categoría. */
+export function deProps(props: readonly Prop[]): Grupo[] {
+  const g = new Map<string, Planta[]>(); for (const p of props) { const datos = deFabrica(p), q: Planta = { nombre: p.nombre, tipo: p.tipo, ...(p.enPared ? { clase: 'pared' } : { clase: 'objeto', capa: DE_PATIO.has(p.tipo) ? 'calle' : 'puestos' }), ...(datos ? { datos } : {}) }, l = g.get(p.categoria); l ? l.push(q) : g.set(p.categoria, [q]); }
+  return [...g];
+}
+/** Suma lo del catálogo a lo de siempre: en su grupo si ya existe. Lo que ya está en el catálogo, con el mismo nombre o el mismo modelo, no se repite. */
+export function juntar(fijos: readonly Grupo[], nuevos: readonly Grupo[]): Grupo[] {
+  const modelo = (p: Planta) => `${p.tipo} ${p.datos?.con ?? ''}`, ya = new Set(nuevos.flatMap(([, l]) => l.flatMap((p) => [llano(p.nombre), modelo(p)]))), r: Grupo[] = fijos.map(([g, l]) => [g, l.filter((p) => !ya.has(llano(p.nombre)) && !ya.has(modelo(p)))]);
+  for (const [g, l] of nuevos) { const q = r.find(([n]) => llano(n) === llano(g)); if (q) q[1].push(...l); else r.push([g, [...l]]); } return r.filter(([, l]) => l.length);
+}
+/** Los grupos con lo que tiene todas las palabras, en su nombre o en el del grupo. */
+export function filtrar<P extends { nombre: string }>(grupos: readonly [string, P[]][], texto: string, solo = ''): [string, P[]][] {
+  const t = llano(texto).split(' ').filter(Boolean); return grupos.filter(([g]) => !solo || g === solo).map(([g, l]): [string, P[]] => [g, l.filter((p) => { const c = llano(`${p.nombre} ${g}`); return t.every((q) => c.includes(q)); })]).filter(([, l]) => l.length);
+}
 /** Alto y radio de copa, en metros, de un ejemplar corriente del pueblo. */
 const PORTE: Record<string, [number, number]> = { lenga: [14, 3.5], coihue: [16, 4.5], nire: [5, 2], pino: [15, 3], ornamental: [8, 2.75], alamo: [16, 1.75], conifera: [10, 2.5], araucaria: [14, 3.5], maiten: [8, 3], ciruelo: [7, 2.25] };
 export const deArbolado = (l: { tipo: string; nombre: string }[]): Planta[] => l.map(({ tipo, nombre }) => { const [alto, copa] = PORTE[tipo] ?? [9, 2.5]; return { nombre, tipo, clase: 'arbol', alto, copa }; });
@@ -26,15 +44,16 @@ export function silueta(tipo: string, color: string): string {
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.5 18h3v27h-3z" fill="#7a5a44"/><g fill="${/^#[0-9a-f]{6}$/i.test(color) ? color : '#667a3e'}">${copa[tipo] ?? '<circle cx="24" cy="19" r="14"/>'}</g></svg>`;
 }
 
-/** Una foto chica de cada objeto. La placa de más se devuelve al terminar. */
+/** Una foto chica de cada objeto. La placa de más se devuelve al terminar. El que no se puede dibujar queda sin foto. */
 export function retratar(cosas: Planta[], lado = 96): Map<Planta, string> {
   const fotos = new Map<Planta, string>(), render = new T.WebGLRenderer({ antialias: true, alpha: true }), escena = new T.Scene(), camara = new T.PerspectiveCamera(24, 1, 0.05, 200), sol = new T.DirectionalLight(0xfff2dc, 2.6), nada = new T.Texture();
   render.setSize(lado, lado, false); sol.position.set(-3, 5, -4); escena.add(sol, new T.HemisphereLight(0xdfeaf2, 0x6b6250, 1.9));
   try {
     for (const c of cosas) {
       const g = new T.Group(), sueltos: { dispose(): void }[] = [];
-      for (const [m, forma] of MUEBLES[c.tipo].modelo(c.datos).juntas()) {
-        const pinta = new T.MeshLambertMaterial({ color: m === 'granito' ? 0x8f8c86 : (materialDe(m, nada) as T.MeshLambertMaterial).color, vertexColors: conColor(m), flatShading: true, side: T.DoubleSide }); g.add(new T.Mesh(forma, pinta)); sueltos.push(forma, pinta);
+      const juntas = juntasDe(c.tipo, c.datos); if (!juntas.length) continue;
+      for (const [m, forma] of juntas) {
+        const pinta = new T.MeshLambertMaterial({ color: m === 'granito' ? 0x8f8c86 : (materialDe(m, nada) as T.MeshLambertMaterial).color, vertexColors: conColor(m), flatShading: true, side: T.DoubleSide }); g.add(new T.Mesh(forma, pinta)); sueltos.push(pinta);
       }
       const e = new T.Box3().setFromObject(g).getBoundingSphere(new T.Sphere()), lejos = (e.radius * 1.02) / Math.sin(T.MathUtils.degToRad(12));
       camara.position.copy(e.center).add(new T.Vector3(-0.55, 0.42, -0.85).normalize().multiplyScalar(lejos)); camara.near = lejos / 50; camara.far = lejos * 3; camara.updateProjectionMatrix(); camara.lookAt(e.center);

@@ -197,6 +197,13 @@ export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
 
 /** Cada modelo se arma una sola vez y lo comparten todos los cuadrados. */
 const armados = new Map<string, ReturnType<Piezas['juntas']>>();
+export const hayModelo = (tipo: string) => Object.hasOwn(MUEBLES, tipo);
+/** Las formas de un objeto. Uno que este programa no conoce, o con datos que no sirven, no se dibuja y no rompe lo demás. Son compartidas: no se modifican. */
+export function juntasDe(tipo: string, datos?: Datos): ReturnType<Piezas['juntas']> {
+  const clave = datos ? `${tipo} ${JSON.stringify(datos)}` : tipo; let j = armados.get(clave);
+  if (!j) { j = []; if (hayModelo(tipo)) try { j = MUEBLES[tipo].modelo(datos).juntas(); } catch (e) { console.warn('objeto', tipo, e); } armados.set(clave, j); }
+  return j;
+}
 
 /**
  * Muebles de un cuadrado (ver chunks.ts). Los de materiales propios van con un dibujo por material y tipo, repetido en cada lugar.
@@ -259,8 +266,7 @@ function armar(puestos: Record<string, Puesto[]>, [ox, oy]: [number, number], pi
       m.compose(new T.Vector3(X, Y, Z), giro, new T.Vector3(e, e, e)); lugares?.push({ tipo, m: m.clone(), datos });
       const circulos = typeof def.bultos === 'function' ? def.bultos(datos ?? {}) : def.bultos ?? [[0, 0, def.radio]];
       for (const [bx, bz, r] of circulos) { const q = new T.Vector3(bx, 0, bz).applyMatrix4(m); bultos.push({ x: q.x, z: q.z, r: r * e }); }
-      const clave = datos ? `${tipo} ${JSON.stringify(datos)}` : tipo;
-      let juntas = armados.get(clave); if (!juntas) armados.set(clave, (juntas = def.modelo(datos).juntas()));
+      const juntas = juntasDe(tipo, datos); if (!juntas.length) continue;
       if (juntas.every(([material]) => conColor(material))) {
         for (const [material, geometria] of juntas) { if (!juntos.has(material)) juntos.set(material, []); juntos.get(material)!.push(geometria.clone().applyMatrix4(m)); }
       } else {

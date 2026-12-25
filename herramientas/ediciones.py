@@ -10,7 +10,7 @@ from zona import SALIDA
 TOLERANCIA = 1.5        # metros: igual que en ediciones.ts
 _f = SALIDA / "ediciones.json"
 EDICIONES = json.loads(_f.read_text(encoding="utf-8")) if _f.exists() else {"formato": 1, "edificios": {}, "cosas": []}
-assert EDICIONES["formato"] in (1, 2, 3, 4, 5, 6), "ediciones.json: formato desconocido"
+assert EDICIONES["formato"] in (1, 2, 3, 4, 5, 6, 7), "ediciones.json: formato desconocido"
 
 
 def techo(e, forma):

@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.9.0", "fecha": "2026-12-25", "titulo": "Objetos de los edificios, para usar donde quieras",
+    "cambios": [
+      "Lo que se modela para un edificio queda guardado y aparece solo en Agregar, con su miniatura y por categoría.",
+      "Buscador y categorías en Agregar, para encontrar un objeto entre muchos.",
+      "Cada objeto trae sus opciones en Propiedades: color, largo, texto y lo que tenga.",
+      "Toldos, carteles, banderas y pórticos se pegan a la pared donde hacés clic. Si movés, girás, agrandás o duplicás el edificio, van con él.",
+      "Las flechas los corren por su pared, y con un botón pasan a otra.",
+      "Aviso cuando un objeto queda pisando la calle o el agua."
+    ]
+  },
+  {
     "version": "0.8.0", "fecha": "2026-12-25", "titulo": "Caminos y senderos",
     "cambios": [
       "Herramienta Caminos: dibujá un recorrido con un clic por curva o a mano alzada. Las curvas quedan suaves y la punta se une sola a la calle más cercana.",

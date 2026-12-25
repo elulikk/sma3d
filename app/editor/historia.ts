@@ -5,6 +5,7 @@ import { lado } from '../src/cercos';
 import { contornoMudado, marco } from '../src/mudanza';
 import { aCasa, aMundo, contorno } from '../src/propias';
 import { TOLERANCIA, type Frente } from '../src/ediciones';
+import type { Pegado } from '../src/pegado';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
 export class Historia {
@@ -29,7 +30,15 @@ export function conEdificio(ed: Ediciones, id: string, en: Lugar, nombre: string
   const copia = ed.edificios[id]?.copia, cambios = Object.fromEntries(Object.entries({ ...ed.edificios[id]?.cambios, ...c }).filter(([, v]) => v !== undefined)) as CambioEdificio, { [id]: _, ...otros } = ed.edificios;
   return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en: ed.edificios[id]?.en ?? en, ...(nombre ? { nombre } : {}), ...(copia ? { copia } : {}), cambios } } : otros };
 }
-export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: _, ...otros } = ed.edificios; return { ...ed, edificios: otros }; };
+export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: q, ...otros } = ed.edificios, n = { ...ed, edificios: otros }; return q?.copia ? sinPegadosDe(n, id) : n; };
+
+/** Pone o cambia algo pegado a una pared. */
+export const conPegado = (ed: Ediciones, p: Pegado): Ediciones => ({ ...ed, pegados: (ed.pegados ?? []).some((q) => q.id === p.id) ? ed.pegados!.map((q) => (q.id === p.id ? p : q)) : [...(ed.pegados ?? []), p] });
+const solo = (ed: Ediciones, si: (p: Pegado) => boolean): Ediciones => { if (!ed.pegados?.some((p) => !si(p))) return ed; const { pegados, ...n } = ed, l = pegados!.filter(si); return l.length ? { ...n, pegados: l } : n; };
+export const sinPegado = (ed: Ediciones, id: string) => solo(ed, (p) => p.id !== id);
+const sinPegadosDe = (ed: Ediciones, casa: string) => solo(ed, (p) => p.casa !== casa);
+/** Lo pegado a un edificio, también en su duplicado. */
+export function copiarPegados(ed: Ediciones, de: string, a: string, en: Lugar, nuevoId: () => string): Ediciones { const l = (ed.pegados ?? []).filter((p) => p.casa === de).map((p) => ({ ...p, id: nuevoId(), casa: a, en })); return l.length ? { ...ed, pegados: [...ed.pegados!, ...l] } : ed; }
 /** Pone, cambia o (con `a` null) borra una cosa. Lo agregado que se borra no deja rastro. */
 export function conCosa(ed: Ediciones, base: Omit<Cosa, 'a'>, a: Puesta | null): Ediciones {
   const resto = ed.cosas.filter((c) => c.id !== base.id); if (!a && !base.de) return { ...ed, cosas: resto };
@@ -91,7 +100,7 @@ export function llevarCasa(ed: Ediciones, c: CasaPropia): Ediciones {
   return { ...n, cercos: ed.cercos.map((q) => (q.casa === c.id ? { ...q, puntos: q.puntos.map(va), ...(q.en ? { en: va(q.en) } : {}) } : q)) };
 }
 /** Saca una casa propia, y el cerco que la rodeaba. */
-export function sinCasa(ed: Ediciones, id: string): Ediciones { const { casas = [], cercos = [], ...n } = ed, l = casas.filter((c) => c.id !== id), q = cercos.filter((c) => c.casa !== id); return { ...n, ...(q.length ? { cercos: q } : {}), ...(l.length ? { casas: l } : {}) }; }
+export function sinCasa(ed: Ediciones, id: string): Ediciones { const { casas = [], cercos = [], ...n } = sinPegadosDe(ed, id), l = casas.filter((c) => c.id !== id), q = cercos.filter((c) => c.casa !== id); return { ...n, ...(q.length ? { cercos: q } : {}), ...(l.length ? { casas: l } : {}) }; }
 
 /** Pone o cambia un camino. */
 export const conCamino = (ed: Ediciones, c: CaminoPropio): Ediciones => ({ ...ed, caminos: (ed.caminos ?? []).some((q) => q.id === c.id) ? ed.caminos!.map((q) => (q.id === c.id ? c : q)) : [...(ed.caminos ?? []), c] });
