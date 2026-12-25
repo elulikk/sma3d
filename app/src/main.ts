@@ -200,7 +200,7 @@ async function iniciar() {
   ajustes.registrar('arbolesRealistas', (si) => arboles && pedidos.seguir(arboles.realistas(si)).catch((e) => { console.warn('árboles', e); avisar('No se pudieron cargar los árboles'); }));
   ajustes.registrar('arbolesRealistas', (si) => maleza && pedidos.seguir(maleza.realistas(si)).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z) => chunks.choca(x, z) || arroyos.choca(x, z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z), (x, z, t) => arroyos.hondura(x, z, t));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => chunks.escalon(x, z), (x, z, abajo) => chunks.choca(x, z) || arroyos.choca(x, z, j.x, j.z, abajo) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
   const pajaros = new Pajaros({
     suelo: (x, z) => j.suelo(x, z), copas: (...c) => arboles?.copas(...c),
     cesped: (x, z) => {

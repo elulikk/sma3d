@@ -1,4 +1,4 @@
-"""Rampas de los puentes de calle -> `rampa`, `estribos`, `aletas` y `cordon` de cada puente en datos/arroyos.json. La forma la arma app/src/rampas.ts.
+"""Rampas de los puentes de calle -> `rampa`, `estribos`, `aletas` y `cordon` de cada puente, y los `lados` hasta la esquina, en datos/arroyos.json. La forma la arma app/src/rampas.ts.
 
 Usa solo lo que ya carga la app (arroyos.json, mundo.json, terreno.bin, casas.bin, chunks/): no hace falta datos/crudo ni rehornear nada.
 Se corre después de 12_arroyo.py (que lo borra) y cada vez que cambien calles o edificios. Correrlo dos veces da lo mismo.
@@ -144,6 +144,20 @@ def alzada(q, x, y):
     return (e[i, 2] + (e[i + 1, 2] - e[i, 2]) * f[i]) * (1 - suave(0, q["talud"][lado], np.hypot(*o[i]) - q["ancho"][lado]))
 
 
+def hasta_la_esquina(p, orillas):
+    """12_arroyo.py corta los costados 25 cm antes de la orilla, y la viga dejaba una ranura contra el murete. Los estira hasta la esquina del tablero. Repetirlo no cambia nada."""
+    t = pares(p["piso"]); borde = unary_union([Polygon(t[i:i + 3]).buffer(.005) for i in range(0, len(t), 3)]).exterior; agua = orillas.buffer(.06)
+    for l in p["lados"]:
+        q = [np.array(a) for a in pares(l)]
+        for punta, antes in ((0, 1), (-1, -2)):
+            u = (q[punta] - q[antes]) / np.hypot(*(q[punta] - q[antes])); mejor = None
+            for c in t:
+                v = np.array(c) - q[punta]; s = v @ u
+                if .02 < s < .9 and abs(v @ [-u[1], u[0]]) < .2 and borde.distance(Point(c)) < .02 and agua.contains(Point(c)) and (mejor is None or s < mejor[0]): mejor = (s, np.array(c))
+            if mejor: q[punta] = mejor[1]
+        l[:] = [round(float(x), 2) for a in q for x in a]
+
+
 def main():
     f = SALIDA / "arroyos.json"; datos = json.loads(f.read_text(encoding="utf-8")); orillas = unary_union([LineString(pares(a) + pares(a)[:1]) for g in datos["huecos"] for a in g]); con = 0
     linea = lambda g, corto=.6: [[round(c, 2) for q in l.coords for c in q] for l in getattr(g, "geoms", [g]) if l.geom_type == "LineString" and l.length > corto]
@@ -151,9 +165,9 @@ def main():
         for k in ("rampa", "estribos", "aletas", "cordon"): p.pop(k, None)
         print("puente", i, end=""); q = rampa(p)
         if not q: print("  franja de vereda sobre el cauce"); continue
-        q, tablero, traza, medio, r = q; con += 1; p["rampa"] = q
+        q, tablero, traza, medio, r = q; con += 1; p["rampa"] = q; hasta_la_esquina(p, orillas)
         # Hormigón que sostiene la tierra: bajo las puntas del tablero, y donde la rampa pasa pegada al cauce
-        p["estribos"] = linea(tablero.exterior.simplify(.05).difference(unary_union([LineString(pares(l)) for l in p["lados"]]).buffer(.2)))
+        p["estribos"] = linea(tablero.exterior.simplify(.05).difference(unary_union([LineString(pares(l)) for l in p["lados"]]).buffer(.03)))
         zona = orillas.intersection(traza.buffer(max(q["ancho"]) + 2)).difference(tablero.buffer(.01)); aletas = []
         for l in getattr(zona, "geoms", [zona]):
             if l.geom_type != "LineString" or l.length < .3: continue
@@ -164,6 +178,9 @@ def main():
                     if len(tramo) > 1: aletas.append(LineString(tramo))
                     tramo = []
         p["aletas"] = [l for a in aletas for l in linea(a, .4)]
+        for x in [e for l in p["lados"] for e in (l[:2], l[-2:])]:          # el murete nace en la punta de la viga, sin luz entre los dos
+            d, k, i = min(((np.hypot(l[i] - x[0], l[i + 1] - x[1]), k, i) for k, l in enumerate(p["aletas"]) for i in (0, len(l) - 2)), default=(9, 0, 0))
+            if .03 < d < .6: p["aletas"][k] = [*p["aletas"][k], *x] if i else [*x, *p["aletas"][k]]
         if r.get("cordon"):          # a los dos lados de la calzada, y en cada punta dobla hacia afuera
             p["cordon"] = []
             for sg in (1, -1):
