@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { MUROS, TECHOS, type Lugar } from '../src/ediciones';
-import { LIMITES, Propias, aMundo, alNivel, contorno, enMedida, planoDe, type CasaPropia, type FormaBase, type FormaTecho } from '../src/propias';
+import { LIMITES, Propias, aCasa, aMundo, alNivel, contorno, enMedida, planoDe, type CasaPropia, type FormaBase, type FormaTecho } from '../src/propias';
 import { deslizador, muestras } from './cercar';
 import type { Mundo } from './mundo';
 import { MATERIALES } from './nombres';
@@ -34,6 +34,30 @@ export function cambiada(c: CasaPropia, n: Partial<CasaPropia>, base: (x: number
   const q = enMedida({ ...c, ...n }); if (n.y !== undefined) return q;
   const mano = c.y - alNivel(c, base).y; return { ...q, y: Math.round((alNivel(q, base).y + mano) * 100) / 100 };
 }
+export type Lado = 'izquierda' | 'derecha' | 'atras' | 'frente' | 'ala' | 'ala-izquierda' | 'ala-derecha';
+/** De dónde se puede tirar: el medio de cada pared, en metros de la casa, y para qué lado sale. El lado de afuera de una L es del cuerpo. */
+export function lados(c: CasaPropia): { que: Lado; en: Lugar; sale: Lugar }[] {
+  const X = c.largo / 2, Y = c.fondo / 2, a = c.base === 'rect' ? undefined : c.ala, l: ReturnType<typeof lados> = [{ que: 'izquierda', en: [-X, 0], sale: [-1, 0] }, { que: 'derecha', en: [X, 0], sale: [1, 0] }, { que: 'atras', en: [0, Y], sale: [0, 1] }];
+  if (!a) return [...l, { que: 'frente', en: [0, -Y], sale: [0, -1] }];
+  const i = a.corre - a.ancho / 2, d = a.corre + a.ancho / 2, v = -Y - a.largo / 2, libre = i + X > X - d ? (i - X) / 2 : (d + X) / 2; // la pared del frente que deja libre el ala
+  l.push({ que: 'frente', en: [libre, -Y], sale: [0, -1] }, { que: 'ala', en: [a.corre, -Y - a.largo], sale: [0, -1] });
+  if (i > -X + 0.02) l.push({ que: 'ala-izquierda', en: [i, v], sale: [-1, 0] }); if (d < X - 0.02) l.push({ que: 'ala-derecha', en: [d, v], sale: [1, 0] }); return l;
+}
+/** Corre una pared `du`, `dv` metros (en ejes de la casa). La de enfrente no se mueve, y en las medidas mínima y máxima se planta. */
+export function estirar(c: CasaPropia, que: Lado, du: number, dv: number, base: (x: number, z: number) => number): CasaPropia {
+  const r = (v: number) => Math.round(v * 20) / 20, tope = (v: number, [a, b]: readonly number[]) => Math.min(b, Math.max(a, v)), a = c.ala; let u = 0, v = 0, n: Partial<CasaPropia> = {};
+  if (que === 'izquierda' || que === 'derecha') {
+    const s = que === 'derecha' ? 1 : -1, largo = tope(Math.max(c.fondo, a ? a.ancho + (c.base === 'T' ? 2 : 1.5) : 0, r(c.largo + s * du)), LIMITES.largo); u = (s * (largo - c.largo)) / 2; n = { largo, ...(a ? { ala: { ...a, corre: a.corre - (c.base === 'T' ? u : 0) } } : {}) };
+  } else if (que === 'atras' || que === 'frente') {
+    const s = que === 'atras' ? 1 : -1, fondo = Math.min(c.largo, tope(Math.max(a?.ancho ?? 0, r(c.fondo + s * dv)), LIMITES.fondo)); v = (s * (fondo - c.fondo)) / 2; n = { fondo, ...(a && s < 0 ? { ala: { ...a, largo: tope(a.largo - (fondo - c.fondo), LIMITES.sale) } } : {}) }; // la punta del ala queda donde estaba
+  } else if (a) {
+    if (que === 'ala') n = { ala: { ...a, largo: tope(r(a.largo - dv), LIMITES.sale) } };
+    else { const s = que === 'ala-derecha' ? 1 : -1, borde = c.largo / 2 - 1, fijo = a.corre - (s * a.ancho) / 2, ancho = tope(r(a.ancho + s * du), [LIMITES.ala[0], Math.max(LIMITES.ala[0], Math.min(LIMITES.ala[1], c.fondo, c.base === 'T' ? borde - s * fijo : c.largo - 1.5))]); n = { ala: { ...a, ancho, corre: fijo + (s * ancho) / 2 } }; }
+  }
+  const en = aMundo(c, u, v).map((q) => Math.round(q * 100) / 100) as Lugar; return cambiada(c, { ...n, en }, base);
+}
+/** Lo que se está midiendo, para mostrarlo mientras se tira. */
+export function medidaDe(c: CasaPropia, que: Lado): string { const m = (v: number) => `${v.toFixed(1).replace('.', ',')} m`; return que === 'izquierda' || que === 'derecha' ? `Largo: ${m(c.largo)}` : que === 'atras' || que === 'frente' ? `Fondo: ${m(c.fondo)}` : que === 'ala' ? `El ala sale ${m(c.ala!.largo)}` : `Ancho del ala: ${m(c.ala!.ancho)}`; }
 /** Qué pisa la casa, para avisar. Nunca lo impide. */
 export function encima(c: CasaPropia, mundo: Pick<Mundo, 'pisa' | 'enPuente'>): string {
   const pisa = mundo.pisa(c.id, []), X = c.largo / 2, Y = c.fondo / 2, hay = new Set<string>(), mira = (u: number, v: number) => { const p = aMundo(c, u, v); hay.add(pisa(...p)); if (mundo.enPuente(p)) hay.add('puente'); };
@@ -54,7 +78,7 @@ export class Casar {
   private grupo = new T.Group(); private obra: ReturnType<Propias['armar']> | null = null; private clave = ''; private borde = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: BIEN, toneMapped: false, fog: false })); private ultima: CasaPropia | null = null; private aviso = '';
   constructor(private con: Con, private bandeja: HTMLElement) { this.grupo.visible = this.borde.visible = false; this.borde.frustumCulled = false; }
   /** Recién con el mapa abierto hay materiales para dibujarla. */
-  armar() { this.con.mundo.escena.add(this.grupo); this.con.mundo.encima.add(this.borde); }
+  armar() { this.con.mundo.escena.add(this.grupo); this.con.mundo.encima.add(this.borde, this.manijas); }
   usar(si: boolean) { if (si === this.activa) return; this.activa = si; this.gira = 0; this.raton = null; this.esconder(); this.bandeja.hidden = !si; if (si) this.pintar(); this.con.dibujar(); }
   private pintar() {
     const cambia = (n: Partial<Estilo>) => { this.estilo = { ...this.estilo, ...n }; this.pintar(); this.seguir(); };
@@ -64,6 +88,28 @@ export class Casar {
     const base = (x: number, z: number) => this.con.mundo.relieve.natural(x, z), en: Lugar = [Math.round(p.x * 100) / 100, Math.round(-p.z * 100) / 100], g = orientar(en, base, this.con.mundo.camara.position) + this.gira;
     return alNivel(enMedida({ id: 'nueva', ...this.estilo, en, giro: Math.round(Math.atan2(Math.sin(g), Math.cos(g)) * 1000) / 1000, y: 0 }), base);
   }
+  // ---------- las manijas de la casa elegida
+  private manijas = new T.Group(); private bola = new T.SphereGeometry(1, 20, 14); private si = new T.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false, fog: false }); private viva = new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false });
+  private agarre: { c: CasaPropia; que: Lado; desde: Lugar; y: number; ahora: CasaPropia } | null = null; private tirando = false;
+  marcar(c: CasaPropia | null) {
+    this.manijas.clear(); if (!c) return; const sube = this.con.mundo.chunks.escalon(c.en[0], -c.en[1]);
+    for (const l of lados(c)) { const o = new T.Mesh(this.bola, l.que === this.agarre?.que ? this.viva : this.si), [e, n] = aMundo(c, l.en[0] + l.sale[0] * 0.9, l.en[1] + l.sale[1] * 0.9); o.position.set(e, c.y + sube + 1.3, -n); o.userData.que = l.que; this.manijas.add(o); } this.medir();
+  }
+  /** Siempre del mismo tamaño en pantalla. */
+  medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.12, o.position.distanceTo(p) * 0.012)); }
+  /** La manija que hay bajo el cursor. */
+  sobre(r: T.Ray): T.Object3D | null { let mejor: T.Object3D | null = null, d = 1.6; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / o.scale.x; if (t < d) { d = t; mejor = o; } } return mejor; }
+  /** Dónde cruza el rayo la altura de la manija, en metros de la casa. */
+  private punto(r: T.Ray, c: CasaPropia, y: number): Lugar | null { const p = r.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -y), new T.Vector3()); return p && p.distanceTo(r.origin) < 2000 ? aCasa(c, p.x, -p.z) : null; }
+  get tira() { return !!this.agarre; }
+  agarrar(r: T.Ray, c: CasaPropia): boolean { const o = this.sobre(r), desde = o && this.punto(r, c, o.position.y); if (!o || !desde) return false; this.agarre = { c, que: o.userData.que, desde, y: o.position.y, ahora: c }; return true; }
+  /** Devuelve qué mostrar: la medida, y si pisa algo. */
+  tirar(r: T.Ray): string {
+    const g = this.agarre, p = g && this.punto(r, g.c, g.y); if (!g || !p) return ''; const c = estirar(g.c, g.que, p[0] - g.desde[0], p[1] - g.desde[1], (x, z) => this.con.mundo.relieve.natural(x, z)); g.ahora = c; this.tirando = true; const aviso = this.previa(c); this.marcar(c); return [medidaDe(c, g.que), aviso].filter(Boolean).join(' · ');
+  }
+  /** Suelta la manija. Devuelve la casa si cambió. */
+  largar(cancela = false): CasaPropia | null { const g = this.agarre, hubo = this.tirando; this.agarre = null; this.tirando = false; if (!g) return null; if (hubo) this.esconder(); this.marcar(g.c); const igual = (['largo', 'fondo'] as const).every((k) => g.c[k] === g.ahora[k]) && JSON.stringify(g.c.ala) === JSON.stringify(g.ahora.ala); return cancela || !hubo || igual ? null : g.ahora; }
+
   /** Muestra una casa donde todavía no está: la que se va a poner, o la que se arrastra. No toca el terreno. */
   previa(c: CasaPropia): string {
     const { id: _, en: __, giro: ___, y: ____, ...forma } = c, clave = JSON.stringify(forma);

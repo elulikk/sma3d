@@ -110,7 +110,7 @@ function modeloDe(tipo: string, datos?: Puesta['datos']) {
 const contorno = (caja: T.Box3) => { const c = caja.getSize(new T.Vector3()), l = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(c.x, c.y, c.z)), linea); caja.getCenter(l.position); return l; };
 function marcar() {
   for (const o of marca.children) (o as T.Mesh).userData.propia && (o as T.Mesh).geometry.dispose(); marca.clear(); marca.position.set(0, 0, 0); marca.rotation.set(0, 0, 0); marca.scale.setScalar(1);
-  const cerco = elegido?.que === 'cerco' ? cercoDe(elegido.id) : undefined; cercar.marcar(cerco ?? null); if (elegido?.que === 'cerco') { tirador?.detach(); return; }
+  const cerco = elegido?.que === 'cerco' ? cercoDe(elegido.id) : undefined; cercar.marcar(cerco ?? null); casar.marcar(null); if (elegido?.que === 'cerco') { tirador?.detach(); return; }
   const s = elegido, suma = (o: T.Object3D, propia = true) => { o.userData.propia = propia; marca.add(o); };
   if (s?.que === 'edificio') {
     tirador?.detach(); const q = edificioDe(s.id), c = q ? undefined : casaDe(s.id);
@@ -129,7 +129,7 @@ function marcar() {
   if (s?.que === 'propia') {
     const h = mundo.propias.de(s.id); if (!h) { tirador?.detach(); return; } const pos: number[] = []; for (const l of armarCaras({ origen: h.c.en, edificios: [h.e] }).values()) for (const v of l.pos) pos.push(v);
     suma(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)), vidrio)); if (tirador?.getMode() === 'scale') ponerModo('translate');
-    ancla.position.set(h.c.en[0], h.c.y, -h.c.en[1]); ancla.rotation.set(0, h.c.giro, 0); ancla.scale.setScalar(1); if (tirador && tirador.object !== ancla) tirador.attach(ancla); return;
+    ancla.position.set(h.c.en[0], h.c.y, -h.c.en[1]); ancla.rotation.set(0, h.c.giro, 0); ancla.scale.setScalar(1); if (tirador && tirador.object !== ancla) tirador.attach(ancla); casar.marcar(h.c); return;
   }
   const a = s && puestaDe(s); if (!s || !a) { tirador?.detach(); return; }
   if (s.base.clase === 'arbol') {
@@ -141,7 +141,7 @@ function marcar() {
 }
 function seguirAncla() { marca.position.copy(ancla.position); marca.quaternion.copy(ancla.quaternion); marca.scale.copy(ancla.scale); }
 function ponerModo(m: 'translate' | 'rotate' | 'scale') {
-  if (!tirador) return; if (m === 'scale' && elegido?.que === 'propia') { avisar('Las medidas de la casa se cambian en Propiedades.'); m = 'translate'; } tirador.setMode(m); tirador.showY = m !== 'translate'; tirador.showX = tirador.showZ = m !== 'rotate'; tirador.space = m === 'translate' ? 'world' : 'local';
+  if (!tirador) return; if (m === 'scale' && elegido?.que === 'propia') { avisar('Para agrandar la casa, tirá de las bolitas amarillas.'); m = 'translate'; } tirador.setMode(m); tirador.showY = m !== 'translate'; tirador.showX = tirador.showZ = m !== 'rotate'; tirador.space = m === 'translate' ? 'world' : 'local';
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m))); pedirDibujo();
 }
 function armarTirador(lienzo: HTMLElement) {
@@ -149,7 +149,7 @@ function armarTirador(lienzo: HTMLElement) {
   tirador.addEventListener('change', () => pedirDibujo());
   tirador.addEventListener('mouseDown', () => { arrastra = true; desde = elegido?.que === 'cosa' ? puestaDe(elegido) : null; });
   tirador.addEventListener('objectChange', () => {
-    const { position: p, scale: s } = ancla; if (elegido?.que === 'propia') { const c = casaEnAncla(); if (c) { marca.visible = false; mundo.propias.de(c.id)!.grupo.visible = false; const t = casar.previa(c); p.y = c.y; if (t) avisar(t, 1500); } return; }
+    const { position: p, scale: s } = ancla; if (elegido?.que === 'propia') { const c = casaEnAncla(); if (c) { casar.marcar(null); marca.visible = false; mundo.propias.de(c.id)!.grupo.visible = false; const t = casar.previa(c); p.y = c.y; if (t) avisar(t, 1500); } return; }
     p.y = mundo.suelo(p.x, p.z);
     const k = [s.x, s.y, s.z].reduce((a, b) => (Math.abs(b - escalaDe(desde)) > Math.abs(a - escalaDe(desde)) ? b : a)); s.setScalar(Math.min(8, Math.max(0.2, k))); seguirAncla(); // siempre parejo
   });
@@ -222,29 +222,35 @@ function enfocarElegido() {
   if (!elegido) return; if (elegido.que === 'propia') { const c = propiaDe(elegido.id); if (c) enfocar(c.en, c.pisos * 3, 34, c.id); return; } if (elegido.que === 'cerco') { const c = cercoDe(elegido.id); if (c?.puntos.length) enfocar(medioDe(c), 2, 30, c.casa); return; } if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(elegido.en, q ? q.e.pisos * q.e.alto : casaDe(elegido.id)?.alto ?? 4, 32, elegido.id); }
   const a = puestaDe(elegido), c = elegido.base.clase === 'objeto' && a ? modeloDe(elegido.base.tipo, a.datos).caja : null, alto = a?.alto ?? (c && !c.isEmpty() ? c.max.y * (a?.escala ?? 1) : 1); if (a) enfocar(a.en, alto, Math.max(5, alto * 2.2));
 }
+let dejarDeTirar: (cancela?: boolean) => void = () => {};
 function manejar(lienzo: HTMLCanvasElement) {
   let x = 0, y = 0, x0 = 0, y0 = 0, corre = false, conTirador = false;
   lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
   lienzo.addEventListener('pointerdown', (e) => {
     lienzo.focus(); x = x0 = e.clientX; y = y0 = e.clientY; conTirador = !!tirador?.axis || arrastra;
     if (!e.button && elegido?.que === 'cerco' && !(cercar.activa && cercar.modo === 'mano')) { const c = cercoDe(elegido.id); if (c && cercar.agarrar(rayoEn(x, y), c, x, y)) { conTirador = true; lienzo.setPointerCapture(e.pointerId); } }
+    if (!e.button && elegido?.que === 'propia' && !arrastra) { const c = propiaDe(elegido.id); if (c && casar.agarrar(rayoEn(x, y), c)) { conTirador = true; tirador!.enabled = false; lienzo.setPointerCapture(e.pointerId); } }
     if (e.button === 2) { mirando = true; tirador!.enabled = false; } else if (e.button === 1) { corre = true; e.preventDefault(); } if (e.button) lienzo.setPointerCapture(e.pointerId);
   });
   lienzo.addEventListener('pointermove', (e) => {
     const dx = e.clientX - x, dy = e.clientY - y; x = e.clientX; y = e.clientY; if (poniendo && !mirando && !corre) seguirFantasma(x, y);
+    if (casar.tira) { const t = casar.tirar(rayoEn(x, y)), h = elegido?.que === 'propia' && mundo.propias.de(elegido.id); if (h && t) { marca.visible = h.grupo.visible = tirador!.getHelper().visible = false; avisar(t, 1500); } return; }
+    if (elegido?.que === 'propia' && !mirando && !corre && !arrastra) { const o = !!casar.sobre(rayoEn(x, y)); if (tirador!.enabled === o) { tirador!.enabled = !o; if (o) tirador!.axis = null; pedirDibujo(); } lienzo.style.cursor = o ? 'grab' : ''; } else if (lienzo.style.cursor) lienzo.style.cursor = '';
     if (casar.activa && !mirando && !corre) casar.pasar(x, y); if (cercar.arrastra) return cercar.arrastrar(x, y); if (cercar.activa && !mirando && !corre) cercar.pasar(x, y);
     if (mirando) { giro.y -= dx * 0.004; giro.x = T.MathUtils.clamp(giro.x - dy * 0.004, -1.55, 1.4); posarCamara(); }
     else if (corre) { const c = mundo.camara, k = Math.max(4, c.position.y - mundo.suelo(c.position.x, c.position.z)) * 0.0022; c.position.add(new T.Vector3(-dx * k, dy * k, 0).applyQuaternion(c.quaternion)); posarCamara(); }
   });
+  /** Termina de tirar de una manija; `cancela` la deja como estaba. */
+  dejarDeTirar = (cancela = false) => { const c = casar.largar(cancela), h = elegido?.que === 'propia' && mundo.propias.de(elegido.id); if (h) h.grupo.visible = true; marca.visible = tirador!.getHelper().visible = tirador!.enabled = true; if (c) cambiar(conCasa(historia.actual, c)); pedirDibujo(); };
   const soltar = (e: PointerEvent) => { if (e.button === 2 || e.type !== 'pointerup') { mirando = false; tirador!.enabled = true; teclas.clear(); } corre = false; };
-  lienzo.addEventListener('pointerup', (e) => { soltar(e); if (cercar.arrastra) return cercar.soltar(); if (!e.button && !conTirador && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) clic(e.clientX, e.clientY, e.shiftKey); });
-  lienzo.addEventListener('pointercancel', soltar); addEventListener('blur', () => { teclas.clear(); mirando = corre = corriendo = false; if (tirador) tirador.enabled = true; });
+  lienzo.addEventListener('pointerup', (e) => { soltar(e); if (casar.tira) return dejarDeTirar(); if (cercar.arrastra) return cercar.soltar(); if (!e.button && !conTirador && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) clic(e.clientX, e.clientY, e.shiftKey); });
+  lienzo.addEventListener('pointercancel', (e) => { soltar(e); if (casar.tira) dejarDeTirar(true); }); addEventListener('blur', () => { if (casar.tira) dejarDeTirar(true); teclas.clear(); mirando = corre = corriendo = false; if (tirador) tirador.enabled = true; });
   lienzo.addEventListener('wheel', (e) => {
     e.preventDefault(); if (mirando) { empuje = T.MathUtils.clamp(empuje * (e.deltaY < 0 ? 1.25 : 0.8), 2, 400); avisar(`Velocidad: ${Math.round(empuje)} m/s`, 900); return; }
     const r = rayoEn(e.clientX, e.clientY), t = Math.min(blancos(r)[0]?.t ?? Infinity, tocaSuelo(r, (a, b) => mundo.suelo(a, b)) ?? 400); mundo.camara.position.addScaledVector(r.direction, e.deltaY < 0 ? Math.max(0.3, t * 0.16) : -Math.max(0.6, t * 0.2)); posarCamara();
   }, { passive: false });
   addEventListener('keydown', (e) => {
-    corriendo = e.shiftKey; const campo = (e.target as HTMLElement).closest?.('input,select,dialog'), k = e.code;
+    if (casar.tira) { e.preventDefault(); if (e.code === 'Escape') dejarDeTirar(true); return; } corriendo = e.shiftKey; const campo = (e.target as HTMLElement).closest?.('input,select,dialog'), k = e.code;
     if (e.ctrlKey || e.metaKey) {
       if (k === 'KeyS') { e.preventDefault(); void guardar(); return; } if (campo) return;
       if (k === 'KeyZ') { e.preventDefault(); e.shiftKey ? rehacer() : deshacer(); } else if (k === 'KeyY') { e.preventDefault(); rehacer(); } else if (k === 'KeyD') { e.preventDefault(); duplicar(); } return;
@@ -413,7 +419,7 @@ function pintarCasa(p: HTMLElement, s: Extract<Eleccion, { que: 'edificio' }>, c
 }
 
 // ---------- casas propias
-const casar: Casar = new Casar({ mundo, avisar, dibujar: () => pedirDibujo(), nuevoId, suelo: (x, y) => lugarEn(x, y, 4000), salir: () => usarHerramienta('elegir'), poner: (c) => { elegido = { que: 'propia', id: c.id }; cambiar(conCasa(historia.actual, c)); const t = queEncima(c, mundo); avisar(t ? `${t} Si no es lo que querías, movela o tocá Ctrl+Z.` : 'Casa puesta. En Propiedades la cambiás, y con las flechas la movés.'); } }, $('bandeja'));
+const casar: Casar = new Casar({ mundo, avisar, dibujar: () => pedirDibujo(), nuevoId, suelo: (x, y) => lugarEn(x, y, 4000), salir: () => usarHerramienta('elegir'), poner: (c) => { elegido = { que: 'propia', id: c.id }; cambiar(conCasa(historia.actual, c)); const t = queEncima(c, mundo); avisar(t ? `${t} Si no es lo que querías, movela o tocá Ctrl+Z.` : 'Casa puesta. Con las bolitas amarillas la estirás y con las flechas la movés.'); } }, $('bandeja'));
 /** Traerla con el botón apretado, desde la barra o la paleta, y soltarla en el mapa. */
 function traerCasa(e: PointerEvent) {
   if (e.button) return; const x0 = e.clientX, y0 = e.clientY; let trae = false;
@@ -498,7 +504,7 @@ async function iniciar() {
   const cuadro = (ahora: number) => {
     const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conCasas && mundo.casas) { conCasas = true; pintarLista(); } if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol
     if (tapado) { $('estado').textContent = 'Armando el pueblo…'; if ((!mundo.chunks.faltan && mundo.arboles && ahora - inicio > 1500) || ahora - inicio > 25000) { tapado = false; $('carga').hidden = true; presentar(); } }
-    if (!sucio && !faltan) return; cercar.medir(); if (sucio) sucio--; if (faltan) pedirDibujo(3); // quieto y con todo listo no se dibuja: la placa descansa
+    if (!sucio && !faltan) return; cercar.medir(); casar.medir(); if (sucio) sucio--; if (faltan) pedirDibujo(3); // quieto y con todo listo no se dibuja: la placa descansa
     mundo.dibujar(); if (!(paso++ % 6)) { const c = mundo.camara.position; $('donde').textContent = `E ${c.x.toFixed(0)} · N ${(-c.z).toFixed(0)} · ${(c.y - mundo.suelo(c.x, c.z)).toFixed(0)} m de alto`; }
   };
   mundo.render.setAnimationLoop(cuadro);
