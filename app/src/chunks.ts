@@ -6,6 +6,7 @@ import { ENCIMA, Manzanas, MaterialesSuelo, Suelo, type DatosSuelo, type Rampas 
 import { Edificios, MaterialesEdificios, type DatosEdificios, type Edificio } from './edificios';
 import type { Estacion } from './singulares';
 import { CERCA, acercar } from './normales';
+import type { Rampas as Alzadas } from './rampas';
 import { Muebles, type DatosMuebles } from './muebles';
 
 /** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
@@ -75,6 +76,9 @@ export class Chunks {
   /** Los edificios sin detalle (casas.ts), que llegan después del arranque. */
   lejanas?: { en(x: number, z: number, margen?: number): Bulto | null };
 
+  /** Los puentes de calle, para levantar el piso de lejos (el de cerca ya viene levantado de `pedir`). */
+  rampas?: Alzadas;
+
   /** `lejos` (lejos.bin) puede llegar después, con `ponerLejos`. */
   constructor(private d: IndiceChunks, lejos: Uint8Array | null, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
@@ -89,7 +93,7 @@ export class Chunks {
   ponerLejos(b: Uint8Array) {
     const v = leerLejos(b, this.d);
     const casas = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.casas)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
-    const suelo = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.suelo)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA }));
+    const suelo = lote(this.cuadrados.map((c) => geometria(this.rampas ? this.rampas.volumen(v.get(c.k)!.suelo) : v.get(c.k)!.suelo)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA }));
     suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.lejos = { casas, suelo }; this.grupo.add(suelo, casas);
   }
 

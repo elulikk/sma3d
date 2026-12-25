@@ -59,6 +59,7 @@ python -m venv .venv
 .venv\Scripts\python herramientas\11_chunks.py
 .venv\Scripts\python herramientas\13_edificios_lejos.py
 .venv\Scripts\python herramientas\14_caminos.py
+.venv\Scripts\python herramientas\15_puentes.py
 ```
 
 Los árboles de vereda están en `arboles_vereda.py`, y el alto y la poda de todos los de la ciudad en `arboles_urbanos.py`; `copas_paredes.py` los aparta de las casas y de los carteles. Para rehacer solo esos, `10_arboles.py veredas` (segundos en vez de minutos) y después `10_calle.py` y `11_chunks.py`,

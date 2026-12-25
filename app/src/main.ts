@@ -30,7 +30,7 @@ import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
 import { contornos, crearSingulares } from './singulares';
-import { Arroyos, type DatosArroyos } from './arroyo';
+import { Arroyos, conRampa, type DatosArroyos } from './arroyo';
 import { cargarGranito, usarBanderines } from './piezas';
 import { aGiro, aRumbo, cardinal, leerVista, textoVista } from './vista';
 import { Arboles } from './arboles';
@@ -111,11 +111,11 @@ async function iniciar() {
   ajustes.alCambiar((_, c) => carga.cambio(c)); // antes que todos los demás: necesita la última imagen de como estaba
   const graficos = engancharGraficos(render, motor);
 
-  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1);
+  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1); relieve.levantar(datosArroyos.puentes.flatMap((p) => p.rampa ?? []), datosArroyos.huecos);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
-  const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, indice.hormigon, datosArroyos.huecos, 8), terreno = new Terreno(relieve, satelite, vias, ripio);
+  const ripio = cargarRipio(__VERSION__), vias = new Vias(mundo, indice.asfalto, indice.hormigon, datosArroyos.huecos, 8, conRampa(datosArroyos)), terreno = new Terreno(relieve, satelite, vias, ripio);
   let datosCaminos = await caminos, pidiendoCaminos = false;
   const alCortar: (() => void)[] = []; // lo que ya estaba apoyado en el suelo se vuelve a apoyar
   const verCaminos = (si: boolean) => {
@@ -126,14 +126,14 @@ async function iniciar() {
       return;
     }
     if (si === !!relieve.cortes) return;
-    relieve.cortar(si ? datosCaminos! : undefined); terreno.caminos.rehacer(); for (const f of alCortar) f();
+    relieve.cortar(si ? datosCaminos! : undefined); terreno.caminos.rehacer(); terreno.rampas.rehacer(); for (const f of alCortar) f();
   };
   ajustes.registrar('caminos', verCaminos);
   carga.etapa('armar', 0.4); await respirar();
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const capa = new Capa(await ediciones, indice, (x, z) => chunks.escalon(x, z) > 0);
   const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
-  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => capa.chunk(k, await bajarChunk(k, h)));
+  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => relieve.rampas!.piso(capa.chunk(k, await bajarChunk(k, h)))); chunks.rampas = relieve.rampas;
   chunks.alistar = (g) => portero.preparar(g);
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
