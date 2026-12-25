@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.47.0",
+    "fecha": "2026-12-24",
+    "titulo": "Casas de barrio con más vida",
+    "cambios": [
+      "Más de 3.800 casas de todos los barrios ahora tienen puerta de madera hacia la calle y, según la casa, porche, chimenea, zócalo de piedra, buhardilla o leñera",
+      "Techos de chapa de más colores, distintos entre vecinas",
+      "En calidad Baja y Papa estos agregados no se dibujan, para que siga liviano"
+    ]
+  },
+  {
     "version": "0.46.0",
     "fecha": "2026-12-24",
     "titulo": "Casas de Perito Moreno y Obeid",
