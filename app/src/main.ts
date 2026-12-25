@@ -162,7 +162,7 @@ async function iniciar() {
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, LUZ, __VERSION__);
-  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), trajeVuelo = crearTrajeVuelo(), hitos = crearHitos(indice.hitos, granito), singulares = crearSingulares(indice.estaciones, (x, z) => relieve.altura(x, z), granito), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
+  const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), bici = crearBici(), trajeVuelo = crearTrajeVuelo(), hitos = crearHitos(indice.hitos, granito), singulares = crearSingulares(indice.estaciones, (x, z) => relieve.altura(x, z), granito, materialesCasas), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
   carga.etapa('armar', 0.8); await respirar();
   motor.entorno.relieve = hora.relieve = relieve;
   const lluvia = new Lluvia(); motor.entorno.techos = () => [terreno.grupo, chunks.grupo, propias.grupo, mudados.grupo, hitos, singulares.grupo, ...(casas ? [casas.grupo] : [])];

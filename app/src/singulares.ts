@@ -1,6 +1,8 @@
 import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
+import type { MaterialesEdificios } from './edificios';
+import { ELORDI, cartelesElordi, conFotos, elordi } from './elordi';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
 import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './muelle';
@@ -323,7 +325,7 @@ export function contornos(estaciones: Estacion[]): number[][] {
 const LEJOS = 900, CERCA_FINO = 110;
 
 /** `altura(x, z)`: la del terreno, en las coordenadas de la escena. */
-export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: number) => number, granito: T.Texture) {
+export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: number) => number, granito: T.Texture, materiales: MaterialesEdificios) {
   const grupo = new T.Group(), piezas: { g: T.Group; fino: T.Object3D; grueso?: T.Object3D; lejos?: number }[] = [];
   const lugar = (q: Lugar, base: number) => {
     const g = new T.Group(); g.position.set(q.en[0], base, -q.en[1]); g.rotation.y = giroDe(q.frente); grupo.add(g);
@@ -351,6 +353,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(ENFRENTE, altura(ENFRENTE.en[0], -ENFRENTE.en[1]));
     sumar(g, enfrente(suelo), 3000);
+  }
+  {
+    const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o.fotos, materiales), cartelesElordi(o.y));
   }
   {
     const { g, suelo } = lugar(HOSPITAL, altura(HOSPITAL.en[0], -HOSPITAL.en[1]));

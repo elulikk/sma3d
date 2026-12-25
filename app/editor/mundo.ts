@@ -83,7 +83,7 @@ export class Mundo {
     this.cercos = new Cercos(ed.cercos ?? [], casas, (x, z) => this.suelo(x, z)); this.cercos.alistar = this.chunks.alistar;
     this.arroyos = new Arroyos(puestos).armar(altura, escalon, ruido, BRUMA, LUZ, __VERSION__); this.nuevosSuelos();
     this.carteles = new Carteles(carteles, (x, z) => altura(x, z) + escalon(x, z), __VERSION__);
-    this.hitos = crearHitos(indice.hitos, granito); this.singulares = crearSingulares(indice.estaciones, altura, granito);
+    this.hitos = crearHitos(indice.hitos, granito); this.singulares = crearSingulares(indice.estaciones, altura, granito, casas);
     this.escena.add(this.terreno.grupo, this.chunks.grupo, this.cercos.grupo, this.propias.grupo, this.mudados.grupo, this.pegados.grupo, this.sendas.grupo, this.rutas.grupo, this.hitos, this.singulares.grupo, this.arroyos.grupo, this.carteles.grupo, crearCielo(ruido), crearAgua(mundo.lagos, ruido, relieve, satelite).grupo, this.camara);
     this.motor.entorno.relieve = relieve; this.motor.entorno.techos = () => [this.terreno.grupo, this.chunks.grupo, this.propias.grupo, this.mudados.grupo, this.hitos, this.singulares.grupo];
     // Lo que llega después
