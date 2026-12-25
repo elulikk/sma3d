@@ -148,10 +148,12 @@ def detalle(via, mano, t, p, lados):
                             [k, round(min(max(s, ancho / 2), l - ancho / 2), 2), ancho, max(.6, next(vereda(a, b) for j, a, b, *_ in lados if j == k))])
     if mano.get("balcon"):
         d["balcon"] = [[k, z] for z in mano["balcon"] for (k, _, _), l in zip(frente, largos) if l > 3 and k in mano.get("balcon_en", [k])]
+    if mano.get("balcon_curvo"):
+        d["balcon_curvo"] = mano["balcon_curvo"]
     if mano.get("entramado"):
         d["entramado"] = [f[0] for f in frente]
     if mano.get("torres"):
-        d["torres"] = [[*sitio(g), g.get("ancho", 4), g["pisos"], g.get("punta", 2), g.get("muro", ""), g.get("lados", 4)] for g in mano["torres"]]
+        d["torres"] = [[*sitio(g), g.get("ancho", 4), g["pisos"], g.get("punta", 2), g.get("muro", ""), g.get("lados", 4), *([g["color"]] if g.get("color") else [])] for g in mano["torres"]]
     if mano.get("cruz"):       # la cruz verde de las farmacias, a una fracción del frente
         d["cruz"] = lugar(mano["cruz"])
     if mano.get("frontis"):    # tablero de madera levantado sobre el alero, con su cartel
