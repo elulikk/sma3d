@@ -43,6 +43,15 @@ class Cauce {
     return { x: v(0) + (v(2) - v(0)) * u, z: -(v(1) + (v(3) - v(1)) * u), borde: v(4) + (v(5) - v(4)) * u, agua: v(6), ancho: Math.hypot(v(2) - v(0), v(3) - v(1)) };
   }
   altura(i: number, t: number) { const p = this.punto(i, t), h = fondo(t); return h > 0 ? p.agua + (p.borde - p.agua) * h : p.agua + h * Math.min(1, p.ancho / 9 + 0.25); }
+  private caja?: number[];
+  /** Qué altura tiene este cauce en un lugar de adentro, o null si cae afuera. */
+  en(x: number, z: number): number | null {
+    const { e } = this; if (!this.caja) { this.caja = [Infinity, Infinity, -Infinity, -Infinity]; for (let o = 0; o < e.length; o += POR) for (const q of [0, 2]) { this.caja[0] = Math.min(this.caja[0], e[o + q]); this.caja[1] = Math.min(this.caja[1], e[o + q + 1]); this.caja[2] = Math.max(this.caja[2], e[o + q]); this.caja[3] = Math.max(this.caja[3], e[o + q + 1]); } }
+    const [a, b, c, d] = this.caja, y = -z; if (x < a - 1 || x > c + 1 || y < b - 1 || y > d + 1) return null; let mejor = 1.1, sale: number | null = null;
+    for (let i = 0; i < this.n; i++) { const o = i * POR, ax = e[o], ay = e[o + 1], dx = e[o + 2] - ax, dy = e[o + 3] - ay, q = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy); if (q < 0 || q > 1) continue; const l = Math.hypot(ax + dx * q - x, ay + dy * q - y); if (l < mejor) { mejor = l; sale = this.altura(i, q * 2 - 1); } } return sale;
+  }
+  /** Los que se dibujaron con el editor. */
+  get propio() { return this.nombre.startsWith('propio '); }
   /** Cuánto cae el agua por metro, promediado en 12 m: donde cae más, hay rápidos y más piedras. */
   caida(i: number) { const a = Math.max(0, Math.round(i) - 3), b = Math.min(this.n - 1, Math.round(i) + 3); return Math.max(0, (this.e[a * POR + 6] - this.e[b * POR + 6]) / ((b - a) * CADA || 1)); }
 }
@@ -101,9 +110,11 @@ export class Arroyos {
     this.cauces = d.cauces.map((c) => new Cauce(c.nombre, c.e));
     this.cajas = d.huecos.map((h) => cajaDe(h[0]));
     this.sobre = d.pasarelas.map((p) => { const a = [tabla(p)]; return { a, ...cajaDe(a[0]) }; });
-    this.piedras = this.cauces.map((c, k) => sembrar(c, k + 1));
+    this.piedras = this.cauces.map((c, k) => { const l = sembrar(c, k + 1), otros = this.otros(c); return otros.length ? l.filter((p) => !otros.some((o) => o.en(p.x, p.z) !== null && (o.propio || c.propio))) : l; });
   }
 
+  /** Con quiénes se une un cauce dibujado: ahí las orillas se abren. Entre los del mapa no cambia nada. */
+  private otros(c: Cauce) { return this.cauces.filter((o) => o !== c && (o.propio || c.propio)); }
   /** Si en ese punto el terreno está sacado. */
   enHueco(x: number, z: number) { return this.d.huecos.some((h, i) => { const c = this.cajas[i]; return x > c.x0 && x < c.x1 && -z > c.y0 && -z < c.y1 && dentroDe(h, x, -z); }); }
   /** Si ahí se camina por el cauce, y no por arriba de un puente o una pasarela. */
@@ -116,6 +127,7 @@ export class Arroyos {
       const o = i * POR, { e } = c, ax = e[o], ay = e[o + 1], dx = e[o + 2] - ax, dy = e[o + 3] - ay, q = Math.min(1, Math.max(0, ((x - ax) * dx + (-z - ay) * dy) / (dx * dx + dy * dy))), l = Math.hypot(ax + dx * q - x, ay + dy * q + z);
       if (l < mejor) { mejor = l; y = c.altura(i, q * 2 - 1); }
     }
+    for (const c of this.cauces) if (c.propio) { const a = c.en(x, z); if (a !== null) for (const o of this.cauces) y = Math.min(y, a, o === c ? y : o.en(x, z) ?? y); }
     return Math.max(0, terreno - y);
   }
   /** Si un paso choca contra una piedra grande. Desde arriba de un puente, no. */
@@ -179,12 +191,12 @@ export class Arroyos {
   }
 
   private geoLecho(c: Cauce, i0: number, i1: number, altura: (x: number, z: number) => number) {
-    const pos: number[] = [], alto: number[] = [], idx: number[] = [], m = CORTE.length + 2;
+    const pos: number[] = [], alto: number[] = [], idx: number[] = [], m = CORTE.length + 2, otros = this.otros(c);
     for (let i = i0; i <= i1; i++) {
       const fila = CORTE.map(([t]) => { const p = c.punto(i, t), y = c.altura(i, t); return [p.x, y, p.z, fondo(t)]; });
       // Solapa: el borde sigue 40 cm por debajo del terreno, para que no quede luz
       const afuera = (t: number) => { const a = c.punto(i, Math.sign(t)), w = 0.8 / a.ancho, p = c.punto(i, t * (1 + w)); return [p.x, altura(p.x, p.z) - 0.05, p.z, 1]; };
-      for (const v of [afuera(-1), ...fila, afuera(1)]) { pos.push(v[0], v[1], v[2]); alto.push(v[3]); }
+      for (const v of [afuera(-1), ...fila, afuera(1)]) { let y = v[1], h = v[3]; for (const o of otros) { const q = o.en(v[0], v[2]); if (q !== null && q - 0.04 < y) { y = q - 0.04; h = Math.min(h, -0.1); } } pos.push(v[0], y, v[2]); alto.push(h); }
     }
     for (let j = 0; j < i1 - i0; j++) for (let k = 0; k < m - 1; k++) { const a = j * m + k, b = a + m; idx.push(a, a + 1, b, a + 1, b + 1, b); }
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('alto', new T.Float32BufferAttribute(alto, 1)); g.setIndex(idx); g.computeVertexNormals();

@@ -65,6 +65,17 @@ describe('dibujar un arroyo', () => {
   });
 });
 
+describe('las puntas de un arroyo dibujado', () => {
+  const cal = est(d.cauces.find((c) => c.nombre === 'Arroyo Calbuco')!.e), k = Math.floor(cal.length / 3), fin = cal[k], [fx, fy] = medioDe(fin), w = ancho(fin), u: Lugar = [(fin[0] - fin[2]) / w, (fin[1] - fin[3]) / w], s = alto(fx + u[0] * 60, fy + u[1] * 60) > alto(fx - u[0] * 60, fy - u[1] * 60) ? 1 : -1, en = (m: number): Lugar => [fx + u[0] * s * m, fy + u[1] * s * m], a: ArroyoPropio = { id: 'q', ancho: 5, puntos: [en(60), en(30), en(0)] };
+  it('donde se une a otro, la orilla se abre', () => {
+    const lagos = { vias: [], lagos: mundo.lagos }, antes = new Arroyos(d), ahora = new Arroyos(conArroyos(d, { arroyos: [a] }, lagos, alto)), [x, y] = en(w / 2 - 0.15), z = alto(x, y); expect(antes.hondura(x, -y, z)).toBeLessThan(0.7); expect(ahora.hondura(x, -y, z)).toBeGreaterThan(antes.hondura(x, -y, z) + 0.3);
+    const [lx, ly] = [medioDe(cal[k + 30])[0], medioDe(cal[k + 30])[1]]; expect(ahora.hondura(lx, -ly, alto(lx, ly))).toBe(antes.hondura(lx, -ly, alto(lx, ly))); expect(ahora.piedras.slice(0, d.cauces.length).flat().length).toBeGreaterThan(antes.piedras.flat().length - 30);
+  });
+  it('si arranca sobre una calle, empieza al costado y no deja una losa', () => {
+    const [x, y] = en(60), via = [0, 6, 'X', [x - u[1] * 40, y + u[0] * 40, x + u[1] * 40, y - u[0] * 40], 'residential'] as unknown as typeof mundo.vias[number], h = armarArroyo(a, d.cauces, { vias: [via], lagos: mundo.lagos }, alto)!; expect(h.cruza).toBe(false); expect(h.puentes).toHaveLength(0); const [px, py] = medioDe(h.e[0]); expect(Math.hypot(px - x, py - y)).toBeGreaterThan(5);
+  });
+});
+
 describe('guardar', () => {
   const c = cauce({ mueve: [lado[0] * 3, lado[1] * 3] }), ed: Ediciones = { ...VACIAS, cauces: { t: c }, arroyos: [{ id: 'a1', ancho: 3, puntos: [[0, 0], [30, 10, 4]] }] };
   it('va y vuelve en formato 10, y se resume', () => {
