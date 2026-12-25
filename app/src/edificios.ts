@@ -5,7 +5,7 @@ import { dentroDe } from './relieve';
 import { darRelieve } from './normales';
 import { darFoto, type Foto } from './fotos';
 import { PASO, darVariantes, variante } from './variantes';
-import { armarCasa } from './casas-rasgos';
+import { armarCasa, armarCerco } from './casas-rasgos';
 
 /** Lo que arma herramientas/6_edificios.py y reparte 11_chunks.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
 export interface Edificio {
@@ -15,6 +15,7 @@ export interface Edificio {
   color_bajo?: string; ultimo?: string; color_ultimo?: string; // material del último piso, si es distinto
   detalle?: Detalle;
   tejado: number[]; cierre: number[]; filo: number[];
+  cerco?: [number, ...number[][]]; // casas sin ficha: tipo y tiras de x, y, altura del terreno (ver casas-rasgos.ts)
   casa?: number[]; // casas sin ficha: lado de la puerta, metros desde su comienzo, rasgos (bits, ver casas-rasgos.ts) y lado de la leñera
 }
 /** Rasgos del frente. Los lados se nombran por su número en `caras`; las posiciones son metros desde el comienzo del lado. */
@@ -84,6 +85,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     if (e.detalle?.marco) v = { ...v, marco: e.detalle.marco };
     if (e.detalle) armarFrente(e, e.detalle, cara);
     if (e.casa) armarCasa(e, e.casa, despues);
+    if (e.cerco) armarCerco(e.cerco, despues);
     const alero = e.piso + e.pisos * e.alto, bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo;
     const colorBajo = e.color_bajo ?? (bajo === e.muro ? e.color : '#ffffff');
     let k = 0;

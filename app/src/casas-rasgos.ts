@@ -4,7 +4,7 @@ import { ladoDe, type Cara, type Edificio } from './edificios';
  * Lo que hace que una casa sin ficha parezca de barrio. Qué lleva cada una (y dónde va la puerta) lo decide
  * herramientas/6_edificios.py; acá solo se dibuja, con las mismas texturas de los muros: no suma materiales ni pasadas.
  */
-export const RASGO = { porche: 1, chimenea: 2, cano: 4, zocalo: 8, buhardilla: 16, lenera: 32 };
+export const RASGO = { porche: 1, chimenea: 2, cano: 4, zocalo: 8, buhardilla: 16, lenera: 32, testero: 64 };
 
 const PUERTAS = ['#6e4428', '#8a5a34', '#4a3020', '#a8743e', '#5a6e58', '#7a3a2a', '#3f5670'];
 
@@ -20,6 +20,21 @@ export function armarCasa(e: Edificio, casa: number[], cara: Cara) {
     q.forEach((a, i) => { const b = q[(i + 1) % 4]; paño(t, c, [...a, z0], [...b, z0], [...b, z1], [...a, z1], 0.2, (z1 - z0) / 3); });
     paño('chapa', '#2e3034', [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0.2, 0.2);
   };
+
+  if (bits & RASGO.testero) { // tablas paradas sobre el hastial, apenas salidas de la pared
+    const tono = ['#9a6038', '#7a4a2c', '#b87c46', '#5e3e2a'][(h >>> 17) % 4];
+    const g = e.anillos[0], gx = g.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0) / (g.length / 2), gy = g.filter((_, i) => i % 2 === 1).reduce((a, b) => a + b, 0) / (g.length / 2);
+    for (let i = 0; i < e.cierre.length; i += 9) {
+      const p = [0, 3, 6].map((o) => [e.cierre[i + o], e.cierre[i + o + 1], e.cierre[i + o + 2] + alero]);
+      const base = Math.min(...p.map((q) => q[2])), largo = Math.max(...p.map((q) => Math.hypot(q[0] - p[0][0], q[1] - p[0][1])));
+      if (Math.max(...p.map((q) => q[2])) - base < 0.4 || largo < 0.6) continue;
+      const q = p.find((r) => Math.hypot(r[0] - p[0][0], r[1] - p[0][1]) > largo - 0.01)!;
+      let nx = (q[1] - p[0][1]) / largo, ny = -(q[0] - p[0][0]) / largo;
+      if (nx * (p[0][0] + q[0] - 2 * gx) + ny * (p[0][1] + q[1] - 2 * gy) < 0) { nx = -nx; ny = -ny; }
+      cara('madera', tono, p.map((r) => [r[0] + nx * 0.04, r[1] + ny * 0.04, r[2]]),
+        p.map((r) => [(r[2] - alero) / 1.5, Math.hypot(r[0] - p[0][0], r[1] - p[0][1]) / 1.5]));
+    }
+  }
 
   // puerta, con su marco
   const z = e.piso, P = (a: number, o: number, alto: number) => l.p(s + a, o, z + alto);
@@ -101,5 +116,37 @@ export function armarCasa(e: Edificio, casa: number[], cara: Cara) {
     paño('madera', '#8f6038', w.p(c - m, 0.65, piso), w.p(c + m, 0.65, piso), w.p(c + m, 0.65, arriba), w.p(c - m, 0.65, arriba), 1.4, 1.1);
     for (const q of [-m, m]) paño('madera', '#6a482c', w.p(c + q, 0.02, piso), w.p(c + q, 0.65, piso), w.p(c + q, 0.65, arriba), w.p(c + q, 0.02, arriba), 0.3, 0.4);
     paño('chapa', '#55585e', w.p(c - m - 0.1, 0.85, arriba + 0.05), w.p(c + m + 0.1, 0.85, arriba + 0.05), w.p(c + m + 0.1, 0.02, arriba + 0.3), w.p(c - m - 0.1, 0.02, arriba + 0.3), 0.7, 0.3);
+  }
+}
+
+/** Tipos de cerco: tablas altas, tablas bajas, postes con alambre y ligustro. No frenan al caminar. */
+export const CERCO = { tablas: 1, bajas: 2, alambre: 3, ligustro: 4 };
+
+export function armarCerco([tipo, ...tiras]: [number, ...number[][]], cara: Cara) {
+  /** Un paño parado entre dos puntos del terreno, de la altura `z0` a la `z1` sobre él. */
+  const paño = (t: string, c: string, a: number[], b: number[], z0: number, z1: number, u: number, v: number, parado = false) => {
+    const q = [[a[0], a[1], a[2] + z0], [b[0], b[1], b[2] + z0], [b[0], b[1], b[2] + z1], [a[0], a[1], a[2] + z1]];
+    const uv = parado ? [[0, 0], [0, u], [v, u], [v, 0]] : [[0, 0], [u, 0], [u, v], [0, v]];
+    cara(t, c, [q[0], q[1], q[2], q[0], q[2], q[3]], [0, 1, 2, 0, 2, 3].map((i) => uv[i]));
+  };
+  const tono = ['#8a6a4a', '#6e5138', '#a08060'][Math.abs(Math.round(tiras[0][0] + tiras[0][1])) % 3];
+  for (const t of tiras) for (let i = 0; i + 5 < t.length; i += 3) {
+    const a = t.slice(i, i + 3), b = t.slice(i + 3, i + 6), largo = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (largo < 0.1) continue;
+    const poste = (p: number[], alto: number) => { const x = (b[0] - a[0]) / largo * 0.07, y = (b[1] - a[1]) / largo * 0.07; paño('madera', '#5a4230', [p[0] - x, p[1] - y, p[2]], [p[0] + x, p[1] + y, p[2]], -0.1, alto, 0.1, alto / 2); };
+    if (tipo === CERCO.ligustro) {
+      paño('piedra', '#4e6a34', a, b, -0.1, 0.8, largo / 1.6, 0.6);
+      const x = -(b[1] - a[1]) / largo * 0.35, y = (b[0] - a[0]) / largo * 0.35, c = [a[0] + x, a[1] + y, a[2]], d = [b[0] + x, b[1] + y, b[2]];
+      paño('piedra', '#4e6a34', c, d, -0.1, 0.8, largo / 1.6, 0.6);
+      cara('piedra', '#5f7d3e', [[a[0], a[1], a[2] + 0.8], [b[0], b[1], b[2] + 0.8], [d[0], d[1], d[2] + 0.8], [a[0], a[1], a[2] + 0.8], [d[0], d[1], d[2] + 0.8], [c[0], c[1], c[2] + 0.8]],
+        [[0, 0], [largo / 1.6, 0], [largo / 1.6, 0.3], [0, 0], [largo / 1.6, 0.3], [0, 0.3]]);
+    } else if (tipo === CERCO.alambre) {
+      for (const z of [0.55, 0.95]) paño('chapa', '#5a5c60', a, b, z, z + 0.025, largo, 0.05);
+      poste(a, 1.15); poste(b, 1.15);
+    } else {
+      const alto = tipo === CERCO.tablas ? 1.65 : 0.95;
+      paño('madera', tono, a, b, 0.08, alto, largo / 1.8, alto / 1.8, true);
+      poste(a, alto + 0.12); poste(b, alto + 0.12);
+    }
   }
 }
