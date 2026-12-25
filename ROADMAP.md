@@ -215,6 +215,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Casas sin ficha: 1.650 de revoque, 1.500 de madera, 370 de piedra y 320 de ladrillo, a ojo.
 - Falta: Koessler entre E 1000 y 1400, costanera norte, el techo de surtidores del ACA, las letras del muelle, las torres de escalada; las fichas de madera con tinte naranja; 533 casas sin puerta.
 
+### Color de la madera (v0.52, hecho)
+- El color de una ficha sobre madera es el color final: la app lo divide por el medio de la textura (lineal, tope 3).
+- Falta: hacer lo mismo con la piedra (sale a la mitad de claro, 22 fichas), chapa (20 % más oscura, 371) y revoque (15 %, 173); algunos edificios quedaron algo amarillos desde el aire.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

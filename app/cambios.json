@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.52.0",
+    "fecha": "2026-12-25",
+    "titulo": "La madera del centro con su color real",
+    "cambios": [
+      "Los edificios de madera del centro ya no salen anaranjados: cada uno muestra el tono de madera que se ve en su foto",
+      "Se nota sobre todo volando y en Villegas, donde el complejo de madera ahora es color miel"
+    ]
+  },
+  {
     "version": "0.51.0",
     "fecha": "2026-12-24",
     "titulo": "Costanera, Koessler y casas de más colores",
