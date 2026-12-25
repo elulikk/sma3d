@@ -238,6 +238,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Editor 0.3: se actualiza solo desde una copia en `%USERPROFILE%/SMA3D-Editor`.
 - Encargado, en este orden: cercos, mover y agrandar edificios, calles, interfaz con barra de íconos.
 
+### Modo Potato (v0.55.1, hecho)
+- Cambió solo el nombre visible; en el código sigue siendo `papa`, para no perder el ajuste guardado de nadie.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
