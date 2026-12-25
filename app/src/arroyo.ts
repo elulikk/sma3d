@@ -14,7 +14,7 @@ import type { Rampa } from './rampas';
 export interface DatosArroyos {
   cauces: { nombre: string; e: number[] }[]; huecos: number[][][];
   /** Los que cruza una calle traen `rampa` (herramientas/15_puentes.py), y líneas de hormigón: bajo las puntas del tablero, contra el cauce y de cordón. */
-  puentes: { piso: number[]; lados: number[][]; vereda: boolean; rampa?: Rampa; estribos?: number[][]; aletas?: number[][]; cordon?: number[][] }[];
+  puentes: { piso: number[]; lados: number[][]; vereda: boolean; rampa?: Rampa; estribos?: number[][]; aletas?: number[][]; cordon?: number[][]; /** Baranda de caño marrón en vez de tablones claros. */ hierro?: boolean }[];
   pasarelas: number[][]; // dos puntas, ancho, y altura de cada punta
 }
 
@@ -236,7 +236,7 @@ export class Arroyos {
 
   /** Tableros de hormigón con baranda donde pasa una calle, y pasarelas de madera. */
   private puentes(altura: (x: number, z: number) => number, escalon: (x: number, z: number) => number) {
-    const lotes = { hormigon: [] as number[], madera: [] as number[], metal: [] as number[], tablon: [] as number[] }, G = 0.42;
+    const lotes = { hormigon: [] as number[], madera: [] as number[], metal: [] as number[], tablon: [] as number[], hierro: [] as number[], viga: [] as number[] }, G = 0.42;
     const cuad = (l: number[], a: number[], b: number[], c: number[], d: number[]) => l.push(...a, ...b, ...c, ...a, ...c, ...d);
     /** Viga de sección w × h entre dos puntos, apoyada en y. */
     const viga = (l: number[], a: number[], b: number[], w: number, h: number) => {
@@ -253,10 +253,13 @@ export class Arroyos {
         pts.push([l[l.length - 2], -l[l.length - 1]]);
         const y = pts.map(([x, z]) => altura(x, z) + Math.max(0.15, escalon(x, z)) + 0.05);
         for (let i = 0; i < pts.length; i++) {
-          const a = [pts[i][0], y[i], pts[i][1]]; if (p.rampa) poste(lotes.tablon, a[0], a[1], a[2], 0.11, 0.88); else poste(lotes.metal, a[0], a[1], a[2], 0.08, 1);
+          const a = [pts[i][0], y[i], pts[i][1]]; if (p.hierro) poste(lotes.hierro, a[0], a[1], a[2], 0.06, 1); else if (p.rampa) poste(lotes.tablon, a[0], a[1], a[2], 0.11, 0.88); else poste(lotes.metal, a[0], a[1], a[2], 0.08, 1);
           if (!i) continue; const b = [pts[i - 1][0], y[i - 1], pts[i - 1][1]];
           viga(lotes.hormigon, [b[0], b[1] - G - 0.25, b[2]], [a[0], a[1] - G - 0.25, a[2]], 0.3, G + 0.3);
-          if (p.rampa) for (const h of [0.2, 0.46, 0.72]) viga(lotes.tablon, [b[0], b[1] + h, b[2]], [a[0], a[1] + h, a[2]], 0.06, 0.13); // baranda baja de tablones claros
+          if (p.hierro) { // pasamanos y tres varillas; debajo, una viga oscura
+            viga(lotes.hierro, [b[0], b[1] + 0.98, b[2]], [a[0], a[1] + 0.98, a[2]], 0.07, 0.05); for (const h of [0.28, 0.5, 0.72]) viga(lotes.metal, [b[0], b[1] + h, b[2]], [a[0], a[1] + h, a[2]], 0.02, 0.02);
+            viga(lotes.viga, [b[0], b[1] - G - 0.32, b[2]], [a[0], a[1] - G - 0.32, a[2]], 0.34, G + 0.12);
+          } else if (p.rampa) for (const h of [0.2, 0.46, 0.72]) viga(lotes.tablon, [b[0], b[1] + h, b[2]], [a[0], a[1] + h, a[2]], 0.06, 0.13); // baranda baja de tablones claros
           else for (const h of [0.32, 0.62, 0.95]) viga(lotes.metal, [b[0], b[1] + h, b[2]], [a[0], a[1] + h, a[2]], 0.06, 0.06);
         }
       }
@@ -276,7 +279,7 @@ export class Arroyos {
         const m = Math.round(L / 1.8); for (let i = 0; i <= m; i++) { const p = en(i * L / m, o, -0.3); poste(lotes.madera, p[0], p[1], p[2], 0.11, 1.4); if (i) for (const h of [0.5, 1]) viga(lotes.madera, en((i - 1) * L / m, o, h), en(i * L / m, o, h), 0.07, 0.11); }
       }
     }
-    const r = new T.Group(), colores = { hormigon: 0x9b9890, madera: 0x7d5636, metal: 0x59666a, tablon: 0xc9c5b8 };
+    const r = new T.Group(), colores = { hormigon: 0x9b9890, madera: 0x7d5636, metal: 0x59666a, tablon: 0xc9c5b8, hierro: 0x7a4a3a, viga: 0x3b332c };
     for (const [k, v] of Object.entries(lotes) as [keyof typeof lotes, number[]][]) {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); g.computeVertexNormals();
       const m = new T.Mesh(g, new T.MeshLambertMaterial({ color: colores[k], side: T.DoubleSide })); m.castShadow = m.receiveShadow = true; m.name = `puentes-${k}`; r.add(m);

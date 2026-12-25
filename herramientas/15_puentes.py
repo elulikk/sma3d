@@ -21,8 +21,10 @@ REGLA = dict(
     largo=18,                                 # y lo más que se estira una rampa, metros
     minimo=.12, arco=.08, talud=1.8,          # menos que `minimo` no vale la pena; comba del tablero; metros en que cae el costado
 )
-# Por nombre de calle: cualquier clave de REGLA, y además `alza` (metros, manda sobre el cálculo), `hormigon` (paños también en las rampas) y `cordon`.
+# Por nombre de calle: cualquier clave de REGLA, y además `alza` (metros, manda sobre el cálculo), `hormigon` (paños también en las rampas), `cordon` y `hierro` (baranda de caño).
 EXCEPCIONES = {
+    "Amancay": dict(alza=.15, arco=.02, hierro=True),                 # a nivel con la calle, baranda fina de caño rojizo: foto del usuario, 25/12/2026
+    "El Bosque": dict(alza=.15, arco=.02, hierro=True),
     "Perito Moreno": dict(alza=.95, hormigon=True, cordon=True),      # paños de hormigón y cordón sin vereda: visto en una captura
 }
 SOLO_A_PIE = ("footway", "path", "cycleway", "steps", "pedestrian")
@@ -162,10 +164,11 @@ def main():
     f = SALIDA / "arroyos.json"; datos = json.loads(f.read_text(encoding="utf-8")); orillas = unary_union([LineString(pares(a) + pares(a)[:1]) for g in datos["huecos"] for a in g]); con = 0
     linea = lambda g, corto=.6: [[round(c, 2) for q in l.coords for c in q] for l in getattr(g, "geoms", [g]) if l.geom_type == "LineString" and l.length > corto]
     for i, p in enumerate(datos["puentes"]):
-        for k in ("rampa", "estribos", "aletas", "cordon"): p.pop(k, None)
+        for k in ("rampa", "estribos", "aletas", "cordon", "hierro"): p.pop(k, None)
         print("puente", i, end=""); q = rampa(p)
         if not q: print("  franja de vereda sobre el cauce"); continue
         q, tablero, traza, medio, r = q; con += 1; p["rampa"] = q; hasta_la_esquina(p, orillas)
+        if r.get("hierro"): p["hierro"] = True
         # Hormigón que sostiene la tierra: bajo las puntas del tablero, y donde la rampa pasa pegada al cauce
         p["estribos"] = linea(tablero.exterior.simplify(.05).difference(unary_union([LineString(pares(l)) for l in p["lados"]]).buffer(.03)))
         zona = orillas.intersection(traza.buffer(max(q["ancho"]) + 2)).difference(tablero.buffer(.01)); aletas = []

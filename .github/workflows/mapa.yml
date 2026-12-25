@@ -46,7 +46,7 @@ jobs:
           P
       - name: Regenerar
         run: |
-          for s in 5_centro.py 12_arroyo.py 7_carteles.py 6_edificios.py 9_muebles.py "10_arboles.py veredas" 10_calle.py 11_chunks.py 13_edificios_lejos.py 15_puentes.py 16_rutas.py 14_caminos.py 17_ocupado.py; do
+          for s in 5_centro.py 7_carteles.py 6_edificios.py 9_muebles.py "10_arboles.py veredas" 10_calle.py 11_chunks.py 13_edificios_lejos.py 15_puentes.py 16_rutas.py 14_caminos.py 17_ocupado.py; do
             t=$SECONDS; python herramientas/$s > salida.txt 2>&1 || { tail -30 salida.txt; echo "FALLA $s"; exit 1; }; echo "$s: $((SECONDS-t)) s"
           done; rm salida.txt; git status -s | wc -l; git diff --stat | tail -15
       - run: npm ci

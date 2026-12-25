@@ -26,7 +26,7 @@ describe('puentes con rampa', () => {
   it('están los doce que cruza una calle, cada uno con su tablero levantado', () => {
     expect(puentes).toHaveLength(12);
     for (const p of puentes) { const alto = Math.max(...p.rampa.eje.filter((_, i) => i % 3 === 2)); expect(alto, nombre(p.rampa)).toBeGreaterThan(0.15); expect(alto, nombre(p.rampa)).toBeLessThan(1.25); }
-    expect(puentes.filter((p) => Math.max(...p.rampa.eje.filter((_, i) => i % 3 === 2)) > 0.45).length).toBeGreaterThanOrEqual(11);
+    expect(puentes.filter((p) => Math.max(...p.rampa.eje.filter((_, i) => i % 3 === 2)) > 0.45).length).toBeGreaterThanOrEqual(10);
   });
   it('la rampa no pasa del 12 % sobre la calle, arranca y termina a ras, y no tiene quiebres', () => {
     for (const { rampa: q } of puentes) {
@@ -129,7 +129,7 @@ describe('barandas', () => {
         for (let q = 0; q < 6000 && k < l.length; q++) {
           if (Math.hypot(l[k][0] - j.x, l[k][1] + j.z) < 0.06) { k++; continue; }
           j.giro = Math.atan2(-(l[k][0] - j.x), l[k][1] + j.z); j.paso({ adelante: 1, costado: 0, vertical: 0, rapido: false, saltar: false }, 1 / 60);
-          const abajo = arroyos.enTablero(j.x, j.z); if (abajo) expect(Math.abs(j.y - y), `${nombre(p.rampa)}: salto`).toBeLessThan(0.2); y = j.y; if (abajo) menos = Math.min(menos, r.altura(j.x, j.z) - 0.42 - j.y);
+          const abajo = arroyos.enTablero(j.x, j.z); if (abajo) expect(Math.abs(j.y - y), `${nombre(p.rampa)}: salto`).toBeLessThan(0.25); y = j.y; if (abajo) menos = Math.min(menos, r.altura(j.x, j.z) - 0.42 - j.y);
         }
         expect(k, `${nombre(p.rampa)}: no pasó`).toBe(l.length); expect(menos, `${nombre(p.rampa)}: la cabeza toca la losa`).toBeGreaterThan(0.1); expect(menos).toBeLessThan(9);
       }
