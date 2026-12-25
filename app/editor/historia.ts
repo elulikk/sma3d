@@ -1,0 +1,47 @@
+import type { CambioEdificio, Capa, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
+import { TOLERANCIA } from '../src/ediciones';
+
+/** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
+export class Historia {
+  private pasado: Ediciones[] = []; private futuro: Ediciones[] = []; private guardado: Ediciones; private clave = ''; private cuando = 0;
+  constructor(public actual: Ediciones, private ahora = Date.now) { this.guardado = actual; }
+  /** `clave`: los cambios seguidos de lo mismo (arrastrar un color) cuentan como uno. */
+  hacer(n: Ediciones, clave = '') {
+    if (n === this.actual) return;
+    const sigue = clave && clave === this.clave && this.ahora() - this.cuando < 1200;
+    if (!sigue) this.pasado.push(this.actual);
+    this.actual = n; this.futuro = []; this.clave = clave; this.cuando = this.ahora();
+  }
+  deshacer() { const e = this.pasado.pop(); if (!e) return false; this.futuro.push(this.actual); this.actual = e; this.clave = ''; return true; }
+  rehacer() { const e = this.futuro.pop(); if (!e) return false; this.pasado.push(this.actual); this.actual = e; this.clave = ''; return true; }
+  get puede() { return { deshacer: this.pasado.length > 0, rehacer: this.futuro.length > 0 }; }
+  get sucio() { return this.actual !== this.guardado; }
+  anotarGuardado(e: Ediciones) { this.guardado = e; }
+}
+
+/** Suma cambios a un edificio; `undefined` saca ese cambio. */
+export function conEdificio(ed: Ediciones, id: string, en: Lugar, nombre: string, c: CambioEdificio): Ediciones {
+  const cambios = Object.fromEntries(Object.entries({ ...ed.edificios[id]?.cambios, ...c }).filter(([, v]) => v !== undefined)) as CambioEdificio, { [id]: _, ...otros } = ed.edificios;
+  return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en, ...(nombre ? { nombre } : {}), cambios } } : otros };
+}
+export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: _, ...otros } = ed.edificios; return { ...ed, edificios: otros }; };
+/** Pone, cambia o (con `a` null) borra una cosa. Lo agregado que se borra no deja rastro. */
+export function conCosa(ed: Ediciones, base: Omit<Cosa, 'a'>, a: Puesta | null): Ediciones {
+  const resto = ed.cosas.filter((c) => c.id !== base.id); if (!a && !base.de) return { ...ed, cosas: resto };
+  const { id, clase, tipo, capa, de } = base, nueva: Cosa = { id, clase, tipo, ...(capa ? { capa } : {}), ...(de ? { de } : {}), a }, i = ed.cosas.findIndex((c) => c.id === id);
+  return { ...ed, cosas: i < 0 ? [...ed.cosas, nueva] : ed.cosas.map((c) => (c.id === id ? nueva : c)) };
+}
+export const sinCosa = (ed: Ediciones, id: string): Ediciones => ({ ...ed, cosas: ed.cosas.filter((c) => c.id !== id) });
+
+/** Qué cuadrados hay que rearmar y en qué lugares hay que replantar para pasar de un estado a otro. */
+export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadradoDe'>): { cuadrados: Set<string>; arboles: Lugar[] } {
+  const cuadrados = new Set<string>(), arboles: Lugar[] = [], cosas = (e: Ediciones) => new Map(e.cosas.map((c) => [c.id, c])), A = cosas(a), B = cosas(b);
+  for (const id of new Set([...Object.keys(a.edificios), ...Object.keys(b.edificios)])) if (a.edificios[id] !== b.edificios[id]) cuadrados.add(capa.cuadradoDe((b.edificios[id] ?? a.edificios[id]).en));
+  for (const id of new Set([...A.keys(), ...B.keys()])) if (A.get(id) !== B.get(id)) for (const c of [A.get(id), B.get(id)]) {
+    if (!c) continue;
+    if (c.clase === 'arbol') { arboles.push(...[c.de, c.a?.en].filter((q): q is Lugar => !!q)); continue; }
+    if (c.a) cuadrados.add(capa.cuadradoDe(c.a.en));
+    if (c.de) for (const u of [-TOLERANCIA, TOLERANCIA]) for (const v of [-TOLERANCIA, TOLERANCIA]) cuadrados.add(capa.cuadradoDe([c.de[0] + u, c.de[1] + v]));
+  }
+  return { cuadrados, arboles };
+}

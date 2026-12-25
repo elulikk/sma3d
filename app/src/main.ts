@@ -83,6 +83,8 @@ const traerEdiciones = (): Promise<Ediciones> => traer(dato('ediciones.json')).t
 async function iniciar() {
   abrirAparte();
   const carga = new Carga();
+  const pedida = location.hash.match(/^#ver=(-?[\d.]+(?:,-?[\d.]+){4})$/)?.[1].split(',').map(Number); // este, norte, metros sobre el suelo, giro y cabeceo: así llega el editor
+  if (pedida) carga.elegir('volar');
   const traerCaminos = (): Promise<DatosCaminos | null> => traer(dato('caminos.json')).then(async (b) => JSON.parse(await b.text())).catch((e) => { console.warn(e); return null; });
   const caminos = ajustes.valores.caminos ? traerCaminos() : null; // apagados, ni se bajan; si falla, quedan pintados sobre la ladera
   const ediciones = traerEdiciones();
@@ -212,6 +214,7 @@ async function iniciar() {
     if (m === 'volar') { j.modo = m; j.ir(-2600, 700); j.y = 1080; j.giro = -1.25; j.cabeceo = -0.16; }
     else { j.x = salida.x; j.z = salida.z; j.giro = salida.giro; j.cabeceo = 0.02; }
     elegir(m);
+    if (pedida && m === 'volar' && j.ir(pedida[0], -pedida[1])) { j.y = j.suelo() + Math.max(2, pedida[2]); j.giro = pedida[3]; j.cabeceo = pedida[4]; }
   };
   const abrirCampo = (g: number) => { if (camara.fov !== g) { camara.fov = g; camara.updateProjectionMatrix(); } };
   const vista = () => {

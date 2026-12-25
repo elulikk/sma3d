@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SMA 3D Editor</title><link rel="icon" href="./editor/editor.png">
+</head>
+<body>
+<header id="barra">
+  <strong>SMA 3D Editor</strong>
+  <div class="grupo" role="group" aria-label="Herramienta">
+    <button data-modo="translate" title="Mover (W)">Mover</button><button data-modo="rotate" title="Girar (E)">Girar</button><button data-modo="scale" title="Tamaño (R)">Tamaño</button>
+  </div>
+  <div class="grupo"><button id="deshacer" title="Ctrl+Z">Deshacer</button><button id="rehacer" title="Ctrl+Y">Rehacer</button></div>
+  <span class="aire"></span>
+  <button id="acerca">Acerca de</button><button id="juego" title="Guarda y abre el juego en este mismo lugar">Ver en el juego</button><button id="guardar" class="fuerte" title="Ctrl+S">Guardar</button>
+</header>
+<aside id="cambios" aria-label="Cambios"><h2>Cambios <span id="cuantos"></span></h2><ul id="lista"></ul></aside>
+<main id="centro"><canvas id="lienzo" tabindex="0"></canvas><p id="aviso" role="status" hidden></p><div id="carga"><b>SMA 3D Editor</b><span id="estado">Abriendo…</span><small>Tiniebla Studio · San Martín de los Andes, Argentina</small></div></main>
+<aside id="panel" aria-label="Propiedades"></aside>
+<footer id="pie"><span id="donde"></span><span class="aire"></span><span>Botón derecho: mirar · con W A S D Q E: moverse · rueda: acercarse · F: enfocar · Supr: borrar · Ctrl+D: duplicar</span></footer>
+<dialog id="dAcerca"><h2>SMA 3D Editor</h2><p id="version"></p><p>Para corregir a mano San Martín de los Andes en 3D: edificios, árboles y cosas de la calle.</p>
+<p>Hecho por <b>Tiniebla Studio</b>. Mapa: OpenStreetMap y sus colaboradores (ODbL), contornos de Microsoft (ODbL), copas de Meta / WRI (CC BY 4.0), Copernicus DEM y Sentinel-2.</p>
+<h3>Novedades</h3><div id="novedades"></div><form method="dialog"><button class="fuerte">Cerrar</button></form></dialog>
+<script type="module" src="./editor/main.ts"></script>
+</body>
+</html>

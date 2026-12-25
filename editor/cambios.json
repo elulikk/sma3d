@@ -1,0 +1,9 @@
+[
+  { "version": "0.1.0", "fecha": "2026-12-25", "titulo": "Primera entrega", "cambios": [
+    "Cámara libre por todo el pueblo y selección con un clic.",
+    "Edificios: pisos, techo, paredes, planta baja, vidriera, balcones y cartel, con el cambio a la vista.",
+    "Árboles y objetos de calle: mover, girar, cambiar de tamaño, duplicar y borrar.",
+    "Deshacer, rehacer, volver a como venía del mapa, guardar y ver el resultado en el juego.",
+    "Aviso cuando un cambio se queda sin su edificio, árbol u objeto."
+  ] }
+]

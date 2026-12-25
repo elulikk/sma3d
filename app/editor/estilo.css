@@ -1,0 +1,25 @@
+/* El tablero del taller: los colores de los carteles del pueblo, como en el juego, pero en paneles fijos y apretados. */
+:root{--tinta:#12262b;--panel:#1b343a;--campo:#0d1d21;--papel:#f2efe6;--suave:#a9b9b6;--lenga:#d4592a;--linea:#35525a;font:13px/1.4 "Trebuchet MS","Segoe UI",system-ui,sans-serif;color:var(--papel);color-scheme:dark}
+*{box-sizing:border-box;margin:0}[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--tinta)}
+body{display:grid;grid-template:auto minmax(0,1fr) auto/210px minmax(0,1fr) 290px;grid-template-areas:"b b b" "c m p" "f f f"}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--linea);background:var(--panel);border-radius:5px;padding:.3rem .65rem;min-height:1.9rem}
+button:hover:not(:disabled){background:#27474f}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],.fuerte{background:var(--lenga);border-color:var(--lenga);color:#fff}.fuerte:hover:not(:disabled){background:#b9481d}
+:focus-visible{outline:2px solid var(--papel);outline-offset:1px}#lienzo:focus-visible{outline:none}
+#barra{grid-area:b;display:flex;gap:.7rem;align-items:center;padding:.45rem .7rem;border-bottom:1px solid var(--linea)}#barra strong{font-size:1.1rem;margin-right:.6rem;white-space:nowrap}
+.grupo{display:flex}.grupo button{border-radius:0;margin-left:-1px}.grupo button:first-child{border-radius:5px 0 0 5px}.grupo button:last-child{border-radius:0 5px 5px 0}.aire{flex:1}
+aside{overflow:auto;padding:.7rem;scrollbar-width:thin}#cambios{grid-area:c;border-right:1px solid var(--linea)}#panel{grid-area:p;border-left:1px solid var(--linea)}
+h2{font-size:1.05rem;line-height:1.25}h3{font-size:.95rem;margin:1rem 0 .4rem}aside p{color:var(--suave);margin:.3rem 0 .6rem}
+#cuantos{color:var(--suave);font-weight:400}#lista{list-style:none;padding:0;margin-top:.5rem}#lista li{display:flex;gap:.25rem;margin-bottom:.25rem}
+#lista button:first-child{flex:1;min-width:0;text-align:left;border-color:transparent;overflow-wrap:anywhere}#lista small{display:block;color:var(--suave)}#lista .falta{border-color:#e6b23c!important}#lista .falta small{color:#f2cd6b}
+#centro{grid-area:m;position:relative;min-width:0;min-height:0;background:#5d8ba0}#lienzo{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#carga{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:.5rem;background:var(--tinta)}#carga b{font-size:2.2rem}#carga small{color:var(--suave);margin-top:1.5rem}
+#aviso{position:absolute;left:50%;bottom:1rem;transform:translateX(-50%);max-width:90%;background:var(--tinta);border:1px solid var(--linea);border-radius:6px;padding:.5rem .9rem;font-size:1rem}
+#pie{grid-area:f;display:flex;gap:1rem;padding:.25rem .7rem;border-top:1px solid var(--linea);color:var(--suave);font-size:.9em;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden}
+.fila{display:grid;grid-template-columns:6.2rem minmax(0,1fr);gap:.5rem;align-items:center;margin-bottom:.35rem}.fila>span{color:var(--suave)}
+.fila input,.fila select{width:100%;background:var(--campo);border:1px solid var(--linea);border-radius:4px;padding:.25rem .4rem;min-height:1.8rem}.fila input[type=color]{padding:2px;cursor:pointer}.fila input[type=checkbox]{width:1.1rem;min-height:1.1rem;justify-self:start;accent-color:var(--lenga)}
+.fila.tocada>span{color:var(--papel)}.fila.tocada>span::after{content:" •";color:var(--lenga)}.pisos{display:flex;gap:.6rem;flex-wrap:wrap}.pisos label{display:flex;gap:.25rem;align-items:center}
+.botones{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:1rem}
+dialog{margin:auto;max-width:34rem;background:var(--tinta);color:inherit;border:1px solid var(--linea);border-radius:10px;padding:1.4rem}dialog::backdrop{background:rgba(5,14,16,.6)}dialog p{margin:.5rem 0}dialog ul{padding-left:1.2rem}dialog form{margin-top:1rem;text-align:right}

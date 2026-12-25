@@ -1,6 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { Historia, conCosa, conEdificio, diferencias, sinEdificio } from '../app/editor/historia';
+import { Archivo, atender } from '../editor/servidor';
 import type { DatosChunk, IndiceChunks } from '../app/src/chunks';
 import { leerTesela, type IndiceArboles } from '../app/src/arboles';
 import { armarCaras } from '../app/src/edificios';
@@ -83,5 +89,43 @@ describe('árboles editados', () => {
   });
   it('con otra especie en el lugar, queda sin dueño', () => {
     const otro = ia.tipos[(a.tipo[50] + 1) % ia.tipos.length]; expect(usar([{ id: 't', clase: 'arbol', tipo: otro, de: en(50), a: null }])?.quitar.has(50) ?? false).toBe(false);
+  });
+});
+
+describe('historial', () => {
+  const base = { id: 'a', clase: 'objeto' as const, tipo: 'banco', capa: 'puestos' as const, de: enBanco }, a = { en: enBanco, giro: 0, escala: 1 };
+  it('deshace, rehace y junta los cambios seguidos de lo mismo', () => {
+    let t = 0; const h = new Historia(VACIAS, () => t), color = (c: string) => conEdificio(h.actual, '1', [0, 0], '', { color: c });
+    h.hacer(color('#111111'), '1 color'); t = 300; h.hacer(color('#222222'), '1 color'); t = 9000; h.hacer(color('#333333'), '1 color');
+    h.deshacer(); expect(h.actual.edificios[1].cambios.color).toBe('#222222'); h.deshacer(); expect(h.actual).toBe(VACIAS); expect(h.sucio).toBe(false); expect(h.deshacer()).toBe(false);
+    h.rehacer(); h.anotarGuardado(h.actual); expect(h.sucio).toBe(false); h.hacer(sinEdificio(h.actual, '1')); expect(h.puede.rehacer).toBe(false); expect(h.actual.edificios).toEqual({});
+  });
+  it('borrar lo agregado no deja rastro; borrar algo del mapa, sí', () => {
+    const { de: _, ...nueva } = base; expect(conCosa(conCosa(VACIAS, nueva, a), nueva, null).cosas).toEqual([]);
+    expect(conCosa(conCosa(VACIAS, base, a), base, null).cosas).toEqual([{ ...base, a: null }]);
+  });
+  it('sabe qué cuadrados rearmar', () => {
+    const c = capa({}), dif = diferencias(VACIAS, conCosa(VACIAS, base, { ...a, en: [enBanco[0] + lado, enBanco[1]] }), c); const [i, j] = k.split('_').map(Number);
+    expect([...dif.cuadrados].sort()).toEqual([k, `${i + 1}_${j}`].sort()); expect(diferencias(VACIAS, VACIAS, c).cuadrados.size).toBe(0);
+  });
+});
+
+describe('guardar en el disco', () => {
+  const ed: Ediciones = { ...VACIAS, cosas: [mover(enBanco, enBanco)] }; let dir = ''; beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'editor-')); }); afterEach(() => rmSync(dir, { recursive: true }));
+  it('guarda, deja copia de lo anterior y no pisa lo que cambió por otro lado', () => {
+    const f = join(dir, 'ediciones.json'), a = new Archivo(f, join(dir, 'copias')), h1 = a.guardar(VACIAS, '')!; expect(a.leer().huella).toBe(h1);
+    const h2 = a.guardar(ed, h1)!; expect(a.leer()).toEqual({ ediciones: ed, huella: h2 }); expect(readdirSync(join(dir, 'copias'))).toHaveLength(1);
+    expect(a.guardar(VACIAS, h1)).toBeNull(); expect(() => a.guardar({ formato: 9 }, h2)).toThrow(); expect(a.leer().huella).toBe(h2);
+  });
+  it('solo acepta pedidos del propio editor, desde esta compu', async () => {
+    const f = join(dir, 'e.json'), s = createServer((q, r) => void atender(new Archivo(f, join(dir, 'c')))(q, r, () => r.end())); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+    const { port } = s.address() as AddressInfo, pedir = (headers: Record<string, string>) => new Promise<number>((bien, mal) => {
+      const q = request({ port, host: '127.0.0.1', path: '/api/ediciones', method: 'PUT', headers }, (r) => { r.resume(); bien(r.statusCode!); }); q.on('error', mal); q.end(JSON.stringify({ base: '', ediciones: ed }));
+    }), propio = `http://127.0.0.1:${port}`, tipo = 'application/json';
+    try {
+      expect(await pedir({ origin: 'https://otra.com', 'content-type': tipo })).toBe(403); expect(await pedir({ 'content-type': tipo })).toBe(403); expect(await pedir({ origin: propio, 'content-type': 'text/plain' })).toBe(403);
+      expect(await pedir({ origin: 'http://otra.com', host: 'otra.com', 'content-type': tipo })).toBe(403); expect(existsSync(f)).toBe(false);
+      expect(await pedir({ origin: propio, 'content-type': tipo })).toBe(200); expect(existsSync(f)).toBe(true);
+    } finally { s.close(); }
   });
 });
