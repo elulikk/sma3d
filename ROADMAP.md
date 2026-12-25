@@ -365,6 +365,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `14_caminos.py` corta también las calles de tierra de los barrios; el talud quiebra al borde de la banquina.
 - Falta, de lo automático: puentes al dibujar una calle, muro donde no entra el talud, y veredas que corren los edificios.
 
+### Los Cipreses, El Bosque y Calbuco (v0.78, hecho)
+
+- Fondo de valle llano: `herramientas/llanos.py`, que usa `4_hornear.py`; después, `12_arroyo.py`, `alturas_arroyos.py` y `15_puentes.py`.
+- Lo de las fotos: `app/src/calbuco.ts` y `plantados.ts`; caminos, anchos y pasto en `zona.py`.
+- Falta: paredón de roca detrás del arroyo, cables, casas de la zona (sin foto de frente) y sauces de verdad.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

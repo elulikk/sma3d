@@ -1,4 +1,4 @@
-import { CLAROS, PLANTADOS } from './plantados';
+import { PLANTADOS, enClaro } from './plantados';
 import type { Arbolado } from './arboles';
 import type { DatosArroyos } from './arroyo';
 import { dentroDe, type Mundo } from './relieve';
@@ -53,7 +53,7 @@ export class Ribera {
     const zona = { x0, y0, x1: x0 + lado, y1: y0 + lado }, l: DeOrilla[] = [], celdas = new Map<string, number[]>(), C = 6;
     const anotar = (x: number, y: number) => { const k = `${Math.floor(x / C)}_${Math.floor(y / C)}`, q = celdas.get(k); q ? q.push(x, y) : celdas.set(k, [x, y]); };
     for (const [x, y] of hay) anotar(x, y);
-    for (const q of PLANTADOS) if (q.en[0] >= x0 && q.en[0] < x0 + lado && q.en[1] >= y0 && q.en[1] < y0 + lado) { l.push({ ...q, podado: false }); anotar(...q.en); } // los de las fotos, a mano
+    for (const q of PLANTADOS) if (q.en[0] >= x0 && q.en[0] < x0 + lado && q.en[1] >= y0 && q.en[1] < y0 + lado && !no(...q.en) && ![...hay].some(([x, y]) => Math.hypot(x - q.en[0], y - q.en[1]) < 2.4)) { l.push({ ...q, podado: false }); anotar(...q.en); } // los de las fotos, a mano
     const libre = (x: number, y: number, d: number) => { const i = Math.floor(x / C), j = Math.floor(y / C); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const q = celdas.get(`${a}_${b}`); if (q) for (let k = 0; k < q.length; k += 2) if (Math.hypot(q[k] - x, q[k + 1] - y) < d) return false; } return true; };
     const calles = this.calles.filter((v) => toca(v, zona, 10)), hilos = this.hilos.filter((v) => toca(v, zona, 20)), cauces = this.cauces.filter((v) => toca(v, zona, 20)), rios = this.rios.filter((v) => toca(v, zona, 0)), lagos = this.lagos.filter((v) => toca(v, zona, 0));
     const pisaCalle = (x: number, y: number) => calles.some((v) => { if (x < v.x0 - v.medio - 2 || x > v.x1 + v.medio + 2 || y < v.y0 - v.medio - 2 || y > v.y1 + v.medio + 2) return false; for (let k = 0; k + 3 < v.p.length; k += 2) if (aTramo(v.p, k, x, y) < v.medio + 1.4) return true; return false; });
@@ -61,7 +61,7 @@ export class Ribera {
     const probar = (ox: number, oy: number, u: number, v: number, s: number, fila: number, pueblo: boolean) => {
       const a = azarDe(s, fila * 13.7 + 1.3), b = azarDe(s + 0.37, fila * 5.1 + ox * 0.01), c = azarDe(b * 91, a * 57); if (c > (fila ? 0.72 : 0.94)) return;
       const lejos = fila ? 4.6 + 4.5 * a : 0.9 + 1.7 * a, corre = (b - 0.5) * 2.4, x = ox + u * lejos - v * corre, y = oy + v * lejos + u * corre;
-      if (x < zona.x0 || x >= zona.x1 || y < zona.y0 || y >= zona.y1 || !libre(x, y, fila ? VECINO * 1.4 : VECINO) || this.ocupado!.en(x, y) || CLAROS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r) || pisaCalle(x, y) || no(x, y)) return;
+      if (x < zona.x0 || x >= zona.x1 || y < zona.y0 || y >= zona.y1 || !libre(x, y, fila ? VECINO * 1.4 : VECINO) || this.ocupado!.en(x, y) || enClaro(x, y) || pisaCalle(x, y) || no(x, y)) return;
       if (rios.some((q) => dentroDe(q.a, x, y))) return; const piso = this.r.altura(x, -y); if (piso > LIMITE || lagos.some((q) => piso < q.cota + 0.3 && dentroDe(q.a, x, y))) return;
       const [px, pz] = this.r.pendiente(x, -y, 2); if (Math.hypot(px, pz) > 1) return;
       const alta = suave(850, 1050, piso) > azarDe(a * 31, b * 17), tipos = alta ? ARRIBA : ABAJO; let tipo = tipos[Math.floor(azarDe(b * 53, c * 29) * tipos.length)];

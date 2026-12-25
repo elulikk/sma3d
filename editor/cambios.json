@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.18.0", "fecha": "2026-12-25", "titulo": "Orillas con árboles",
+    "cambios": [
+      "Al dibujar, correr o ensanchar un arroyo, los árboles de las orillas se plantan solos.",
+      "Farola LED de poste gris, nueva en el catálogo de Luces."
+    ]
+  },
+  {
     "version": "0.17.0", "fecha": "2026-12-25", "titulo": "Punto de inicio",
     "cambios": [
       "Punto de inicio, arriba: elegís dónde aparece el jugador y hacia dónde mira. Con Usar lo que veo ahora queda el lugar, el ángulo y la altura de la cámara.",

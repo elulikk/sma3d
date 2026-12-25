@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { cola } from './cola';
 import { Ocupado, Ribera, sumar } from './ribera';
+import { enClaro } from './plantados';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
 import { definir } from './ambiente';
@@ -86,7 +87,7 @@ export class Arboles {
   static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string, agua: (x: number, z: number) => boolean = () => false, realistas = false, capa?: Capa, editable = false, ribera?: Ribera) {
     const json = async (u: string) => { const a = await fetch(`${u}?v=${version}`); if (!a.ok) throw new Error(`${u}: ${a.status}`); return a.json(); };
     const [indice, catalogo] = await Promise.all([json('./datos/arboles/indice.json'), json('./texturas/arboles.json')]) as [IndiceArboles, CatalogoArboles];
-    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, agua, capa, editable, ribera);
+    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, (x, z) => enClaro(x, -z) || agua(x, z), capa, editable, ribera);
     const orillas = !ribera || ribera.ocupado ? null : fetch(`./datos/ocupado.bin?v=${version}`).then(async (f) => { if (!f.ok || !f.body) throw new Error(`ocupado.bin: ${f.status}`); ribera.ocupado = new Ocupado(new Uint8Array(await new Response(f.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())); }).catch((e) => console.warn('orillas', e));
     await Promise.all([a.realistas(realistas), orillas]);
     return a;
