@@ -111,6 +111,8 @@ export class Mudador {
     const con = (d: number) => { const n = [...crece]; n[g.k] += d; return limitar(m, n); }; let n = con(cuanto); if (!suelto) { const d = iman(paredes({ ...g.t, crece: n })[g.k], this.pisa); if (d) n = con(cuanto + d); }
     const t = { ...g.t, crece: n }, L = 2 * m.S + n[0] + n[1], A = 2 * m.T + n[2] + n[3], f = (v: number) => v.toFixed(1).replace('.', ','); return [`${f(L)} × ${f(A)} m`, this.previa(t)].filter(Boolean).join(' · ');
   }
+  /** Para dónde mira cuando no está girado, en radianes. */
+  get eje() { return marco(this.quien!.era).eje; }
   /** Lo lleva a un lugar, con un giro. */
   mover(en: Lugar, giro: number, suelto: boolean): string {
     const t = this.lugar!, m = marco(t.era), pon = (e: Lugar): Traslado => ({ ...t, corre: [e[0] - m.centro[0], e[1] - m.centro[1]], giro }); let n = pon(en);

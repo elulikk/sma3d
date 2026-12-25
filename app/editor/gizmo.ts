@@ -13,6 +13,11 @@ const tinta = (color: number, opacity = 0.95) => new T.MeshBasicMaterial({ color
 
 /** El giro equivalente más chico: las flechas de una calle son iguales cada cuarto de vuelta. */
 export const cuarto = (g: number) => g - Math.round(g / (Math.PI / 2)) * (Math.PI / 2);
+const GRADO = Math.PI / 180;
+/** Un giro que quedó casi a escuadra con las flechas (a menos de 4° de un octavo de vuelta) se acomoda justo. */
+export function aEscuadra(g: number, marco: number): number { const n = marco + Math.round((g - marco) / (45 * GRADO)) * 45 * GRADO; return Math.abs(g - n) < 4 * GRADO ? n : g; }
+/** De a 5°, contando desde las flechas: así una pared puede quedar justo paralela a la calle. */
+export const dePasos = (g: number, marco: number) => marco + Math.round((g - marco) / (5 * GRADO)) * 5 * GRADO;
 /** Metros sobre un eje donde pasa más cerca un rayo. Null si van casi parejos. */
 export function sobreEje(r: T.Ray, en: T.Vector3, va: T.Vector3): number | null {
   const w = new T.Vector3().subVectors(en, r.origin), b = va.dot(r.direction), det = 1 - b * b; return det < 1e-3 ? null : (b * r.direction.dot(w) - va.dot(w)) / det;
@@ -21,7 +26,8 @@ export function sobreEje(r: T.Ray, en: T.Vector3, va: T.Vector3): number | null 
 export class Gizmo extends T.EventDispatcher<{ change: object; mouseDown: { copia: boolean }; objectChange: object; mouseUp: object }> {
   object: T.Object3D | undefined; axis: Eje | null = null; enabled = true; tirando = false;
   private puede: Puede = { pared: false, gira: true, escala: true }; private raiz = new T.Group(); private manijas = new Map<Eje, { ve: T.Group; toca: T.Mesh[]; tinta: T.MeshBasicMaterial; color: number; opaca: number }>(); private rayo = new T.Raycaster();
-  private marco = 0; private vista = ''; private de = { p: new T.Vector3(), q: new T.Quaternion(), s: 1, t: 0, en: new T.Vector3(), x: 0, y: 0, modo: 'translate' as Modo };
+  /** Para dónde van las flechas ahora. */
+  marco = 0; private vista = ''; private de = { p: new T.Vector3(), q: new T.Quaternion(), s: 1, t: 0, en: new T.Vector3(), x: 0, y: 0, modo: 'translate' as Modo };
   /** `rumbo`: para dónde van las flechas en un lugar, en radianes. */
   constructor(private camara: T.PerspectiveCamera, private lienzo: HTMLElement, private rumbo: (x: number, z: number) => number) {
     super(); const nada = tinta(0, 0), pone = (e: Eje, color: number, opaca: number, ve: T.BufferGeometry[], toca: T.BufferGeometry[]) => {

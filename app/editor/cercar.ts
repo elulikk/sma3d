@@ -2,7 +2,7 @@ import * as T from 'three';
 import { CLASES, armar, lado, lados, tela, vano, type TipoCerco } from '../src/cercos';
 import type { Cerco, Ediciones, Lugar } from '../src/ediciones';
 import { conCercos } from './historia';
-import { cercar, conHuecos, conPorton, correrLado, variar, type Estilo } from './lote';
+import { cercar, imantar, conHuecos, conPorton, correrLado, variar, type Estilo } from './lote';
 import type { Mundo } from './mundo';
 
 /** Lo que se puede cercar: un edificio con detalle o una casa simple. */
@@ -18,7 +18,7 @@ const ICONO: Record<Modo, string> = {
   cuadra: '<path d="M5 19v-6l5-4 5 4v6zM17 19v-6l5-4 5 4v6zM29 19v-6l5-4 5 4v6z"/><path d="M2 25h40M2 31h40M4 22v13M14 25v10M22 25v10M30 25v10M40 22v13" class="t"/>',
   mano: '<path d="M6 32 16 14 28 24 38 8" class="t"/><circle cx="6" cy="32" r="3.5"/><circle cx="16" cy="14" r="3.5"/><circle cx="28" cy="24" r="3.5"/><circle cx="38" cy="8" r="3.5"/>',
 };
-const MODOS: [Modo, string, string][] = [['edificio', 'Un edificio', 'Hacé clic en un edificio y queda cercado. Con Mayúsculas vas juntando varios.'], ['cuadra', 'La cuadra', 'Hacé clic en un edificio y se cercan todos los de su cuadra.'], ['mano', 'A mano', 'Marcá el recorrido clic por clic. Doble clic o Enter termina; en el primer punto, cierra la vuelta.']];
+const MODOS: [Modo, string, string][] = [['edificio', 'Un edificio', 'Hacé clic en un edificio y queda cercado. Con Mayúsculas vas juntando varios.'], ['cuadra', 'La cuadra', 'Hacé clic en un edificio y se cercan todos los de su cuadra.'], ['mano', 'A mano', 'Marcá el recorrido clic por clic. Se acomoda a escuadra, a la vereda y a otros cercos; con Alt, no. Doble clic o Enter termina; en el primer punto, cierra la vuelta.']];
 
 /** Una foto chica de cada tipo de cerco. */
 function retratar(): Record<string, string> {
@@ -71,6 +71,8 @@ export function plano(c: Cerco, casa: number[] | null, alTocar: (lado: number) =
 
 /** La herramienta Cercos: su bandeja, sus tres modos y las manijas del cerco elegido. */
 export class Cercar {
+  /** Con Alt, los puntos a mano quedan donde se marcan. */
+  alt = false;
   activa = false; modo: Modo = 'edificio'; estilo: Estilo = estiloDe('tablas'); variado = true;
   private juntos = new Map<string, Cercable>(); private puntos: Lugar[] = []; private raton: { x: number; y: number } | null = null; private espera = false; private previa = { clave: '', c: null as Cerco | null };
   readonly fantasma = new T.Group(); readonly manijas = new T.Group();
@@ -95,7 +97,7 @@ export class Cercar {
 
   // ---------- cercar
   troncos(x: number, y: number, r = 45): [number, number, number][] { return [...(this.con.mundo.arboles?.puestosCerca(x, -y, r) ?? [])].map(({ p }) => [p.en[0], p.en[1], Math.min(0.6, 0.12 + p.alto * 0.012)]); }
-  private hacerUno(b: Cercable, e: Estilo, cercos: readonly Cerco[]) { const otros = cercos.filter((c) => c.casa !== b.id); return cercar(this.con.nuevoId(), b, e, this.con.mundo.pisa(b.id, otros), this.troncos(...b.en), e.alto >= 1.3); }
+  private hacerUno(b: Cercable, e: Estilo, cercos: readonly Cerco[]) { const otros = cercos.filter((c) => c.casa !== b.id); return cercar(this.con.nuevoId(), b, e, this.con.mundo.pisa(b.id, otros), this.troncos(...b.en), e.alto >= 1.3, this.con.mundo.cuadras.rumbo(b.en) ?? undefined); }
   /** Cerca una lista de una vez: cada uno ve los que ya se pusieron, y comparten la medianera. */
   private varios(l: Cercable[], elegirlo: boolean) {
     const nuevos: Cerco[] = [], casas = new Set(l.map((b) => b.id)), antes = (this.con.ed().cercos ?? []).filter((c) => !c.casa || !casas.has(c.casa)); let sin = 0;
@@ -120,9 +122,10 @@ export class Cercar {
   private mostrarJuntos() { this.limpiar(); for (const b of this.juntos.values()) { const h = 4, p: number[] = [], a = b.anillo; for (let i = 0; i < a.length; i += 2) { const j = (i + 2) % a.length, y0 = this.con.mundo.suelo(a[i], -a[i + 1]), q = [[a[i], y0, -a[i + 1]], [a[j], y0, -a[j + 1]], [a[j], y0 + h, -a[j + 1]], [a[i], y0 + h, -a[i + 1]]]; p.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]); } this.suma(p); } }
 
   // ---------- a mano
+  private aLugar(p: T.Vector3): Lugar { const q: Lugar = [Math.round(p.x * 100) / 100, Math.round(-p.z * 100) / 100], ed = this.con.ed().cercos ?? [], { mundo } = this.con; return this.alt ? q : imantar(q, this.puntos, ed, mundo.pisa(undefined, []), mundo.cuadras.rumbo(q)); }
   private punto(x: number, y: number) {
-    const p = this.con.suelo(x, y); if (!p) { this.con.avisar('Ahí no hay suelo cerca.'); return; } const q: Lugar = [Math.round(p.x * 100) / 100, Math.round(-p.z * 100) / 100], u = this.puntos.at(-1), a = this.puntos[0];
-    if (this.puntos.length > 2 && Math.hypot(q[0] - a[0], q[1] - a[1]) < 1) return this.terminarMano(true); if (u && Math.hypot(q[0] - u[0], q[1] - u[1]) < 0.4) return this.puntos.length > 1 ? this.terminarMano() : undefined;
+    const p = this.con.suelo(x, y); if (!p) { this.con.avisar('Ahí no hay suelo cerca.'); return; } const q = this.aLugar(p), u = this.puntos.at(-1), a = this.puntos[0];
+    if (this.puntos.length > 2 && a && Math.min(Math.hypot(q[0] - a[0], q[1] - a[1]), Math.hypot(p.x - a[0], -p.z - a[1])) < 1) return this.terminarMano(true); if (u && Math.hypot(q[0] - u[0], q[1] - u[1]) < 0.4) return this.puntos.length > 1 ? this.terminarMano() : undefined;
     this.puntos.push(q); this.pintar(); this.previaMano(q);
   }
   private aMano(puntos: Lugar[], cerrado: boolean, id = 'previa'): Cerco { const [x, y] = puntos[Math.floor(puntos.length / 2)]; return conHuecos({ id, ...(cerrado ? { cerrado } : {}), puntos, ...this.estilo }, this.con.mundo.pisa(undefined, this.con.ed().cercos ?? []), this.troncos(x, y, 90)); }
@@ -130,23 +133,24 @@ export class Cercar {
     const l = this.puntos; this.puntos = []; this.limpiar(); this.pintar(); if (l.length < 2) return this.con.dibujar(); const c = this.aMano(l, cerrado, this.con.nuevoId());
     if (!armable(c)) { this.con.avisar('Ese recorrido cae todo sobre la calle, la vereda o un edificio.'); return; } this.con.cambiar(conCercos(this.con.ed(), [c])); this.con.elegir(c.id); if (c.huecos?.length) this.con.avisar('Se dejó abierto donde pisaba la vereda, la calle, un edificio o un tronco.');
   }
-  private previaMano(hasta: Lugar) { this.limpiar(); const l = [...this.puntos]; const u = l.at(-1); if (u && Math.hypot(hasta[0] - u[0], hasta[1] - u[1]) > 0.3) l.push(hasta); if (l.length > 1) this.ver(this.aMano(l, false)); this.con.dibujar(); }
+  private previaMano(hasta: Lugar) { this.limpiar(); const l = [...this.puntos]; const u = l.at(-1); if (u && Math.hypot(hasta[0] - u[0], hasta[1] - u[1]) > 0.3) l.push(hasta); if (l.length > 1) this.ver(this.aMano(l, false)); if (!this.puntos.length) l.push(hasta); // antes del primer clic, dónde va a caer
+    l.forEach((p, i) => { const o = new T.Mesh(this.bola, i === l.length - 1 && i === this.puntos.length ? this.colores.porton : this.colores.si); o.position.set(p[0], this.con.mundo.suelo(p[0], -p[1]) + 0.15, -p[1]); o.scale.setScalar(Math.max(0.08, o.position.distanceTo(this.con.mundo.camara.position) * 0.007 * this.con.mundo.estira)); this.fantasma.add(o); }); this.con.dibujar(); }
   tecla(k: string): boolean {
     if (k === 'Enter' && this.puntos.length > 1) { this.terminarMano(); return true; } if (k === 'Enter' && this.juntos.size) { this.cercarJuntos(); return true; }
-    if ((k === 'Backspace' || k === 'Delete') && this.puntos.length) { this.puntos.pop(); this.limpiar(); this.pintar(); this.con.dibujar(); return true; }
+    if ((k === 'Backspace' || k === 'Delete') && this.puntos.length) { this.puntos.pop(); this.pintar(); const u = this.puntos.at(-1); if (u) this.previaMano(u); else { this.limpiar(); this.con.dibujar(); } return true; }
     if (k === 'Escape' && (this.puntos.length || this.juntos.size)) { this.puntos = []; this.juntos.clear(); this.limpiar(); this.pintar(); this.con.dibujar(); return true; } return false;
   }
 
   // ---------- la vista previa y las manijas
   private suma(p: number[]) { const g = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(p, 3)); this.fantasma.add(new T.Mesh(g, this.con.vidrio)); }
   private ver(c: Cerco) { const p: number[] = []; armar(c, (e, n) => this.con.mundo.suelo(e, -n), (_t, _c, q) => { for (const v of q) p.push(v[0], v[2], -v[1]); }, true); this.suma(p); }
-  limpiar() { for (const m of this.fantasma.children) (m as T.Mesh).geometry.dispose(); this.fantasma.clear(); }
+  limpiar() { for (const m of this.fantasma.children) if ((m as T.Mesh).geometry !== this.bola) (m as T.Mesh).geometry.dispose(); this.fantasma.clear(); }
   /** Al pasar el cursor, cómo quedaría. */
   pasar(x: number, y: number) {
     this.raton = { x, y }; if (this.espera) return; this.espera = true;
     requestAnimationFrame(() => {
       this.espera = false; if (!this.activa || !this.raton || this.agarre) return;
-      if (this.modo === 'mano') { if (this.puntos.length) { const p = this.con.suelo(this.raton.x, this.raton.y); if (p) this.previaMano([p.x, -p.z]); } return; } if (this.juntos.size) return;
+      if (this.modo === 'mano') { { const p = this.con.suelo(this.raton.x, this.raton.y); if (p) this.previaMano(this.aLugar(p)); } return; } if (this.juntos.size) return;
       const b = this.con.bajo(this.raton.x, this.raton.y), clave = b ? `${this.modo} ${b.id}` : ''; if (clave === this.previa.clave) return; this.limpiar(); this.previa = { clave, c: null };
       if (b && this.modo === 'edificio' && !(this.con.ed().cercos ?? []).some((c) => c.casa === b.id)) { const c = this.hacerUno(b, this.estilo, this.con.ed().cercos ?? []); if (c) this.ver(c); }
       else if (b && this.modo === 'cuadra') { this.juntos = new Map(this.deLaCuadra(b).map((q) => [q.id, q])); this.mostrarJuntos(); this.juntos.clear(); }
@@ -165,6 +169,8 @@ export class Cercar {
     let mejor: T.Object3D | null = null, d = Infinity; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / o.scale.x; if (t < 1.6 && t < d) { d = t; mejor = o; } }
     const p = mejor && this.con.suelo(x, y); if (!mejor || !p) return false; this.agarre = { c, que: mejor.userData.que, desde: [p.x, -p.z], movio: false, ahora: c }; this.limpiar(); return true;
   }
+  /** Si hay puntos o edificios marcados sin terminar. */
+  get marcando() { return this.puntos.length > 0 || this.juntos.size > 0; }
   get arrastra() { return !!this.agarre; }
   arrastrar(x: number, y: number) {
     const g = this.agarre, p = g && this.con.suelo(x, y); if (!g || !p) return; const en: Lugar = [p.x, -p.z], { c } = g; if (!g.movio && Math.hypot(en[0] - g.desde[0], en[1] - g.desde[1]) < 0.15) return; g.movio = true;

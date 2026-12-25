@@ -66,8 +66,8 @@ export function encima(c: CasaPropia, mundo: Pick<Mundo, 'pisa' | 'enPuente'>): 
   const l = ([['puente', 'la rampa de un puente'], ['calle', 'una calle'], ['vereda', 'una vereda'], ['agua', 'el agua'], ['vecino', 'otro edificio']] as const).filter(([k]) => hay.has(k)).map(([, t]) => t); return l.length ? `Queda sobre ${l.length > 1 ? `${l.slice(0, -1).join(', ')} y ${l[l.length - 1]}` : l[0]}.` : '';
 }
 /** Hacia dónde conviene ponerla: en una ladera, a lo largo de la curva de nivel y con el frente cuesta abajo; en lo plano, de frente a la cámara. */
-export function orientar([e, n]: Lugar, base: (x: number, z: number) => number, camara: { x: number; z: number }): number {
-  const d = 6, gx = (base(e + d, -n) - base(e - d, -n)) / (2 * d), gy = (base(e, -n - d) - base(e, -n + d)) / (2 * d), [x, y] = Math.hypot(gx, gy) > 0.12 ? [-gx, -gy] : [camara.x - e, -camara.z - n]; return Math.atan2(x, -y);
+export function orientar([e, n]: Lugar, base: (x: number, z: number) => number, camara: { x: number; z: number }, calle: number | null = null): number {
+  const d = 6, gx = (base(e + d, -n) - base(e - d, -n)) / (2 * d), gy = (base(e, -n - d) - base(e, -n + d)) / (2 * d), ladera = Math.hypot(gx, gy) > 0.12, [x, y] = ladera ? [-gx, -gy] : [camara.x - e, -camara.z - n], g = Math.atan2(x, -y); return ladera || calle === null ? g : calle + Math.round((g - calle) / (Math.PI / 2)) * (Math.PI / 2); // en lo llano, a escuadra con la calle
 }
 
 interface Con { mundo: Mundo; poner: (c: CasaPropia) => void; avisar: (t: string) => void; dibujar: () => void; nuevoId: () => string; suelo: (x: number, y: number) => T.Vector3 | null; salir: () => void }
@@ -85,7 +85,7 @@ export class Casar {
     this.bandeja.replaceChildren(hacer('div', { className: 'casa' }, ...principales(this.estilo, cambia)), hacer('p', { role: 'status' }, this.aviso || 'Hacé clic donde la quieras, también en la montaña: el suelo se acomoda solo. R la gira, Esc termina.'));
   }
   private en(p: T.Vector3): CasaPropia {
-    const base = (x: number, z: number) => this.con.mundo.relieve.natural(x, z), en: Lugar = [Math.round(p.x * 100) / 100, Math.round(-p.z * 100) / 100], g = orientar(en, base, this.con.mundo.camara.position) + this.gira;
+    const base = (x: number, z: number) => this.con.mundo.relieve.natural(x, z), en: Lugar = [Math.round(p.x * 100) / 100, Math.round(-p.z * 100) / 100], g = orientar(en, base, this.con.mundo.camara.position, this.con.mundo.rumbo(en)) + this.gira;
     return alNivel(enMedida({ id: 'nueva', ...this.estilo, en, giro: Math.round(Math.atan2(Math.sin(g), Math.cos(g)) * 1000) / 1000, y: 0 }), base);
   }
   // ---------- las manijas de la casa elegida

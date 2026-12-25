@@ -167,6 +167,9 @@ export class Mundo {
     }
     return l.sort((a, b) => +b.calle - +a.calle || b.largo - a.largo);
   }
+  /** Con las flechas a la calle, para dónde va la más cercana; sin eso, norte-sur. Null si no hay calle cerca. */
+  aLaCalle = true;
+  rumbo(p: Lugar): number | null { return this.aLaCalle ? this.cuadras.rumbo(p) : 0; }
   /** Para dónde corre la vereda de un lugar, en radianes, o null si no hay una donde entre un cuadrado de tierra. */
   vereda(p: Lugar): number | null {
     const [x, y] = this.capa.correr.vuelta(p);

@@ -31,7 +31,7 @@ export class Suelos {
     return (x, y) => {
       const c = `${Math.floor(x / CELDA)}_${Math.floor(y / CELDA)}`, manzana = this.enManzana(x, -y), e = this.edificio(x, -y);
       if (e) return e === casa ? 'casa' : 'vecino'; if (this.veredas.get(c)?.some((t) => dentroDe([t], x, y))) return 'vereda';
-      for (const [ax, ay, bx, by, medio, clase] of this.vias.get(c) ?? []) if (!(manzana && clase === 'calle') && lejos(ax, ay, bx, by, x, y) < medio) return clase === 'agua' ? 'agua' : 'calle'; // adentro de una manzana la calle ya está recortada a su ancho de verdad
+      for (const [ax, ay, bx, by, medio, clase] of this.vias.get(c) ?? []) if (!(manzana && clase !== 'agua') && lejos(ax, ay, bx, by, x, y) < medio) return clase === 'agua' ? 'agua' : 'calle'; // adentro de una manzana la calle ya está recortada a su ancho de verdad, y los senderos que se ven vienen como veredas: los otros no están dibujados
       if (this.enHueco(x, -y) || this.mundo.lagos.some((l) => l.area.some((a) => dentroDe(a, x, y)))) return 'agua';
       return otros.some((t) => lejos(t.a[0], t.a[1], t.b[0], t.b[1], x, y) < 0.3) ? 'cerco' : '';
     };

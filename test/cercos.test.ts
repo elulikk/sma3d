@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CLASES, Cercos, armar, lado, tramos, vano, type TipoCerco } from '../app/src/cercos';
 import { VACIAS, estaVacia, validar, type Cerco } from '../app/src/ediciones';
-import { cercar, conHuecos, correrLado, lotear, variar, type Pisa } from '../app/editor/lote';
+import { cercar, conHuecos, correrLado, imantar, lotear, variar, type Pisa } from '../app/editor/lote';
+import { Suelos } from '../app/editor/pisar';
 import { Historia, conCercos, conCosa, sinCerco } from '../app/editor/historia';
 
 const cuadrado: Cerco = { id: 'c1', cerrado: true, puntos: [[0, 0], [10, 0], [10, 8], [0, 8]], tipo: 'tablas', alto: 1.8, color: '#8a6a4a' };
@@ -51,4 +52,25 @@ describe('cercos', () => {
     expect(c({}).choca(5, -0.2, 5, 1)).toBe(true); expect(c({}).choca(5, 0.3, 5, 0.1)).toBe(false); expect(c({ alto: 0.9 }).choca(5, -0.2, 5, 1)).toBe(false);
     const p = { lado: 0, en: 5, ancho: 3 }; expect(c({ porton: p }).choca(5, -0.2, 5, 1)).toBe(false); expect(c({ porton: { ...p, hoja: true } }).choca(5, -0.2, 5, 1)).toBe(true);
   });
+});
+
+describe('poner cercos parejos', () => {
+  const nada: Pisa = () => '', e = { tipo: 'tablas' as const, alto: 1.8, color: '#8a6a4a' }, giro = (a: number[], g: number) => a.flatMap((_, i) => (i % 2 ? [] : [a[i] * Math.cos(g) - a[i + 1] * Math.sin(g), a[i] * Math.sin(g) + a[i + 1] * Math.cos(g)]));
+  const angulo = (c: Pick<Cerco, 'puntos'>, k: number) => Math.atan2(lado(c, k).u[1], lado(c, k).u[0]), tuerce = (a: number, b: number) => Math.abs(Math.sin(2 * (a - b)));
+  it('una casa apenas torcida se cerca derecho con la calle; una muy girada, con su propio rumbo', () => {
+    const l = lotear(giro(casa, 0.1), nada, 0); for (const k of [0, 1, 2, 3]) expect(tuerce(angulo(l, k), 0)).toBeLessThan(0.01); expect(tuerce(angulo(lotear(giro(casa, 0.1), nada), 0), 0.1)).toBeLessThan(0.01); expect(tuerce(angulo(lotear(giro(casa, 0.6), nada, 0), 0), 0.6)).toBeLessThan(0.01);
+  });
+  it('siempre queda una entrada', () => { expect(cercar('x', { id: '1', en: [8, 10], anillo: casa }, e, nada, [], false)!.porton).toBeDefined(); });
+  it('entre dos huecos no quedan retazos', () => { expect(tramos({ ...cuadrado, huecos: [[0, 2, 4], [0, 4.4, 6]] }).filter((t) => t.lado === 0).map((t) => [t.desde, t.hasta])).toEqual([[0, 2], [6, 10]]); });
+  it('a mano se acomoda a escuadra, a otro cerco y al borde de la vereda', () => {
+    expect(imantar([10, 0.6], [[0, 0]], [], nada, 0)).toEqual([10, 0]); expect(imantar([10, 5], [[0, 0]], [], nada, 0)).toEqual([10, 5]); const [x, y] = imantar([4.8, 9.8], [[0, 0], [8, 6]], [], nada, null); expect((x - 8) * 8 + (y - 6) * 6).toBeCloseTo(0, 0);
+    expect(imantar([10.4, 0.5], [], [cuadrado], nada, 0)).toEqual([10, 0]); expect(imantar([10.3, 4], [[20, 4.2]], [cuadrado], nada, 0)).toEqual([10, 4.2]); expect(imantar([5, 1.5], [], [], (_x, b) => (b < 2 ? 'vereda' : ''), 0)[1]).toBeGreaterThanOrEqual(2);
+  });
+  it('las esquinas de un muro cierran: ninguna cara termina suelta', () => {
+    const v: string[] = []; armar({ ...cuadrado, tipo: 'revoque', color: '#e6ddcc' }, () => 0, (_, __, p) => { for (const [a, b] of p) v.push(`${a.toFixed(2)},${b.toFixed(2)}`); }); for (const q of ['10.09,-0.09', '9.91,0.09', '-0.09,-0.09', '10.09,8.09']) expect(v).toContain(q);
+  });
+});
+it('un sendero sin dibujar adentro de una manzana no corta el cerco; afuera, sí', () => {
+  const mundo = { vias: [[0, 1.8, '', [0, 5, 20, 5], 'footway'], [0, 3, '', [0, 9, 20, 9], 'stream']], lagos: [] } as never, para = (manzana: boolean) => new Suelos(mundo, () => manzana, () => false, () => null).para(undefined, []);
+  expect(para(true)(10, 5)).toBe(''); expect(para(false)(10, 5)).toBe('calle'); expect(para(true)(10, 9)).toBe('agua');
 });
