@@ -11,7 +11,7 @@ import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
-import { Relieve, abrirAlturas, calleCercana, type Mundo } from './relieve';
+import { Relieve, abrirAlturas, type Mundo } from './relieve';
 import type { DatosCaminos } from './caminos';
 import { Vias } from './vias';
 import { Terreno, texturaRuido } from './terreno';
@@ -43,7 +43,7 @@ import { Casas, usarDetalleCasas } from './casas';
 import { Pasto } from './pasto';
 import { Maleza } from './maleza';
 import { Suelos } from './suelos';
-import { Jugador, type Modo } from './jugador';
+import { DESPEGUE, Jugador, suave, type Modo } from './jugador';
 import { Controles } from './controles';
 import { crearBici } from './bici';
 import { Aterrizaje } from './aterrizaje';
@@ -199,7 +199,7 @@ async function iniciar() {
     },
   });
   escena.add(pajaros.grupo); ajustes.registrar('pajaros', (si) => { pajaros.activos = si; });
-  const salida = calleCercana(mundo, 80, -72); // la calle que da a la plaza San Martín
+  const salida = { x: 912, z: -365, giro: T.MathUtils.degToRad(-233), cabeceo: T.MathUtils.degToRad(-3) }; // San Martín y Curruhuinca, frente a YPF, mirando al centro: lo primero que se ve
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
@@ -224,7 +224,9 @@ async function iniciar() {
   ajustes.registrar('detalleCasas', (si) => { usarDetalleCasas(si); alcancePatio(si ? 45 : 20); });
 
   // ---------- interfaz
+  let despega = 1; // de 0 a 1: al echar a volar, la cámara sale de los ojos y se va atrás del traje
   const elegir = (m: Modo) => {
+    if (m === 'volar' && j.modo !== m && jugando) { despega = 0; trajeVuelo.volver(); }
     j.cambiar(m); bici.grupo.visible = m === 'bici';
     document.querySelectorAll('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String((b as HTMLElement).dataset.modo === m)));
     document.body.dataset.modo = m;
@@ -232,8 +234,7 @@ async function iniciar() {
   /** Pone al que mira donde arranca cada modo. Todavía no se ve ni se maneja nada: falta preparar ese lugar. */
   const colocar = (m: Modo) => {
     jugando = true;
-    if (m === 'volar') { j.modo = m; j.ir(-2600, 700); j.y = 1080; j.giro = -1.25; j.cabeceo = -0.16; }
-    else { j.x = salida.x; j.z = salida.z; j.giro = salida.giro; j.cabeceo = 0.02; }
+    j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' ? salida.cabeceo : 0.02;
     elegir(m);
     if (pedida && m === 'volar' && j.ir(pedida[0], -pedida[1])) { j.y = j.suelo() + Math.max(2, pedida[2]); j.giro = pedida[3]; j.cabeceo = pedida[4]; }
   };
@@ -382,10 +383,12 @@ async function iniciar() {
       if (!campoPegado) { const g = campoDe(), d = g - camara.fov; abrirCampo(Math.abs(d) < 0.05 ? g : camara.fov + (j.modo === 'volar' ? T.MathUtils.clamp(d * dt * 4, -60 * dt, 60 * dt) : d * Math.min(1, dt * 7))); } // al cambiar de modo se cierra o se abre de a poco
       const pie = j.modo === 'caminar' ? Math.sin(j.recorrido * 4.2) * 0.028 * Math.min(1, j.vel) : 0;
       const tres = j.modo === 'volar' && vueloTerceraPersona;
-      trajeVuelo.grupo.visible = tres;
+      if (j.modo === 'volar') despega = Math.min(1, despega + dt / DESPEGUE.dura);
+      const atras = aterrizaje ? aterrizaje.lejos : suave(despega);
+      trajeVuelo.grupo.visible = tres && atras > 0.2; // más cerca, la cámara está adentro del casco
       if (tres) {
         if (aterrizaje && aterrizaje.resta < 1) trajeVuelo.aterrizar(j.x, j.y, j.z, j.giro, aterrizaje.resta, aterrizaje.golpe, aterrizaje.lejos, aterrizaje.fuerza); else trajeVuelo.actualizar(j.x, j.y, j.z, j.giro, j.cabeceo, j.inclinacion, dt);
-        trajeVuelo.seguir(camara, j, aterrizaje?.lejos); camara.position.y = Math.max(camara.position.y, relieve.altura(camara.position.x, camara.position.z) + 0.6);
+        trajeVuelo.seguir(camara, j, atras); camara.position.y = Math.max(camara.position.y, relieve.altura(camara.position.x, camara.position.z) + 0.6);
       } else {
         camara.position.set(j.x, j.y + pie, j.z);
         camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);

@@ -23,7 +23,7 @@ import { calidadDe } from '../app/src/ajustes';
 import { Mapa, acercar, darRelieve, shaderConRelieve, usarRelieve } from '../app/src/normales';
 import { anchoDe, chocaTronco, cuantosHasta, leerTesela, limpioDe, muestra, varianteDe, type CatalogoArboles, type IndiceArboles } from '../app/src/arboles';
 import { MANTO, MANTO_SUELO, alcanceManto, conManto, datosCopas, usarManto } from '../app/src/manto';
-import { Jugador, OJOS, type Entrada } from '../app/src/jugador';
+import { DESPEGUE, Jugador, OJOS, type Entrada } from '../app/src/jugador';
 import { Arroyos, type DatosArroyos } from '../app/src/arroyo';
 import { esMayor } from '../app/src/actualizar';
 
@@ -114,6 +114,12 @@ describe('moverse', () => {
     const j = nuevo('volar'); j.ir(-5200, 600); j.cambiar('caminar');
     expect(cotaAgua(mundo.lagos, j.x, j.z) - j.suelo()).toBeLessThanOrEqual(1.1);
     expect(j.ir(20000, 0)).toBe(false);
+  });
+  it('al echar a volar sube apenas, de a poco, y ahí se queda', () => {
+    const j = nuevo('caminar'), alto = () => j.y - j.suelo(); j.cambiar('volar'); expect(alto()).toBeCloseTo(OJOS.caminar, 5);
+    let antes = alto(); for (let i = 0; i < 90; i++) { j.paso({ adelante: 0, costado: 0, vertical: 0, rapido: false, saltar: false }, 1 / 60); expect(alto() - antes).toBeLessThan(0.06); expect(alto()).toBeGreaterThanOrEqual(antes - 1e-6); antes = alto(); }
+    expect(alto()).toBeCloseTo(DESPEGUE.alto, 5);
+    j.y += 300; j.cambiar('volar'); expect(alto()).toBeCloseTo(DESPEGUE.alto + 300, 5);
   });
   it('volando no atraviesa el suelo', () => {
     const j = nuevo('volar'); j.cabeceo = -1.5; correr(j, { adelante: 1, rapido: true }, 5);

@@ -274,6 +274,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `colores.ts`: retoque después de la curva de película, igual en todas las calidades; `OSCURO` 0,86. La iluminación sigue para el final.
 - `poses.ts` y `propulsores.ts`: poses mezcladas y empuje según la velocidad. Sin probar en celular.
 
+### Arranque y despegue (v0.61.1, hecho)
+- `salida` en `main.ts` (E 912 N 365, rumbo 233); `DESPEGUE` en `jugador.ts` (3,3 m en 0,9 s).
+- Sigue: detallar toda esa zona (YPF, 1301, 1398 y las cuatro esquinas), que es lo primero que se ve.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
@@ -389,6 +393,7 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
   (`app/src/hitos.ts`) no se editan.
 
 ## Pendientes sueltos
+- La Islita (lago Lácar): falta hacer la isla y la playa. El camino de acceso ya está en el mapa (E -3529 N 553). Pedir fotos antes.
 - Relieve más fino: buscar si el IGN tiene el modelo de 5 m para la zona.
 - Orilla del lago más suave (hoy se notan escalones en las barrancas).
 - Landing en el sitio de Tiniebla Studio.

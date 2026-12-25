@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.61.1",
+    "fecha": "2026-12-25",
+    "titulo": "Arranque en la entrada al centro",
+    "cambios": [
+      "Se empieza en San Martín y Curruhuinca, frente a la YPF, tanto a pie como en bici o volando",
+      "Al pasar de caminar o de la bici a volar, el traje sube apenas, de a poco, y la cámara se va atrás con una transición corta"
+    ]
+  },
+  {
     "version": "0.61.0",
     "fecha": "2026-12-25",
     "titulo": "Colores naturales y vuelo nuevo",

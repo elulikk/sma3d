@@ -101,7 +101,7 @@ export function crearTrajeVuelo() {
       }
     primera = true;
   };
-  const volver = () => { vuelo.visible = true; rodillas.visible = polvo.visible = false; chorros.malla.visible = completos; };
+  const volver = () => { vuelo.visible = true; rodillas.visible = polvo.visible = false; chorros.malla.visible = completos; primera = true; };
   let vel = 0, picada = 0, ladeo = 0, empuje = 0.1, tiempo = 0, freno = 0, giro = 0, primera = true;
   const antes = new T.Vector3(), gira = { rumbo: 0, cabeceo: 0 }, previo = { avance: 0, vel: 0, rumbo: 0 }, pesos = sinPesos(), pose = mezclar(pesos), caida = [...pose], haciaAtras = new T.Vector3();
   /** El cuerpo acompaña con un leve retraso lo que de verdad se mueve: flota, se tiende, se ladea, frena con las palmas. Ver poses.ts. */
