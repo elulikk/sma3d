@@ -111,16 +111,22 @@ export function armarCasa(e: Edificio, casa: number[], cara: Cara) {
     }
   }
 
-  if (bits & RASGO.lenera && kl >= 0) { // leña apilada contra la pared, con su techito
-    const w = ladoDe(e, kl), c = w.largo / 2, m = 0.9, piso = e.fondo + 0.45, arriba = piso + 1.15;
-    paño('madera', '#8f6038', w.p(c - m, 0.65, piso), w.p(c + m, 0.65, piso), w.p(c + m, 0.65, arriba), w.p(c - m, 0.65, arriba), 1.4, 1.1);
-    for (const q of [-m, m]) paño('madera', '#6a482c', w.p(c + q, 0.02, piso), w.p(c + q, 0.65, piso), w.p(c + q, 0.65, arriba), w.p(c + q, 0.02, arriba), 0.3, 0.4);
-    paño('chapa', '#55585e', w.p(c - m - 0.1, 0.85, arriba + 0.05), w.p(c + m + 0.1, 0.85, arriba + 0.05), w.p(c + m + 0.1, 0.02, arriba + 0.3), w.p(c - m - 0.1, 0.02, arriba + 0.3), 0.7, 0.3);
+  // leña apilada con su techito, entre dos ventanas: la textura del muro repite una por módulo, así que el paño lleno está en la junta
+  if (bits & RASGO.lenera && kl >= 0) {
+    const w = ladoDe(e, kl), mods = Math.round(w.largo / 3);
+    if (mods >= 2) {
+      const mod = w.largo / mods, c = mod * Math.floor(mods / 2), m = Math.min(0.75, 0.24 * mod - 0.12), piso = e.fondo + 0.45, arriba = piso + 1.15;
+      paño('madera', '#8f6038', w.p(c - m, 0.65, piso), w.p(c + m, 0.65, piso), w.p(c + m, 0.65, arriba), w.p(c - m, 0.65, arriba), 1.4, 1.1);
+      for (const q of [-m, m]) paño('madera', '#6a482c', w.p(c + q, 0.02, piso), w.p(c + q, 0.65, piso), w.p(c + q, 0.65, arriba), w.p(c + q, 0.02, arriba), 0.3, 0.4);
+      paño('chapa', '#55585e', w.p(c - m - 0.08, 0.85, arriba + 0.05), w.p(c + m + 0.08, 0.85, arriba + 0.05), w.p(c + m + 0.08, 0.02, arriba + 0.3), w.p(c - m - 0.08, 0.02, arriba + 0.3), 0.7, 0.3);
+    }
   }
 }
 
 /** Tipos de cerco: tablas altas, tablas bajas, postes con alambre y ligustro. No frenan al caminar. */
 export const CERCO = { tablas: 1, bajas: 2, alambre: 3, ligustro: 4 };
+
+const VERDES = ['#86c04e', '#a2d860', '#c2ee74', '#94cc66', '#d6f486'];
 
 export function armarCerco([tipo, ...tiras]: [number, ...number[][]], cara: Cara) {
   /** Un paño parado entre dos puntos del terreno, de la altura `z0` a la `z1` sobre él. */
@@ -130,16 +136,46 @@ export function armarCerco([tipo, ...tiras]: [number, ...number[][]], cara: Cara
     cara(t, c, [q[0], q[1], q[2], q[0], q[2], q[3]], [0, 1, 2, 0, 2, 3].map((i) => uv[i]));
   };
   const tono = ['#8a6a4a', '#6e5138', '#a08060'][Math.abs(Math.round(tiras[0][0] + tiras[0][1])) % 3];
+  /** Un seto: cortes cada 70 cm, cada uno con su alto, su ancho y su verde, para que no parezca una caja. */
+  const seto = (a: number[], b: number[], primero: boolean, ultimo: boolean) => {
+    const dx = b[0] - a[0], dy = b[1] - a[1], largo = Math.hypot(dx, dy), n = Math.max(1, Math.round(largo / 0.7)), nx = -dy / largo, ny = dx / largo;
+    const azar = (p: number[], k: number) => { const s = Math.sin(p[0] * 12.9898 + p[1] * 78.233 + k * 37.719) * 43758.5453; return s - Math.floor(s); };
+    /** El corte en un punto: pie y coronilla de cada cara. Sale del lugar, así dos tramos seguidos se juntan. */
+    const corte = (j: number) => {
+      const p = [a[0] + dx * j / n, a[1] + dy * j / n, a[2] + (b[2] - a[2]) * j / n];
+      const en = (o: number, z: number) => [p[0] + nx * o, p[1] + ny * o, p[2] + z];
+      return { p, a: en(0, -0.1), b: en(-0.02 - 0.16 * azar(p, 1), 0.55 + 0.4 * azar(p, 2)), c: en(0.18, 0.72 + 0.4 * azar(p, 3)), d: en(0.36 + 0.16 * azar(p, 4), 0.55 + 0.4 * azar(p, 5)), e: en(0.36, -0.1) };
+    };
+    // cada triángulo con su verde: el costado queda moteado sin sumar nada
+    const cuatro = (c: string, q: number[][], u: number) => {
+      const otro = VERDES[(VERDES.indexOf(c) + 2) % VERDES.length];
+      cara('tejuela', c, [q[0], q[1], q[2]], [[0, 0], [u, 0], [u, u]]); cara('tejuela', otro, [q[0], q[2], q[3]], [[0, 0], [u, u], [0, u]]);
+    };
+    let x = corte(0);
+    for (let j = 1; j <= n; j++) {
+      const y = corte(j), verde = (k: number) => VERDES[Math.floor(azar(x.p, k) * VERDES.length)];
+      cuatro(verde(6), [x.a, y.a, y.b, x.b], 0.55);
+      cuatro(verde(7), [x.b, y.b, y.c, x.c], 0.45);
+      cuatro(verde(8), [x.c, y.c, y.d, x.d], 0.45);
+      cuatro(verde(9), [x.d, y.d, y.e, x.e], 0.55);
+      if (primero && j === 1) cuatro(verde(10), [x.a, x.b, x.d, x.e], 0.5);
+      if (ultimo && j === n) cuatro(verde(11), [y.a, y.b, y.d, y.e], 0.5);
+      // hojas sueltas que rompen el borde, arriba y a los costados
+      for (let k = 0; k < 12; k++) {
+        const u = azar(x.p, 20 + k), [de, a2] = k % 3 === 0 ? [x.b, y.b] : k % 3 === 1 ? [x.c, y.c] : [x.d, y.d], alto = 0.55 + 0.45 * azar(x.p, 40 + k);
+        const p = [de[0] + (a2[0] - de[0]) * u, de[1] + (a2[1] - de[1]) * u, (de[2] + (a2[2] - de[2]) * u) - (k > 4 ? 0.55 * azar(x.p, 60 + k) : 0)];
+        const fuera = (k % 3 === 0 ? -1 : k % 3 === 2 ? 1 : 0) * 0.11, t = 0.09 + 0.07 * alto;
+        cara('tejuela', VERDES[Math.floor(azar(x.p, 80 + k) * VERDES.length)], [[p[0] - dx / largo * t, p[1] - dy / largo * t, p[2] - 0.05], [p[0] + dx / largo * t, p[1] + dy / largo * t, p[2] - 0.05], [p[0] + nx * fuera, p[1] + ny * fuera, p[2] + t * 1.4]], [[0, 0], [0.5, 0], [0.25, 0.5]]);
+      }
+      x = y;
+    }
+  };
   for (const t of tiras) for (let i = 0; i + 5 < t.length; i += 3) {
     const a = t.slice(i, i + 3), b = t.slice(i + 3, i + 6), largo = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (largo < 0.1) continue;
     const poste = (p: number[], alto: number) => { const x = (b[0] - a[0]) / largo * 0.07, y = (b[1] - a[1]) / largo * 0.07; paño('madera', '#5a4230', [p[0] - x, p[1] - y, p[2]], [p[0] + x, p[1] + y, p[2]], -0.1, alto, 0.1, alto / 2); };
     if (tipo === CERCO.ligustro) {
-      paño('piedra', '#4e6a34', a, b, -0.1, 0.8, largo / 1.6, 0.6);
-      const x = -(b[1] - a[1]) / largo * 0.35, y = (b[0] - a[0]) / largo * 0.35, c = [a[0] + x, a[1] + y, a[2]], d = [b[0] + x, b[1] + y, b[2]];
-      paño('piedra', '#4e6a34', c, d, -0.1, 0.8, largo / 1.6, 0.6);
-      cara('piedra', '#5f7d3e', [[a[0], a[1], a[2] + 0.8], [b[0], b[1], b[2] + 0.8], [d[0], d[1], d[2] + 0.8], [a[0], a[1], a[2] + 0.8], [d[0], d[1], d[2] + 0.8], [c[0], c[1], c[2] + 0.8]],
-        [[0, 0], [largo / 1.6, 0], [largo / 1.6, 0.3], [0, 0], [largo / 1.6, 0.3], [0, 0.3]]);
+      seto(a, b, i === 0, i + 6 >= t.length);
     } else if (tipo === CERCO.alambre) {
       for (const z of [0.55, 0.95]) paño('chapa', '#5a5c60', a, b, z, z + 0.025, largo, 0.05);
       poste(a, 1.15); poste(b, 1.15);
