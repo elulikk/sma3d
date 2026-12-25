@@ -4,7 +4,7 @@ import { ladoDe, type Cara, type Edificio } from './edificios';
  * Lo que hace que una casa sin ficha parezca de barrio. Qué lleva cada una (y dónde va la puerta) lo decide
  * herramientas/6_edificios.py; acá solo se dibuja, con las mismas texturas de los muros: no suma materiales ni pasadas.
  */
-export const RASGO = { porche: 1, chimenea: 2, cano: 4, zocalo: 8, buhardilla: 16, lenera: 32, testero: 64 };
+export const RASGO = { porche: 1, chimenea: 2, cano: 4, zocalo: 8, buhardilla: 16, lenera: 32, testero: 64, tapa: 128 };
 
 const PUERTAS = ['#6e4428', '#8a5a34', '#4a3020', '#a8743e', '#5a6e58', '#7a3a2a', '#3f5670'];
 
@@ -22,7 +22,7 @@ export function armarCasa(e: Edificio, casa: number[], cara: Cara) {
   };
 
   if (bits & RASGO.testero) { // tablas paradas sobre el hastial, apenas salidas de la pared
-    const tono = ['#9a6038', '#7a4a2c', '#b87c46', '#5e3e2a'][(h >>> 17) % 4];
+    const tono = ['#8a6650', '#6e503c', '#9a806a', '#54403a'][(h >>> 17) % 4];
     const g = e.anillos[0], gx = g.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0) / (g.length / 2), gy = g.filter((_, i) => i % 2 === 1).reduce((a, b) => a + b, 0) / (g.length / 2);
     for (let i = 0; i < e.cierre.length; i += 9) {
       const p = [0, 3, 6].map((o) => [e.cierre[i + o], e.cierre[i + o + 1], e.cierre[i + o + 2] + alero]);
@@ -39,6 +39,15 @@ export function armarCasa(e: Edificio, casa: number[], cara: Cara) {
   // puerta, con su marco
   const z = e.piso, P = (a: number, o: number, alto: number) => l.p(s + a, o, z + alto);
   if (donde >= 0) { // sin lugar para una puerta creíble, la casa se queda sin ella
+  if (bits & RASGO.tapa) { // no había paño libre: donde va la puerta, muro en vez de ventana
+    const bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo, mods = Math.max(1, Math.round(l.largo / 3)), mw = l.largo / mods;
+    const color = e.color_bajo ?? (bajo === e.muro ? e.color : '#ffffff');
+    for (let i = 0; i < mods; i++) {
+      const c = (i + 0.5) * mw, a = c - 0.29 * mw, b = c + 0.29 * mw;
+      if (b <= s - 0.6 || a >= s + 0.6) continue;
+      paño(bajo, color, l.p(a, 0.025, z + 0.6), l.p(b, 0.025, z + 0.6), l.p(b, 0.025, z + 2.42), l.p(a, 0.025, z + 2.42), (b - a) / 3, 0.62);
+    }
+  }
   paño('madera', '#e2d5c0', P(-0.56, 0.04, 0), P(0.56, 0.04, 0), P(0.56, 0.04, 2.22), P(-0.56, 0.04, 2.22), 0.35, 0.75);
   paño('madera', PUERTAS[h % PUERTAS.length], P(-0.46, 0.06, 0), P(0.46, 0.06, 0), P(0.46, 0.06, 2.13), P(-0.46, 0.06, 2.13), 0.3, 0.7);
   if (z - e.fondo > 0.75) paño('piedra', '#ffffff', P(-0.6, 0.08, e.fondo - z), P(0.6, 0.08, e.fondo - z), P(0.6, 0.08, 0), P(-0.6, 0.08, 0), 0.4, (z - e.fondo) / 3);

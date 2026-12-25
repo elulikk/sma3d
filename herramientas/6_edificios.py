@@ -245,19 +245,32 @@ RASGOS = {"centro": (.5, .45, .1, .55, .25, .05), "barrio": (.45, .3, .35, .35, 
 CHAPAS = ["#484e56", "#484e56", "#3a3f46", "#5f7a63", "#8a3f34", "#96594a", "#b4b9bd", "#46607c", "#6a4a3a"]
 vistas = []      # (centro, muro, color, tinte) de las casas ya armadas: dos vecinas no salen iguales
 
-def pintar_casa(id_, p, muro, color, mat, tinte):
-    """Color y chapa distintos de los de las casas de al lado."""
+# Casas sin ficha: menos naranja. El tinte multiplica una foto que ya es color miel: sacarle azul la vuelve naranja; sacarle rojo, la agrisa
+CASAS = {"madera": ["#f4f8ff",     # natural clara
+                    "#f0ecdc",     # miel
+                    "#b8aca8",     # castaña
+                    "#857c7c",     # oscura
+                    "#bcd4fc",     # gris envejecida
+                    "#c49894"],    # barniz rojizo
+         "revoque": ["#f5f2ea", "#efe6d2", "#e3d9c6", "#d8d3c6", "#c9b08a", "#b98f72", "#dfc79c", "#a9cfc0"],     # claros y tierra
+         "piedra": ["#ffffff"], "ladrillo": ["#ffffff"]}
+PESOS = {"madera": 38, "revoque": 42, "piedra": 11, "ladrillo": 9}
+
+def pintar_casa(id_, p, muro, color, mat, tinte, fijo):
+    """Material, color y chapa distintos de los de las casas de al lado. `fijo`: OSM dice de qué es."""
     q = random.Random(id_ + "c"); c = p.centroid
     cerca = [v for v in vistas if abs(v[0].x - c.x) < 30 and abs(v[0].y - c.y) < 30 and v[0].distance(c) < 22]
     techos = {v[3] for v in cerca if v[0].distance(c) < 18}       # ni el mismo color de techo que la de al lado
-    for _ in range(12):
+    for _ in range(20):
         if mat == "chapa":
             tinte = q.choice(CHAPAS)
-        if not (tinte in techos and mat == "chapa") and not any(v[1:] == (muro, color, tinte) or v[2:] == (color, tinte) for v in cerca):
+        if fijo != "color":
+            muro = muro if fijo else q.choices(list(PESOS), list(PESOS.values()))[0]
+            color = q.choice(CASAS[muro])
+        if not (tinte in techos and mat == "chapa") and not any(v[1:3] == (muro, color) for v in cerca):
             break
-        color = q.choice(MUROS[muro])
     vistas.append((c, muro, color, tinte))
-    return color, tinte
+    return muro, color, tinte
 
 def ocupado(g, id_):
     """¿Hay otra casa ahí?"""
@@ -290,8 +303,20 @@ def rasgos_casa(id_, p, lados, caras, muro, barrio, piso, con_vanos=()):
                 break
         if entra:
             break
-    else:       # ninguna pared sirve (dan contra otra casa o quedan enterradas): sin puerta antes que una rara
-        _, k, L, u, v, nor = min(opciones, key=lambda o: o[0]); s = L / 2; entra = False
+    tapa = False
+    if not entra:       # se corre la ventana: la puerta va en cualquier lugar libre de una pared que dé a la calle
+        for punt, k, L, u, v, nor in sorted(opciones, key=lambda o: o[0]):
+            if punt > 90:
+                break
+            for s in sorted(np.arange(.7, L - .69, .35), key=lambda x: abs(x - L / 2)):
+                puerta = u + (v - u) / L * float(s)
+                if not ocupado(Point(puerta + nor * .7), id_) and float(del_juego(*(puerta + nor * .3))) <= piso + .7:
+                    s = float(s); entra = tapa = True
+                    break
+            if entra:
+                break
+    if not entra:       # ninguna pared sirve (dan contra otra casa o quedan enterradas): sin puerta antes que una rara
+        _, k, L, u, v, nor = min(opciones, key=lambda o: o[0]); s = L / 2
     t = (v - u) / L
     porche, chimenea, cano, zocalo, buhardilla, lenera = RASGOS[barrio]
     chico = p.area < 55
@@ -303,6 +328,8 @@ def rasgos_casa(id_, p, lados, caras, muro, barrio, piso, con_vanos=()):
         planta = Polygon([c - t * medio + nor * .1, c + t * medio + nor * .1, c + t * medio + nor * 1.4, c - t * medio + nor * 1.4])
         if pisado(planta) or ocupado(planta, id_):
             bits -= 1
+    if tapa:
+        bits |= 128
     if bits & 2 and bits & 4:
         bits -= 4 if q.random() < .5 else 2
     kl = -1
@@ -398,6 +425,8 @@ for id_, t, p in lista:
         or r.choices(["madera", "revoque", "piedra"], [4, 4, 1])[0]
     bajo = mano.get("planta_baja") or ("vidriera" if comercio or mano.get("vidriera") else "piedra" if muro == "madera" and pisos > 1 and r.random() < .6 else muro)
     color = mano.get("color") or (t.get("building:colour") if str(t.get("building:colour", "")).startswith("#") else None) or r.choice(MUROS[muro])
+    if muro == "madera" and not mano and "building:colour" not in t:       # galpones, locales y demás sin ficha: tampoco naranja
+        color = random.Random(id_ + "m").choice(CASAS["madera"])
 
     esquina = comercio and pisos == 2 and ochava(p)
     forma = mano.get("forma") or ("plano" if esquina else None) or {"gabled": "dos-aguas", "hipped": "faldones", "half-hipped": "faldones", "flat": "plano", "skillion": "plano"}.get(t.get("roof:shape")) \
@@ -421,7 +450,10 @@ for id_, t, p in lista:
             mat, tinte = "chapa", g.choice(hastiales.TONOS)
     casa = not mano and not comercio and not publico and not nave and not t.get("name") and 30 < p.area < 260 and pisos <= 2 and t["building"] not in ("garage", "garages", "shed", "roof", "carport", "greenhouse", "church", "chapel", "school") and "amenity" not in t and "shop" not in t
     if casa:
-        color, tinte = pintar_casa(id_, p, muro, color, mat, tinte)
+        antes = muro
+        muro, color, tinte = pintar_casa(id_, p, muro, color, mat, tinte, "color" if "building:colour" in t else "material" if "building:material" in t else "")
+        if bajo == antes or bajo == "piedra" and muro in ("piedra", "ladrillo"):
+            bajo = muro
     pend = mano.get("pendiente", pend); vuelo = mano.get("alero", (PEGADO if vecinos else NAVE["alero"]) if nave else None)
     if casa and not vecinos and random.Random(id_ + "l").random() < .3:
         vuelo = .7      # alero largo
