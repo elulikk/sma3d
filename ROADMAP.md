@@ -312,6 +312,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Medido en la PC del estudio a 1024x768, en el arranque y en San Martín: de 4 a 9 ms por cuadro en Potato, Baja, Media y Alta.
 - Falta: poste azul de parada, arbustos rojos del 1301, segunda matrioshka y mirar el cartel redondo del 1261.
 
+### Más esquinas de San Martín (v0.68.0, hecho)
+- Escuela, 1061, San Martín y Belgrano, 801, Rivadavia, 775, 599 y Parques Nacionales; lugares y medidas a ojo.
+- Sigue: lo que falta de la tabla (`referencias/REPASO.md`) y después Elordi.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
