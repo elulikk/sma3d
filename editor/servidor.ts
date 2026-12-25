@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameS
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Actualizaciones } from './actualizaciones';
+import type { Publicador } from './publicar';
 import { VACIAS, validar, type Ediciones } from '../app/src/ediciones';
 
 /*
@@ -39,9 +40,9 @@ export class Archivo {
 }
 
 /** Lo que hace falta además del archivo. `soloLeer`: se está revisando si esta versión arranca, y no puede guardar ni actualizar. */
-export interface Servicio { alPedir?: () => void; carpeta?: string; version?: string; /** Por qué no se puede abrir el mapa, o vacío. */ mapa?: () => string; soloLeer?: boolean; actualizaciones?: Actualizaciones }
+export interface Servicio { alPedir?: () => void; carpeta?: string; version?: string; /** Por qué no se puede abrir el mapa, o vacío. */ mapa?: () => string; soloLeer?: boolean; actualizaciones?: Actualizaciones; publicador?: Publicador }
 /** Atiende /api/. */
-export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', version = '', mapa = () => '', soloLeer = false, actualizaciones }: Servicio = {}) {
+export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', version = '', mapa = () => '', soloLeer = false, actualizaciones, publicador }: Servicio = {}) {
   const arranque = randomUUID(); // cambia cada vez que se abre: así la página sabe que ya contesta el nuevo
   return async (q: IncomingMessage, r: ServerResponse, seguir: () => void) => {
     alPedir();
@@ -56,6 +57,13 @@ export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', ve
       if (pide && actualizaciones) {
         if (q.method !== 'POST') return decir(405, { error: 'no se puede' }); if (!propia) return decir(403, { error: 'solo desde el editor' });
         const r = await actualizaciones[pide](); return (r as unknown) === false ? decir(409, { ...actualizaciones.estado(), error: 'Ahora no se puede.' }) : decir(200, actualizaciones.estado()); // lo que venga en el pedido ni se lee
+      }
+      if (url.startsWith('/api/publicar') && publicador) {
+        if (url === '/api/publicar' && q.method === 'GET') return decir(200, publicador.estado()); const que = url.slice(14); if (que !== 'mirar' && que !== 'empezar') return decir(404, { error: 'no existe' });
+        if (q.method !== 'POST') return decir(405, { error: 'no se puede' }); if (!propia || soloLeer) return decir(403, { error: 'solo desde el editor' });
+        let t = ''; for await (const p of q) if ((t += p).length > 1000) return decir(413, { error: 'demasiado grande' }); // solo trae el sello de lo que se confirmó: qué se sube y adónde no sale de la página
+        if (que === 'mirar') void publicador.mirar(); else if (!publicador.empezar(JSON.parse(t).sello)) return decir(409, publicador.estado());
+        return decir(200, publicador.estado());
       }
       if (url !== '/api/ediciones') return decir(404, { error: 'no existe' });
       if (q.method === 'GET') return decir(200, archivo.leer());
