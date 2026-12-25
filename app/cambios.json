@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.59.0",
+    "fecha": "2026-12-25",
+    "titulo": "Edificios que se mueven y se agrandan",
+    "cambios": [
+      "El juego ya muestra los edificios que se muevan, giren, agranden o borren con el editor, con su cerco y el suelo a nivel"
+    ]
+  },
+  {
     "version": "0.58.1",
     "fecha": "2026-12-25",
     "titulo": "Carteles, galerías y balcones en las casas propias",
