@@ -93,6 +93,8 @@ Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, de
    - **Hecho en 0.12.0** (formato 10). Los del mapa se cambian de a un tramo, de un puente al siguiente, y van en `cauces`: cómo eran las orillas y qué cambia en cada nodo. Los dibujados van en `arroyos`, con sus nodos. `app/src/campoCauce.ts` corre el tramo y lo que está al costado; `app/src/arroyosCambiados.ts` devuelve lo mismo que trae `arroyos.json`, así que el agua, el lecho y el hueco se arman como siempre. Sin cambios son los mismos datos. `app/editor/tramos.ts` pone los límites y `regar.ts` es la herramienta.
    - **El agua:** guarda la profundidad que tenía y nunca sube; si tendría que subir o quedar a más de 4,5 m, no deja. Un arroyo nuevo corre para donde baja el terreno, se une a otro o llega al lago.
    - **Puentes:** los del mapa quedan fijos. Donde una calle cruza un arroyo nuevo se hace un tablero simple.
+   - **Ancho:** si de un lado hay una vereda o una casa, crece para el otro; donde no entra, cada nodo llega hasta donde puede.
+   - **Uniones:** en los dibujados, la orilla de cada uno se abre donde entra el otro (`otros` y `Cauce.en` en `arroyo.ts`). En las que ya trae el mapa todavía cruza la orilla de uno por adentro del otro: no se tocó, porque cambia cómo se ve el juego sin ediciones.
    - **Falta:** mover los puentes y las desembocaduras; las líneas celestes chicas de los cerros no se cambian; un arroyo nuevo no puede cruzar a otro ni entrar en una manzana del centro.
 7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.
 
