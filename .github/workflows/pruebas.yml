@@ -17,7 +17,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pruebas-${{ github.ref }}-${{ github.event_name }}
+  group: pruebas-${{ github.ref }}-${{ github.event_name }}-${{ inputs.vistas }}-${{ inputs.calidades }}
   cancel-in-progress: true
 
 jobs:

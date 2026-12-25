@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.64.0",
+    "fecha": "2026-12-25",
+    "titulo": "El cruce donde empezás a caminar",
+    "cambios": [
+      "La esquina de San Martín y Curruhuinca, donde arranca el juego, con detalle: la YPF con su playa y el local bajo el alero, y los comercios de los cuatro lados",
+      "Loretta II en piedra, con la torre roja en el rincón y balcones curvos",
+      "Curruhuinca 783 en madera rojiza con techo negro y setos en la entrada",
+      "Cabaña, pinturería y los dos locales vecinos de la YPF",
+      "El cruce es de asfalto y tiene sus isletas",
+      "Los edificios públicos ya no muestran mercadería en las ventanas"
+    ]
+  },
+  {
     "version": "0.63.0",
     "fecha": "2026-12-25",
     "titulo": "Rutas de verdad fuera del pueblo",
