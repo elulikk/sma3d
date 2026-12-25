@@ -1,4 +1,6 @@
 import * as T from 'three';
+import { CERCO } from './casas-rasgos';
+import { EXTRAS } from './edificios';
 import { cola } from './cola';
 import { VIENTO_GLSL } from './viento';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -37,7 +39,9 @@ export const MODELOS: Record<string, Modelo> = {
 export const NOMBRES = Object.keys(MODELOS);
 const DE: Record<Clase, number[]> = { arbusto: [0, 0, 1, 2], yuyo: [3, 3, 3, 4], piedra: [5, 6, 7, 8, 8, 8] };
 
-export interface Planta { modelo: number; x: number; y: number; z: number; alto: number; ancho: number; giro: number; azar: number }
+export interface Planta { modelo: number; x: number; y: number; z: number; alto: number; ancho: number; giro: number; azar: number; cerco?: boolean }
+/** Hasta dónde se ven las hojas sobre los ligustros de las casas: más lejos queda el volumen solo. */
+const HOJAS_CERCO = 24;
 
 /** Siembra una baldosa. El que llama la va empujando, para repartir el trabajo entre cuadros. */
 export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk[]): Generator<void, Planta[]> {
@@ -75,10 +79,28 @@ export type DatosMaleza = Record<string, Record<'cerca' | 'lejos', { p: number[]
 
 /** Los arbustos recortados de una baldosa. Existen en los datos: no dependen de la densidad (`azar` 0). El cuerpo lo dibuja muebles.ts. */
 export function setos(suelos: Suelos, i: number, j: number, datos: DatosChunk[]): Planta[] {
-  return datos.flatMap((d) => (d.puestos?.arbusto ?? []).flatMap(([a, b, giro, e]) => {
+  return datos.flatMap((d) => [...hojasDeCercos(suelos, i, j, d), ...(d.puestos?.arbusto ?? []).flatMap(([a, b, giro, e]) => {
     const x = a + d.origen[0], z = -b - d.origen[1]; if (Math.floor(x / LADO) !== i || Math.floor(z / LADO) !== j) return [];
     return [{ modelo: NOMBRES.indexOf('seto'), x, y: suelos.r.altura(x, z) + suelos.escalon(x, z), z, alto: e, ancho: 1, giro, azar: 0 }];
-  }));
+  })]);
+}
+
+/** Las mismas hojas recortadas, sembradas sobre los ligustros de las casas (casas-rasgos.ts), que hacen de interior. */
+export function hojasDeCercos(suelos: Suelos, i: number, j: number, d: DatosChunk): Planta[] {
+  const l: Planta[] = [], modelo = NOMBRES.indexOf('seto');
+  for (const e of (d as { edificios?: { cerco?: [number, ...number[][]] }[] }).edificios ?? []) {
+    if (e.cerco?.[0] !== CERCO.ligustro) continue;
+    for (const t of e.cerco.slice(1) as number[][]) for (let k = 0; k + 5 < t.length; k += 3) {
+      const dx = t[k + 3] - t[k], dy = t[k + 4] - t[k + 1], largo = Math.hypot(dx, dy), n = Math.max(1, Math.round(largo / 0.65));
+      for (let q = 0; q < n; q++) { // el volumen va de la línea del cerco 36 cm hacia un lado: las matas, por su medio
+        const s = (q + 0.5) / n, x = t[k] + dx * s - dy / largo * 0.18 + d.origen[0], z = -(t[k + 1] + dy * s + dx / largo * 0.18) - d.origen[1];
+        if (Math.floor(x / LADO) !== i || Math.floor(z / LADO) !== j) continue;
+        const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+        l.push({ modelo, x, y: suelos.r.altura(x, z) + suelos.escalon(x, z), z, alto: 0.95 + 0.3 * h, ancho: 0.42, giro: h * 6.28, azar: 0, cerco: true });
+      }
+    }
+  }
+  return l;
 }
 
 const PASO = 19; // números por planta: matriz y color
@@ -235,7 +257,7 @@ export class Maleza {
       if (!l.length || lejos - caja.radius > NIVEL.alcance || !this.cono.intersectsSphere(this.bola)) continue;
       for (let k = 0; k < l.length; k++) {
         const a = l[k]; if (a.azar >= this.dens && this.dens < 1) continue;
-        const D = Math.hypot(a.x - x, a.y - y, a.z - z) - 1.5; if (D >= alcanceDe(a.alto)) continue; // el 1,5: lo que se puede caminar sin rearmar
+        const D = Math.hypot(a.x - x, a.y - y, a.z - z) - 1.5; if (D >= alcanceDe(a.alto) || a.cerco && (D >= HOJAS_CERCO || !EXTRAS.ver)) continue; // el 1,5: lo que se puede caminar sin rearmar
         if (D < NIVEL.cerca + banda) cerca[a.modelo].poner(d, k * PASO);
         if (banda ? D + 3 > NIVEL.cerca - banda : D >= NIVEL.cerca) simples[a.modelo].poner(d, k * PASO);
       }
@@ -247,7 +269,7 @@ export class Maleza {
     const { sombra } = this.juego; if (!sombra.length) return false;
     for (const t of sombra) t.n = 0;
     for (const { l, d } of this.hechas.values()) for (let k = 0; k < l.length; k++) {
-      const a = l[k]; if (a.alto > 0.25 && (a.azar < this.dens || this.dens === 1) && Math.hypot(a.x - x, a.z - z) < NIVEL.sombra) sombra[a.modelo].poner(d, k * PASO);
+      const a = l[k]; if (!a.cerco && a.alto > 0.25 && (a.azar < this.dens || this.dens === 1) && Math.hypot(a.x - x, a.z - z) < NIVEL.sombra) sombra[a.modelo].poner(d, k * PASO);
     }
     for (const t of sombra) { t.subir(); t.malla.count = 0; }
     return true;

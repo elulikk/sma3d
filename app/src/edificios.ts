@@ -6,6 +6,7 @@ import { darRelieve } from './normales';
 import { darFoto, type Foto } from './fotos';
 import { PASO, darVariantes, variante } from './variantes';
 import { armarCasa, armarCerco } from './casas-rasgos';
+import { armarObra } from './obra';
 
 /** Lo que arma herramientas/6_edificios.py y reparte 11_chunks.py: contorno real más altura, techo y materiales. (este, norte) relativos a `origen`. */
 export interface Edificio {
@@ -16,6 +17,7 @@ export interface Edificio {
   detalle?: Detalle;
   tejado: number[]; cierre: number[]; filo: number[];
   cerco?: [number, ...number[][]]; // casas sin ficha: tipo y tiras de x, y, altura del terreno (ver casas-rasgos.ts)
+  obra?: number; // edificio sin terminar (ver obra.ts)
   casa?: number[]; // casas sin ficha: lado de la puerta, metros desde su comienzo, rasgos (bits, ver casas-rasgos.ts) y lado de la leñera
 }
 /** Rasgos del frente. Los lados se nombran por su número en `caras`; las posiciones son metros desde el comienzo del lado. */
@@ -82,6 +84,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
     // Los armados a mano (con su color de madera, sus ventanas o su modelo) quedan como están
     v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && ![e.nombre, e.detalle?.cartel?.[1]].some((n) => /^(banco|bbva|farmacia|casino)\b/i.test(n ?? '')); // un banco, una farmacia o un casino no muestran ropa
     suelo = e.piso;
+    if (e.obra) { armarObra(e, cara); continue; }
     if (e.detalle?.marco) v = { ...v, marco: e.detalle.marco };
     if (e.detalle) armarFrente(e, e.detalle, cara);
     if (e.casa) armarCasa(e, e.casa, despues);
