@@ -1,5 +1,5 @@
 import type { DatosArroyos } from './arroyo';
-import { campoDe, medioDe, type Cauces } from './campoCauce';
+import { campoDe, medioDe, type CampoCauce, type Cauces } from './campoCauce';
 import { Correr, contorno } from './callesCambiadas';
 import { alBorde, curva } from './caminoPropio';
 import type { Lugar } from './ediciones';
@@ -12,7 +12,11 @@ import { dentroDe, type Mundo } from './relieve';
 /** `puntos`: [este, norte, ancho?], como los caminos. Para dónde corre lo decide el terreno. */
 export interface ArroyoPropio { id: string; ancho: number; puntos: number[][] }
 export const ANCHOS_ARROYO: [number, number] = [1.5, 16];
-export interface Agregado { cauces?: Cauces; arroyos?: ArroyoPropio[] }
+/** Una pasarela de madera en otro lugar o con otro ancho. `era`: sus dos puntas en el mapa. `en`: por dónde cruza ahora; va de orilla a orilla del arroyo que haya ahí. */
+export interface PasarelaMovida { era: [number, number, number, number]; en: Lugar; ancho: number }
+export type Pasarelas = Record<string, PasarelaMovida>;
+export const ANCHOS_PASARELA: [number, number] = [1, 5];
+export interface Agregado { cauces?: Cauces; arroyos?: ArroyoPropio[]; pasarelas?: Pasarelas }
 type Alto = (x: number, y: number) => number;
 /** Lo más hondo que puede quedar el agua bajo la orilla. Los del mapa llegan a 2,6 m. */
 export const HONDO = 4.5;
@@ -38,7 +42,9 @@ export function correrTramo(e: readonly number[][], i0: number, c: Cauces[string
     const q = (s[n - 1] * j) / m; while (k < n - 2 && s[k + 1] < q) k++; const f = Math.min(1, Math.max(0, (q - s[k]) / (s[k + 1] - s[k] || 1))), o = es[k].map((v, i) => r2(v + (es[k + 1][i] - v) * f)), a = e[i0 + k], b = e[i0 + k + 1], de = (i: number) => a[i] + (b[i] - a[i]) * f;
     sale.push([...o, r2(alto(o[0], o[1])), r2(alto(o[2], o[3])), 0]); hondo.push(Math.min(de(4), de(5)) - de(6));
   }
-  sale[0] = [...e[i0]]; sale[m] = [...e[i0 + n - 1]]; const nivel = nivelar(sale.map((q) => Math.min(q[4], q[5])), hondo, e[i0][6], e[i0 + n - 1][6]); nivel.agua.forEach((v, i) => { sale[i][6] = r2(v); }); return { e: sale, nivel };
+  // Una punta corrida llega con el mismo nivel de agua: la hondura se acomoda de a poco
+  for (const [o, p] of (c.puntas ?? []).entries()) if (p) { const fin = o ? m : 0, falta = Math.min(sale[fin][4], sale[fin][5]) - e[i0 + (o ? n - 1 : 0)][6]; hondo.forEach((h, j) => { const f = Math.max(0, 1 - Math.abs(j - fin) / 15); hondo[j] = h + (falta - h) * f; }); }
+  if (!c.puntas?.[0]) sale[0] = [...e[i0]]; if (!c.puntas?.[1]) sale[m] = [...e[i0 + n - 1]]; const nivel = nivelar(sale.map((q) => Math.min(q[4], q[5])), hondo, e[i0][6], e[i0 + n - 1][6]); nivel.agua.forEach((v, i) => { sale[i][6] = r2(v); }); return { e: sale, nivel };
 }
 
 interface Suelo { vias: Mundo['vias']; lagos: Mundo['lagos'] }
@@ -73,14 +79,26 @@ export function armarArroyo(a: ArroyoPropio, cauces: DatosArroyos['cauces'], { v
 }
 
 /** Los arroyos del mapa con los cambios. Sin ninguno, los mismos datos. */
-export function conArroyos(d: DatosArroyos, { cauces, arroyos }: Agregado, m: Suelo, alto: Alto): DatosArroyos {
-  if (!cauces && !arroyos?.length) return d; let l = d.cauces, { huecos, puentes } = d;
+export function conArroyos(d: DatosArroyos, { cauces, arroyos, pasarelas }: Agregado, m: Suelo, alto: Alto): DatosArroyos {
+  if (!cauces && !arroyos?.length && !pasarelas) return d; let l = d.cauces, { huecos, puentes } = d; const van: CampoCauce[] = [];
   for (const c of Object.values(cauces ?? {})) {
     let hay = false; l = l.map((q) => { if (q.nombre !== c.nombre) return q; const e = estaciones(q.e), i = dondeEmpieza(e, c.eje); if (i < 0) return q; hay = true; return { ...q, e: [...e.slice(0, i), ...correrTramo(e, i, c, alto).e, ...e.slice(i + c.eje.length)].flat() }; });
-    if (hay) { const k = campoDe(c); huecos = huecos.map((h) => h.map((a) => { const n: number[] = []; let movio = false; for (let i = 0; i < a.length; i += 2) { const p: Lugar = [a[i], a[i + 1]], q = k.ir(p); movio ||= q !== p; n.push(...q); } return movio ? n : a; })); }
+    if (hay) van.push(campoDe(c));
   }
+  if (van.length) { const k = new Correr({}, van); huecos = huecos.map((h) => h.map((a) => { const n: number[] = []; let movio = false; for (let i = 0; i < a.length; i += 2) { const p: Lugar = [a[i], a[i + 1]], q = k.ir(p); movio ||= q !== p; n.push(...q); } return movio ? n : a; })); }
   for (const a of arroyos ?? []) { const h = armarArroyo(a, l, m, alto); if (!h) continue; l = [...l, { nombre: `propio ${a.id}`, e: h.e.flat() }]; huecos = [...huecos, ...h.huecos]; puentes = [...puentes, ...h.puentes]; }
-  return { ...d, cauces: l, huecos, puentes };
+  return { ...d, cauces: l, huecos, puentes, ...(pasarelas ? { pasarelas: d.pasarelas.map((p) => { const q = pasarelas[clavePasarela(p)]; return q && q.era.every((v, i) => Math.abs(v - p[i]) < 0.3) ? cruzar(q, l, alto) ?? p : p; }) } : {}) };
+}
+const medioPasarela = (p: readonly number[]): Lugar => [(p[0] + p[2]) / 2, (p[1] + p[3]) / 2];
+/** Con qué nombre se guarda una pasarela del mapa. */
+export const clavePasarela = (p: readonly number[]) => `p${medioPasarela(p).map(Math.round).join('_')}`;
+/** La pasarela puesta: derecha de orilla a orilla del arroyo más cercano, y pisando un metro y medio de cada lado. Null si por ahí no hay arroyo. */
+export function cruzar({ era, en: [x, y], ancho }: PasarelaMovida, cauces: DatosArroyos['cauces'], alto: Alto): number[] | null {
+  const lista = (a: number[]) => [...a.map(r2), ancho, r2(alto(a[0], a[1])), r2(alto(a[2], a[3]))]; if (L(medioPasarela(era)[0] - x, medioPasarela(era)[1] - y) < 0.3) return lista(era);
+  let d = 25, q: number[] | null = null; for (const { e } of cauces) for (let i = 0; i + 13 < e.length; i += 7) {
+    const a = medioDe(e.slice(i, i + 4)), b = medioDe(e.slice(i + 7, i + 11)), u = b[0] - a[0], v = b[1] - a[1], f = Math.min(1, Math.max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1))), m = L(a[0] + u * f - x, a[1] + v * f - y); if (m < d) { d = m; q = [0, 1, 2, 3].map((o) => e[i + o] + (e[i + 7 + o] - e[i + o]) * f); }
+  }
+  if (!q) return null; const w = L(q[0] - q[2], q[1] - q[3]) || 1, u = ((q[0] - q[2]) / w) * 1.5, v = ((q[1] - q[3]) / w) * 1.5; return lista([q[0] + u, q[1] + v, q[2] - u, q[3] - v]);
 }
 /** El agua que se pinta de lejos, con los mismos cambios. */
 export function conRios(m: Mundo, { cauces, arroyos }: Agregado): Mundo {

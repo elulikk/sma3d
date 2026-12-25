@@ -62,7 +62,7 @@ export class Mundo {
     const [z, foto, mundo, indice, veredas, edificios, carteles, arroyos, caminos, rutas] = await Promise.all([traer(dato('terreno.z')).then(inflar), traer(dato('satelite.jpg')).then((b) => createImageBitmap(b)),
       ...[dato('mundo.json'), dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('arroyos.json'), dato('caminos.json'), dato('rutas.json')].map(leerJson)]) as
       [Uint8Array, ImageBitmap, DatosMundo, IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos, DatosCaminos, DatosRutas];
-    avance('Armando cerros y calles…'); this.indice = indice; this.catalogo = edificios; this.catVeredas = veredas; this.calles = new Calles(mundo.vias); this.cuadras = new Cuadras(mundo); this.manzanas = new Manzanas(indice.manzanas, indice.alto, indice.tierra, indice.borde, indice.rampas); this.lugares = mundo.lugares; this.vino = mundo; this.datosRutas = rutas; this.callesDe = ed.calles; this.datos = conRios(conCalles(mundo, ed.calles), ed); this.riosDe = ed; this.arroyosCrudos = arroyos; this.tramos = new Tramos(arroyos); this.cortes = caminos; this.tableros = conRampa(arroyos);
+    avance('Armando cerros y calles…'); this.indice = indice; this.catalogo = edificios; this.catVeredas = veredas; this.calles = new Calles(mundo.vias); this.cuadras = new Cuadras(mundo); this.manzanas = new Manzanas(indice.manzanas, indice.alto, indice.tierra, indice.borde, indice.rampas); this.lugares = mundo.lugares; this.vino = mundo; this.datosRutas = rutas; this.callesDe = ed.calles; this.datos = conRios(conCalles(mundo, ed.calles), ed); this.riosDe = ed; this.arroyosCrudos = arroyos; this.tramos = new Tramos(arroyos, mundo.lagos); this.cortes = caminos; this.tableros = conRampa(arroyos);
     const render = this.render = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
     render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05; render.setPixelRatio(Math.min(devicePixelRatio, 1.5)); this.camara.rotation.order = 'YXZ';
     this.portero = ponerPortero(render, this.escena, this.camara, () => this.motor.destino); this.motor = new Motor(render, this.escena); this.portero.alSombrear = () => this.motor.sombrasViejas();
@@ -120,8 +120,8 @@ export class Mundo {
   }
   /** Pinta los caminos propios y corta la ladera con ellos. Devuelve si se movió el suelo. Va antes que las casas, que se apoyan encima. */
   private ponerCaminos(ed: Ediciones): boolean {
-    const l = ed.caminos ?? [], otras = ed.calles !== this.callesDe, rios = ed.cauces !== this.riosDe.cauces || ed.arroyos !== this.riosDe.arroyos, iguales = l.length === this.caminos.length && l.every((c, i) => c === this.caminos[i]); if (iguales && !otras && !rios) return false; this.caminos = l; const { relieve } = this; let puesto = this.puesto ??= conIndice(this.indice, ed.calles);
-    if (otras || rios) this.datos = conRios(conCalles(this.vino, ed.calles), ed); if (rios || ed.arroyos?.length) this.arroyos?.cambiar(conArroyos(this.arroyosCrudos, ed, conCaminos(this.datos, l), this.alto)); if (rios) { this.riosDe = ed; this.nuevosSuelos(); }
+    const l = ed.caminos ?? [], otras = ed.calles !== this.callesDe, rios = ed.cauces !== this.riosDe.cauces || ed.arroyos !== this.riosDe.arroyos || ed.pasarelas !== this.riosDe.pasarelas, iguales = l.length === this.caminos.length && l.every((c, i) => c === this.caminos[i]); if (iguales && !otras && !rios) return false; this.caminos = l; const { relieve } = this; let puesto = this.puesto ??= conIndice(this.indice, ed.calles);
+    if (otras || rios) this.datos = conRios(conCalles(this.vino, ed.calles), ed); if (rios || ed.arroyos?.length || ed.pasarelas) this.arroyos?.cambiar(conArroyos(this.arroyosCrudos, ed, conCaminos(this.datos, l), this.alto)); if (rios) { this.riosDe = ed; this.nuevosSuelos(); }
     if (otras) { this.callesDe = ed.calles; puesto = this.puesto = conIndice(this.indice, ed.calles); this.chunks.ponerManzanas(puesto); this.nuevosSuelos(); }
     this.vias.cambiar(conCaminos(this.datos, l).vias, [...this.tableros, ...pisosDe(ed.calles), ...l.flatMap(losas)], puesto.hormigon, rutasPartidas(this.vino, this.datosRutas, ed.calles), { rios: this.datos.rios, ...(this.arroyos ? { cauces: this.arroyos.d.huecos } : {}) }); if (iguales) return true; this.rutas?.apoyar(); // un camino que cruza corta las líneas y el alambrado
     const antes = this.propiosCortes; if (antes.length) relieve.cortar(this.cortes);
@@ -134,11 +134,13 @@ export class Mundo {
       for (let r = 0; r < 24; r += 2) for (let i = 0, n = r ? 12 : 1; i < n; i++) { const a = (i / n) * Math.PI * 2, u = x + Math.cos(a) * r, v = -y - Math.sin(a) * r; if (this.enManzana(u, v) || this.hayEdificio(u, v)) return r; } return 24;
     });
   }
-  private riosDe: Pick<Ediciones, 'cauces' | 'arroyos'> = {}; private arroyosCrudos!: DatosArroyos; /** Los arroyos como vinieron, de un puente al siguiente. */ tramos!: Tramos;
+  private riosDe: Pick<Ediciones, 'cauces' | 'arroyos' | 'pasarelas'> = {}; private arroyosCrudos!: DatosArroyos; /** Las pasarelas como vinieron. */ get pasarelas() { return this.arroyosCrudos.pasarelas; } /** Los arroyos como están. */ get arroyosHoy(): DatosArroyos | undefined { return this.arroyos?.d; } /** Los arroyos como vinieron, de un puente al siguiente. */ tramos!: Tramos;
   /** La altura del terreno sin cortes ni rampas, en (este, norte). */
   readonly alto = (x: number, y: number) => this.relieve.base(x, -y);
   /** Los cauces como están, sin uno de los dibujados. */
   cauces(salvo = '') { return this.arroyos.d.cauces.filter((c) => c.nombre !== `propio ${salvo}`); }
+  /** Si una pasarela no puede apoyarse ahí. */
+  estorbaPasarela(x: number, y: number): '' | 'casa' | 'calle' { return this.hayEdificio(x, -y) ? 'casa' : conCaminos(this.datos, this.caminos).vias.some(([t, w, , l]) => t < 2 && w >= 2.5 && alBorde(Array.from({ length: l.length / 2 }, (_, i) => [l[i * 2], l[i * 2 + 1], w]), x, y) < 0.3) ? 'calle' : ''; }
   armado(a: ArroyoPropio) { return armarArroyo(a, this.cauces(a.id), conCaminos(this.datos, this.caminos), this.alto); }
   /** Por qué no se puede poner un arroyo así, o nada. */
   fallaArroyo(a: ArroyoPropio) { return fallaArroyo(a, this.cauces(a.id), conCaminos(this.datos, this.caminos), this.alto, (x, y) => (this.hayEdificio(x, -y) ? 'casa' : this.enManzana(x, -y) ? 'manzana' : '')); }

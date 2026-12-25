@@ -73,7 +73,8 @@ export class Correr {
       const a = c.bocas[0] || PASA, b = c.bocas[1] || PASA, f = Math.max(0, Math.min(1, (t + a) / (2 * a), (L + b - t) / (2 * b))); if (!f) continue; // en el cruce se reparte con la cuadra que sigue
       const n = d <= h0 ? (d * h1) / h0 : R - ((R - d) * (R - h1)) / (R - h0), k = 1 + ((n - d) * f) / d; x = en[0] + (x - en[0]) * k; y = en[1] + (y - en[1]) * k; movio = true;
     }
-    let sale: Lugar = movio ? [x, y] : p; for (const c of this.campos) sale = c.ir(sale); return sale;
+    let sale: Lugar = movio ? [x, y] : p; for (const c of this.campos) if (!c.c.puntas) sale = c.ir(sale);
+    let q = sale, d = 0; for (const c of this.campos) if (c.c.puntas) { const r = c.ir(sale), m = Math.hypot(r[0] - sale[0], r[1] - sale[1]); if (m > d) { d = m; q = r; } } return q; // donde se unen dos arroyos los corren los dos: vale el que más mueve
   }
   /** Al revés: qué punto del mapa quedó acá. */
   vuelta(q: Lugar): Lugar {

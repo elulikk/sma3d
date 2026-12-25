@@ -136,8 +136,8 @@ export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadra
     const [p, q] = [a.calles?.[id], b.calles?.[id]], c = (q ?? p)!; if (p === q || !p?.nodos && !q?.nodos && (p?.ancho ?? c.era.ancho) === (q?.ancho ?? c.era.ancho)) continue; const L = largo(c.puntos), n = Math.max(1, Math.ceil(L / 30));
     for (let i = 0; i <= n; i++) { const [x, y] = tramo(c.puntos, 0, Math.max(0.01, (L * i) / n)).at(-1)!; arboles.push([x, y]); for (const u of [-26, 26]) for (const v of [-26, 26]) for (const s of [0, 250]) for (const t of s ? [[-s, 0], [s, 0], [0, -s], [0, s]] : [[0, 0]]) cuadrados.add(capa.cuadradoDe([x + u + t[0], y + v + t[1]])); } // una vereda puede ser del cuadrado de al lado
   }
-  for (const id of new Set([...Object.keys(a.cauces ?? {}), ...Object.keys(b.cauces ?? {})])) if (a.cauces?.[id] !== b.cauces?.[id]) for (const c of [a.cauces?.[id], b.cauces?.[id]]) if (c) campoDe(c).es.forEach((q, i, l) => { // el pasto y los árboles de la orilla
-    if (i % 12 && i !== l.length - 1) return; const [x, y] = medioDe(q); arboles.push([x, y]); for (const u of [-30, 30]) for (const v of [-30, 30]) for (const [s, t] of [[0, 0], [-250, 0], [250, 0], [0, -250], [0, 250]]) cuadrados.add(capa.cuadradoDe([x + u + s, y + v + t]));
+  for (const id of new Set([...Object.keys(a.cauces ?? {}), ...Object.keys(b.cauces ?? {})])) if (a.cauces?.[id] !== b.cauces?.[id]) for (const c of [a.cauces?.[id], b.cauces?.[id]]) if (c) campoDe(c).es.forEach((h, i, l) => { // el pasto y los árboles de la orilla, donde está y de donde se fue
+    if (i % 12 && i !== l.length - 1) return; const era = medioDe(c.eje[i]), hoy = medioDe(h); for (const [x, y] of Math.hypot(era[0] - hoy[0], era[1] - hoy[1]) > 10 ? [hoy, era] : [hoy]) { arboles.push([x, y]); for (const u of [-30, 30]) for (const v of [-30, 30]) for (const [s, t] of [[0, 0], [-250, 0], [250, 0], [0, -250], [0, 250]]) cuadrados.add(capa.cuadradoDe([x + u + s, y + v + t])); }
   });
   const RA = new Set(a.arroyos), RB = new Set(b.arroyos); for (const c of [...RA, ...RB]) if (RA.has(c) !== RB.has(c)) for (const [x, y] of curva(c, 25)) arboles.push([x, y]);
   return { cuadrados, arboles };
