@@ -141,10 +141,11 @@ export class Chunks {
   /** Cambia los datos de un cuadrado completo y rearma lo que haga falta (editor). Uno a medio armar vuelve a empezar. */
   renovar(k: string, d: DatosChunk) {
     const c = this.cuadrados.find((q) => q.k === k); if (c?.estado === 'armando') this.soltar(c); if (c?.estado !== 'completo') return;
-    const antes = c.datos!, cambiar = (parte: 'edificios' | 'muebles', nueva: Edificios | Muebles) => {
+    const antes = c.datos!, cambiar = (parte: keyof Completo, nueva: Completo[keyof Completo]) => {
       const vieja = c.partes[parte]!; this.grupo.remove(vieja.grupo); vieja.soltar(); Object.assign(c.partes, { [parte]: nueva }); this.grupo.add(nueva.grupo);
     };
     c.datos = d;
+    if (antes.veredas !== d.veredas || antes.pasto !== d.pasto || antes.umbria !== d.umbria) cambiar('suelo', new Suelo(d, this.ms));
     if (antes.edificios !== d.edificios) cambiar('edificios', new Edificios(d, this.me));
     if (antes.puestos !== d.puestos || antes.calle !== d.calle || antes.arbolado !== d.arbolado) cambiar('muebles', new Muebles(d, (x, z) => this.altura(x, z) + this.escalon(x, z), this.granito));
   }

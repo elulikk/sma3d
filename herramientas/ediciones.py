@@ -1,6 +1,6 @@
 """Los cambios hechos con SMA 3D Editor (app/public/datos/ediciones.json). La app los aplica sola al cargar (app/src/ediciones.ts): acá solo hace falta
 ponerlos en los volúmenes lejanos (11_chunks.py) y avisar si alguno se quedó sin su edificio, árbol u objeto. Nada de esto escribe en ese archivo."""
-import json, math
+import json, math, zlib
 import numpy as np
 from shapely.geometry import LineString, Polygon
 from shapely.geometry.polygon import orient
@@ -63,6 +63,26 @@ def sin_duenio(clase, hay):
             if not len(l) or np.hypot(*(l - c["de"]).T).min() > TOLERANCIA:
                 sale.append(f"{c['tipo']} en E {c['de'][0]:.0f} N {c['de'][1]:.0f}")
     return sale
+
+
+def casas_simples():
+    """Ids de las casas de fuera de los cuadrados, como quedaron en casas.bin (13_edificios_lejos.py)."""
+    f = SALIDA / "casas.bin"
+    if not f.exists():
+        return set()
+    b = zlib.decompress(f.read_bytes()); o = 4 + int.from_bytes(b[:4], "little"); ids = set()
+    cuadrados = json.loads(b[4:o])["cuadrados"]
+    for _, _, n, *_ in cuadrados:      # por cuadrado: ids, parte, lados, 5 columnas de un byte, piso y los vértices
+        q = np.frombuffer(b, "<u4", n, o); partes = np.frombuffer(b, "u1", n, o + 4 * n); vertices = int(np.frombuffer(b, "u1", n, o + 5 * n).sum())
+        ids |= {f"{i}-{p}" if p else str(i) for i, p in zip(q, partes)}; o += 13 * n + 4 * vertices
+    assert o == len(b), "casas.bin: no coincide con lo que se espera"
+    return ids
+
+
+def edificios_sin_duenio(edificios, simples):
+    """Los cambios de edificios que ya no están, y los de frentes de un contorno que ahora tiene otros lados."""
+    lados = {e["id"]: sum(len(a) // 2 for a in e["anillos"]) for e in edificios}
+    return sorted(i for i, c in EDICIONES["edificios"].items() if (c["cambios"].get("frentes", {}).get("lados", lados[i]) != lados[i] if i in lados else i not in simples))
 
 
 def avisar(que, sale):

@@ -8,9 +8,11 @@ import { MaterialesSuelo, type CatalogoVeredas } from '../src/centro';
 import { Chunks, bajarChunk, cargarLejos, type DatosChunk, type IndiceChunks } from '../src/chunks';
 import type { DatosCaminos } from '../src/caminos';
 import { cola, pedidos, traer } from '../src/cola';
-import { Capa, type Ediciones, type Lugar, type Objeto } from '../src/ediciones';
+import { Capa, frentes, ladosDe, type Ediciones, type Lugar, type Objeto } from '../src/ediciones';
 import { MaterialesEdificios, type CatalogoEdificios, type Edificio } from '../src/edificios';
 import { crearHitos } from '../src/hitos';
+import { conCuadrados } from '../src/pies';
+import { dentroDe } from '../src/relieve';
 import { CERCA, acercar, usarRelieve } from '../src/normales';
 import { cargarGranito } from '../src/piezas';
 import { abrirAparte, imagenes, ponerPortero } from '../src/portero';
@@ -20,7 +22,8 @@ import { cargarRipio } from '../src/ripio';
 import { crearSingulares } from '../src/singulares';
 import { Terreno, texturaRuido } from '../src/terreno';
 import { Vias } from '../src/vias';
-import { diferencias } from './historia';
+import { Calles } from './buscar';
+import { diferencias, type PieHallado } from './historia';
 
 declare const __VERSION__: string;
 const dato = (n: string) => `./datos/${n}?v=${__VERSION__}`, VECINOS = [0, -1, 1].flatMap((i) => [0, -1, 1].map((j) => [i, j]));
@@ -33,7 +36,7 @@ const leerJson = async (u: string) => JSON.parse(await (await traer(u)).text());
  */
 export class Mundo {
   readonly escena = new T.Scene(); readonly encima = new T.Scene(); readonly camara = new T.PerspectiveCamera(60, 1, 0.3, 60000);
-  render!: T.WebGLRenderer; relieve!: Relieve; chunks!: Chunks; capa!: Capa; indice!: IndiceChunks; catalogo!: CatalogoEdificios; arboles?: Arboles; casas?: Casas;
+  render!: T.WebGLRenderer; relieve!: Relieve; chunks!: Chunks; capa!: Capa; indice!: IndiceChunks; catalogo!: CatalogoEdificios; arboles?: Arboles; casas?: Casas; calles!: Calles; lugares!: DatosMundo['lugares'];
   private motor!: Motor; private portero!: ReturnType<typeof ponerPortero>; private terreno!: Terreno; private vias!: Vias; private arroyos!: Arroyos; private carteles!: Carteles; private hitos!: T.Group; private singulares!: ReturnType<typeof crearSingulares>;
   private crudos = new Map<string, Promise<DatosChunk>>(); private ed!: Ediciones; private iarboles?: IndiceArboles;
 
@@ -42,7 +45,7 @@ export class Mundo {
     const [z, foto, mundo, indice, veredas, edificios, carteles, arroyos, caminos] = await Promise.all([traer(dato('terreno.z')).then(inflar), traer(dato('satelite.jpg')).then((b) => createImageBitmap(b)),
       ...[dato('mundo.json'), dato('chunks/indice.json'), `./texturas/veredas.json?v=${__VERSION__}`, `./texturas/edificios.json?v=${__VERSION__}`, dato('carteles.json'), dato('arroyos.json'), dato('caminos.json')].map(leerJson)]) as
       [Uint8Array, ImageBitmap, DatosMundo, IndiceChunks, CatalogoVeredas, CatalogoEdificios, DatosCarteles, DatosArroyos, DatosCaminos];
-    avance('Armando cerros y calles…'); this.indice = indice; this.catalogo = edificios;
+    avance('Armando cerros y calles…'); this.indice = indice; this.catalogo = edificios; this.calles = new Calles(mundo.vias); this.lugares = mundo.lugares;
     const render = this.render = new T.WebGLRenderer({ canvas: lienzo, antialias: true, powerPreference: 'high-performance' });
     render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05; render.setPixelRatio(Math.min(devicePixelRatio, 1.5)); this.camara.rotation.order = 'YXZ';
     this.portero = ponerPortero(render, this.escena, this.camara, () => this.motor.destino); this.motor = new Motor(render, this.escena); this.portero.alSombrear = () => this.motor.sombrasViejas();
@@ -60,13 +63,44 @@ export class Mundo {
     this.motor.entorno.relieve = relieve; this.motor.entorno.techos = () => [this.terreno.grupo, this.chunks.grupo, this.hitos, this.singulares.grupo];
     // Lo que llega después
     pedidos.seguir(cargarLejos(__VERSION__)).then((b) => { this.chunks.ponerLejos(b); this.motor.sombrasViejas(); }, console.warn);
-    pedidos.seguir(Casas.cargar(dato('casas.bin'), altura)).then((c) => { this.casas = c; this.escena.add(c.grupo); this.motor.sombrasViejas(); }, console.warn);
+    this.conCasas = pedidos.seguir(Casas.cargar(dato('casas.bin'), altura, ed)).then((c) => { c.editar(this.ed); this.casas = c; this.escena.add(c.grupo); this.motor.sombrasViejas(); }, console.warn);
     pedidos.seguir(Arboles.cargar(relieve, escalon, satelite, __VERSION__, (x, z) => this.arroyos.enHueco(x, z), true, this.capa, true)).then((a) => {
       this.arboles = a; a.editar(this.capa, []); this.escena.add(a.grupo); this.motor.bosque = a.grupo; this.motor.soloSombra.push(a.sombras); this.motor.entorno.copas = (...c) => a.copas(...c);
     }, console.warn);
   }
 
-  private nuevaCapa(ed: Ediciones) { return new Capa(ed, this.indice, (x, z) => this.chunks.escalon(x, z) > 0); }
+  private conCasas: Promise<void> = Promise.resolve();
+  private enManzana = (x: number, z: number) => this.chunks.escalon(x, z) > 0;
+  /** Los lados de un edificio donde puede ir algo, primero los que dan a la calle. */
+  lados(e: Edificio, origen: Lugar): { lado: number; largo: number; calle: boolean; en: Lugar; afuera: Lugar }[] {
+    const calle = new Set(frentes(e, origen, this.enManzana).filter((f) => f.calle).map((f) => f.lado)), l: ReturnType<Mundo['lados']> = []; let k = 0;
+    for (const r of e.anillos) for (let i = 0; i < r.length; i += 2, k++) {
+      const j = (i + 2) % r.length, u = r[j] - r[i], v = r[j + 1] - r[i + 1], largo = Math.hypot(u, v); if (!e.caras[k] || largo < 2.4) continue;
+      l.push({ lado: k, largo, calle: calle.has(k), en: [r[i] + u / 2 + origen[0], r[i + 1] + v / 2 + origen[1]], afuera: [v / largo, -u / largo] });
+    }
+    return l.sort((a, b) => +b.calle - +a.calle || b.largo - a.largo);
+  }
+  /** Para dónde corre la vereda de un lugar, en radianes, o null si no hay una donde entre un cuadrado de tierra. */
+  vereda([x, y]: Lugar): number | null {
+    for (const [k, { origen: [ox, oy], veredas }] of this.crudosYa) {
+      const { lado } = this.indice, a = x - ox, b = y - oy; if (!k || a < -lado || a > 2 * lado || b > lado || b < -2 * lado) continue;
+      for (const s of veredas) if (conCuadrados(s.id)) for (const v of [s.v, s.tapa ?? []]) for (let i = 0; i < v.length; i += 9) if (dentroDe([[v[i], v[i + 1], v[i + 3], v[i + 4], v[i + 6], v[i + 7]]], a, b)) return Math.round(Math.atan2(s.eje[1], s.eje[0]) * 1000) / 1000;
+    }
+    return null;
+  }
+  /** El cuadrado de tierra que hay al pie de un árbol. */
+  pieDe([x, y]: Lugar): PieHallado | null {
+    let mejor: Objeto | null = null, d = 0.9;
+    for (const [k] of this.chunks.armados) for (const o of this.objetos(k)) if (o.tipo === 'alcorque') { const q = Math.hypot(o.en[0] - x, o.en[1] - y); if (q < d) { d = q; mejor = o; } }
+    if (!mejor) return null; if (mejor.cosa) { const { a, ...base } = mejor.cosa; return { base, a: a! }; }
+    const { en, puesto: [, , giro, escala, datos] } = mejor, de: Lugar = [Math.round(en[0] * 100) / 100, Math.round(en[1] * 100) / 100]; return { base: { id: crypto.randomUUID().slice(0, 8), clase: 'objeto', tipo: 'alcorque', capa: 'arbolado', de }, a: { en: de, giro, escala, ...(datos ? { datos } : {}) } };
+  }
+  /** Todos los cuadrados del pueblo, con sus objetos como quedaron. Baja los que falten. */
+  async todo(): Promise<{ k: string; d: DatosChunk; objetos: Objeto[] }[]> {
+    const l = await Promise.all(Object.keys(this.indice.chunks).map(async (k) => [k, await this.crudo(k)] as const)); return l.map(([k, d]) => ({ k, d, objetos: this.capa.objetos(k, d).lista }));
+  }
+
+  private nuevaCapa(ed: Ediciones) { return new Capa(ed, this.indice, this.enManzana); }
   /** Un cuadrado como vino del mapa, sin cambios. */
   crudo(k: string): Promise<DatosChunk> {
     let p = this.crudos.get(k); if (!p) { this.crudos.set(k, (p = bajarChunk(k, this.indice.chunks[k].huella))); p.catch(() => this.crudos.delete(k)); }
@@ -83,7 +117,7 @@ export class Mundo {
   /** Muestra otro estado de las ediciones: rearma solo lo que cambió. */
   async mostrar(ed: Ediciones) {
     const { cuadrados, arboles } = diferencias(this.ed, ed, this.capa); this.ed = ed; const capa = this.capa = this.nuevaCapa(ed);
-    if (arboles.length) this.arboles?.editar(capa, arboles);
+    this.casas?.editar(ed); if (arboles.length) this.arboles?.editar(capa, arboles);
     await Promise.all([...cuadrados].map(async (k) => {
       const d = this.crudosYa.get(k) ?? await this.crudo(k); this.crudosYa.set(k, d);
       if (this.capa === capa) this.chunks.renovar(k, capa.chunk(k, d)); // si mientras tanto hubo otro cambio, ese ya se ocupa
@@ -95,7 +129,11 @@ export class Mundo {
   async sinDuenio(ed: Ediciones): Promise<Set<string>> {
     const falta = new Set<string>(), capa = this.nuevaCapa(ed), { lado, esquina: [ex, ey] } = this.indice, alrededor = (en: Lugar) => {
       const i = Math.floor((en[0] - ex) / lado), j = Math.floor((ey - en[1]) / lado); return VECINOS.map(([u, v]) => `${i + u}_${j + v}`).filter((k) => k in this.indice.chunks); };
-    for (const [id, { en }] of Object.entries(ed.edificios)) { let hay = false; for (const k of alrededor(en)) if ((await this.crudo(k)).edificios.some((e) => e.id === id)) { hay = true; break; } if (!hay) falta.add(id); }
+    if (Object.keys(ed.edificios).length) await this.conCasas;
+    for (const [id, { en, cambios }] of Object.entries(ed.edificios)) {
+      let e: Edificio | undefined; for (const k of alrededor(en)) if ((e = (await this.crudo(k)).edificios.find((q) => q.id === id))) break;
+      if (e ? cambios.frentes && cambios.frentes.lados !== ladosDe(e) : this.casas && !this.casas.cruda(id)) falta.add(id); // sin `casas` todavía no se sabe
+    }
     const objetos = ed.cosas.filter((c) => c.clase === 'objeto' && c.de), arboles = ed.cosas.filter((c) => c.clase === 'arbol' && c.de), hallados = new Set<string>();
     for (const k of new Set(objetos.flatMap((c) => alrededor(c.de!)))) for (const id of capa.objetos(k, await this.crudo(k)).hallados) hallados.add(id);
     if (arboles.length) {

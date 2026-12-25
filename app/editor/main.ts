@@ -1,14 +1,17 @@
 import * as T from 'three';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import novedades from '../../editor/cambios.json';
-import { MUROS, TECHOS, type ArbolPuesto, type CambioEdificio, type Cosa, type Ediciones, type Lugar, type Objeto, type Puesta } from '../src/ediciones';
-import { MEDIOS, armarCaras, type Edificio } from '../src/edificios';
+import { MUROS, PISO_CASA, TECHOS, ladosDe, type ArbolPuesto, type CambioEdificio, type Cosa, type Ediciones, type Lugar, type Objeto, type Puesta } from '../src/ediciones';
+import type { Casa } from '../src/casas';
+import { MEDIOS, armarCaras, ladoDe, type Edificio } from '../src/edificios';
 import { MUEBLES } from '../src/muebles';
 import { FORMAS } from '../src/techos';
-import { tocaArbol, tocaEdificio, tocaForma, tocaSuelo, type Blanco } from './elegir';
-import { Historia, conCosa, conEdificio, sinCosa, sinEdificio } from './historia';
+import { buscar, llano, type Sitio } from './buscar';
+import { ladoCercano, tocaArbol, tocaCasa, tocaEdificio, tocaForma, tocaSuelo, type Blanco } from './elegir';
+import { Historia, conArbol, conCosa, conEdificio, conFrente, sinCosa, sinEdificio } from './historia';
 import { Mundo } from './mundo';
 import { FORMA, MATERIALES, nombreDe } from './nombres';
+import { OBJETOS, deArbolado, retratar, silueta, type Planta } from './paleta';
 import './estilo.css';
 
 declare const __VERSION__: string;
@@ -20,6 +23,7 @@ const redondo = (v: number, n = 100) => Math.round(v * n) / n;
 /** Lo elegido. En árboles y objetos, `base` es su identidad y `vino`, cómo estaba en el mapa (sin él, no se sabe o es agregado). */
 type Eleccion = { que: 'edificio'; id: string; en: Lugar } | { que: 'cosa'; base: Omit<Cosa, 'a'>; vino?: Puesta };
 const mundo = new Mundo(); let historia: Historia, huella = '', elegido: Eleccion | null = null, sueltos = new Set<string>(), sucio = 60, guardando = false;
+let ladoElegido: number | null = null; // el frente que muestra el panel del edificio
 const pedirDibujo = (n = 4) => { sucio = Math.max(sucio, n); };
 const DE_CAPA: Record<string, string> = { calle: 'Cosas de la calle', arbolado: 'Al pie de los árboles', puestos: 'Muebles del pueblo' };
 const nombreDeArbol = (t: string) => mundo.arboles?.tiposDeArbol.find((q) => q.tipo === t)?.nombre ?? nombreDe(t);
@@ -39,12 +43,14 @@ async function revisar() {
 const cosaDe = (id: string) => historia.actual.cosas.find((c) => c.id === id);
 /** Dónde está ahora lo elegido, o null si se borró o ya no existe. */
 function puestaDe(s: Extract<Eleccion, { que: 'cosa' }>): Puesta | null { const c = cosaDe(s.base.id); return c ? c.a : s.vino ?? null; }
+const casaDe = (id: string): Casa | undefined => mundo.casas?.todas.find((c) => c.id === id);
 function edificioDe(id: string): { e: Edificio; k: string; origen: Lugar } | null { for (const [k, d] of mundo.chunks.armados) { const e = d.edificios.find((q) => q.id === id); if (e) return { e, k, origen: d.origen }; } return null; }
 const medio = (e: Edificio, [ox, oy]: Lugar): Lugar => { const r = e.anillos[0], xs = r.filter((_, i) => !(i % 2)), ys = r.filter((_, i) => i % 2); return [redondo((Math.min(...xs) + Math.max(...xs)) / 2 + ox), redondo((Math.min(...ys) + Math.max(...ys)) / 2 + oy)]; };
 
 function elegir(b: Blanco | null) {
   if (!b) elegido = null;
   else if (b.que === 'edificio') { const o = edificioDe(b.e.id); elegido = o && { que: 'edificio', id: b.e.id, en: medio(b.e, o.origen) }; }
+  else if (b.que === 'casa') { const r = b.c.anillo, m = (o: number) => { const l = r.filter((_, i) => i % 2 === o); return redondo((Math.min(...l) + Math.max(...l)) / 2); }; elegido = { que: 'edificio', id: b.c.id, en: [m(0), m(1)] }; }
   else if (b.que === 'objeto') elegido = deObjeto(b.o); else elegido = deArbol(b.p);
   marcar(); pintarPanel(); pedirDibujo(30);
 }
@@ -60,7 +66,8 @@ function deArbol(p: ArbolPuesto): Eleccion {
 function poner(a: Puesta | null, clave = '') {
   if (elegido?.que !== 'cosa') return;
   if (a) a = { ...a, en: [redondo(a.en[0]), redondo(a.en[1])], giro: redondo(Math.atan2(Math.sin(a.giro), Math.cos(a.giro)), 1000), ...(a.azar === undefined ? {} : { azar: redondo(a.azar, 1e6) }) };
-  const { base } = elegido; if (!a) elegido = null; cambiar(conCosa(historia.actual, base, a), clave && `${base.id} ${clave}`);
+  const { base } = elegido, antes = puestaDe(elegido)?.en ?? null, ed = historia.actual; if (!a) elegido = null;
+  cambiar(base.clase === 'arbol' ? conArbol(ed, base, a, antes, antes && mundo.pieDe(antes), a && mundo.vereda(a.en)) : conCosa(ed, base, a), clave && `${base.id} ${clave}`);
 }
 function borrar() {
   if (elegido?.que !== 'cosa') { if (elegido) avisar('Los edificios todavía no se pueden borrar desde el editor.'); return; }
@@ -68,7 +75,7 @@ function borrar() {
 }
 function duplicar() {
   if (elegido?.que !== 'cosa') return; const a = puestaDe(elegido); if (!a) return;
-  const { de: _, ...base } = elegido.base, d = Math.max(1.5, (a.copa ?? 0) * 1.5); elegido = { que: 'cosa', base: { ...base, id: nuevoId() } }; poner({ ...a, en: [a.en[0] + d, a.en[1]] });
+  const { de: _, sigue: __, ...base } = elegido.base, d = Math.max(1.5, (a.copa ?? 0) * 1.5); elegido = { que: 'cosa', base: { ...base, id: nuevoId() } }; poner({ ...a, en: [a.en[0] + d, a.en[1]] });
 }
 /** Saca los cambios de algo: queda como vino del mapa. */
 function volver(id: string, edificio: boolean) {
@@ -77,7 +84,7 @@ function volver(id: string, edificio: boolean) {
 }
 
 // ---------- la marca de lo elegido y los tiradores
-const MARCA = 0xff7a3c, vidrio = new T.MeshBasicMaterial({ color: MARCA, transparent: true, opacity: 0.24, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }), linea = new T.LineBasicMaterial({ color: MARCA, toneMapped: false, fog: false });
+const MARCA = 0xff7a3c, vidrio = new T.MeshBasicMaterial({ color: MARCA, transparent: true, opacity: 0.24, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }), fuerte = new T.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false }), linea = new T.LineBasicMaterial({ color: MARCA, toneMapped: false, fog: false });
 const marca = new T.Group(), ancla = new T.Object3D(); mundo.encima.add(marca, ancla);
 let tirador: TransformControls | undefined, arrastra = false, desde: Puesta | null = null;
 const modelos = new Map<string, { g: T.BufferGeometry[]; caja: T.Box3 }>();
@@ -91,11 +98,18 @@ function marcar() {
   for (const o of marca.children) (o as T.Mesh).userData.propia && (o as T.Mesh).geometry.dispose(); marca.clear(); marca.position.set(0, 0, 0); marca.rotation.set(0, 0, 0); marca.scale.setScalar(1);
   const s = elegido, suma = (o: T.Object3D, propia = true) => { o.userData.propia = propia; marca.add(o); };
   if (s?.que === 'edificio') {
-    tirador?.detach(); const q = edificioDe(s.id); if (!q) return;
+    tirador?.detach(); const q = edificioDe(s.id), c = q ? undefined : casaDe(s.id);
+    if (c) { const m = mundo.casas!.mallaDe(c); suma(new T.Mesh(m, vidrio)); suma(new T.LineSegments(new T.EdgesGeometry(m, 30), linea)); }
+    if (!q) return;
     const { e, origen: [ox, oy] } = q, pos: number[] = []; for (const l of armarCaras({ origen: q.origen, edificios: [e] }).values()) for (const v of l.pos) pos.push(v);
     suma(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(pos, 3)), vidrio));
     const alero = e.piso + e.pisos * e.alto, v: number[] = []; for (const r of e.anillos) for (let i = 0; i < r.length; i += 2) { const j = (i + 2) % r.length, a = [r[i] + ox, -r[i + 1] - oy], b = [r[j] + ox, -r[j + 1] - oy]; for (const y of [e.piso, alero]) v.push(a[0], y, a[1], b[0], y, b[1]); v.push(a[0], e.piso, a[1], a[0], alero, a[1]); }
-    suma(new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(v, 3)), linea)); return;
+    suma(new T.LineSegments(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(v, 3)), linea));
+    if (ladoElegido !== null && ladoElegido < ladosDe(e)) { // el lado que muestra el panel
+      const l = ladoDe(e, ladoElegido), p = (a: number, z: number) => { const r = l.p(a, 0.12, z); return [r[0] + ox, z, -r[1] - oy]; }, [A, B, C, D] = [p(0, e.piso), p(l.largo, e.piso), p(l.largo, alero), p(0, alero)];
+      suma(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute([A, B, C, A, C, D].flat(), 3)), fuerte));
+    }
+    return;
   }
   const a = s && puestaDe(s); if (!s || !a) { tirador?.detach(); return; }
   if (s.base.clase === 'arbol') {
@@ -132,8 +146,8 @@ const escalaDe = (a: Puesta | null) => (elegido?.que === 'cosa' && elegido.base.
 const rayo = new T.Raycaster();
 function rayoEn(x: number, y: number) { const b = $('lienzo').getBoundingClientRect(); mundo.camara.updateMatrixWorld(); rayo.setFromCamera(new T.Vector2(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2), mundo.camara); return rayo.ray; }
 /** Todo lo que toca el rayo antes del suelo, del más cercano al más lejano. */
-function blancos(r: T.Ray): { t: number; b: Blanco | null; casa?: string }[] {
-  const suelo = tocaSuelo(r, (x, z) => mundo.suelo(x, z)) ?? 1500, l: { t: number; b: Blanco | null; casa?: string }[] = [], pone = (t: number | null, b: Blanco) => { if (t !== null && t < suelo + 1.2) l.push({ t, b }); };
+function blancos(r: T.Ray): { t: number; b: Blanco }[] {
+  const suelo = tocaSuelo(r, (x, z) => mundo.suelo(x, z)) ?? 1500, l: { t: number; b: Blanco }[] = [], pone = (t: number | null, b: Blanco) => { if (t !== null && t < suelo + 1.2) l.push({ t, b }); };
   const pasa = (x: number, z: number, m: number) => { const d = r.direction, q = Math.max(0, (x - r.origin.x) * d.x + (z - r.origin.z) * d.z) / (d.x * d.x + d.z * d.z || 1); return Math.hypot(r.origin.x + d.x * q - x, r.origin.z + d.z * q - z) < m; };
   for (const [k, d] of mundo.chunks.armados) {
     const [ox, oy] = d.origen;
@@ -145,14 +159,16 @@ function blancos(r: T.Ray): { t: number; b: Blanco | null; casa?: string }[] {
   }
   const c = r.at(Math.min(suelo, 300), new T.Vector3());
   for (const { p, y } of mundo.arboles?.puestosCerca((r.origin.x + c.x) / 2, (r.origin.z + c.z) / 2, Math.hypot(c.x - r.origin.x, c.z - r.origin.z) / 2 + 15) ?? []) if (pasa(p.en[0], -p.en[1], p.copa + 0.5)) pone(tocaArbol(r, p.en[0], y, -p.en[1], p.alto, p.copa), { que: 'arbol', p });
-  l.sort((a, b) => a.t - b.t);
-  if (!l.length) { const p = r.at(suelo, new T.Vector3()); for (let t = 1; t < Math.min(suelo, 900); t += 0.7) { r.at(t, p); const e = mundo.casas?.en(p.x, p.z); if (e && p.y > e.fondo && p.y < e.piso + e.pisos * e.alto + 2) { l.push({ t, b: null, casa: e.id }); break; } } }
-  return l;
+  const { casas } = mundo, casa = casas && tocaCasa(r, (x, z) => casas.en(x, z), Math.min(suelo + 1.2, 1500)); if (casa) l.push({ t: casa.t, b: { que: 'casa', c: casa.c } });
+  return l.sort((a, b) => a.t - b.t);
 }
 let ultimo = { x: 0, y: 0, n: 0 };
 function clic(x: number, y: number) {
-  const l = blancos(rayoEn(x, y)), mismo = Math.hypot(x - ultimo.x, y - ultimo.y) < 4; ultimo = { x, y, n: mismo ? ultimo.n + 1 : 0 }; // repetir el clic elige lo de atrás
-  const q = l[ultimo.n % (l.length || 1)]; elegir(q?.b ?? null); if (q?.casa) avisar('Es una casa simple, de fuera de la zona con detalle: todavía no se puede editar.');
+  if (poniendo) return plantar(x, y);
+  const r = rayoEn(x, y).clone(), l = blancos(r), mismo = Math.hypot(x - ultimo.x, y - ultimo.y) < 4; ultimo = { x, y, n: mismo ? ultimo.n + 1 : 0 }; // repetir el clic elige lo de atrás
+  const q = l[ultimo.n % (l.length || 1)]; ladoElegido = null;
+  if (q?.b.que === 'edificio') { const { k, e } = q.b, d = mundo.chunks.armados.find((c) => c[0] === k)?.[1], p = r.at(q.t, new T.Vector3()); if (d) { const n = ladoCercano(e, d.origen, p.x, -p.z); if (mundo.lados(e, d.origen).some((f) => f.lado === n)) ladoElegido = n; } } // la pared donde se hizo clic
+  elegir(q?.b ?? null);
 }
 
 // ---------- la cámara
@@ -169,12 +185,12 @@ function posarCamara() {
 /** Lleva la cámara a mirar un lugar, a `lejos` metros. Si en el medio hay un edificio que no sea `salvo`, mira desde otro lado. */
 function enfocar(en: Lugar, alto: number, lejos: number, salvo = '') {
   const c = mundo.camara, p = new T.Vector3(en[0], mundo.suelo(en[0], -en[1]) + alto / 2, -en[1]); giro.x = T.MathUtils.clamp(giro.x, -0.9, -0.35);
-  const de = { ...giro }, tapado = () => { const a = new T.Vector3(0, 0, 1).applyEuler(new T.Euler(giro.x, giro.y, 0, 'YXZ')); return blancos(new T.Ray(p.clone(), a)).some((q) => q.b?.que === 'edificio' && q.b.e.id !== salvo && q.t < lejos + 1); };
+  const de = { ...giro }, tapado = () => { const a = new T.Vector3(0, 0, 1).applyEuler(new T.Euler(giro.x, giro.y, 0, 'YXZ')); return blancos(new T.Ray(p.clone(), a)).some((q) => q.t < lejos + 1 && (q.b.que === 'edificio' ? q.b.e.id !== salvo : q.b.que === 'casa' && q.b.c.id !== salvo)); };
   probar: for (const x of [de.x, -1.15]) for (const y of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.5, -2.5, Math.PI]) { giro.x = x; giro.y = de.y + y; if (!tapado()) break probar; if (y === Math.PI) Object.assign(giro, de); }
   c.rotation.set(giro.x, giro.y, 0); c.position.copy(p).addScaledVector(c.getWorldDirection(new T.Vector3()), -lejos); posarCamara();
 }
 function enfocarElegido() {
-  if (!elegido) return; if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(elegido.en, q ? q.e.pisos * q.e.alto : 4, 32, elegido.id); }
+  if (!elegido) return; if (elegido.que === 'edificio') { const q = edificioDe(elegido.id); return enfocar(elegido.en, q ? q.e.pisos * q.e.alto : casaDe(elegido.id)?.alto ?? 4, 32, elegido.id); }
   const a = puestaDe(elegido), c = elegido.base.clase === 'objeto' && a ? modeloDe(elegido.base.tipo, a.datos).caja : null, alto = a?.alto ?? (c && !c.isEmpty() ? c.max.y * (a?.escala ?? 1) : 1); if (a) enfocar(a.en, alto, Math.max(5, alto * 2.2));
 }
 function manejar(lienzo: HTMLCanvasElement) {
@@ -185,7 +201,7 @@ function manejar(lienzo: HTMLCanvasElement) {
     if (e.button === 2) { mirando = true; tirador!.enabled = false; } else if (e.button === 1) { corre = true; e.preventDefault(); } if (e.button) lienzo.setPointerCapture(e.pointerId);
   });
   lienzo.addEventListener('pointermove', (e) => {
-    const dx = e.clientX - x, dy = e.clientY - y; x = e.clientX; y = e.clientY;
+    const dx = e.clientX - x, dy = e.clientY - y; x = e.clientX; y = e.clientY; if (poniendo && !mirando && !corre) seguirFantasma(x, y);
     if (mirando) { giro.y -= dx * 0.004; giro.x = T.MathUtils.clamp(giro.x - dy * 0.004, -1.55, 1.4); posarCamara(); }
     else if (corre) { const c = mundo.camara, k = Math.max(4, c.position.y - mundo.suelo(c.position.x, c.position.z)) * 0.0022; c.position.add(new T.Vector3(-dx * k, dy * k, 0).applyQuaternion(c.quaternion)); posarCamara(); }
   });
@@ -203,6 +219,7 @@ function manejar(lienzo: HTMLCanvasElement) {
       if (k === 'KeyZ') { e.preventDefault(); e.shiftKey ? rehacer() : deshacer(); } else if (k === 'KeyY') { e.preventDefault(); rehacer(); } else if (k === 'KeyD') { e.preventDefault(); duplicar(); } return;
     }
     if (campo) return; if (/^(Arrow|Page)/.test(k)) e.preventDefault(); teclas.add(k); if (mirando || arrastra) return;
+    if (poniendo && (k === 'Escape' || k === 'KeyR')) { k === 'KeyR' ? girarFantasma() : dejarDePoner(); return; }
     if (k === 'KeyF') enfocarElegido(); else if (k === 'KeyW') ponerModo('translate'); else if (k === 'KeyE') ponerModo('rotate'); else if (k === 'KeyR') ponerModo('scale'); else if (k === 'Delete' || k === 'Backspace') borrar(); else if (k === 'Escape') elegir(null);
   });
   addEventListener('keyup', (e) => { teclas.delete(e.code); corriendo = e.shiftKey; });
@@ -215,13 +232,87 @@ function pintarBarra() {
   $('guardar').textContent = guardando ? 'Guardando…' : historia.sucio ? 'Guardar' : 'Guardado'; document.title = `${historia.sucio ? '• ' : ''}SMA 3D Editor`;
 }
 function pintarLista() {
-  const { edificios, cosas } = historia.actual, n = Object.keys(edificios).length + cosas.length; $('cuantos').textContent = n ? String(n) : '';
-  const fila = (id: string, titulo: string, que: string, ir: () => void, edificio: boolean) => { const falta = sueltos.has(id), b = hacer('button', { onclick: ir, className: falta ? 'falta' : '' }, titulo, hacer('small', {}, falta ? 'Sin dueño: ya no está en el mapa' : que)); return hacer('li', {}, b, hacer('button', { textContent: '↺', title: 'Volver a como venía', ariaLabel: `Volver ${titulo} a como venía`, onclick: () => volver(id, edificio) })); };
-  $('lista').replaceChildren(...Object.entries(edificios).map(([id, { en, nombre, cambios }]) => fila(id, nombre || 'Edificio', Object.keys(cambios).map((k) => ETIQUETAS[k as keyof CambioEdificio]).join(', '), () => { elegido = { que: 'edificio', id, en }; enfocar(en, 5, 32); marcar(); pintarPanel(); }, true)),
+  const { edificios } = historia.actual, cosas = historia.actual.cosas.filter((c) => !c.sigue || sueltos.has(c.id)), n = Object.keys(edificios).length + cosas.length; $('cuantos').textContent = n ? String(n) : '';
+  const fila = (id: string, titulo: string, que: string, ir: () => void, edificio: boolean) => { const falta = sueltos.has(id), b = hacer('button', { onclick: ir, className: falta ? 'falta' : '' }, titulo, hacer('small', {}, falta ? 'Sin dueño: ya no está en el mapa, o cambió su contorno' : que)); return hacer('li', {}, b, hacer('button', { textContent: '↺', title: 'Volver a como venía', ariaLabel: `Volver ${titulo} a como venía`, onclick: () => volver(id, edificio) })); };
+  $('lista').replaceChildren(...Object.entries(edificios).map(([id, { en, nombre, cambios }]) => fila(id, nombre || (casaDe(id) ? 'Casa' : 'Edificio'), Object.keys(cambios).map((k) => ETIQUETAS[k as keyof CambioEdificio]).join(', '), () => { ladoElegido = null; elegido = { que: 'edificio', id, en }; enfocar(en, 5, 32, id); marcar(); pintarPanel(); }, true)),
     ...cosas.map((c) => fila(c.id, c.clase === 'arbol' ? nombreDeArbol(c.tipo) : nombreDe(c.tipo), !c.a ? 'borrado' : c.de ? 'cambiado' : 'agregado', () => { const { a, ...base } = c; elegido = a ? { que: 'cosa', base } : null; enfocar((a?.en ?? c.de)!, a?.alto ?? 1, a?.alto ? a.alto * 2.2 : 10); marcar(); pintarPanel(); }, false)),
     ...(n ? [] : [hacer('p', {}, 'Todavía no cambiaste nada. Hacé clic en un edificio, un árbol o un banco para empezar.')]));
 }
-const ETIQUETAS: Record<keyof CambioEdificio, string> = { pisos: 'pisos', forma: 'forma del techo', techo: 'techo', color_techo: 'color del techo', muro: 'paredes', color: 'color', planta_baja: 'planta baja', color_bajo: 'color de planta baja', vidriera: 'vidriera', balcon: 'balcones', cartel: 'cartel' };
+
+// ---------- agregar
+let poniendo: Planta | null = null, giroPuesto = 0, plantado: Eleccion | null = null, raton = { x: 0, y: 0 }, pendiente = false; const fantasma = new T.Group(); fantasma.visible = false; mundo.encima.add(fantasma);
+function empezarAPoner(p: Planta) {
+  if (poniendo === p) return dejarDePoner(); elegir(null); plantado = null; poniendo = p; giroPuesto = 0; for (const o of fantasma.children) if (o.userData.propia) (o as T.Mesh).geometry.dispose(); fantasma.clear(); fantasma.visible = false;
+  const suma = (g: T.BufferGeometry, propia: boolean) => { const m = new T.Mesh(g, vidrio); m.userData.propia = propia; fantasma.add(m); return m; };
+  if (p.clase === 'arbol') { const h = p.alto!, r = p.copa!; suma(new T.SphereGeometry(1, 16, 10).scale(r, h * 0.42, r).translate(0, h * 0.58, 0), true); suma(new T.CylinderGeometry(0.15, 0.2, h * 0.4, 8).translate(0, h * 0.2, 0), true); } else for (const g of modeloDe(p.tipo, p.datos).g) suma(g, false);
+  $('centro').classList.add('poniendo'); pintarPaleta(); pintarPanel(); pedirDibujo();
+}
+function dejarDePoner() { poniendo = null; fantasma.visible = false; $('centro').classList.remove('poniendo'); if (plantado?.que === 'cosa' && cosaDe(plantado.base.id)) elegido = plantado; plantado = null; pintarPaleta(); marcar(); pintarPanel(); pedirDibujo(); }
+/** Hacia la cámara; en una vereda, además, derecho con ella. */
+function giroEn(x: number, z: number, vereda: number | null) {
+  const c = mundo.camara.position, frente = Math.atan2(x - c.x, z - c.z), paso = Math.PI / 2; return (vereda === null ? frente : vereda + Math.round((frente - vereda) / paso) * paso) + giroPuesto;
+}
+function lugarEn(x: number, y: number): T.Vector3 | null { const r = rayoEn(x, y), t = tocaSuelo(r, (a, b) => mundo.suelo(a, b), 600); return t === null ? null : r.at(t, new T.Vector3()); }
+function seguirFantasma(x: number, y: number) {
+  raton = { x, y }; if (pendiente) return; pendiente = true;
+  requestAnimationFrame(() => { pendiente = false; if (!poniendo) return; const p = lugarEn(raton.x, raton.y); fantasma.visible = !!p; if (p) { fantasma.position.set(p.x, mundo.suelo(p.x, p.z), p.z); fantasma.rotation.y = giroEn(p.x, p.z, mundo.vereda([p.x, -p.z])); } pedirDibujo(); });
+}
+function girarFantasma() { giroPuesto += Math.PI / 4; seguirFantasma(raton.x, raton.y); }
+function plantar(x: number, y: number) {
+  const p = poniendo!, r = rayoEn(x, y).clone(), en = lugarEn(x, y), t = en ? en.distanceTo(r.origin) : Infinity; if (!en) { avisar('Ahí no hay suelo cerca. Acercate un poco y hacé clic en el piso.'); return; }
+  if (blancos(r).some((q) => (q.b.que === 'edificio' || q.b.que === 'casa') && q.t < t - 0.3)) { avisar('Ahí hay un edificio. Hacé clic en el suelo.'); return; }
+  const lugar: Lugar = [redondo(en.x), redondo(-en.z)], vereda = mundo.vereda(lugar), giro = redondo(Math.atan2(Math.sin(giroEn(en.x, en.z, vereda)), Math.cos(giroEn(en.x, en.z, vereda))), 1000), id = nuevoId(), ed = historia.actual;
+  if (p.clase === 'arbol') { const k = 0.88 + Math.random() * 0.24, base = { id, clase: 'arbol' as const, tipo: p.tipo }; plantado = { que: 'cosa', base }; cambiar(conArbol(ed, base, { en: lugar, giro, alto: redondo(p.alto! * k), copa: redondo(p.copa! * k), azar: redondo(Math.random(), 1e6), podado: vereda !== null }, null, null, vereda)); }
+  else { const base = { id, clase: 'objeto' as const, tipo: p.tipo, capa: p.capa }; plantado = { que: 'cosa', base }; cambiar(conCosa(ed, base, { en: lugar, giro, escala: 1, ...(p.datos ? { datos: p.datos } : {}) })); }
+}
+let fotos: Map<Planta, string> | null = null, arbolado: (Planta & { color: string })[] = [];
+function pintarPaleta() {
+  if (pestania !== 'agregar') return; const caja = $('paleta'); if (!mundo.arboles) { caja.replaceChildren(hacer('p', {}, 'Cargando las especies…')); return; }
+  if (!arbolado.length) { const l = mundo.arboles.tiposDeArbol; arbolado = deArbolado(l).map((p, i) => ({ ...p, color: l[i].color })); }
+  if (!fotos) try { fotos = retratar(OBJETOS.flatMap(([, l]) => l)); } catch (e) { console.warn('miniaturas', e); fotos = new Map(); } // sin miniaturas quedan los nombres
+  const boton = (p: Planta, foto: Node | null) => { const b = hacer('button', { onclick: () => empezarAPoner(p) }, ...(foto ? [foto] : []), hacer('span', {}, p.nombre)); b.setAttribute('aria-pressed', String(p === poniendo)); return b; };
+  const arriba = caja.scrollTop, dibujo = (p: Planta & { color: string }) => { const s = hacer('i'); s.innerHTML = silueta(p.tipo, p.color); return s; }, foto = (p: Planta) => { const src = fotos!.get(p); return src ? hacer('img', { src, alt: '' }) : null; };
+  caja.replaceChildren(hacer('h3', {}, 'Árboles'), hacer('div', { className: 'muestras' }, ...arbolado.map((p) => boton(p, dibujo(p)))), ...OBJETOS.flatMap(([g, l]) => [hacer('h3', {}, g), hacer('div', { className: 'muestras' }, ...l.map((p) => boton(p, foto(p))))])); caja.scrollTop = arriba;
+}
+
+// ---------- buscar
+let indice: { de: Ediciones; l: Sitio[] } | null = null, armando: Promise<void> | null = null;
+async function indexar() {
+  if (indice?.de === historia.actual) return; const de = historia.actual, { calles } = mundo, l: Sitio[] = [], yo: Lugar = [mundo.camara.position.x, -mundo.camara.position.z];
+  for (const nombre of calles.nombres.keys()) l.push({ grupo: 'Calle', titulo: nombre, detalle: '', clave: llano(`${nombre} calle`), en: yo, alto: 2, lejos: 45, peso: 0 });
+  for (const [clase, nombre, x, y] of mundo.lugares) l.push({ grupo: clase === 'cerro' ? 'Cerro' : 'Barrio', titulo: nombre, detalle: '', clave: llano(`${nombre} ${clase}`), en: [x, y], alto: 5, lejos: clase === 'cerro' ? 700 : 260, peso: 0 });
+  for (const { k, d, objetos } of await mundo.todo()) {
+    for (const e of d.edificios) {
+      const en = medio(e, d.origen), calle = calles.de(en), cartel = [e.detalle?.cartel?.[1], ...(e.detalle?.carteles ?? []).map((q) => q[2]), ...Object.values(de.edificios[e.id]?.cambios.frentes?.de ?? {}).map((f) => f.cartel)].filter(Boolean).join(' '), nombre = e.nombre || e.detalle?.cartel?.[1] || '';
+      l.push({ grupo: 'Edificio', titulo: nombre || 'Edificio sin nombre', detalle: calle, clave: llano(`${nombre} ${cartel} ${calle} edificio casa ${e.id}`), en, alto: e.pisos * e.alto, lejos: 32, peso: nombre ? 0 : 3, ir: () => { ladoElegido = null; elegido = { que: 'edificio', id: e.id, en }; } });
+    }
+    for (const o of objetos) { const calle = calles.de(o.en), texto = o.puesto[4]?.texto ?? '', n = nombreDe(o.tipo); l.push({ grupo: 'Objeto', titulo: texto ? `${n}: ${texto}` : n, detalle: calle, clave: llano(`${n} ${o.tipo} ${texto} ${calle}`), en: o.en, alto: 1.5, lejos: 9, peso: 1, ir: () => { elegido = deObjeto(o); } }); void k; }
+  }
+  if (historia.actual === de) indice = { de, l };
+}
+/** Las especies salen de lo que está cargado alrededor: en todo el mapa hay tres millones. */
+function* arbolesCerca(): Generator<Sitio> {
+  const c = mundo.camara.position; for (const { p } of mundo.arboles?.puestosCerca(c.x, c.z, 700) ?? []) { const n = nombreDeArbol(p.tipo); yield { grupo: 'Árbol', titulo: n, detalle: '', clave: llano(`${n} arbol`), en: p.en, alto: p.alto, lejos: p.alto * 2.2, peso: 1, ir: () => { elegido = deArbol(p); } }; }
+}
+const TOPE = 40; let pedido = 0;
+async function pintarBusqueda() {
+  const t = $<HTMLInputElement>('busca').value, caja = $('hallados'), yo = ++pedido, pocos = llano(t).length < 2;
+  if (pocos) { caja.replaceChildren(hacer('p', {}, 'Escribí un nombre, una calle o un tipo de cosa. También juntos: «banco san martín», «farmacia», «araucaria».')); if (!t) return; }
+  if (indice?.de !== historia.actual) { if (!indice) caja.replaceChildren(hacer('p', {}, 'Juntando lo que hay en el pueblo…')); try { await (armando ??= indexar().finally(() => { armando = null; })); } catch (e) { console.error(e); if (yo === pedido) caja.replaceChildren(hacer('p', {}, 'No se pudo leer el mapa. Fijate si el editor sigue abierto y volvé a escribir.')); return; } }
+  if (yo !== pedido || pocos || !indice) return;
+  const c = mundo.camara.position, desde: Lugar = [c.x, -c.z], { calles } = mundo, especies = new Set((mundo.arboles?.tiposDeArbol ?? []).map((q) => llano(q.nombre))), palabra = llano(t), conArboles = palabra.length > 2 && ['arbol', ...especies].some((e) => ` ${e}`.includes(` ${palabra}`) || palabra.startsWith(e));
+  const l = buscar(conArboles ? [...indice.l, ...arbolesCerca()] : indice.l, t, desde);
+  const ir = (s: Sitio) => { if (poniendo) dejarDePoner(); elegido = null; const en = s.grupo === 'Calle' ? calles.punto(s.titulo, desde) : s.en; s.ir?.(); enfocar(en, s.alto, Math.max(7, s.lejos), elegido && (elegido as Eleccion).que === 'edificio' ? (elegido as { id: string }).id : ''); marcar(); pintarPanel(); pedirDibujo(30); };
+  const metros = (s: Sitio) => { const en = s.grupo === 'Calle' ? calles.punto(s.titulo, desde) : s.en, d = Math.hypot(en[0] - desde[0], en[1] - desde[1]); return d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; };
+  caja.replaceChildren(...(l.length ? [hacer('ul', { className: 'sitios' }, ...l.slice(0, TOPE).map((s) => hacer('li', {}, hacer('button', { onclick: () => ir(s) }, s.titulo, hacer('small', {}, [s.grupo, s.detalle || (s.grupo === 'Árbol' ? calles.de(s.en) : ''), metros(s)].filter(Boolean).join(' · ')))))), ...(l.length > TOPE ? [hacer('p', {}, `Hay ${l.length - TOPE} más. Sumá una calle o un nombre para achicar la lista.`)] : [])] : [hacer('p', {}, 'No encontré nada con eso. Probá con menos palabras.')]));
+}
+let pestania: 'buscar' | 'agregar' | 'cambios' = 'agregar';
+function abrirPestania(p: typeof pestania) {
+  pestania = p; document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ficha === p))); for (const q of ['buscar', 'agregar', 'cambios']) $(`f-${q}`).hidden = q !== p;
+  if (p === 'agregar') pintarPaleta(); else if (poniendo) dejarDePoner(); if (p === 'buscar') { $('busca').focus(); void pintarBusqueda(); }
+}
+
+const ETIQUETAS: Record<keyof CambioEdificio, string> = { pisos: 'pisos', forma: 'forma del techo', techo: 'techo', color_techo: 'color del techo', muro: 'paredes', color: 'color', planta_baja: 'planta baja', color_bajo: 'color de planta baja', vidriera: 'vidriera', balcon: 'balcones', cartel: 'cartel', frentes: 'frentes' };
 /** El color que se ve: en los que no salen de una ficha, lo guardado es un tinte sobre la foto del material. */
 function visto(color: string, material: string, finales: string[] | undefined) { const m = MEDIOS[material]; return !m || finales?.includes(color) ? color : `#${new T.Color(color).multiply(new T.Color(m)).getHexString()}`; }
 const fila = (t: string, c: HTMLElement, tocada = false) => hacer(c instanceof HTMLDivElement ? 'div' : 'label', { className: `fila${tocada ? ' tocada' : ''}` }, hacer('span', {}, t), c);
@@ -230,6 +321,7 @@ const numero = (v: number, min: number, max: number, step: number, alCambiar: (v
 
 function pintarPanel() {
   const p = $('panel'), s = elegido;
+  if (poniendo) { p.replaceChildren(hacer('h2', {}, `Agregar: ${poniendo.nombre}`), hacer('p', {}, 'Hacé clic en el suelo donde lo quieras. Podés poner varios seguidos.'), hacer('p', {}, 'R lo gira. Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarDePoner }))); return; }
   if (!s) { p.replaceChildren(hacer('h2', {}, 'Propiedades'), hacer('p', {}, 'Hacé clic en algo del mapa para ver y cambiar sus propiedades. Si hay varias cosas una detrás de otra, repetí el clic.')); return; }
   if (s.que === 'edificio') return pintarEdificio(p, s);
   const a = puestaDe(s); if (!a) { elegido = null; marcar(); return pintarPanel(); }
@@ -238,25 +330,48 @@ function pintarPanel() {
     fila('Este (m)', numero(a.en[0], -12000, 12000, 0.1, (v) => poner({ ...a, en: [v, a.en[1]] }))), fila('Norte (m)', numero(a.en[1], -12000, 12000, 0.1, (v) => poner({ ...a, en: [a.en[0], v] }))),
     fila('Giro (°)', numero(T.MathUtils.radToDeg(a.giro), -360, 360, 5, (v) => poner({ ...a, giro: T.MathUtils.degToRad(v) }))),
     ...(arbol ? [fila('Alto (m)', numero(a.alto!, 1, 60, 0.5, (v) => poner({ ...a, alto: v }))), fila('Copa (m)', numero(a.copa!, 0.3, 20, 0.25, (v) => poner({ ...a, copa: v })))] : [fila('Tamaño', numero(a.escala ?? 1, 0.2, 8, 0.1, (v) => poner({ ...a, escala: v })))]),
-    ...(base.tipo === 'poste' ? [hacer('p', {}, 'Los cables no lo siguen: quedan donde estaban.')] : arbol && a.podado && base.de ? [hacer('p', {}, 'Si está en una vereda, el cuadrado de tierra es otro objeto: se elige y se mueve aparte. El hueco de la baldosa queda.')] : []),
+    ...(arbol || (a.datos?.texto === undefined && !base.tipo.startsWith('cartel-')) || base.tipo === 'cartel-parque' ? [] : [(() => { const i = hacer('input', { type: 'text', maxLength: 40, value: a.datos?.texto ?? '', placeholder: 'Sin texto', onchange: () => { const { texto: _, ...d } = a.datos ?? {}, t = i.value.trim(); poner({ ...a, datos: t ? { ...d, texto: t } : d }); } }); return fila('Texto', i); })()]),
+    ...(a.datos?.color ? [(() => { const i = hacer('input', { type: 'color', value: a.datos!.color!, onchange: () => poner({ ...a, datos: { ...a.datos, color: i.value } }) }); return fila('Color', i); })()] : []),
+    ...(base.tipo === 'poste' ? [hacer('p', {}, 'Los cables no lo siguen: quedan donde estaban.')] : arbol && mundo.pieDe(a.en) ? [hacer('p', {}, 'El cuadrado de tierra de la vereda se mueve con él.')] : []),
     hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Duplicar', onclick: duplicar }), hacer('button', { textContent: 'Borrar', onclick: borrar }), ...(cambiado ? [hacer('button', { textContent: base.de ? 'Volver a como venía' : 'Sacar', onclick: () => volver(base.id, false) })] : [])));
 }
 function pintarEdificio(p: HTMLElement, s: Extract<Eleccion, { que: 'edificio' }>) {
   const q = edificioDe(s.id), ficha = historia.actual.edificios[s.id], c = ficha?.cambios ?? {}, titulo = q?.e.nombre || ficha?.nombre || 'Edificio sin nombre', boton = hacer('button', { textContent: 'Volver a como venía', onclick: () => volver(s.id, true) });
+  const casa = q ? undefined : casaDe(s.id); if (casa) return pintarCasa(p, s, casa, ficha ? boton : null);
   if (!q) { p.replaceChildren(hacer('h2', {}, titulo), hacer('p', {}, sueltos.has(s.id) ? 'Este edificio ya no está en el mapa. El cambio quedó guardado, pero no se aplica.' : 'Cargando…'), ...(ficha ? [hacer('div', { className: 'botones' }, boton)] : [])); if (!sueltos.has(s.id)) setTimeout(() => { if (elegido === s && edificioDe(s.id)) { marcar(); pintarPanel(); } else if (elegido === s) pintarPanel(); }, 500); return; }
   const { e } = q, cambia = (n: CambioEdificio, seguido = false) => { historia.hacer(conEdificio(historia.actual, s.id, s.en, e.nombre, n), seguido ? `${s.id} ${Object.keys(n)}` : ''); refrescar(!seguido); };
   if (mundo.indice.hitos.edificios.some((h) => h.id === s.id)) { p.replaceChildren(hacer('h2', {}, titulo), hacer('p', {}, 'Este edificio es un modelo hecho a mano, pieza por pieza: todavía no se edita desde acá.')); return; }
   let espera = 0; const color = (clave: 'color' | 'color_techo' | 'color_bajo', v: string) => { const i = hacer('input', { type: 'color', value: v, oninput: () => { clearTimeout(espera); espera = window.setTimeout(() => cambia({ [clave]: i.value }, true), 90); }, onchange: () => { clearTimeout(espera); cambia({ [clave]: i.value }, true); } }); return i; };
-  const bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo, hay = (...k: (keyof CambioEdificio)[]) => k.some((x) => c[x] !== undefined), balcones = new Set(c.balcon ?? e.detalle?.balcon?.map((b) => b[1]) ?? []);
-  const cartel = hacer('input', { type: 'text', maxLength: 60, value: c.cartel ?? e.detalle?.cartel?.[1] ?? '', placeholder: 'Sin cartel', onchange: () => cambia({ cartel: cartel.value.trim() }) }), vidriera = hacer('input', { type: 'checkbox', checked: e.caras.includes(2), onchange: () => cambia({ vidriera: vidriera.checked }) });
+  const bajo = e.bajo === 'vidriera' ? 'piedra' : e.bajo, hay = (...k: (keyof CambioEdificio)[]) => k.some((x) => c[x] !== undefined);
+  const vidriera = hacer('input', { type: 'checkbox', checked: e.caras.includes(2), onchange: () => cambia({ vidriera: vidriera.checked }) });
   p.replaceChildren(hacer('h2', {}, titulo), hacer('p', {}, `Edificio ${s.id} · E ${Math.round(s.en[0])} N ${Math.round(s.en[1])}`),
     fila('Pisos', numero(e.pisos, 1, 12, 1, (v) => cambia({ pisos: Math.round(v) })), hay('pisos')),
     hacer('h3', {}, 'Techo'), fila('Forma', lista(e.forma ?? 'plano', FORMAS, FORMA, (v) => cambia({ forma: v as CambioEdificio['forma'] })), hay('forma')), fila('Material', lista(e.techo, TECHOS, MATERIALES, (v) => cambia({ techo: v })), hay('techo')), fila('Color', color('color_techo', visto(e.tinte, e.techo, e.finales)), hay('color_techo')),
     hacer('h3', {}, 'Paredes'), fila('Material', lista(e.muro, MUROS, MATERIALES, (v) => cambia({ muro: v })), hay('muro')), fila('Color', color('color', visto(e.color, e.muro, e.finales)), hay('color')),
     hacer('h3', {}, 'Planta baja'), fila('Material', lista(bajo, MUROS, MATERIALES, (v) => cambia({ planta_baja: v })), hay('planta_baja')), fila('Color', color('color_bajo', visto(e.color_bajo ?? (bajo === e.muro ? e.color : '#ffffff'), bajo, e.finales)), hay('color_bajo')), fila('Vidriera', vidriera, hay('vidriera')),
-    hacer('h3', {}, 'Frente'), fila('Cartel', cartel, hay('cartel')),
-    fila('Balcones', e.pisos < 2 ? hacer('div', {}, 'Hacen falta dos pisos') : hacer('div', { className: 'pisos' }, ...Array.from({ length: e.pisos - 1 }, (_, i) => { const b = hacer('input', { type: 'checkbox', checked: balcones.has(i + 1), onchange: () => { b.checked ? balcones.add(i + 1) : balcones.delete(i + 1); cambia({ balcon: [...balcones].sort() }); } }); return hacer('label', {}, b, `${i + 1}.º piso`); })), hay('balcon')),
+    ...pintarFrentes(e, q.origen, c, cambia),
     hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), ...(ficha ? [boton] : [])));
+}
+
+const RUMBOS = ['este', 'noreste', 'norte', 'noroeste', 'oeste', 'suroeste', 'sur', 'sureste'];
+/** Cartel, galería y balcones, de a un frente por vez: se elige en la lista o haciendo clic en la pared. */
+function pintarFrentes(e: Edificio, origen: Lugar, c: CambioEdificio, cambia: (n: CambioEdificio) => void): HTMLElement[] {
+  const l = mundo.lados(e, origen); if (!l.length) return []; const total = ladosDe(e), f = l.find((q) => q.lado === ladoElegido) ?? l[0], k = f.lado; if (ladoElegido !== k) { ladoElegido = k; marcar(); }
+  const nombre = (q: typeof f) => { const calle = q.calle ? mundo.calles.de([q.en[0] + q.afuera[0] * 7, q.en[1] + q.afuera[1] * 7], 25) : ''; return `${calle || `Al ${RUMBOS[(Math.round(Math.atan2(q.afuera[1], q.afuera[0]) / (Math.PI / 4)) + 8) % 8]}`} · ${q.largo.toFixed(0)} m`; };
+  const cual = hacer('select', { onchange: () => { ladoElegido = +cual.value; marcar(); pintarPanel(); pedirDibujo(); } }, ...l.map((q) => hacer('option', { value: String(q.lado), textContent: nombre(q), selected: q === f })));
+  const d = e.detalle, tocado = c.frentes?.lados === total ? c.frentes.de[k] : undefined, pon = (n: Parameters<typeof conFrente>[3]) => cambia(conFrente(c, total, k, n));
+  const texto = d?.cartel?.[0] === k ? d.cartel[1] : d?.carteles?.find((q) => q[0] === k)?.[2] ?? '', sale = d?.galeria?.find((q) => q[0] === k)?.[1] ?? 0, balcones = new Set((d?.balcon ?? []).filter((q) => q[0] === k).map((q) => q[1]));
+  const cartel = hacer('input', { type: 'text', maxLength: 60, value: texto, placeholder: 'Sin cartel', onchange: () => pon({ cartel: cartel.value.trim() }) }), galeria = hacer('input', { type: 'checkbox', checked: sale > 0, onchange: () => pon({ galeria: galeria.checked ? 2.2 : 0 }) });
+  return [hacer('h3', {}, 'Frentes'), fila('Frente', cual), fila('Cartel', cartel, tocado?.cartel !== undefined || c.cartel !== undefined), fila('Galería', galeria, tocado?.galeria !== undefined), ...(sale ? [fila('Sale (m)', numero(sale, 0.6, 5, 0.1, (v) => pon({ galeria: redondo(v) })))] : []),
+    fila('Balcones', e.pisos < 2 ? hacer('div', {}, 'Hacen falta dos pisos') : hacer('div', { className: 'pisos' }, ...Array.from({ length: e.pisos - 1 }, (_, i) => { const b = hacer('input', { type: 'checkbox', checked: balcones.has(i + 1), onchange: () => { b.checked ? balcones.add(i + 1) : balcones.delete(i + 1); pon({ balcon: [...balcones].sort((a, b) => a - b) }); } }); return hacer('label', {}, b, `${i + 1}.º piso`); })), tocado?.balcon !== undefined || c.balcon !== undefined)];
+}
+/** Las de las afueras son un volumen con techo: se cambia lo poco que tienen. */
+function pintarCasa(p: HTMLElement, s: Extract<Eleccion, { que: 'edificio' }>, casa: Casa, volverla: HTMLElement | null) {
+  const c = historia.actual.edificios[s.id]?.cambios ?? {}, colores = mundo.casas!.coloresDe(casa), calle = mundo.calles.de(s.en), cambia = (n: CambioEdificio, seguido = false) => { historia.hacer(conEdificio(historia.actual, s.id, s.en, '', n), seguido ? `${s.id} ${Object.keys(n)}` : ''); refrescar(!seguido); };
+  let espera = 0; const color = (clave: 'color' | 'color_techo', v: string) => { const i = hacer('input', { type: 'color', value: v, oninput: () => { clearTimeout(espera); espera = window.setTimeout(() => cambia({ [clave]: i.value }, true), 90); }, onchange: () => { clearTimeout(espera); cambia({ [clave]: i.value }, true); } }); return i; };
+  p.replaceChildren(hacer('h2', {}, 'Casa'), hacer('p', {}, `${calle ? `${calle} · ` : ''}E ${Math.round(s.en[0])} N ${Math.round(s.en[1])}`), fila('Pisos', numero(Math.max(1, Math.round(casa.alto / PISO_CASA)), 1, 12, 1, (v) => cambia({ pisos: Math.round(v) })), c.pisos !== undefined),
+    fila('Paredes', color('color', colores.muro), c.color !== undefined), fila('Techo', lista(casa.dosAguas ? 'dos-aguas' : 'plano', ['dos-aguas', 'plano'], FORMA, (v) => cambia({ forma: v as CambioEdificio['forma'] })), c.forma !== undefined), fila('Color techo', color('color_techo', colores.techo), c.color_techo !== undefined),
+    hacer('p', {}, 'Es una casa simple, de las de fuera del centro: no tiene materiales, balcones ni carteles.'), hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), ...(volverla ? [volverla] : [])));
 }
 
 // ---------- guardar
@@ -273,6 +388,9 @@ async function verEnElJuego() {
   const { x, y, z } = mundo.camara.position, u = `./?${Date.now()}#ver=${[x, -z, y - mundo.suelo(x, z), giro.y, giro.x].map((q) => redondo(q)).join()}`; if (v) v.location.href = new URL(u, location.href).href; else avisar('El navegador bloqueó la ventana del juego. Permitila y probá de nuevo.');
 }
 
+/** La primera vez, cómo se usa. Después queda en el botón Ayuda. */
+function presentar() { try { if (localStorage.getItem('sma3d-editor-ayuda')) return; localStorage.setItem('sma3d-editor-ayuda', '1'); } catch { /* sin memoria, se muestra siempre */ } $<HTMLDialogElement>('dAyuda').showModal(); }
+
 async function iniciar() {
   const r = await fetch('./api/ediciones'), x = await r.json().catch(() => ({ error: 'el servidor del editor no contesta' })); if (!r.ok) throw new Error(x.error);
   historia = new Historia(x.ediciones); huella = x.huella; const lienzo = $<HTMLCanvasElement>('lienzo'), centro = $('centro');
@@ -280,12 +398,14 @@ async function iniciar() {
   armarTirador(lienzo); manejar(lienzo); const medir = () => { mundo.medir(centro.clientWidth, centro.clientHeight); pedirDibujo(); }; new ResizeObserver(medir).observe(centro); medir();
   giro.y = -0.6; enfocar([60, 40], 4, 95); pintarBarra(); pintarLista(); pintarPanel(); void revisar();
   document.querySelectorAll<HTMLElement>('[data-modo]').forEach((b) => (b.onclick = () => ponerModo(b.dataset.modo as 'translate')));
-  $('deshacer').onclick = deshacer; $('rehacer').onclick = rehacer; $('guardar').onclick = () => void guardar(); $('juego').onclick = () => void verEnElJuego(); $('acerca').onclick = () => $<HTMLDialogElement>('dAcerca').showModal();
+  $('deshacer').onclick = deshacer; $('rehacer').onclick = rehacer; $('guardar').onclick = () => void guardar(); $('juego').onclick = () => void verEnElJuego(); $('acerca').onclick = () => $<HTMLDialogElement>('dAcerca').showModal(); $('ayuda').onclick = () => $<HTMLDialogElement>('dAyuda').showModal();
+  document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => (b.onclick = () => abrirPestania(b.dataset.ficha as typeof pestania))); let tecleo = 0; $('busca').oninput = () => { clearTimeout(tecleo); tecleo = window.setTimeout(() => void pintarBusqueda(), 150); };
+  $('busca').onkeydown = (e) => { if (e.key === 'Enter') $('hallados').querySelector('button')?.click(); };
   addEventListener('beforeunload', (e) => { if (historia.sucio) e.preventDefault(); }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
-  let antes = performance.now(), tapado = true, conArboles = false; const inicio = antes;
+  let antes = performance.now(), tapado = true, conArboles = false, conCasas = false; const inicio = antes;
   const cuadro = (ahora: number) => {
-    const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); } // recién ahí se sabe cómo se llama cada árbol
-    if (tapado) { $('estado').textContent = 'Armando el pueblo…'; if ((!mundo.chunks.faltan && mundo.arboles && ahora - inicio > 1500) || ahora - inicio > 25000) { tapado = false; $('carga').hidden = true; } }
+    const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conCasas && mundo.casas) { conCasas = true; pintarLista(); } if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol
+    if (tapado) { $('estado').textContent = 'Armando el pueblo…'; if ((!mundo.chunks.faltan && mundo.arboles && ahora - inicio > 1500) || ahora - inicio > 25000) { tapado = false; $('carga').hidden = true; presentar(); } }
     if (!sucio && !faltan) return; if (sucio) sucio--; if (faltan) pedirDibujo(3); // quieto y con todo listo no se dibuja: la placa descansa
     mundo.dibujar(); if (!(paso++ % 6)) { const c = mundo.camara.position; $('donde').textContent = `E ${c.x.toFixed(0)} · N ${(-c.z).toFixed(0)} · ${(c.y - mundo.suelo(c.x, c.z)).toFixed(0)} m de alto`; }
   };

@@ -196,7 +196,7 @@ async function iniciar() {
     if (!si && !pidiendoCasas) hayCasas = true; // no van a llegar: el pasto no las espera
     if (!si || pidiendoCasas) return;
     pidiendoCasas = true;
-    pedidos.seguir(Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z))).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
+    pedidos.seguir(Casas.cargar(dato('casas.bin'), (x, z) => relieve.altura(x, z), capa.ed)).then((c) => { casas = c; suelos.sumarCasas(c.todas.map((q) => q.anillo)); hayCasas = true; escena.add(c.grupo); verCasas(ajustes.valores.edificiosLejanos); if (import.meta.env.DEV) Object.assign((window as any).sma, { casas: c }); },
       (e) => { pidiendoCasas = false; hayCasas = true; console.warn(e); avisar('No se pudieron cargar las casas'); });
   };
   ajustes.registrar('edificiosLejanos', verCasas);

@@ -219,4 +219,4 @@ hay = defaultdict(list)
 for grupo in (muebles["puestos"], calle["puestos"], arbolado):
     for tipo, l in grupo.items():
         hay[tipo] += [(q[0] + ox, q[1] + oy) for q in l]
-ediciones.avisar("edificio", sorted(set(ediciones.EDICIONES["edificios"]) - {e["id"] for e in casas["edificios"]})); ediciones.avisar("objeto", ediciones.sin_duenio("objeto", hay))
+ediciones.avisar("edificio", ediciones.edificios_sin_duenio(casas["edificios"], ediciones.casas_simples())); ediciones.avisar("objeto", ediciones.sin_duenio("objeto", hay))

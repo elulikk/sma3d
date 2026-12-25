@@ -12,12 +12,23 @@
   </div>
   <div class="grupo"><button id="deshacer" title="Ctrl+Z">Deshacer</button><button id="rehacer" title="Ctrl+Y">Rehacer</button></div>
   <span class="aire"></span>
-  <button id="acerca">Acerca de</button><button id="juego" title="Guarda y abre el juego en este mismo lugar">Ver en el juego</button><button id="guardar" class="fuerte" title="Ctrl+S">Guardar</button>
+  <button id="ayuda">Ayuda</button><button id="acerca">Acerca de</button><button id="juego" title="Guarda y abre el juego en este mismo lugar">Ver en el juego</button><button id="guardar" class="fuerte" title="Ctrl+S">Guardar</button>
 </header>
-<aside id="cambios" aria-label="Cambios"><h2>Cambios <span id="cuantos"></span></h2><ul id="lista"></ul></aside>
+<aside id="izquierda" aria-label="Agregar, buscar y cambios">
+  <div id="fichas" role="tablist"><button role="tab" data-ficha="agregar" aria-selected="true">Agregar</button><button role="tab" data-ficha="buscar" aria-selected="false">Buscar</button><button role="tab" data-ficha="cambios" aria-selected="false">Cambios <span id="cuantos"></span></button></div>
+  <section id="f-agregar" role="tabpanel"><div id="paleta"><p>Cargando las especies…</p></div></section>
+  <section id="f-buscar" role="tabpanel" hidden><input id="busca" type="search" placeholder="Nombre, calle o cosa" aria-label="Buscar en el mapa" autocomplete="off"><div id="hallados"></div></section>
+  <section id="f-cambios" role="tabpanel" hidden><ul id="lista"></ul></section>
+</aside>
 <main id="centro"><canvas id="lienzo" tabindex="0"></canvas><p id="aviso" role="status" hidden></p><div id="carga"><b>SMA 3D Editor</b><span id="estado">Abriendo…</span><small>Tiniebla Studio · San Martín de los Andes, Argentina</small></div></main>
 <aside id="panel" aria-label="Propiedades"></aside>
 <footer id="pie"><span id="donde"></span><span class="aire"></span><span>Botón derecho: mirar · con W A S D Q E: moverse · rueda: acercarse · F: enfocar · Supr: borrar · Ctrl+D: duplicar</span></footer>
+<dialog id="dAyuda"><h2>Cómo se usa</h2>
+<ul><li><b>Moverte:</b> mantené apretado el botón derecho para mirar y usá W A S D para avanzar. La rueda acerca y aleja.</li>
+<li><b>Cambiar algo:</b> hacele clic. Sus opciones aparecen en Propiedades, y las flechas de colores lo mueven.</li>
+<li><b>Sumar o encontrar cosas:</b> están en Agregar y en Buscar.</li>
+<li><b>Si te equivocás:</b> Ctrl+Z deshace. Nada cambia en el mapa hasta que tocás Guardar.</li></ul>
+<form method="dialog"><button class="fuerte">Empezar</button></form></dialog>
 <dialog id="dAcerca"><h2>SMA 3D Editor</h2><p id="version"></p><p>Para corregir a mano San Martín de los Andes en 3D: edificios, árboles y cosas de la calle.</p>
 <p>Hecho por <b>Tiniebla Studio</b>. Mapa: OpenStreetMap y sus colaboradores (ODbL), contornos de Microsoft (ODbL), copas de Meta / WRI (CC BY 4.0), Copernicus DEM y Sentinel-2.</p>
 <h3>Novedades</h3><div id="novedades"></div><form method="dialog"><button class="fuerte">Cerrar</button></form></dialog>

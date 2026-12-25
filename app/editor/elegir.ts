@@ -1,9 +1,10 @@
 import { Box3, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Quaternion, Ray, Raycaster, Vector3, type BufferGeometry } from 'three';
+import type { Casa } from '../src/casas';
 import type { Edificio } from '../src/edificios';
 import type { ArbolPuesto, Objeto } from '../src/ediciones';
 
 /* Qué hay debajo del cursor, con cuentas sobre los datos: los edificios se dibujan juntos por textura y no se pueden preguntar de a uno a three. */
-export type Blanco = { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto };
+export type Blanco = { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa };
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), P = new Vector3();
 
 /** Distancia hasta un edificio (paredes y techo), o null. */
@@ -40,6 +41,19 @@ export function tocaArbol(r: Ray, x: number, y: number, z: number, alto: number,
   const cy = y + alto * 0.6, k = new Vector3(1 / copa, 1 / (alto * 0.42), 1 / copa), o = new Vector3(r.origin.x - x, r.origin.y - cy, r.origin.z - z).multiply(k), d = r.direction.clone().multiply(k);
   const a = d.dot(d), b = o.dot(d), c = o.dot(o) - 1, q = b * b - a * c, t = q >= 0 && c > 0 ? (-b - Math.sqrt(q)) / a : -1; if (t > 0) return t;
   return tocaCaja(r, new Box3(new Vector3(-0.2, 0, -0.2), new Vector3(0.2, alto * 0.5, 0.2)), new Vector3(x, y, z), 0, 1, 0.1);
+}
+/** La primera casa simple antes de `tope` metros. Se camina el rayo: son diez mil, y están en una grilla. */
+export function tocaCasa(r: Ray, en: (x: number, z: number) => Casa | null, tope: number): { t: number; c: Casa } | null {
+  for (let t = 0.5; t < tope; t += Math.max(0.5, t * 0.004)) { r.at(t, P); const c = en(P.x, P.z); if (c && P.y > c.fondo && P.y < c.piso + c.alto + (c.dosAguas ? 1.8 : 0.1)) return { t, c }; }
+  return null;
+}
+/** El lado del contorno más cercano a un punto (este, norte del mundo). */
+export function ladoCercano(e: Edificio, [ox, oy]: [number, number], x: number, y: number): number {
+  let mejor = 0, d = Infinity, k = 0;
+  for (const r of e.anillos) for (let i = 0; i < r.length; i += 2, k++) {
+    const j = (i + 2) % r.length, a = r[i] + ox, b = r[i + 1] + oy, u = r[j] + ox - a, v = r[j + 1] + oy - b, f = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))), q = Math.hypot(a + u * f - x, b + v * f - y); if (q < d) { d = q; mejor = k; }
+  }
+  return mejor;
 }
 /** Dónde toca el rayo el suelo. */
 export function tocaSuelo(r: Ray, altura: (x: number, z: number) => number, lejos = 6000): number | null {

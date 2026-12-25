@@ -1,4 +1,12 @@
 [
+  { "version": "0.2.0", "fecha": "2026-12-25", "titulo": "Agregar, buscar y más para cambiar", "cambios": [
+    "Agregar: árboles por especie, bancos, faroles, tachos, carteles, canteros y más, con un clic en el suelo.",
+    "Buscar por nombre, calle o tipo de cosa, y la cámara va hasta ahí.",
+    "El cuadrado de tierra de la vereda se mueve con su árbol y la baldosa se cierra sola.",
+    "Cartel, galería y balcones en cada frente del edificio.",
+    "Las casas simples de las afueras también se pueden cambiar.",
+    "Una ayuda corta la primera vez, y los paneles se acomodan en ventanas chicas."
+  ] },
   { "version": "0.1.0", "fecha": "2026-12-25", "titulo": "Primera entrega", "cambios": [
     "Cámara libre por todo el pueblo y selección con un clic.",
     "Edificios: pisos, techo, paredes, planta baja, vidriera, balcones y cartel, con el cambio a la vista.",

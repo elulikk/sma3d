@@ -1,5 +1,5 @@
 import type { CambioEdificio, Capa, Cosa, Ediciones, Lugar, Puesta } from '../src/ediciones';
-import { TOLERANCIA } from '../src/ediciones';
+import { TOLERANCIA, type Frente } from '../src/ediciones';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
 export class Historia {
@@ -28,10 +28,31 @@ export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [
 /** Pone, cambia o (con `a` null) borra una cosa. Lo agregado que se borra no deja rastro. */
 export function conCosa(ed: Ediciones, base: Omit<Cosa, 'a'>, a: Puesta | null): Ediciones {
   const resto = ed.cosas.filter((c) => c.id !== base.id); if (!a && !base.de) return { ...ed, cosas: resto };
-  const { id, clase, tipo, capa, de } = base, nueva: Cosa = { id, clase, tipo, ...(capa ? { capa } : {}), ...(de ? { de } : {}), a }, i = ed.cosas.findIndex((c) => c.id === id);
+  const { id, clase, tipo, capa, de, sigue } = base, nueva: Cosa = { id, clase, tipo, ...(capa ? { capa } : {}), ...(de ? { de } : {}), ...(sigue ? { sigue } : {}), a }, i = ed.cosas.findIndex((c) => c.id === id);
   return { ...ed, cosas: i < 0 ? [...ed.cosas, nueva] : ed.cosas.map((c) => (c.id === id ? nueva : c)) };
 }
-export const sinCosa = (ed: Ediciones, id: string): Ediciones => ({ ...ed, cosas: ed.cosas.filter((c) => c.id !== id) });
+/** Vuelve algo a como venía; con un árbol, también su cuadrado de tierra. */
+export const sinCosa = (ed: Ediciones, id: string): Ediciones => ({ ...ed, cosas: ed.cosas.filter((c) => c.id !== id && c.sigue !== id) });
+
+/** Un cuadrado de tierra que ya está al pie del árbol: quién es y cómo está puesto. */
+export interface PieHallado { base: Omit<Cosa, 'a'>; a: Puesta }
+/**
+ * Pone, cambia o borra un árbol, y lleva con él su cuadrado de tierra. `antes`: dónde estaba el árbol. `pie`: el cuadrado que tiene ahora.
+ * `vereda`: el rumbo de la vereda donde queda, o null si no queda en una: ahí el cuadrado desaparece.
+ */
+export function conArbol(ed: Ediciones, base: Omit<Cosa, 'a'>, a: Puesta | null, antes: Lugar | null, pie: PieHallado | null, vereda: number | null): Ediciones {
+  const n = conCosa(ed, base, a), propio = ed.cosas.find((c) => c.sigue === base.id), corrido = a && antes ? Math.hypot(a.en[0] - antes[0], a.en[1] - antes[1]) : Infinity;
+  if (corrido < 0.005) return n; // solo cambió de alto, de copa o de giro
+  const quien: Omit<Cosa, 'a'> = propio ?? pie?.base ?? { id: `${base.id}-pie`, clase: 'objeto', tipo: 'alcorque', capa: 'arbolado' };
+  if (!a || vereda === null) return propio || pie ? conCosa(n, { ...quien, sigue: base.id }, null) : n;
+  const { escala = 1.3, datos, giro } = pie?.a ?? { giro: vereda };
+  return conCosa(n, { ...quien, sigue: base.id }, { en: a.en, giro: corrido < 6 ? giro : vereda, escala, ...(datos ? { datos } : {}) });
+}
+
+/** Cambia un lado de un edificio. */
+export function conFrente(c: CambioEdificio, lados: number, k: number, f: Frente): CambioEdificio {
+  const de = c.frentes?.lados === lados ? c.frentes.de : {}; return { frentes: { lados, de: { ...de, [k]: { ...de[k], ...f } } } };
+}
 
 /** Qué cuadrados hay que rearmar y en qué lugares hay que replantar para pasar de un estado a otro. */
 export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadradoDe'>): { cuadrados: Set<string>; arboles: Lugar[] } {
@@ -40,6 +61,7 @@ export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadra
   for (const id of new Set([...A.keys(), ...B.keys()])) if (A.get(id) !== B.get(id)) for (const c of [A.get(id), B.get(id)]) {
     if (!c) continue;
     if (c.clase === 'arbol') { arboles.push(...[c.de, c.a?.en].filter((q): q is Lugar => !!q)); continue; }
+    if (c.tipo === 'alcorque') for (const q of [c.de, c.a?.en]) if (q) for (const u of [-250, 0, 250]) for (const v of [-250, 0, 250]) cuadrados.add(capa.cuadradoDe([q[0] + u, q[1] + v])); // la vereda que corta puede ser del cuadrado de al lado
     if (c.a) cuadrados.add(capa.cuadradoDe(c.a.en));
     if (c.de) for (const u of [-TOLERANCIA, TOLERANCIA]) for (const v of [-TOLERANCIA, TOLERANCIA]) cuadrados.add(capa.cuadradoDe([c.de[0] + u, c.de[1] + v]));
   }
