@@ -6,6 +6,7 @@ import { definir } from './ambiente';
 import { lucesDeHojas } from './render';
 import { VIENTO_ARBOL, VIENTO_GLSL, especie } from './viento';
 import type { Copa } from './entorno';
+import type { ArbolPuesto, Capa } from './ediciones';
 import { COLOR_MONTE, alcanceManto, conManto } from './manto';
 
 /** datos/arboles/indice.json (herramientas/10_arboles.py): qué teselas hay y cuántos árboles trae cada una. */
@@ -50,13 +51,13 @@ const MARGEN = T.MathUtils.degToRad(5), COS_MARGEN = Math.cos(MARGEN / 2); // el
 const LLENO = 0.27; // hasta esta parte del alcance lejano se dibujan todos; después cada vez menos y más anchos
 
 /** Árboles de un cuadro de 250 m, en orden sorteado: dibujar los primeros es dibujar una muestra pareja. `limpio`: metros de tronco pelado (ver `limpioDe`). */
-interface Cuadro { x: number; z: number; y: number; n: number; pos: Float32Array; dat: Float32Array; limpio: Float32Array; malla: T.Mesh<T.InstancedBufferGeometry> }
+interface Cuadro { x: number; z: number; y: number; n: number; pos: Float32Array; dat: Float32Array; limpio: Float32Array; malla: T.Mesh<T.InstancedBufferGeometry>; /** Hacia dónde mira cada uno, si se cambió con el editor. */ giro?: (number | undefined)[]; puestos?: ArbolPuesto[] }
 /** `malla` lleva solo los que entran en la imagen (ver `recortar`); `sombra`, todos, y se dibuja solo al rehacer los mapas de sombra. `tonos`: el color de cada uno. */
 interface Pieza { malla: T.InstancedMesh; sombra: T.InstancedMesh; tonos: Float32Array; local: T.Matrix4 }
 /** `bultos`: centro y radio de cada árbol, del más cercano al más lejano. `lejania`: sus distancias al centro del reparto. `pie`: dónde empiezan las hojas, en partes del alto. */
 interface Modelo { piezas: Pieza[]; alto: number; radio: number; pie: number; n: number; bultos: Float32Array; lejania: Float32Array }
 type Juego = Record<'cerca' | 'media', Modelo[]>[]; // por tipo de árbol; en cada nivel, sus variantes
-type Tesela = { cuadros: Cuadro[] } | 'bajando' | 'falló';
+type Tesela = { cuadros: Cuadro[]; a?: Arbolado } | 'bajando' | 'falló';
 
 export class Arboles {
   readonly grupo = new T.Group();
@@ -74,17 +75,17 @@ export class Arboles {
   private material: T.Material;
   private base = volumen(); private uColores = { value: [] as T.Color[] };
 
-  private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean) {
+  private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean, private capa?: Capa, private editable = false) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
     alcanceManto(ALCANCE.lejos); this.grupo.add(this.sombras);
     this.material = materialLejano(this.tipos, satelite, r, this.uColores); this.colorear(false);
   }
 
   /** Se carga aparte: la app arranca sin esperarlos, y si algo falla queda sin árboles. */
-  static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string, agua: (x: number, z: number) => boolean = () => false, realistas = false) {
+  static async cargar(r: Relieve, escalon: (x: number, z: number) => number, satelite: T.Texture, version: string, agua: (x: number, z: number) => boolean = () => false, realistas = false, capa?: Capa, editable = false) {
     const json = async (u: string) => { const a = await fetch(`${u}?v=${version}`); if (!a.ok) throw new Error(`${u}: ${a.status}`); return a.json(); };
     const [indice, catalogo] = await Promise.all([json('./datos/arboles/indice.json'), json('./texturas/arboles.json')]) as [IndiceArboles, CatalogoArboles];
-    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, agua);
+    const a = new Arboles(indice, catalogo, r, escalon, satelite, version, agua, capa, editable);
     await a.realistas(realistas);
     return a;
   }
@@ -195,10 +196,11 @@ export class Arboles {
   private async bajar(k: string, i: number, j: number) {
     this.teselas.set(k, 'bajando'); this.bajando++;
     try {
-      const a = await fetch(`./datos/arboles/${k}.bin?v=${this.version}`);
-      if (!a.ok || !a.body) throw new Error(`${k}: ${a.status}`);
-      const b = new Uint8Array(await new Response(a.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
-      this.teselas.set(k, { cuadros: await cola.hacer(() => this.lejania(i, j, uOjo.value), () => this.plantar(leerTesela(b, this.indice.lado, this.indice.celda), i, j)) }); this.cambio = true;
+      const f = await fetch(`./datos/arboles/${k}.bin?v=${this.version}`);
+      if (!f.ok || !f.body) throw new Error(`${k}: ${f.status}`);
+      const b = new Uint8Array(await new Response(f.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+      const a = leerTesela(b, this.indice.lado, this.indice.celda);
+      this.teselas.set(k, { cuadros: await cola.hacer(() => this.lejania(i, j, uOjo.value), () => this.plantar(a, i, j)), ...(this.editable ? { a } : {}) }); this.cambio = true;
     } catch (e) {
       console.warn('árboles', e); this.teselas.set(k, 'falló'); setTimeout(() => this.teselas.delete(k), 15000);
     } finally { this.bajando--; }
@@ -208,23 +210,74 @@ export class Arboles {
     const { r } = this, { lado } = this.indice, c = lado / CUADRO, x0 = r.x0 + i * lado, z0 = r.z0 + j * lado;
     const listas: number[][] = Array.from({ length: c * c }, () => []);
     for (let k = 0; k < a.n; k++) if (!this.agua(x0 + a.este[k], z0 + a.sur[k])) listas[Math.floor(a.sur[k] / CUADRO) * c + Math.floor(a.este[k] / CUADRO)].push(k);
-    return listas.flatMap((l, q) => {
+    const cambios = this.capa?.arboles(a, this.indice.tipos, x0, z0, lado, (k) => k in this.indice.teselas, `${i}_${j}`);
+    return [...listas.flatMap((l, q) => {
       if (!l.length) return [];
       const azar = sorteo(i * 7919 + j * 104729 + q);
       for (let k = l.length - 1; k > 0; k--) { const o = Math.floor(azar() * (k + 1)); [l[k], l[o]] = [l[o], l[k]]; }
-      const pos = new Float32Array(l.length * 4), dat = new Float32Array(l.length * 4), limpio = new Float32Array(l.length), caja = new T.Box3(), v = new T.Vector3();
+      const pos = new Float32Array(l.length * 4), dat = new Float32Array(l.length * 4), limpio = new Float32Array(l.length), caja = new T.Box3(), v = new T.Vector3(), puestos: ArbolPuesto[] = [];
       l.forEach((k, o) => {
         const x = x0 + a.este[k], z = z0 + a.sur[k], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
         pos.set([x, y, z, a.alto[k]], o * 4); const s = azar(), h = a.alto[k], p = (limpio[o] = a.podado[k] ? limpioDe(h, s) : 0), vs = this.modelos[a.tipo[k]].media, m = vs[p ? varianteDe(vs, a.copa[k] / h, s) : 0], R = (m.radio * h) / m.alto; // el mismo ancho que va a tener de cerca
         dat.set([anchoDe(a.copa[k], R, p ? ANGOSTO : undefined) * R, a.tipo[k], s, o / l.length], o * 4);
         caja.expandByPoint(v.set(x, y, z)); caja.expandByPoint(v.set(x, y + a.alto[k], z));
+        if (this.editable) puestos.push({ tipo: this.indice.tipos[a.tipo[k]], en: [x, -z], alto: h, copa: a.copa[k], azar: s, giro: s * Math.PI * 2, podado: !!a.podado[k] });
       });
-      const g = new T.InstancedBufferGeometry(); g.index = this.base.index; Object.assign(g.attributes, this.base.attributes);
-      g.setAttribute('aPos', new T.InstancedBufferAttribute(pos, 4)); g.setAttribute('aDat', new T.InstancedBufferAttribute(dat, 4)); g.setAttribute('aLimpio', new T.InstancedBufferAttribute(limpio, 1));
-      g.boundingSphere = caja.getBoundingSphere(new T.Sphere()); g.boundingSphere.radius += 10; g.instanceCount = l.length;
-      const malla = new T.Mesh(g, this.material), m = caja.getCenter(new T.Vector3()); malla.matrixAutoUpdate = false; this.grupo.add(malla);
-      return [{ x: m.x, y: m.y, z: m.z, n: l.length, pos, dat, limpio, malla }];
+      const quedan = cambios?.quitar.size ? [...l.keys()].filter((o) => !cambios.quitar.has(l[o])) : null; // recién acá: así los demás conservan su forma
+      if (quedan) {
+        if (!quedan.length) return [];
+        const solo = (f: Float32Array, n: number) => Float32Array.from(quedan.flatMap((o) => [...f.subarray(o * n, o * n + n)]));
+        return [this.cuadro(solo(pos, 4), solo(dat, 4), solo(limpio, 1), caja, { puestos: quedan.map((o) => puestos[o]) })];
+      }
+      return [this.cuadro(pos, dat, limpio, caja, { puestos })];
+    }), ...this.agregados(cambios?.poner ?? [])];
+  }
+
+  /** Los que puso el editor: un cuadro aparte cada 250 m. */
+  private agregados(cosas: NonNullable<ReturnType<Capa['arboles']>>['poner']): Cuadro[] {
+    const por = new Map<string, typeof cosas>();
+    for (const c of cosas) { const k = c.a!.en.map((v) => Math.floor(v / CUADRO)).join(); por.set(k, [...(por.get(k) ?? []), c]); }
+    return [...por.values()].map((l) => {
+      const caja = new T.Box3(), pos: number[] = [], dat: number[] = [], limpio: number[] = [], giro: number[] = [], puestos: ArbolPuesto[] = [];
+      for (const cosa of l) {
+        const { en, alto: h = 8, copa = 2, azar: s = 0.5, podado = false, giro: g } = cosa.a!, tipo = this.indice.tipos.indexOf(cosa.tipo), x = en[0], z = -en[1], y = this.r.altura(x, z) + this.escalon(x, z) - 0.05;
+        const p = podado ? limpioDe(h, s) : 0, vs = this.modelos[tipo].media, m = vs[p ? varianteDe(vs, copa / h, s) : 0], R = (m.radio * h) / m.alto;
+        pos.push(x, y, z, h); dat.push(anchoDe(copa, R, p ? ANGOSTO : undefined) * R, tipo, s, 0); limpio.push(p); giro.push(g);
+        caja.expandByPoint(new T.Vector3(x, y, z)); caja.expandByPoint(new T.Vector3(x, y + h, z)); puestos.push({ tipo: cosa.tipo, en, alto: h, copa, azar: s, giro: g, podado, cosa });
+      }
+      return this.cuadro(new Float32Array(pos), new Float32Array(dat), new Float32Array(limpio), caja, { giro, puestos });
     });
+  }
+
+  private cuadro(pos: Float32Array, dat: Float32Array, limpio: Float32Array, caja: T.Box3, resto: Pick<Cuadro, 'giro' | 'puestos'>): Cuadro {
+    const g = new T.InstancedBufferGeometry(); g.index = this.base.index; Object.assign(g.attributes, this.base.attributes);
+    g.setAttribute('aPos', new T.InstancedBufferAttribute(pos, 4)); g.setAttribute('aDat', new T.InstancedBufferAttribute(dat, 4)); g.setAttribute('aLimpio', new T.InstancedBufferAttribute(limpio, 1));
+    g.boundingSphere = caja.getBoundingSphere(new T.Sphere()); g.boundingSphere.radius += 10; g.instanceCount = limpio.length;
+    const malla = new T.Mesh(g, this.material), m = caja.getCenter(new T.Vector3()); malla.matrixAutoUpdate = false; this.grupo.add(malla);
+    return { x: m.x, y: m.y, z: m.z, n: limpio.length, pos, dat, limpio, malla, ...resto };
+  }
+
+  // ---------- para el editor
+  /** Cambia la capa de ediciones y replanta las teselas que tocan esos lugares. */
+  editar(capa: Capa, lugares: [number, number][]) {
+    this.capa = capa; const { lado } = this.indice;
+    for (const [k, t] of this.teselas) {
+      if (typeof t === 'string' || !t.a) continue;
+      const [i, j] = k.split('_').map(Number), x = this.r.x0 + i * lado, z = this.r.z0 + j * lado;
+      if (!lugares.some(([e, n]) => e > x - lado && e < x + 2 * lado && -n > z - lado && -n < z + 2 * lado)) continue;
+      const viejos = t.cuadros; t.cuadros = this.plantar(t.a, i, j); for (const c of viejos) this.arrancar(c); this.cambio = true;
+    }
+  }
+  /** Los árboles cargados a menos de `d` metros, con la altura de su pie. */
+  *puestosCerca(x: number, z: number, d: number): Generator<{ p: ArbolPuesto; y: number }> {
+    for (const c of this.cuadrosCerca(x, z, d)) for (const [i, p] of (c.puestos ?? []).entries()) if (Math.abs(p.en[0] - x) < d && Math.abs(-p.en[1] - z) < d) yield { p, y: c.pos[i * 4 + 1] };
+  }
+  get tiposDeArbol() { return this.indice.tipos.map((t, i) => ({ tipo: t, nombre: this.tipos[i].nombre })); }
+  /** Si ya se cargó la tesela de un lugar, para saber si un cambio encontró su árbol. */
+  hallados(): Set<string> {
+    const s = new Set<string>(), { lado } = this.indice;
+    for (const [k, t] of this.teselas) if (typeof t !== 'string' && t.a) { const [i, j] = k.split('_').map(Number); for (const c of this.capa?.arboles(t.a, this.indice.tipos, this.r.x0 + i * lado, this.r.z0 + j * lado, lado, () => false, k)?.quitar.values() ?? []) s.add(c.id); }
+    return s;
   }
 
   private *cuadrosCerca(x: number, z: number, d: number) {
@@ -244,18 +297,18 @@ export class Arboles {
       if (d < hasta) arboles.push([d, c, i]);
     }
     arboles.sort((a, b) => a[0] - b[0]);
-    for (const [d, { pos, dat, limpio }, i] of arboles) {
-      const t = listas[dat[i + 1]], datos = [pos[i], pos[i + 1], pos[i + 2], pos[i + 3], dat[i], dat[i + 2], d, limpio[i / 4]];
+    for (const [d, { pos, dat, limpio, giro }, i] of arboles) {
+      const t = listas[dat[i + 1]], datos = [pos[i], pos[i + 1], pos[i + 2], pos[i + 3], dat[i], dat[i + 2], d, limpio[i / 4], giro?.[i / 4] ?? dat[i + 2] * Math.PI * 2];
       const cual = limpio[i / 4] ? varianteDe(this.modelos[dat[i + 1]].media, dat[i] / pos[i + 3], dat[i + 2]) : Math.floor(((dat[i + 2] * 977) % 1) * t.media.length); // las variantes son las mismas en los dos niveles
       if (d < cerca) t.cerca[cual].push(...datos);
       if (d > desde) t.media[cual].push(...datos);
     }
     const antes = this.hay, m4 = new T.Matrix4(), q = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), e = new T.Vector3(), o = new T.Vector3(); this.hay = arboles.length > 0;
     this.modelos.forEach((par, t) => (['cerca', 'media'] as const).forEach((nivel) => par[nivel].forEach((m, v) => {
-      const l = listas[t][nivel][v]; m.n = l.length / 8;
+      const l = listas[t][nivel][v]; m.n = l.length / 9;
       if (m.lejania.length < m.n) { const cap = Math.ceil(m.n * 1.4) + 32; m.lejania = new Float32Array(cap); m.bultos = new Float32Array(cap * 4); } // crece de a saltos, para no pedir memoria a cada paso
       for (let i = 0; i < m.n; i++) {
-        const k = i * 8, s = l[k + 3] / m.alto; m.lejania[i] = l[k + 6];
+        const k = i * 9, s = l[k + 3] / m.alto; m.lejania[i] = l[k + 6];
         m.bultos.set([l[k], l[k + 1] + l[k + 3] / 2, l[k + 2], Math.hypot(l[k + 3] / 2, m.radio * anchoDe(l[k + 4], m.radio * s, l[k + 7] ? ANGOSTO : undefined) * s)], i * 4);
       }
       for (const p of m.piezas) {
@@ -266,9 +319,9 @@ export class Arboles {
         }
         sombra.count = 0; sombra.visible = malla.visible = m.n > 0;
         for (let i = 0; i < m.n; i++) {
-          const k = i * 8, copa = l[k + 4], azar = l[k + 5], alto = l[k + 3], limpio = l[k + 7], s = alto / m.alto;
+          const k = i * 9, copa = l[k + 4], azar = l[k + 5], alto = l[k + 3], limpio = l[k + 7], s = alto / m.alto;
           e.set(anchoDe(copa, m.radio * s, limpio ? ANGOSTO : undefined) * s, s, 0); e.z = e.x;
-          m4.compose(o.set(l[k], l[k + 1], l[k + 2]), q.setFromAxisAngle(arriba, azar * Math.PI * 2), e).multiply(local);
+          m4.compose(o.set(l[k], l[k + 1], l[k + 2]), q.setFromAxisAngle(arriba, l[k + 8]), e).multiply(local);
           if (limpio) { const n = m4.elements; n[3] = m.pie * alto; n[7] = Math.max(limpio, n[3]); n[11] = alto; } // la fila de abajo, que siempre es 0 0 0 1, lleva la poda (ver GLSL_PODA)
           sombra.setMatrixAt(i, m4);
           p.tonos.set(tono(azar, this.tipos[t].varia), i * 3);

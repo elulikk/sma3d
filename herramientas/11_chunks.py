@@ -12,6 +12,7 @@ import numpy as np
 import shapely
 from PIL import Image
 from shapely import STRtree
+import ediciones
 from arboles_vereda import cuadrado
 from estaciones import estaciones
 from sobre_vereda import acomodar
@@ -193,7 +194,7 @@ for k in sorted(chunks):
     base = round(float(np.median(alturas))) if alturas else 0      # un cuadrado puede tener solo muebles
     lejanas, suelo = Malla(), Malla()
     for e in c["edificios"]:
-        volumen(lejanas, e, base)
+        volumen(lejanas, ediciones.con_cambios(e), base)       # el cuadrado va sin cambios: los pone la app
     bajar = lambda v: np.array(v).reshape(-1, 3) - (0, 0, base)
     for s, v in zip(c["veredas"], enteras_k):
         suelo.suma(bajar(v), vereda.get(cat_veredas["veredas"].get(s["id"]), vereda["comun"]))
@@ -214,3 +215,8 @@ hitos = [{q: e[q] for q in ("id", "piso", "anillos")} for e in casas["edificios"
 (destino / "indice.json").write_text(json.dumps({"lado": LADO, "esquina": [X0, Y1], "fino": FINO, "alto": centro["alto"], "borde": centro["borde"], "tierra": centro["tierra"], "manzanas": centro["manzanas"], "rampas": centro["rampas"], "asfalto": centro["asfalto"], "hormigon": centro["hormigon"], "estaciones": estaciones(),
     "hitos": {"origen": [ox, oy], "edificios": hitos}, "chunks": indice}, separators=(",", ":")), encoding="utf-8")
 print(len(indice), "cuadrados |", sum(len(c["edificios"]) for c in chunks.values()), "edificios | lejos.bin", round((destino / "lejos.bin").stat().st_size / 1e3), "kB | indice", round((destino / "indice.json").stat().st_size / 1e3), "kB | hitos", len(hitos))
+hay = defaultdict(list)
+for grupo in (muebles["puestos"], calle["puestos"], arbolado):
+    for tipo, l in grupo.items():
+        hay[tipo] += [(q[0] + ox, q[1] + oy) for q in l]
+ediciones.avisar("edificio", sorted(set(ediciones.EDICIONES["edificios"]) - {e["id"] for e in casas["edificios"]})); ediciones.avisar("objeto", ediciones.sin_duenio("objeto", hay))

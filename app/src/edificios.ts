@@ -15,7 +15,7 @@ export interface Edificio {
   anillos: number[][]; caras: number[]; // por lado: 0 medianera, 1 ventanas, 2 vidriera
   color_bajo?: string; ultimo?: string; color_ultimo?: string; // material del último piso, si es distinto
   detalle?: Detalle;
-  tejado: number[]; cierre: number[]; filo: number[];
+  tejado: number[]; cierre: number[]; filo: number[]; forma?: string; // dos-aguas, faldones o plano
   cerco?: [number, ...number[][]]; // casas sin ficha: tipo y tiras de x, y, altura del terreno (ver casas-rasgos.ts)
   obra?: number; // edificio sin terminar (ver obra.ts)
   finales?: string[]; // colores de su ficha: son el color que se quiere ver, no un tinte

@@ -3,5 +3,5 @@
     "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler", "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "types": ["vite/client", "node"], "strict": true, "noEmit": true, "resolveJsonModule": true, "skipLibCheck": true, "noUnusedLocals": true
   },
-  "include": ["app/src", "test", "vite.config.ts"]
+  "include": ["app/src", "app/editor", "editor", "test", "vite.config.ts"]
 }

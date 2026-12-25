@@ -1,0 +1,173 @@
+import type { DatosChunk, IndiceChunks } from './chunks';
+import type { Arbolado } from './arboles';
+import type { Edificio } from './edificios';
+import type { Puesto } from './muebles';
+import type { Datos } from './sueltos';
+import { FORMAS, armarTecho, type Forma } from './techos';
+
+/*
+ * La capa de cambios hechos con el editor (app/editor): datos/ediciones.json. Lo generado por herramientas/ no se toca; esto se aplica encima al
+ * cargar cada cuadrado y cada tesela de árboles. Vacía, devuelve los mismos objetos que recibió. Posiciones en metros del mundo: (este, norte).
+ */
+export type Lugar = [este: number, norte: number];
+/** Lo que se cambió de un edificio, con los nombres del catálogo (texturas/edificios.json). Lo que no figura queda como vino. */
+export interface CambioEdificio {
+  pisos?: number; forma?: Forma; techo?: string; color_techo?: string; muro?: string; color?: string; planta_baja?: string; color_bajo?: string;
+  vidriera?: boolean; /** Pisos con balcón. */ balcon?: number[]; /** Vacío: sin cartel. */ cartel?: string;
+}
+export type Capa3 = 'puestos' | 'calle' | 'arbolado';
+/** Dónde queda una cosa. `escala`, para los objetos; `alto`, `copa`, `azar` y `podado`, para los árboles. `azar` conserva la forma y el tono. */
+export interface Puesta { en: Lugar; giro: number; escala?: number; datos?: Datos; alto?: number; copa?: number; azar?: number; podado?: boolean }
+/** Un árbol o un objeto cambiado. `de`: dónde estaba (sin él, es agregado). `a`: dónde queda; null, se borró. */
+export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; capa?: Capa3; de?: Lugar; a: Puesta | null }
+export interface Ediciones { formato: 1; edificios: Record<string, { en: Lugar; nombre?: string; cambios: CambioEdificio }>; cosas: Cosa[] }
+
+export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
+export const estaVacia = (e: Ediciones) => !e.cosas.length && !Object.keys(e.edificios).length;
+/** Metros que puede haberse corrido algo al regenerar y seguir siendo lo mismo. */
+export const TOLERANCIA = 1.5;
+export const MUROS = ['madera', 'tablas', 'revoque', 'piedra', 'bola', 'ladrillo', 'chapa'], TECHOS = ['chapa', 'tejuela'];
+const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
+
+/** Revisa un archivo leído y tira un error que dice qué está mal. */
+export function validar(x: unknown): Ediciones {
+  const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
+  const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
+  if (!objeto(x) || x.formato !== 1) return mal('formato desconocido');
+  if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
+  const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
+  const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
+    pisos: (v) => Number.isInteger(v) && num(v, 1, 12), forma: de(FORMAS), techo: de(TECHOS), color_techo: color, muro: de(MUROS), color, planta_baja: de(MUROS), color_bajo: color,
+    vidriera: (v) => typeof v === 'boolean', balcon: (v) => Array.isArray(v) && v.every((n) => Number.isInteger(n) && num(n, 1, 12)), cartel: (v) => typeof v === 'string' && v.length <= 60,
+  };
+  for (const [id, e] of Object.entries(x.edificios)) {
+    if (!objeto(e) || !lugar(e.en) || !objeto(e.cambios)) return mal(`edificio ${id}`);
+    for (const [k, v] of Object.entries(e.cambios)) if (!Object.hasOwn(claves, k) || !claves[k as keyof CambioEdificio](v)) return mal(`edificio ${id}, \`${k}\``);
+  }
+  const vistos = new Set<string>();
+  for (const c of x.cosas) {
+    if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id) || typeof c.tipo !== 'string' || !['objeto', 'arbol'].includes(c.clase)) return mal(`cosa ${objeto(c) ? c.id : '?'}`);
+    vistos.add(c.id);
+    if (c.clase === 'objeto' && !CAPAS.includes(c.capa)) return mal(`cosa ${c.id}, \`capa\``);
+    if (c.de !== undefined && !lugar(c.de) || c.a === undefined || !c.de && !c.a) return mal(`cosa ${c.id}, lugar`);
+    const a = c.a; if (a === null) continue;
+    if (!objeto(a) || !lugar(a.en) || !num(a.giro, -100, 100) || (a.datos !== undefined && !objeto(a.datos)) || (c.clase === 'arbol' ? !num(a.alto, 0.5, 80) || !num(a.copa, 0.1, 30) || !num(a.azar, 0, 1) : !num(a.escala, 0.05, 20))) return mal(`cosa ${c.id}, puesta`);
+  }
+  return x as unknown as Ediciones;
+}
+
+/** Reparte los pedidos entre los candidatos, primero los que están más cerca: cada uno se lleva a lo sumo uno. */
+function emparejar(pedidos: Cosa[], candidatos: { tipo: string; en: Lugar }[]): Map<number, Cosa> {
+  const pares: [number, number, Cosa][] = [], tomado = new Map<number, Cosa>(), hechos = new Set<Cosa>();
+  for (const c of pedidos) candidatos.forEach((q, i) => {
+    if (q.tipo !== c.tipo) return;
+    const d = Math.hypot(q.en[0] - c.de![0], q.en[1] - c.de![1]); if (d <= TOLERANCIA) pares.push([d, i, c]);
+  });
+  for (const [, i, c] of pares.sort((a, b) => a[0] - b[0])) if (!tomado.has(i) && !hechos.has(c)) { tomado.set(i, c); hechos.add(c); }
+  return tomado;
+}
+
+/** Un objeto de calle ya ubicado. `cosa`: el cambio que lo puso o que le toca; `original`: como vino del mapa. */
+export interface Objeto { capa: Capa3; tipo: string; en: Lugar; puesto: Puesto; cosa?: Cosa }
+
+/** Metros a los que se mira si una pared da a la calle, y desde qué largo cuenta. Como en herramientas/6_edificios.py. */
+const A_LA_CALLE = 7, LARGO_FRENTE = 2.4;
+export type EnManzana = (x: number, z: number) => boolean;
+/** Los lados de un edificio que dan a la calle, del más largo al más corto; si ninguno da, el más largo que no sea medianera. */
+export function frentes(e: Edificio, [ox, oy]: Lugar, enManzana: EnManzana): { lado: number; largo: number; calle: boolean }[] {
+  const r = e.anillos[0], n = r.length / 2;
+  const l = Array.from({ length: n }, (_, k) => {
+    const j = (k + 1) % n, x = r[k * 2], y = r[k * 2 + 1], dx = r[j * 2] - x, dy = r[j * 2 + 1] - y, largo = Math.hypot(dx, dy) || 1;
+    return { lado: k, largo, calle: !enManzana(x + dx / 2 + (dy / largo) * A_LA_CALLE + ox, -(y + dy / 2 - (dx / largo) * A_LA_CALLE + oy)) };
+  }).filter((q) => e.caras[q.lado] && q.largo > LARGO_FRENTE).sort((a, b) => b.largo - a.largo);
+  const c = l.filter((q) => q.calle); return c.length ? c : l.slice(0, 1);
+}
+
+/** El edificio con sus cambios puestos. Lo mismo hace herramientas/ediciones.py para el volumen lejano. */
+export function aplicarEdificio(e: Edificio, c: CambioEdificio, origen: Lugar, enManzana: EnManzana): Edificio {
+  const n: Edificio = { ...e, detalle: e.detalle && { ...e.detalle } }, finales = new Set(e.finales), visto = (color: string) => { if (color.toLowerCase() !== '#ffffff') finales.add(color); return color; };
+  if (c.pisos) n.pisos = c.pisos;
+  if (c.muro && c.muro !== e.muro) { n.muro = c.muro; if (e.bajo === e.muro) n.bajo = c.muro; n.color = '#ffffff'; } // el color viejo era un tinte para el otro material
+  if (c.color) n.color = visto(c.color);
+  if (c.planta_baja && c.planta_baja !== e.bajo) { n.bajo = c.planta_baja; delete n.color_bajo; }
+  if (c.color_bajo) n.color_bajo = visto(c.color_bajo);
+  if (c.techo && c.techo !== e.techo) { n.techo = c.techo; n.tinte = '#ffffff'; }
+  if (c.color_techo) n.tinte = visto(c.color_techo);
+  if (c.forma && c.forma !== e.forma) {
+    Object.assign(n, armarTecho(e.anillos, c.forma, e.caras.includes(0)), { forma: c.forma });
+    if (e.casa) { n.casa = [...e.casa]; n.casa[2] &= ~(16 | 64); } // la buhardilla y el testero de madera eran del otro techo
+    if (n.detalle && c.forma === 'plano') { delete n.detalle.chimeneas; delete n.detalle.hastiales; }
+  }
+  if (c.vidriera !== undefined || c.balcon || c.cartel !== undefined) {
+    const f = frentes(n, origen, enManzana), d = { ...n.detalle };
+    if (c.vidriera) { n.caras = [...n.caras]; for (const q of f) n.caras[q.lado] = 2; }
+    else if (c.vidriera === false) { n.caras = n.caras.map((q) => Math.min(q, 1)); if (n.bajo === 'vidriera') n.bajo = n.muro; }
+    if (c.balcon) d.balcon = c.balcon.filter((p) => p < n.pisos).flatMap((p) => f.filter((q) => q.largo > 3).map((q): [number, number] => [q.lado, p]));
+    if (c.cartel) { if (f[0]) d.cartel = [d.cartel?.[0] ?? f[0].lado, c.cartel]; } else if (c.cartel === '') delete d.cartel;
+    n.detalle = d;
+  }
+  if (finales.size) n.finales = [...finales];
+  if (!n.detalle) delete n.detalle;
+  return n;
+}
+
+const redondo = (v: number) => Math.round(v * 100) / 100;
+const cercaDe = ([x, y]: Lugar, x0: number, y1: number, lado: number, m: number) => x >= x0 - m && x < x0 + lado + m && y <= y1 + m && y > y1 - lado - m;
+
+/** Un árbol ya ubicado, para el editor. */
+export interface ArbolPuesto { tipo: string; en: Lugar; alto: number; copa: number; azar: number; giro: number; podado: boolean; cosa?: Cosa }
+
+/** La capa lista para aplicar. `d`: qué cuadrados hay; lo que quede fuera de todos va al más cercano. */
+export class Capa {
+  constructor(readonly ed: Ediciones, private d: Pick<IndiceChunks, 'lado' | 'esquina'> & { chunks: Record<string, unknown> }, private enManzana: EnManzana) {}
+
+  /** El cuadrado que dibuja lo que se pone en un lugar. */
+  cuadradoDe([x, y]: Lugar): string {
+    const { lado, esquina: [ex, ey] } = this.d, k = `${Math.floor((x - ex) / lado)}_${Math.floor((ey - y) / lado)}`; if (k in this.d.chunks) return k;
+    let mejor = '', d = Infinity;
+    for (const q of Object.keys(this.d.chunks)) { const [i, j] = q.split('_').map(Number), l = Math.hypot(ex + (i + 0.5) * lado - x, ey - (j + 0.5) * lado - y); if (l < d) { d = l; mejor = q; } }
+    return mejor;
+  }
+
+  /** Los objetos de un cuadrado como quedan, y qué cambios encontraron acá su original. */
+  objetos(k: string, d: DatosChunk): { lista: Objeto[]; tocado: boolean; hallados: Set<string> } {
+    const [ox, oy] = d.origen, { lado } = this.d, todos: Objeto[] = [];
+    for (const capa of CAPAS) for (const [tipo, l] of Object.entries((capa === 'puestos' ? d.puestos : d[capa]?.puestos) ?? {})) for (const puesto of l) todos.push({ capa, tipo, puesto, en: [puesto[0] + ox, puesto[1] + oy] });
+    const cosas = this.ed.cosas.filter((c) => c.clase === 'objeto'), t = emparejar(cosas.filter((c) => c.de && cercaDe(c.de, ox, oy, lado, TOLERANCIA)), todos), nuevos = cosas.filter((c) => c.a && this.cuadradoDe(c.a.en) === k);
+    const lista = todos.filter((_, i) => !t.has(i));
+    for (const c of nuevos) { const { en, giro, escala = 1, datos } = c.a!; lista.push({ capa: c.capa!, tipo: c.tipo, en, puesto: [redondo(en[0] - ox), redondo(en[1] - oy), giro, escala, ...(datos ? [datos] : [])] as unknown as Puesto, cosa: c }); }
+    return { lista, tocado: t.size + nuevos.length > 0, hallados: new Set([...t.values()].map((c) => c.id)) };
+  }
+
+  /** Un cuadrado con los cambios puestos. Si no le toca ninguno, el mismo objeto. */
+  chunk(k: string, d: DatosChunk): DatosChunk {
+    const { ed } = this; if (estaVacia(ed)) return d;
+    let n = d;
+    if (d.edificios.some((e) => ed.edificios[e.id])) n = { ...n, edificios: d.edificios.map((e) => (ed.edificios[e.id] ? aplicarEdificio(e, ed.edificios[e.id].cambios, d.origen, this.enManzana) : e)) };
+    const { lista, tocado } = this.objetos(k, d); if (!tocado) return n;
+    const por = (capa: Capa3) => { const r: Record<string, Puesto[]> = {}; for (const o of lista) if (o.capa === capa) (r[o.tipo] ??= []).push(o.puesto); return r; };
+    n = { ...n, puestos: por('puestos') }; const calle = por('calle'), arbolado = por('arbolado');
+    if (d.calle || Object.keys(calle).length) n.calle = { puestos: calle, cables: d.calle?.cables ?? [] };
+    if (d.arbolado || Object.keys(arbolado).length) n.arbolado = { puestos: arbolado };
+    return n;
+  }
+
+  /** Qué árboles de una tesela se sacan (por su número) y cuáles se ponen. `x0`, `z0`: su esquina noroeste. */
+  arboles(a: Arbolado, tipos: string[], x0: number, z0: number, lado: number, hay: (k: string) => boolean, clave: string): { quitar: Map<number, Cosa>; poner: Cosa[] } | null {
+    const cosas = this.ed.cosas.filter((c) => c.clase === 'arbol'); if (!cosas.length) return null;
+    const suyas = cosas.filter((c) => c.de && cercaDe(c.de, x0, -z0, lado, TOLERANCIA)), quitar = new Map<number, Cosa>();
+    if (suyas.length) {
+      const cerca: number[] = [];
+      for (let k = 0; k < a.n; k++) if (suyas.some((c) => Math.abs(x0 + a.este[k] - c.de![0]) <= TOLERANCIA && Math.abs(-z0 - a.sur[k] - c.de![1]) <= TOLERANCIA)) cerca.push(k);
+      for (const [i, c] of emparejar(suyas, cerca.map((k) => ({ tipo: tipos[a.tipo[k]], en: [x0 + a.este[k], -z0 - a.sur[k]] as Lugar })))) quitar.set(cerca[i], c);
+    }
+    const [ci, cj] = clave.split('_').map(Number);
+    const poner = cosas.filter((c) => { // donde no hay tesela, la dibuja la más cercana de alrededor
+      if (!c.a || !tipos.includes(c.tipo)) return false;
+      const i = ci + Math.floor((c.a.en[0] - x0) / lado), j = cj + Math.floor((-c.a.en[1] - z0) / lado); if (hay(`${i}_${j}`)) return i === ci && j === cj;
+      for (const [u, v] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]]) if (hay(`${i + u}_${j + v}`)) return i + u === ci && j + v === cj;
+      return false;
+    });
+    return quitar.size || poner.length ? { quitar, poner } : null;
+  }
+}
