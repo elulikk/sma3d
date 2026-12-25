@@ -1,3 +1,4 @@
+import { esPatio } from './patios';
 import { HUELLAS } from './reemplazos';
 import * as T from 'three';
 import type { Bulto } from './casas';
@@ -98,6 +99,7 @@ export class Chunks {
   ponerLejos(b: Uint8Array) {
     const v = leerLejos(b, this.d);
     const casas = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.casas)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
+    for (const { suelo } of v.values()) patiosDeLejos(suelo);
     const suelo = lote(this.cuadrados.map((c) => geometria(this.rampas ? this.rampas.volumen(v.get(c.k)!.suelo) : v.get(c.k)!.suelo)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA }));
     suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.lejos = { casas, suelo }; this.grupo.add(suelo, casas); this.vaciar(this.vacios);
   }
@@ -225,6 +227,14 @@ export class Chunks {
     if (this.edificioEn(x, z, 0.35)) return true;
     for (const c of this.completos()) if (c.muebles.choca(x, z)) return true;
     return false;
+  }
+}
+
+/** De lejos, los lotes del casco también son patio: se cambia el verde de `lote` (SUELOS en 11_chunks.py) por un gris parecido al de cerca. */
+function patiosDeLejos({ pos, color }: Volumen) {
+  for (let i = 0; i < pos.length; i += 3) {
+    const [r, g, b] = [color[i], color[i + 1], color[i + 2]];
+    if (r > g * 0.9 && r < g && b < g * 0.6 && esPatio(pos[i], -pos[i + 2])) { color[i] = 0.205; color[i + 1] = 0.195; color[i + 2] = 0.178; }
   }
 }
 

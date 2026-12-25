@@ -16,8 +16,8 @@ function matas(x: number, z: number, lado: number, s = suelos, tope = 700): Mata
 const sembrado = Object.entries(LUGARES).map(([n, [x, z, l]]) => [n, matas(x, z, l)] as const);
 
 describe('pasto', () => {
-  it.each(sembrado)('%s: hay, y ninguna mata cae en asfalto, calle, agua, vereda, sendero, cordón ni casa', (_, l) => {
-    expect(l.length).toBeGreaterThan(2000);
+  it.each(sembrado)('%s: hay, y ninguna mata cae en asfalto, calle, agua, vereda, sendero, cordón ni casa', (n, l) => {
+    if (n === 'avenida') expect(l.length).toBeLessThan(200); else expect(l.length).toBeGreaterThan(2000); // en el casco los fondos son patios (patios.ts)
     const mal: Record<string, number> = {}; for (const m of l) pisando(m, mal);
     expect(mal).toEqual({});
   }, 20000);

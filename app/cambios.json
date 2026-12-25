@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.73.0",
+    "fecha": "2026-12-25",
+    "titulo": "El centro sin baldíos",
+    "cambios": [
+      "En todo el casco céntrico, del lago a la RN 40, los fondos de las manzanas ya no son pasto: son patios de hormigón, ripio, bloques y entradas de auto",
+      "Las plazas, el jardín de Parques Nacionales y el campo de deportes siguen verdes",
+      "La cuadra de enfrente de la YPF también tiene patios y vereda",
+      "De lejos y desde el aire el centro se ve igual de construido que de cerca"
+    ]
+  },
+  {
     "version": "0.72.0",
     "fecha": "2026-12-25",
     "titulo": "Parques, Bomberos y Villegas",

@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
+import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
 import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './muelle';
 import { PLAYON, TRASTIENDA, cartelGomeria, gomeria } from './gomeria';
@@ -307,6 +308,7 @@ export function contornos(estaciones: Estacion[]): number[][] {
   return [
     ...estaciones.map((e) => { const r = rango(pares(e.planta)); return caja_(e, r.x0 - 1, r.z0 - 1, r.x1 + 1, r.z1 + 1); }),
     ...PATIOS_DE_LOSAS,
+    ...PATIOS_ENFRENTE.map((q) => q.flatMap(([x, z]) => aMundo(ENFRENTE, x, z))),
     ...EXPLANADA.map((q) => q.flatMap(([x, z]) => aMundo(MUELLE, x, z))),
     ...Object.values(PISOS).map((q) => q.flatMap(([x, z]) => aMundo(HOSPITAL, x, z))),
     caja_(YPF, PLAYA.x0 - 0.5, PLAYA.z0 - 1, PLAYA.x1 + 0.5, PLAYA.z1 + 0.5),
@@ -345,6 +347,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(MUELLE, AGUA);
     sumar(g, muelle(suelo), 5000); g.add(cartelesMuelle(suelo), explanada(suelo));
+  }
+  {
+    const { g, suelo } = lugar(ENFRENTE, altura(ENFRENTE.en[0], -ENFRENTE.en[1]));
+    sumar(g, enfrente(suelo), 3000);
   }
   {
     const { g, suelo } = lugar(HOSPITAL, altura(HOSPITAL.en[0], -HOSPITAL.en[1]));

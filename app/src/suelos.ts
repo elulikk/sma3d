@@ -1,3 +1,4 @@
+import { esPatio } from './patios';
 import { cajaDe } from './centro';
 import type { DatosChunk, IndiceChunks } from './chunks';
 import type { Mundo, Relieve } from './relieve';
@@ -130,7 +131,7 @@ export class Sitio {
         const u = ((t[3] - t[1]) * (y - t[2]) - (x - t[1]) * (t[4] - t[2])) * t[7], v = ((x - t[1]) * (t[6] - t[2]) - (t[5] - t[1]) * (y - t[2])) * t[7]; // pesos del tercer vértice y del segundo
         if (u >= 0 && v >= 0 && u + v <= 1) { clase = t[0]; parte = t[8] * (1 - u - v) + t[9] * v + t[10] * u; break; }
       }
-      if (clase < 0) return false;
+      if (clase < 0 || (clase === CLASE.lote && esPatio(x, y))) return false;
     }
     let vigor = clase === CLASE.borde ? suave(0.22, 0.8, parte) : clase === CLASE.umbria ? 0.16 : 1;
     if (clase === CLASE.terreno) {

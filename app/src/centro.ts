@@ -1,4 +1,5 @@
 import { parchar } from './parches';
+import { PATIOS_GLSL } from './patios';
 import * as T from 'three';
 import { seguirArbolado } from './calle';
 import { dentroDe } from './relieve';
@@ -52,7 +53,7 @@ export class MaterialesSuelo {
     this.capas = {
       cordon: granulado(ruido, [0.37, 0.37, 0.355], [0.26, 0.26, 0.25], 1.3, 'cordon'),       // hormigón gris gastado
       pasto: granulado(ruido, ...PASTO, 'cesped'),
-      lote: granulado(ruido, ...LOTE, 'cesped'),
+      lote: granulado(ruido, ...LOTE, 'cesped', true),
       cebra: pintura(ruido), umbria: granulado(ruido, ...UMBRIA, 'cesped'),
     };
   }
@@ -203,7 +204,7 @@ function bordeDeTierra(ruido: T.Texture, ripio: T.Texture) {
 }
 
 /** Color entre dos tonos, mezclados con el ruido en metros del mundo. El promedio de los dos se usa de lejos (11_chunks.py). */
-function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, que: 'cordon' | 'cesped') {
+function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, que: 'cordon' | 'cesped', patio = false) {
   const cordon = que === 'cordon';
   const m = shaderConRelieve(new T.MeshLambertMaterial(ENCIMA));
   m.onBeforeCompile = (s) => {
@@ -217,12 +218,13 @@ function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, q
         diffuseColor.rgb = mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, g));`);
     if (!cordon) {
       Object.assign(s.uniforms, { tCesped: CESPED.textura, cuantoC: CESPED.cuanto });
-      s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D tCesped; uniform float cuantoC; ${MANCHONES}\nvoid main() {`)
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D tCesped; uniform float cuantoC; ${MANCHONES}${patio ? PATIOS_GLSL : ''}\nvoid main() {`)
         .replace('#include <color_fragment>', `
           diffuseColor.rgb = manchones(diffuseColor.rgb, vMundo.xz, fino);
           #ifdef CON_RELIEVE
           if (cuantoC > 0.) diffuseColor.rgb *= mix(1., texture2D(tCesped, vMundo.xz / 1.5).r * 2., .85);
           #endif
+          ${patio ? 'diffuseColor.rgb = patios(diffuseColor.rgb, vec2(vMundo.x, -vMundo.z), fino, texture2D(tRui, vMundo.xz / 1.3).r, texture2D(tRui, vMundo.zx / 27.).g);' : ''}
           #include <color_fragment>`);
       return;
     }
@@ -232,7 +234,7 @@ function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, q
       .replace('#include <color_fragment>', '#include <color_fragment>\n#ifdef CON_RELIEVE\ncordon(diffuseColor.rgb, vMundo, distance(vMundo, cameraPosition), texture2D(tRui, vMundo.xz / 1.7 + vMundo.y).rgb);\n#endif')
       .replace('#include <normal_fragment_maps>', '#ifdef CON_RELIEVE\nnormal = normalize(normal + (viewMatrix * vec4(desvioN, 0.)).xyz);\n#endif');
   };
-  m.customProgramCacheKey = () => `granulado${a}${b}${metros}`;
+  m.customProgramCacheKey = () => `granulado${a}${b}${metros}${patio}`;
   return m;
 }
 

@@ -337,6 +337,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Prop nuevo en el catálogo: poste de hormigón con caja.
 - Sigue: sacar el pasto y los baldíos del centro, empezando por enfrente de la YPF; alrededores del hospital y del muelle.
 
+### El centro sin baldíos (v0.73.0, hecho)
+- `patios.ts`: qué zona es casco, qué queda verde y cómo se pinta cada lote; sin rearmar el mapa. `enfrente.ts`: la cuadra del otro lado de Koessler.
+- Los materiales de cada patio son inventados: el mapa no los trae.
+- Sigue: más construcciones y medianeras en las manzanas con pocos edificios; alrededores del hospital y del muelle.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
