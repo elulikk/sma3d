@@ -262,6 +262,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `mudados.ts`: mover, girar, agrandar y borrar edificios del mapa y casas simples; el cerco acompaña. Con eso `ediciones.json` pasa a formato 4.
 - Sigue: duplicar edificios, revisar que el mapa del juego muestre el lugar nuevo, y caminos y senderos.
 
+### Esquinas, Moreno y editor 0.8 (v0.60, hecho)
+- Receta en `docs/como-detallar-un-edificio.md`; claves `frentes`, `volumenes`, `toldo`, `losas`.
+- Editor: caminos y senderos con ancho por punto, duplicar edificios, mapa del juego con los cambios.
+- Sigue: Rosas y Pérez, catálogo de props para el editor, y materiales para arrastrar.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

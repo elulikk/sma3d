@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.60.0",
+    "fecha": "2026-12-25",
+    "titulo": "Esquinas en diagonal y esquina de Moreno",
+    "cambios": [
+      "Once edificios tienen la entrada en diagonal a la esquina, entre ellos Mamusia, La Vieja Aldea, Riche Patagonia, Tío Paco, Spirit Patagonia y el Registro Civil",
+      "La esquina de Mariano Moreno tiene dos edificios rehechos, con galería, torre de piedra, pérgola y patio",
+      "Los postes con nombres de calles ya no tapan los carteles de Dublin, La Vieja Aldea y Tío Paco",
+      "El juego y su mapa muestran los caminos y senderos que se dibujen con el editor"
+    ]
+  },
+  {
     "version": "0.59.0",
     "fecha": "2026-12-25",
     "titulo": "Edificios que se mueven y se agrandan",
