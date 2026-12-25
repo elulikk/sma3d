@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.6.0", "fecha": "2026-12-25", "titulo": "Tu casa, donde quieras",
+    "cambios": [
+      "Herramienta Casa: arrastrala desde la barra de abajo y soltala en el pueblo, en una ladera o en plena montaña.",
+      "Con dibujitos elegís 1, 2 o 3 pisos, techo plano, a dos aguas o con faldones, y base en rectángulo, L o T.",
+      "El suelo se pone plano solo, con talud y muro de piedra donde hace falta. Si la movés o la borrás, vuelve a como estaba.",
+      "Materiales, colores, medidas y altura del suelo, en Más opciones. También se puede cercar.",
+      "Si queda sobre una calle, el agua u otro edificio, avisa y te deja seguir."
+    ]
+  },
+  {
     "version": "0.5.0", "fecha": "2026-12-25", "titulo": "Publicar en la web",
     "cambios": [
       "Botón Publicar: sube a la web lo que guardaste. Antes muestra qué va a cambiar, y después avisa cuando ya se ve.",
