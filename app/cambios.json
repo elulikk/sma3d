@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.53.0",
+    "fecha": "2026-12-25",
+    "titulo": "Las letras del lago, la YPF del ACA y Eco Aventura",
+    "cambios": [
+      "Las letras de San Martín de los Andes, en madera, frente al lago",
+      "Los muros de escalada de Eco Aventura, con su quiosco y sus carteles",
+      "La estación YPF del ACA, en Koessler, con techo, columnas y surtidores: se puede pasar por abajo",
+      "Piedra, chapa, revoque y ladrillo muestran el color que se anotó de cada foto, y el centro se ve menos amarillo desde el aire"
+    ]
+  },
+  {
     "version": "0.52.0",
     "fecha": "2026-12-25",
     "titulo": "La madera del centro con su color real",

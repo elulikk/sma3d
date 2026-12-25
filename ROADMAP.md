@@ -219,6 +219,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - El color de una ficha sobre madera es el color final: la app lo divide por el medio de la textura (lineal, tope 3).
 - Falta: hacer lo mismo con la piedra (sale a la mitad de claro, 22 fichas), chapa (20 % más oscura, 371) y revoque (15 %, 173); algunos edificios quedaron algo amarillos desde el aire.
 
+### Cosas singulares y colores (v0.53, hecho)
+- Letras, muros y techos de surtidores con fotos libres; posiciones con unos 5 m de margen. El techo de la estación de La Vega es genérico, sin foto.
+- Falta: se atraviesan caminando las columnas, letras y muros; tres fichas de piedra para revisar (1377033118, 836892629 y 836899933), que pueden haber quedado claras.
+- Pedido: app editora del mapa en 3D, estilo motor de juegos.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
