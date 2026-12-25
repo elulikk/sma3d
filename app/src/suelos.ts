@@ -1,6 +1,7 @@
 import { cajaDe } from './centro';
 import type { DatosChunk, IndiceChunks } from './chunks';
 import type { Mundo, Relieve } from './relieve';
+import { banquinas, type DatosRutas } from './rutasDatos';
 
 /** Qué hay en cada punto del suelo y dónde puede crecer algo. Lo usan el pasto (pasto.ts) y los arbustos y piedras (maleza.ts). Sin three.js: se prueba solo. */
 export const CLASE = { pasto: 0, lote: 1, borde: 2, terreno: 3, umbria: 4 } as const;
@@ -57,9 +58,9 @@ export class Suelos {
   private vias: (Caja & { tipo: number; medio: number; p: number[] })[];
   private agua: (Fijo & { cota: number })[];
   private asfalto: Fijo[]; private manzanas: Fijo[]; private huecos: Fijo[]; private casas: Fijo[] = [];
-  /** `escalon`: cuánto se levanta el piso sobre el relieve. `huecos`: polígonos donde el terreno está sacado (los cauces de arroyo.ts). */
-  constructor(readonly r: Relieve, m: Mundo, d: Pick<IndiceChunks, 'manzanas' | 'asfalto'>, readonly escalon: (x: number, z: number) => number, huecos: number[][][] = []) {
-    this.vias = m.vias.map(([tipo, ancho, , p]) => ({ tipo, medio: ancho / 2, p, ...cajaDe(p) }));
+  /** `escalon`: cuánto se levanta el piso sobre el relieve. `huecos`: polígonos donde el terreno está sacado (los cauces de arroyo.ts). `rutas`: en su banquina tampoco crece nada. */
+  constructor(readonly r: Relieve, m: Mundo, d: Pick<IndiceChunks, 'manzanas' | 'asfalto'>, readonly escalon: (x: number, z: number) => number, huecos: number[][][] = [], rutas?: DatosRutas) {
+    this.vias = [...m.vias.map(([tipo, ancho, , p]) => ({ tipo, medio: ancho / 2, p })), ...banquinas(rutas).map((b) => ({ tipo: 1, ...b }))].map((v) => ({ ...v, ...cajaDe(v.p) }));
     this.agua = [...conCaja(m.rios).map((a) => ({ ...a, cota: Infinity })), ...m.lagos.flatMap((l) => conCaja(l.area).map((a) => ({ ...a, cota: l.cota })))];
     this.asfalto = conCaja(d.asfalto); this.manzanas = conCaja(d.manzanas.map((a) => [a])); this.huecos = conCaja(huecos);
   }

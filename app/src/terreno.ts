@@ -245,6 +245,9 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
           float panos = clamp((-vCorte.w - .1) / .85, 0., .999) * 180., cruzados = step(90., panos);
           via = vec3(1., mix(${HORMIGON.verde[0].toFixed(2)}, ${HORMIGON.verde[1].toFixed(2)}, cruzados), .25 + clamp(panos - cruzados * 90. - 45., -40., 40.) / 180.); hueco = 0.;
         }
+        float gris = smoothstep(.08, .17, hueco / max(1. - via.r, .15)); // banquina de ruta (calles.ts)
+        // Donde se junta con el asfalto, la mezcla de los dos colores: abajo va ripio entero, o asomaría el pasto
+        bool junta = via.r > .02 && via.r < .97 && abs(via.g - .9 * (1. - via.r)) < .12 && abs(via.b - .2 * (1. - via.r)) < .04;
         if (!(via.r > .5 && via.g > .55)) via.gb -= hueco; // en el hormigón, verde y azul dicen para qué lado van los paños
         vec3 calle = via; via.gb *= 1. - smoothstep(.3, .8, via.r); // sobre el asfalto, verde y azul dicen cómo está gastado
         float rugoso = 1. + grano * .35 * cerca;
@@ -253,9 +256,11 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         // Tierra: de cerca el borde se recorta irregular, con pasto que se mete (ver vias.ts)
         float tierra = min(1., via.g / ${TIERRA.toFixed(2)}), fina = peso(u2) * (1. - smoothstep(60., 200., dist));
         float corte = tierra + ((g1.r - .5) * 1.1 + (g3.g - .5) * .9) * 4. * tierra * (1. - tierra);
-        tierra = mix(tierra, smoothstep(.4, .6, corte), fina);
+        tierra = mix(tierra, smoothstep(.4, .6, corte), fina); if (junta) { tierra = 1.; gris = 1.; }
         float huella = smoothstep(${(TIERRA + 0.03).toFixed(2)}, .97, via.g) * smoothstep(.2, .5, g1.b * .6 + g2.r * .4) * fina;
-        suelo = mix(suelo, ripio(vMundo.xz, dist, g1.g * .5 + g2.b * .5, huella), tierra * mix(.85, 1., fina) * visible);
+        vec3 piedritas = ripio(vMundo.xz, dist, g1.g * .5 + g2.b * .5, huella);
+        piedritas = mix(piedritas, vec3(.8, .8, .815) * dot(piedritas, vec3(.4, .5, .2)), gris * .85);
+        suelo = mix(suelo, piedritas, tierra * mix(.85, 1., fina) * visible);
         // Calles de hormigón (calles.ts): paños de 4 x 3,5 m a lo largo de cada una, cada uno con su tono, y las juntas
         float hormigon = smoothstep(.55, .7, calle.g) * step(.5, calle.r);
         vec3 liso = vec3(.135, .135, .14);
