@@ -2,11 +2,12 @@
   "formato": 1,
   "piezas": {
     "datos/mundo.json": ["x0", "y1", "paso", "n", "vias", "lugares"],
-    "datos/chunks/indice.json": ["lado", "esquina", "alto", "asfalto", "hormigon", "hitos", "chunks"],
+    "datos/chunks/indice.json": ["lado", "esquina", "alto", "asfalto", "hormigon", "manzanas", "tierra", "rampas", "hitos", "chunks"],
     "datos/arboles/indice.json": ["lado", "celda", "tipos", "teselas"],
     "datos/carteles.json": ["nombres", "postes"],
     "datos/arroyos.json": ["cauces", "huecos", "puentes"],
     "datos/caminos.json": ["tramos"],
+    "datos/rutas.json": ["tramos", "vias"],
     "texturas/veredas.json": ["texturas", "veredas"],
     "texturas/edificios.json": ["texturas", "aberturas", "edificios"],
     "texturas/arboles.json": ["tipos"],

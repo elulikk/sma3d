@@ -68,7 +68,7 @@ export class Vias {
   }
   private imprenta: Imprenta; private datos: DatosCalles;
   /** Pinta otras calles y otros tableros (editor). */
-  cambiar(vias: Mundo['vias'], tableros: Tablero[]) { this.imprenta.cambiar(this.datos = { ...this.datos, vias, tableros }); for (const v of [this.cerca, this.medio, this.lejos]) v.repintar(); }
+  cambiar(vias: Mundo['vias'], tableros: Tablero[], hormigon = this.datos.hormigon, rutas = this.datos.rutas) { this.imprenta.cambiar(this.datos = { ...this.datos, vias, tableros, hormigon, rutas }); for (const v of [this.cerca, this.medio, this.lejos]) v.repintar(); }
   /** Cuántas se están pintando de nuevo. */
   get pintando() { return +this.lejos.pinta + +this.medio.pinta + +this.cerca.pinta; }
   /** Cuántas no tienen nada que mostrar todavía. */

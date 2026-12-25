@@ -67,7 +67,7 @@ export function reparos(c: CaminoPropio, mundo: Pick<Mundo, 'pisa' | 'enPuente' 
 /** La herramienta Caminos: su bandeja, dibujar el recorrido y las bolitas del camino elegido. */
 export class Trazar {
   activa = false; modo: Modo = 'clic'; tipo: TipoCamino = 'ripio'; ancho: number = TIPOS_CAMINO.ripio.ancho; alt = false; /** El nodo elegido. */ nodo: number | null = null;
-  private puntos: Lugar[] = []; private dibuja = false; private raton: { x: number; y: number } | null = null; private espera = false; private delMapa?: Tramo[];
+  private puntos: Lugar[] = []; private dibuja = false; private raton: { x: number; y: number } | null = null; private espera = false; private delMapa?: { de: DatosMundo; l: Tramo[] };
   readonly fantasma = new T.Group(); readonly manijas = new T.Group();
   private bola = new T.SphereGeometry(1, 16, 12); private colores = { nodo: new T.MeshBasicMaterial({ color: 0xff7a3c, toneMapped: false, fog: false }), elegido: new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }), medio: new T.MeshBasicMaterial({ color: 0x9fb0ae, toneMapped: false, fog: false }), ancho: new T.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false, fog: false }) };
   private agarre: { c: CaminoPropio; ahora: CaminoPropio; que: 'nodo' | 'medio' | 'ancho'; k: number; desde: Lugar; movio: boolean } | null = null;
@@ -88,7 +88,7 @@ export class Trazar {
   // ---------- dibujar
   private lugar(x: number, y: number): Lugar | null { const p = this.con.suelo(x, y); return p && [r2(p.x), r2(-p.z)]; }
   /** Los tramos donde puede empezar o terminar un camino, sin contar el que se está cambiando. */
-  private tramos(salvo = ''): Tramo[] { return [...(this.delMapa ??= tramosDe(this.con.mundo.datos.vias)), ...(this.con.ed().caminos ?? []).filter((c) => c.id !== salvo).flatMap((c) => { const l = curva(c, 4); return l.slice(1).map(([x, y, w], i): Tramo => [l[i][0], l[i][1], x, y, w / 2]); })]; }
+  private tramos(salvo = ''): Tramo[] { return [...(this.delMapa?.de === this.con.mundo.datos ? this.delMapa : (this.delMapa = { de: this.con.mundo.datos, l: tramosDe(this.con.mundo.datos.vias) })).l, ...(this.con.ed().caminos ?? []).filter((c) => c.id !== salvo).flatMap((c) => { const l = curva(c, 4); return l.slice(1).map(([x, y, w], i): Tramo => [l[i][0], l[i][1], x, y, w / 2]); })]; }
   private unir(p: Lugar, tipo: TipoCamino, salvo = ''): Lugar { return (!this.alt && empalme(p, tipo, this.tramos(salvo))) || p; }
   private hecho(hasta?: Lugar): CaminoPropio { return { id: 'previa', tipo: this.tipo, ancho: this.ancho, puntos: hasta ? [...this.puntos, hasta] : this.puntos }; }
   clic(x: number, y: number) {
