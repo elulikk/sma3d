@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.61.0",
+    "fecha": "2026-12-25",
+    "titulo": "Colores naturales y vuelo nuevo",
+    "cambios": [
+      "Colores más reales: los verdes pasan de esmeralda a oliva, todo está menos saturado y la imagen es un poco más oscura",
+      "Volando rápido se abre el campo visual, y vuelve al frenar",
+      "Propulsores nuevos: casi apagados cuando estás quieto, crecen con la velocidad y dejan estela a fondo",
+      "El traje mueve brazos y piernas según para dónde vas: avanzar, costados, subir, bajar, girar y frenar",
+      "En Ajustes, Vuelo, se pueden apagar la estela y el cambio de campo visual"
+    ]
+  },
+  {
     "version": "0.60.1",
     "fecha": "2026-12-25",
     "titulo": "Todo más alto al caminar",

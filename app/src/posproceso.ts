@@ -1,3 +1,4 @@
+import { COLORES_GLSL } from './colores';
 import * as T from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Efectos, Nivel } from './render';
@@ -67,7 +68,7 @@ const SUBIR = `
     vec3 s = vec3(0.); for (int j = -1; j < 2; j++) for (int i = -1; i < 2; i++) s += textureLod(tC, vUv + vec2(i, j) * px, 0.).rgb * (i == 0 ? 2. : 1.) * (j == 0 ? 2. : 1.);
     gl_FragColor = vec4(mix(textureLod(tA, vUv, 0.).rgb, s / 16., .62), 1.);
   }`;
-const FINAL = `
+const FINAL = `${COLORES_GLSL}
   uniform sampler2D tC, tB, tO; uniform highp sampler2D tHondo; uniform vec4 lente; uniform vec2 medio; uniform float exposicion, brillo;
   // Curva de película (ACES, ajuste de S. Hill)
   vec3 curva(vec3 c){
@@ -91,7 +92,7 @@ const FINAL = `
     #endif
     c.rgb *= exposicion;
     c.rgb = curva(c.rgb);
-    float l = dot(c.rgb, vec3(.2126, .7152, .0722)); c.rgb = max(mix(vec3(l), c.rgb, 1.06), 0.); // un poco de vida al color que apaga la curva
+    c.rgb = colorNatural(c.rgb);
     gl_FragColor = vec4(c.rgb, 1.);
     #include <colorspace_fragment>
     gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;

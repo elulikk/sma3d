@@ -6,6 +6,7 @@ import { ENTORNO_ALTURA, ENTORNO_GLSL, ENTORNO_U, Entorno } from './entorno';
 import { VIENTO_GLSL, VIENTO_U } from './viento';
 import { CAPA_LUCES, prenderFaroles } from './faroles';
 import { AIRE_GLSL, BRUMA, LUZ, LUZ_GLSL } from './atmosfera';
+import { OSCURO, usarColores } from './colores';
 import { HORA_U, SOL_ALTO, SOL_COLOR, hora } from './hora';
 import { Posproceso } from './posproceso';
 import { usarVidrios } from './vidrios';
@@ -175,6 +176,7 @@ function parchar() {
   C.fog_pars_vertex += `\n#if ${rayo}\n varying vec3 vLuzRayo;\n#endif\n`;
   C.fog_vertex += `\n#if ${rayo}\n vLuzRayo = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz;\n#endif\n`;
   C.fog_pars_fragment += `\n#if ${rayo}\n varying vec3 vLuzRayo;\n#endif\n${AIRE_GLSL}\n${ENTORNO_GLSL}\n${MOJADO.replace('ALTURA', String(ENTORNO_ALTURA))}\n`;
+  usarColores();
   // Va antes de la curva de color, y así da lo mismo dibujar derecho a la pantalla o pasar por el posproceso
   C.tonemapping_fragment = `#if ${honda}
     gl_FragColor.rgb = luzAire(gl_FragColor.rgb, cameraPosition.y, vLuzRayo);
@@ -303,7 +305,7 @@ export class Motor {
     const { x: gris, y: llueve } = CLIMA_U.climA.value, d = HORA_U.horaDir.value, a = HORA_U.horaAmb.value, fuerza = Math.max(d.x, d.y, d.z), simple = nivel === 'baja'; this.sol = sol;
     this.luz.color.copy(SOL_COLOR); if (hora.viva && fuerza > 0) { this.luz.color.r *= d.x / fuerza; this.luz.color.g *= d.y / fuerza; this.luz.color.b *= d.z / fuerza; }
     this.luz.intensity = (simple ? 3.1 : SOL_ALTO) * sol * fuerza * (hora.viva && !this.finos ? hora.aca : 1); // sin el mapa de los cerros, se tapa para todo a la vez
-    this.pos.claridad = (1 + 0.12 * gris) * hora.claridad; this.render.toneMappingExposure = (simple ? 1.05 : 1.17) * hora.claridad; prenderFaroles(!this.pos.hace);
+    this.pos.claridad = (1 + 0.12 * gris) * hora.claridad * OSCURO; this.render.toneMappingExposure = (simple ? 1.05 : 1.17) * hora.claridad * OSCURO; prenderFaroles(!this.pos.hace);
     if (!simple) return;
     this.plana.intensity = 1.85 + 1.9 * gris - 0.5 * llueve; this.plana.color.set(0xbcd6ea).lerp(TAPADO, gris * 0.7); this.plana.groundColor.set(0xc2b69c);
     this.simple.color.copy(BRUMA).lerp(TAPADO, gris).multiplyScalar(1 - 0.25 * llueve); this.simple.density = 0.000072 + 0.00004 * gris + 0.0008 * llueve;
