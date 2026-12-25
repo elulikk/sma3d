@@ -86,7 +86,9 @@ Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, de
 4. **B1, caminos y senderos nuevos:** una línea con nodos (posición y ancho, curva suave). A mano alzada o clic a clic, empalme en las puntas. Asfalto, hormigón, ripio, tierra con huella; senderos de tierra, pisada en el pasto, ripio, escalones o tablones.
    - **Hecho en 0.8.0.** `ediciones.json` guarda los nodos en `caminos` (formato 6). `app/src/caminoPropio.ts` saca de ahí la curva, las calles que se suman a las del mapa (`aVias`, las pinta `vias.ts`), los cortes en la ladera (`cortesDe`, la misma cuenta que `14_caminos.py`, los cava `caminos.ts`) y las piezas de escalones y tablones (`sendas.ts`). `libre` es la distancia a casas y manzanas, medida al guardar, para que el talud no las toque. La herramienta es `app/editor/trazar.ts`.
    - **Falta:** adentro de las manzanas del centro lo pintado no se ve (ahí el piso es otro); no hace puentes: avisa si cruza agua; el ripio y la tierra se pintan igual.
-5. **B2, calles existentes:** los mismos nodos para ancho y tipo; acompañan cordón, vereda, sendas, postes y árboles; límite y aviso si no entra.
+5. **B2, calles existentes:** ancho y tipo; acompañan cordón, vereda, sendas, postes y árboles; límite y aviso si no entra.
+   - **Hecho en 0.11.0**, de a una cuadra en vez de con nodos. `ediciones.json` las guarda en `calles` (formato 9): recorrido, cómo era y cómo queda. `app/src/callesCambiadas.ts` tiene las cuentas: lo que está al costado se corre (`Correr`), lo que gana la calzada lo cede la vereda, y a 6 m del cordón ya no se mueve nada. `app/editor/cuadras.ts` busca la cuadra, mide el ancho real entre cordones y pone el límite.
+   - **Falta:** los nodos, para que una cuadra cambie de ancho a lo largo; las cuadras con puente no cambian de ancho; en la montaña, el corte de la ladera queda con el ancho de antes; el volumen lejano de las manzanas no cambia.
 6. **B3, ríos y arroyos:** los mismos nodos; el agua siempre baja; el puente se alarga o se avisa. Esperar a que los puentes estén en main antes de tocar `arroyo.ts` y `12_arroyo.py`. El lago, afuera.
 7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.
 
@@ -105,11 +107,11 @@ Pedido del 25/12/2026. Va antes que B2.
 - **Paredes:** soltado arriba, cambia también la planta baja si se veía igual. Soltado abajo, cambia solo la planta baja.
 - **Casas simples:** no tienen texturas; toman el color del material.
 - **Baldosas:** van en `veredas` de `ediciones.json` (formato 8), por el id de la vereda. Una textura nueva en `veredas.json` aparece sola.
-- **No se puede:** las calles del mapa (es B2), los modelos hechos a mano, el último piso con material propio y los cercos que ya traía el mapa.
+- **No se puede:** los modelos hechos a mano, el último piso con material propio y los cercos que ya traía el mapa.
 
 ### Cuánto costaría por cada pared
 Poco: una entrega chica, parecida a la de carteles por frente.
-- Los datos ya tienen lugar: `frentes` guarda cosas por lado. Se suman `muro` y `color`, también para las casas propias, y el formato pasa a 9.
+- Los datos ya tienen lugar: `frentes` guarda cosas por lado. Se suman `muro` y `color`, también para las casas propias, y el formato pasa a 10.
 - El dibujo es lo que falta: `armarCaras` (`edificios.ts`) usa un material para todas las paredes y hay que elegirlo por lado. No suma pasadas de dibujo.
 - `detalle.lados` ya pinta un lado con otro material, pero sin ventanas: no alcanza.
 - En el editor, el borde y la vista previa marcarían un solo lado; ya se sabe en cuál se hizo clic.

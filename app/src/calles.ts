@@ -53,7 +53,7 @@ type Lapiz = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 /** Lo que hace falta para pintar. */
 export interface DatosCalles { vias: Mundo['vias']; rios: number[][][]; asfalto: number[][][]; cauces: number[][][]; /** (e1, n1, e2, n2, ancho), en orden de pintado. */ hormigon: number[][]; tableros?: Tablero[] }
 /** Puente de calle con rampa: el piso en triángulos y su eje. */
-export interface Tablero { piso: number[]; rampa: Rampa }
+export interface Tablero { piso: number[]; rampa: Rampa; /** En vez de un puente, una cuadra de ripio adentro del asfalto del centro (editor). */ ripio?: { ancho: number; puntos: number[] } }
 /** Un pedazo de mapa: `ox`, `oz` esquina noroeste y `lado` en metros; `px` de lienzo; `minPx` lo más fino que se dibuja; `fina`: la de cerca. */
 export interface Hoja { ox: number; oz: number; lado: number; px: number; minPx: number; fina: boolean }
 
@@ -112,6 +112,12 @@ export class Pintor {
       c.strokeStyle = calle(HORMIGON.verde[lado], fina ? 0.25 + Math.max(-40, Math.min(40, giro)) / 180 : 0); c.beginPath();
       for (let i = 0; i < eje.length; i += 3) i ? c.lineTo(eje[i], -eje[i + 1]) : c.moveTo(eje[i], -eje[i + 1]);
       c.stroke();
+    }
+    for (const { ripio } of this.tableros) if (ripio) {
+      const { ancho, puntos: p } = ripio; c.lineCap = 'butt';
+      for (const [w, color] of [[Math.max(ancho + 0.6, minPx / e), COLOR[1]], ...(fina ? huellas(ancho).flatMap((par) => par.map((v, i) => [v, verde(i ? TIERRA : 1)])) : [])] as [number, string][]) {
+        c.lineWidth = w; c.strokeStyle = color; c.beginPath(); for (let i = 0; i < p.length; i += 2) i ? c.lineTo(p[i], -p[i + 1]) : c.moveTo(p[i], -p[i + 1]); c.stroke();
+      }
     }
     if (fina) { c.fillStyle = '#0ff'; c.fill(huecos, 'evenodd'); c.fillStyle = '#fff'; c.fill(this.losa); }
     // Borde negro: fuera de la ventana no hay nada.

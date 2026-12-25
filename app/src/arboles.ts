@@ -217,11 +217,11 @@ export class Arboles {
       for (let k = l.length - 1; k > 0; k--) { const o = Math.floor(azar() * (k + 1)); [l[k], l[o]] = [l[o], l[k]]; }
       const pos = new Float32Array(l.length * 4), dat = new Float32Array(l.length * 4), limpio = new Float32Array(l.length), caja = new T.Box3(), v = new T.Vector3(), puestos: ArbolPuesto[] = [];
       l.forEach((k, o) => {
-        const x = x0 + a.este[k], z = z0 + a.sur[k], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
+        const de: [number, number] = [x0 + a.este[k], -z0 - a.sur[k]], en = this.capa?.correr.ir(de) ?? de, x = en[0], z = -en[1], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
         pos.set([x, y, z, a.alto[k]], o * 4); const s = azar(), h = a.alto[k], p = (limpio[o] = a.podado[k] ? limpioDe(h, s) : 0), vs = this.modelos[a.tipo[k]].media, m = vs[p ? varianteDe(vs, a.copa[k] / h, s) : 0], R = (m.radio * h) / m.alto; // el mismo ancho que va a tener de cerca
         dat.set([anchoDe(a.copa[k], R, p ? ANGOSTO : undefined) * R, a.tipo[k], s, o / l.length], o * 4);
         caja.expandByPoint(v.set(x, y, z)); caja.expandByPoint(v.set(x, y + a.alto[k], z));
-        if (this.editable) puestos.push({ tipo: this.indice.tipos[a.tipo[k]], en: [x, -z], alto: h, copa: a.copa[k], azar: s, giro: s * Math.PI * 2, podado: !!a.podado[k] });
+        if (this.editable) puestos.push({ tipo: this.indice.tipos[a.tipo[k]], en: [x, -z], alto: h, copa: a.copa[k], azar: s, giro: s * Math.PI * 2, podado: !!a.podado[k], ...(en === de ? {} : { de }) });
       });
       const quedan = cambios?.quitar.size ? [...l.keys()].filter((o) => !cambios.quitar.has(l[o])) : null; // recién acá: así los demás conservan su forma
       if (quedan) {

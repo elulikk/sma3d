@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.11.0", "fecha": "2026-12-25", "titulo": "Las calles del mapa cambian de ancho y de piso",
+    "cambios": [
+      "Hacé clic en una calle: se marca la cuadra y podés cambiarle el ancho y el piso, asfalto, hormigón o ripio.",
+      "Con Toda la calle, el cambio va a todas sus cuadras de una vez.",
+      "En el centro, el cordón y la vereda se corren solos, con sus postes, sus árboles y lo que hayas puesto encima. Las casas no se mueven.",
+      "El ancho llega hasta donde entra, y te dice qué lo frena: una casa, la vereda o un puente.",
+      "Los materiales de camino también se arrastran a las calles.",
+      "Cada cuadra cambiada aparece en Cambios y se puede volver a como venía."
+    ]
+  },
+  {
     "version": "0.10.0", "fecha": "2026-12-25", "titulo": "Materiales para arrastrar al mapa",
     "cambios": [
       "En Agregar, la parte Materiales: madera, piedra, ladrillo, revoque, chapa, tejuela y baldosas, con su foto y su color.",

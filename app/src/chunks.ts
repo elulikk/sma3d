@@ -162,13 +162,15 @@ export class Chunks {
     } catch (e) { console.warn('cuadrado', c.k, e); if (c.estado === 'armando') this.soltar(c); c.estado = 'lejos'; c.espera = performance.now() + 15000; }
   }
   /** Cambia los datos de un cuadrado completo y rearma lo que haga falta (editor). `apoyar`: se movió el suelo, y los muebles se vuelven a apoyar. Uno a medio armar vuelve a empezar. */
+  /** Otras manzanas: el cordón quedó en otro lado (editor). */
+  ponerManzanas(d: IndiceChunks) { this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde, d.rampas); }
   renovar(k: string, d: DatosChunk, apoyar = false) {
     const c = this.cuadrados.find((q) => q.k === k); if (c?.estado === 'armando') this.soltar(c); if (c?.estado !== 'completo') return;
     const antes = c.datos!, cambiar = (parte: keyof Completo, nueva: Completo[keyof Completo]) => {
       const vieja = c.partes[parte]!; this.grupo.remove(vieja.grupo); vieja.soltar(); Object.assign(c.partes, { [parte]: nueva }); this.grupo.add(nueva.grupo);
     };
     c.datos = d;
-    if (antes.veredas !== d.veredas || antes.pasto !== d.pasto || antes.umbria !== d.umbria) cambiar('suelo', new Suelo(d, this.ms));
+    if (antes.veredas !== d.veredas || antes.pasto !== d.pasto || antes.umbria !== d.umbria || antes.cordon !== d.cordon || antes.lote !== d.lote || antes.cebra !== d.cebra) cambiar('suelo', new Suelo(d, this.ms));
     if (antes.edificios !== d.edificios) cambiar('edificios', new Edificios(d, this.me));
     if (apoyar || antes.puestos !== d.puestos || antes.calle !== d.calle || antes.arbolado !== d.arbolado) cambiar('muebles', new Muebles(d, (x, z) => this.altura(x, z) + this.escalon(x, z), this.granito));
   }
