@@ -9,12 +9,12 @@ def leer():
     return json.loads((CRUDO / "osm.json").read_text(encoding="utf-8"))["elements"]
 
 
-FALTANTES = CRUDO / "faltantes.json"
+FALTANTES, RELLENOS = CRUDO / "faltantes.json", RAIZ / "herramientas/rellenos.json"
 
 
 def faltantes():
-    """Los edificios que no están en OSM, de 5_contornos.py: (identificador, polígono)."""
-    return [(i, Polygon(list(zip(v[::2], v[1::2])))) for i, v in json.loads(FALTANTES.read_text(encoding="utf-8"))]
+    """Los edificios que no están en OSM, de 5_contornos.py, y los inventados para los huecos del centro, de 5_rellenos.py: (identificador, polígono)."""
+    return [(i, Polygon(list(zip(v[::2], v[1::2])))) for f in (FALTANTES, RELLENOS) for i, v in json.loads(f.read_text(encoding="utf-8"))]
 
 
 def linea(g):
