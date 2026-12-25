@@ -71,6 +71,8 @@ interface Lote { pos: number[]; uv: number[]; col: number[]; basico?: number } /
 /** Con la calidad baja, los rasgos de las casas sin ficha no se dibujan: van al final de cada malla (graficos.ts). */
 export const EXTRAS = { ver: true };
 
+/** Un banco, una farmacia, un casino o un edificio público no muestran ropa ni estantes. */
+const SIN_MERCADERIA = /^(banco|bbva|farmacia|casino|polic[ií]a|registro civil|centro de diagn|hospital|escuela|cpem|municipal|secretar[ií]a|oficina de|correo|gendarmer|administraci[oó]n de|museo|parroquia)/i;
 /** Junta todas las caras que llevan la misma textura, para dibujar el barrio en pocas pasadas. */
 export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   const lotes = new Map<string, Lote>(), [ox, oy] = d.origen, c = new T.Color();
@@ -91,7 +93,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
 
   for (const e of d.edificios) {
     // Los armados a mano (con su color de madera, sus ventanas o su modelo) quedan como están
-    v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && ![e.nombre, e.detalle?.cartel?.[1]].some((n) => /^(banco|bbva|farmacia|casino)\b/i.test(n ?? '')); // un banco, una farmacia o un casino no muestran ropa
+    v = variante(e.id ?? '', !!(e.detalle?.madera || e.detalle?.vanos)); tienda = (e.bajo === 'vidriera' || e.caras.includes(2)) && ![e.nombre, e.detalle?.cartel?.[1], ...[e.detalle?.frente_ochava, ...(e.detalle?.frentes ?? [])].map((q) => q?.letrero?.texto)].some((n) => SIN_MERCADERIA.test(n ?? ''));
     suelo = e.piso; finales = e.finales;
     if (e.obra) { armarObra(e, cara); continue; }
     if (e.detalle?.marco) v = { ...v, marco: e.detalle.marco };
