@@ -55,6 +55,7 @@ RECORRIDOS = [
 ]
 
 # Cordón pintado de amarillo: la parte del contorno de la manzana a menos de tantos metros de un punto (E, N)
+ESQUINA_AMARILLA = 6.4             # metros de cada lado, en las esquinas de San Martín que no están anotadas
 AMARILLOS = [
     ((55.5, 5.5), 6.0),                                             # San Martín y Emilio Frei
     ((330.2, 118.4), 6.5), ((336.2, 105.3), 6.5), ((316.7, 113.0), 6.5), ((322.4, 98.8), 6.5),      # las cuatro esquinas de Belgrano
