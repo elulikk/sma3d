@@ -55,6 +55,15 @@ ACERAS = {
     "curruhuinca-al-lado-de-la-estacion": ([(897.4, 324.0), (904.9, 306.0), (909.9, 294.4)], [(920, 298), (908, 328)], 2.6, 1.0),
 }
 
+
+# Caminos que faltan en OpenStreetMap, por fotos del usuario (25/12/2026): tipo, ancho, nombre, puntos, clase, puente
+CAMINOS_PROPIOS = [
+    [1, 3.2, "", [1586, 587, 1593.7, 589.6, 1603, 594.3, 1615, 600.5, 1628, 607.2, 1641.2, 613.9], "track", False],     # el paseo, que ahi es huella de autos
+    [1, 4.4, "", [1603, 594.3, 1601.6, 587.5, 1599.6, 580.5, 1595.5, 573, 1586, 565.5], "track", False],               # la bifurcacion
+]
+# Donde la foto satelital da arena o polvo y en la realidad es pasto: contorno, y cuanto se pinta
+VERDES = [([(1395, 512), (1470, 517), (1562, 531), (1570, 505), (1606, 512), (1660, 515), (1668, 560), (1660, 600), (1640, 618), (1600, 608), (1560, 603), (1500, 602), (1440, 612), (1395, 625)], .85)]
+
 
 def en_detalle(x, y, margen=0):
     return any((x - a) ** 2 + (y - b) ** 2 < (r + margen) ** 2 for (a, b), r in DETALLE)

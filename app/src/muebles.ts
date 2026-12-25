@@ -1,4 +1,5 @@
-import * as T from 'three';
+import * as T from 'three';
+import { posteLed } from './calbuco';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hayCalle, mallaCables, seguirCalle, type Tendido, seguirArbolado } from './calle';
 import { alumbrar, vidrioDe } from './faroles';
@@ -131,6 +132,7 @@ export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     p.suma('blanco', new T.CylinderGeometry(0.19, 0.11, 0.38, 6).translate(0, 3.28, 0)); p.suma('techo', new T.ConeGeometry(0.27, 0.2, 6).translate(0, 3.57, 0));
     return p;
   } },
+  'farola-led': { radio: 0.12, modelo: () => { const p = new Piezas(); posteLed(p); return p; } }, // poste gris de dos tramos, brazo recto (calbuco.ts)
   farola: { radio: 0.15, modelo: () => { // caño que se curva sobre la calle
     const p = new Piezas(), c = new T.QuadraticBezierCurve3(new T.Vector3(0, 5, 0), new T.Vector3(0, 7.4, -0.1), new T.Vector3(0, 7.6, -2));
     p.suma('metal', new T.CylinderGeometry(0.07, 0.1, 5, 7).translate(0, 2.5, 0)); p.suma('metal', new T.TubeGeometry(c, 6, 0.055, 6));

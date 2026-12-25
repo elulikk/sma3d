@@ -127,6 +127,8 @@ for e in osm:
             puente = t.get("bridge") not in (None, "", "no", "false")
             vias.append([tipo, ancho, t.get("name", ""), [round(v, 1) for xy in s.coords for v in xy], k, puente])
 
+vias += CAMINOS_PROPIOS
+
 lugares = []
 for e in osm:
     t = e.get("tags", {})
@@ -145,6 +147,11 @@ img = np.load(CRUDO / "satelite.npy").astype("float32") / 255
 img = np.clip(img * 1.25, 0, 1) ** 0.80          # la escena original es oscura
 gris = img.mean(0, keepdims=True)
 img = np.clip(gris + (img - gris) * 1.12, 0, 1)
+for contorno, cuanto in VERDES:       # pasto en vez de arena, con manchas
+    lado = 24000 / img.shape[1]; m = rasterize([(Polygon(contorno), 1)], img.shape[1:], transform=from_origin(X0, Y1, lado, lado)).astype("float32"); m = nd.gaussian_filter(m, 8 / lado) * cuanto
+    mancha = nd.gaussian_filter(np.random.default_rng(4).normal(size=img.shape[1:]), 1.2); mancha = np.clip(mancha / mancha.std() * .35 + .5, 0, 1)
+    pasto = np.array([.30, .36, .16])[:, None, None] * (1 - mancha) + np.array([.42, .42, .24])[:, None, None] * mancha
+    img = img * (1 - m) + pasto * m
 Image.fromarray((img.transpose(1, 2, 0) * 255).astype("uint8")).resize((4096, 4096), Image.LANCZOS).filter(
     ImageFilter.UnsharpMask(3, 60, 0)).save(SALIDA / "satelite.jpg", quality=84, optimize=True)
 Image.open(SALIDA / "satelite.jpg").resize((2560, 2560), Image.LANCZOS).save(SALIDA / "satelite-chico.webp", quality=72, method=6)  # para celulares

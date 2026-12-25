@@ -8,6 +8,7 @@ import { conFotos } from './maqueta';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
 import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './muelle';
+import { CALBUCO, calbuco, pisosCalbuco } from './calbuco';
 import { PLAYON, TRASTIENDA, cartelGomeria, gomeria } from './gomeria';
 import { PLAYA, YPF, cartelesYpf, ypf } from './ypf';
 
@@ -311,7 +312,7 @@ export function contornos(estaciones: Estacion[]): number[][] {
   const { largo } = renglon();
   return [
     ...estaciones.map((e) => { const r = rango(pares(e.planta)); return caja_(e, r.x0 - 1, r.z0 - 1, r.x1 + 1, r.z1 + 1); }),
-    ...PATIOS_DE_LOSAS,
+    ...PATIOS_DE_LOSAS, ...pisosCalbuco(),
     ...PATIOS_ENFRENTE.map((q) => q.flatMap(([x, z]) => aMundo(ENFRENTE, x, z))),
     ...EXPLANADA.map((q) => q.flatMap(([x, z]) => aMundo(MUELLE, x, z))),
     ...Object.values(PISOS).map((q) => q.flatMap(([x, z]) => aMundo(HOSPITAL, x, z))),
@@ -363,6 +364,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesElordi(o.y));
+  }
+  {
+    const { g, suelo } = lugar(CALBUCO, altura(CALBUCO.en[0], -CALBUCO.en[1]));
+    sumar(g, calbuco(suelo), 700);
   }
   {
     const { g, suelo } = lugar(HOSPITAL, altura(HOSPITAL.en[0], -HOSPITAL.en[1]));
