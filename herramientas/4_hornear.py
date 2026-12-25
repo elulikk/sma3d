@@ -10,6 +10,7 @@ from shapely.geometry import LineString, box
 from shapely import STRtree
 from lector_osm import *
 from superficies import clasificar
+from llanos import aplanar
 
 PASO, N = 20, 1201
 h = np.load(CRUDO / "elevacion.npy").astype("float64")
@@ -49,6 +50,8 @@ for e in osm:
         lagos.append({"nombre": t.get("name", ""), "cota": cota,
                       "area": [anillos(p) for p in partes(g.buffer(25).simplify(4))]})
         print("lago", t.get("name"), cota, round(g.area / 1e6, 2), "km2")
+
+h = aplanar(h, X0, Y1, PASO)
 
 # Los arroyos del pueblo tienen que bajar siempre. El relieve de origen es de 30 m e incluye copas y puentes: deja lomas falsas
 # en el cauce. Se corrige la altura cerca de cada uno, cada vez menos hasta 90 m, con el perfil más parecido que nunca sube.
