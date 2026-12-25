@@ -11,6 +11,7 @@ import shapely
 from scipy.spatial import cKDTree
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
+from ediciones import EDICIONES
 from zona import *
 
 # id de vereda (como en centro.json; vale el comienzo) -> parte de ciruelos, y parte de los lugares que se planta. Gana la primera que coincide.
@@ -42,6 +43,7 @@ CANTERO_MEDIO = .65             # canteros del medio de la calle: parte de cirue
 PARED = .85                     # de un tronco nuevo a la pared: más cerca, la copa se mete en la casa
 MARGEN = .1                     # del cuadrado al cordón o al borde de la vereda
 PASO_LIBRE = 1.3                # del cuadrado de un árbol a la pared: por ahí se camina
+A_LO_LARGO, ENTRE_TRONCOS = 6, 3.5   # cuánto se corre un árbol por la vereda para encontrar lugar junto al cordón, y separación mínima entre dos
 
 
 def cuadrado(x, y, eje, lado):
@@ -60,20 +62,43 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
     frente = STRtree([p.buffer(1, cap_style="flat") for p in puertas])
     redondos = np.array(CANTEROS)                     # los dos maitenes con cantero de piedra ya tienen su tierra
     copa_hasta = lambda x, y: float(pared.query_nearest(Point(x, y), return_distance=True)[1][0]) + .7
+    calzada = STRtree([Polygon(np.reshape(g[0], (-1, 2)), [np.reshape(h, (-1, 2)) for h in g[1:] if len(h) > 5]).buffer(0) for g in centro["asfalto"]])
+    a_calle = lambda x, y: float(calzada.query_nearest(Point(x, y), return_distance=True)[1][0])
     cuadros, extra = [], []
 
     fila = lambda s: next(f for f in FILAS if re.sub(r"-\d+$", "", s["id"]).startswith(f[0]))
 
-    # ---------- los que ya estaban: que entre el cuadrado; si no entra, se corren hasta 2 m, o al lote de al lado
+    # ---------- los que ya estaban: los detectados caen donde está la copa, muchas veces en el medio del paso. Van junto al cordón, como en el pueblo;
+    # los que el usuario movió o borró con el editor quedan donde él los encontró, para que su cambio los siga reconociendo
+    del_usuario = [c for c in EDICIONES["cosas"] if c["clase"] == "arbol"]
+    quietos = [c["de"] for c in del_usuario if c.get("de")]; troncos = [tuple(c["a"]["en"]) for c in del_usuario if c.get("a")]
     k = np.unique(arbol_pisos.query(shapely.points(a[:, :2]), predicate="intersects")[0]); k = np.array([i for i in k if np.hypot(*(redondos - a[i, :2]).T).min() > 1])
     a = a.copy(); corridos, fuera = 0, []
     pasos = sorted(((dx, dy) for dx in range(-2, 3) for dy in range(-2, 3) if dx * dx + dy * dy <= 5), key=lambda q: q[0] ** 2 + q[1] ** 2)
+    def al_cordon_primero(x, y):
+        """Pasos posibles, primero los que quedan más cerca de la calle y del lugar donde estaba."""
+        suya = arbol_pisos.query(Point(x, y), predicate="intersects")
+        if not len(suya):
+            return pasos
+        s, piso = pisos[suya[0]]; d = np.array(s["eje"]); R = int(np.ceil(np.hypot(A_LO_LARGO, a_calle(x, y)))); orden = []
+        for dx in range(-R, R + 1):
+            for dy in range(-R, R + 1):
+                largo = abs(d @ (dx, dy)); q = Point(x + dx, y + dy)
+                if largo <= A_LO_LARGO and piso.contains(q):
+                    al = a_calle(q.x, q.y); orden.append((max(al - .9, 0) * 3 + largo, al, dx, dy))
+        tope = min((o[1] for o in orden), default=0) + 1.1      # más adentro que eso ya es estar atravesado
+        return [o[2:] for o in sorted(orden) if o[1] <= max(tope, 1.6)]
     puestos = {tuple(p) for p in np.floor(a[:, :2]).astype(int).tolist()}
     for i in k[np.argsort(-a[k, 2], kind="stable")]:
         x, y, alto = a[i, :3]; lado = float(np.clip(.75 + .05 * alto, .95, 1.3)); puestos.discard((int(np.floor(x)), int(np.floor(y))))
-        for dx, dy in pasos:
+        fijo = min((q for q in quietos if np.hypot(q[0] - x, q[1] - y) < 2.4), key=lambda q: np.hypot(q[0] - x, q[1] - y), default=None)
+        for dx, dy in [(fijo[0] - x, fijo[1] - y)] if fijo else al_cordon_primero(x, y):
             p = Point(x + dx, y + dy); suya = arbol_pisos.query(p.buffer(.45), predicate="intersects")
-            if len(suya) and float(pared.query_nearest(p, return_distance=True)[1][0]) < lado / 2 + PASO_LIBRE:
+            if fijo:
+                quietos.remove(fijo)
+            elif len(suya) and any(np.hypot(p.x - q[0], p.y - q[1]) < ENTRE_TRONCOS for q in troncos):
+                continue
+            if len(suya) and not fijo and float(pared.query_nearest(p, return_distance=True)[1][0]) < lado / 2 + PASO_LIBRE:
                 continue                              # taparía el paso entre el árbol y la pared
             if toca(veda, p.buffer(.3)) or toca(frente, p) or any((int(np.floor(x)) + dx + u, int(np.floor(y)) + dy + v) in puestos for u in (-1, 0, 1) for v in (-1, 0, 1)):
                 continue
@@ -84,7 +109,7 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
                 s = next(s for s, piso in (pisos[q] for q in suya) if piso.contains(c)); cuadros.append((c, p.x, p.y, s["eje"], lado)); break
         else:
             fuera.append(i); continue
-        corridos += bool(dx or dy); a[i, :2] = p.x, p.y; puestos.add((int(np.floor(p.x)), int(np.floor(p.y))))
+        corridos += bool(dx or dy); a[i, :2] = p.x, p.y; troncos += [(p.x, p.y)] * bool(len(suya)); puestos.add((int(np.floor(p.x)), int(np.floor(p.y))))
         if len(suya):
             f = fila(s); morado = f[0] and a[i, 5] == ORNAMENTAL and alto <= 9 and azar(p.x, p.y, 21) < f[1]
             if morado:                                # en las cuadras de ciruelos, los detectados bajos también lo son

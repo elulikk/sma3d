@@ -82,6 +82,11 @@ describe('veredas anchas', () => {
     expect(porches.filter((p) => p.en.filter(([x, y]) => enBaldosa(x, y)).length > 2).map((p) => p.id)).toEqual([]);
     expect(cercos.filter(([x, y]) => enBaldosa(x, y)).length / cercos.length).toBeLessThan(0.01);
   });
+  it('tienen los árboles junto al cordón, no atravesados en el paso', () => {
+    const al = pozos.map(({ x, y }) => Math.min(...indice.manzanas.map((m) => lejania([[...m, m[0], m[1]]], x, y)))).sort((a, b) => a - b);
+    expect(al[Math.floor(al.length / 2)]).toBeLessThan(1.3);
+    expect(al.filter((d) => d > 2.2).length / al.length).toBeLessThan(0.03);
+  });
   it('dejan por dónde pasar entre cada árbol y la pared', () => {
     const tapados = pozos.filter(({ x, y, lado }) => {
       if (!enBaldosa(x + lado, y) && !enBaldosa(x - lado, y)) return false;

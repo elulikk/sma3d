@@ -241,6 +241,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Modo Potato (v0.55.1, hecho)
 - Cambió solo el nombre visible; en el código sigue siendo `papa`, para no perder el ajuste guardado de nadie.
 
+### Árboles junto al cordón y monte alto (v0.56, hecho)
+- `arboles_vereda.py`: los detectados por satélite se corren hasta 6 m a lo largo de la vereda para quedar junto al cordón, con 3,5 m entre troncos; los que el usuario movió con el editor no se tocan. Quitados 91 que no entraban.
+- `10_arboles.py`: fuera de los barrios, el doble de altos (tope 45 m), con 120 m de transición. Falta el bosque tupido y centenario, guardado para cuando el usuario lo pida.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

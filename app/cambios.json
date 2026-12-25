@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.56.0",
+    "fecha": "2026-12-25",
+    "titulo": "Árboles junto al cordón y montaña más alta",
+    "cambios": [
+      "Los árboles de las veredas ya no quedan atravesados: están en fila junto al cordón, con el paso libre",
+      "En la montaña los árboles son el doble de altos, con troncos más gruesos",
+      "Cerca de los barrios la altura crece de a poco, sin escalón"
+    ]
+  },
+  {
     "version": "0.55.1",
     "fecha": "2026-12-25",
     "titulo": "Modo Potato",
