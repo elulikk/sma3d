@@ -1,6 +1,7 @@
 import { esPatio } from './patios';
 import { HUELLAS } from './reemplazos';
 import * as T from 'three';
+import { marcar } from './dios/dano';
 import type { Bulto } from './casas';
 import { cola, traer } from './cola';
 import { lote } from './lote';
@@ -101,7 +102,7 @@ export class Chunks {
     const casas = lote(this.cuadrados.map((c) => geometria(v.get(c.k)!.casas)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: T.DoubleSide }));
     for (const { suelo } of v.values()) patiosDeLejos(suelo);
     const suelo = lote(this.cuadrados.map((c) => geometria(this.rampas ? this.rampas.volumen(v.get(c.k)!.suelo) : v.get(c.k)!.suelo)), new T.MeshLambertMaterial({ vertexColors: true, flatShading: true, ...ENCIMA }));
-    suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.lejos = { casas, suelo }; this.grupo.add(suelo, casas); this.vaciar(this.vacios);
+    marcar(suelo.material, 'DANO_SUELO'); suelo.receiveShadow = casas.receiveShadow = casas.castShadow = true; this.lejos = { casas, suelo }; this.grupo.add(suelo, casas); this.vaciar(this.vacios);
   }
   private vacios: number[][] = []; private enteros = new Map<number, Uint32Array>(); // los índices de los cuadrados con algo sacado, como vinieron
   /** Saca de los volúmenes lejanos lo que había sobre estos contornos (metros del mundo): son edificios que el editor movió o borró. */

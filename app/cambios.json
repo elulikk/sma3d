@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.79.0",
+    "fecha": "2026-12-25",
+    "titulo": "Modo dios",
+    "cambios": [
+      "Modo dios (tecla P): elegís un desastre, tocás un punto del mapa y pasa ahí. Hay tres tamaños, de chico a apocalíptico",
+      "Volcán: la tierra se rompe y crece un cono donde estaban las casas; larga lava que baja por la cuesta, prende fuego árboles y edificios, y una columna de humo que se ve de lejos",
+      "Meteorito y lluvia de meteoritos, con cráteres; tsunami desde el lago Lácar; terremoto, tornado y rayo",
+      "Lo alcanzado desaparece y el terreno nuevo se puede caminar; «Reconstruir todo» deja el pueblo como estaba"
+    ]
+  },
+  {
     "version": "0.78.1",
     "fecha": "2026-12-25",
     "titulo": "El arroyo Calbuco, a su ancho",

@@ -33,6 +33,7 @@ export class Carga {
   borrador = false;
   /** Con la portada a la vista, se pide también lo que solo se ve de cerca. */
   adelanta = false;
+  /** Qué se está preparando, para el cartel. */ que = 'la calidad';
   private m!: Mundo3D; private modo: Modo | null = null; private vuelta = 0; private p = 0; private nombre = ''; private dicho = 0; private revisar = false; private adentro = false;
   private quieta?: HTMLCanvasElement;
 
@@ -141,8 +142,8 @@ export class Carga {
   private async enVivo() {
     this.tapado = cola.cargando = this.m.portero.tapado = true; this.m.render.setAnimationLoop(null);
     const cartel = $('preparando'), reloj = setTimeout(() => { cartel.hidden = false; }, 250); // si es un instante, ni se dice
-    const bien = await this.preparar((p) => { cartel.textContent = `Preparando la calidad… ${Math.round(p * 100)} %`; });
-    clearTimeout(reloj); cartel.hidden = true; if (!bien) return;
+    const bien = await this.preparar((p) => { cartel.textContent = `Preparando ${this.que}… ${Math.round(p * 100)} %`; });
+    clearTimeout(reloj); cartel.hidden = true; this.que = 'la calidad'; if (!bien) return;
     this.destapar(); const q = this.quieta; this.quieta = undefined; if (q) { q.classList.add('irse'); setTimeout(() => q.remove(), 300); }
   }
 }

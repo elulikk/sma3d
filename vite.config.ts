@@ -1,9 +1,13 @@
 import { defineConfig } from 'vitest/config';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
+// @ts-expect-error: es una herramienta sin tipos
+import { huellas } from './herramientas/huellas.mjs';
 
 const leer = (f: string) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf-8'));
 const version: string = leer('./package.json').version;
+
+const CHUNKS = new URL('./app/public/datos/chunks/', import.meta.url);
 
 export default defineConfig({
   root: 'app',
@@ -12,6 +16,11 @@ export default defineConfig({
   build: { outDir: '../dist', emptyOutDir: true, target: 'es2022', chunkSizeWarningLimit: 900 },
   server: { port: 5190, strictPort: true },
   plugins: [{
+    // datos/huellas.json: se arma solo con lo que haya en datos/chunks, así nunca queda viejo (ver huellas.mjs)
+    name: 'huellas',
+    configureServer(s) { s.middlewares.use((q, r, sigue) => { if (!q.url?.startsWith('/datos/huellas.json')) return sigue(); r.setHeader('content-type', 'application/json'); r.end(huellas(CHUNKS)); }); },
+    generateBundle() { this.emitFile({ type: 'asset', fileName: 'datos/huellas.json', source: huellas(CHUNKS) }); },
+  }, {
     // version.json: lo que consulta la app para saber si hay versión nueva y qué archivos bajar
     name: 'version',
     apply: 'build',

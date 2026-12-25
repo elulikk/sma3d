@@ -1,0 +1,82 @@
+import * as T from 'three';
+import { traer } from '../cola';
+import { Dano } from './dano';
+import { ALCANCE, Desastres, huella, type Fuerza, type Huella, type Lugar, type Poder } from './desastres';
+import { apuntar } from './formas';
+import { Sonido } from './sonido';
+
+/** Los contornos que arma herramientas/huellas.mjs. */
+export const abrirHuellas = (l: number[][]): Huella[] => l.map((e) => { let x = 0, y = 0; const a: number[] = []; for (let i = 0; i < e.length; i += 2) { x += e[i]; y += e[i + 1]; a.push(x / 10, y / 10); } return huella(a); });
+
+const PODERES: [Poder, string, string][] = [['volcan', 'Volcán', 'Rompe la tierra, crece y larga lava'], ['meteorito', 'Meteorito', 'Un cráter donde elijas'], ['lluvia', 'Lluvia de meteoritos', 'Muchos y chicos'], ['tsunami', 'Tsunami', 'La ola sale del lago Lácar'], ['terremoto', 'Terremoto', 'Sacude y voltea edificios'], ['tornado', 'Tornado', 'Avanza hacia donde mirás'], ['rayo', 'Rayo', 'Cae y prende fuego']];
+const TAMANOS = ['Chico', 'Grande', 'Apocalíptico'];
+const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...dentro: (Node | string)[]) => { const e = document.createElement(tipo); if (clase) e.className = clase; e.append(...dentro); return e; };
+const icono = (id: string) => { const s = crear('span'); s.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`; return s.firstElementChild!; };
+
+interface Afuera extends Omit<Lugar, 'dano' | 'sonido' | 'edificios' | 'destello'> {
+  render: T.WebGLRenderer; camara: T.PerspectiveCamera; lienzo: HTMLElement; boton: HTMLElement; lugar: HTMLElement; huellas: string; jugando(): boolean; rumbo(): number;
+  /** Las casas de afuera del casco y los edificios especiales: llegan después. */ otras(): number[][];
+  /** Congela la imagen mientras se preparan los sombreadores nuevos. */ tapar(): void;
+}
+
+/** El modo dios: el panel, la mira y los desastres. Apagado no gasta nada. */
+export class ModoDios {
+  abierto = false; readonly grupo = new T.Group(); readonly dano: Dano; private d?: Desastres; private sonido = new Sonido(); private poder: Poder = 'volcan'; private fuerza: Fuerza = 1; private mira?: T.Mesh; private donde: { x: number; y: number; z: number } | null = null;
+  private huellas?: Huella[]; private pidiendo?: Promise<void>; private raton = new T.Vector2(); private hayRaton = false; private muestra?: T.Object3D; private destello = crear('div'); private quieto = matchMedia('(prefers-reduced-motion: reduce)').matches; private miro = 0;
+  private rehacer = crear('button', 'rehacer', 'Reconstruir todo');
+
+  constructor(private a: Afuera) {
+    this.dano = new Dano(a.render); this.destello.id = 'destello'; a.lienzo.after(this.destello); a.boton.onclick = () => { this.alternar(); a.boton.blur(); }; this.armarPanel();
+    let x = 0, y = 0, cuando = 0; const l = a.lienzo;
+    l.addEventListener('pointerdown', (e) => { x = e.clientX; y = e.clientY; cuando = e.timeStamp; });
+    l.addEventListener('pointermove', (e) => { this.raton.set(e.clientX, e.clientY); this.hayRaton = e.pointerType === 'mouse'; });
+    l.addEventListener('pointerup', (e) => { if (this.abierto && a.jugando() && e.button === 0 && Math.hypot(e.clientX - x, e.clientY - y) < 9 && e.timeStamp - cuando < 450) this.tocar(e.clientX, e.clientY); }); // arrastrar sigue siendo mirar
+  }
+  get desastres() { return this.d; }
+  /** Si ahí ya no queda nada en pie. */
+  arrasado(x: number, z: number) { return this.dano.activo && this.dano.celdas.tiene(x, z); }
+
+  private armarPanel() {
+    const { lugar } = this.a, lista = crear('div', 'poderes'), botones = PODERES.map(([p, nombre, que]) => { const b = crear('button', '', icono(p), crear('span', '', nombre)); b.title = que; b.onclick = () => { this.poder = p; poner(); b.blur(); }; lista.append(b); return b; });
+    const tira = crear('div', 'tira'), radios = TAMANOS.map((n, i) => { const r = crear('input'); r.type = 'radio'; r.name = 'fuerza'; r.checked = i === 1; r.onchange = () => { this.fuerza = i as Fuerza; r.blur(); }; tira.append(crear('label', '', r, crear('span', '', n))); return r; }); tira.setAttribute('role', 'radiogroup'); tira.setAttribute('aria-label', 'Tamaño'); void radios;
+    const poner = () => botones.forEach((b, i) => b.setAttribute('aria-pressed', String(PODERES[i][0] === this.poder)));
+    const suena = crear('input', 'llave'); suena.type = 'checkbox'; suena.checked = true; suena.setAttribute('role', 'switch'); suena.onchange = () => { this.sonido.activo = suena.checked; if (!suena.checked) this.sonido.callar(); suena.blur(); };
+    this.rehacer.onclick = () => { this.d?.reconstruir(); this.a.avisar('Todo como estaba'); this.rehacer.blur(); }; lugar.append(lista, tira, crear('label', 'suena', 'Sonido', suena), this.rehacer); poner();
+  }
+
+  alternar(si = !this.abierto) {
+    if (si === this.abierto || !this.a.jugando()) return; this.abierto = si; this.a.lugar.hidden = !si; this.a.boton.setAttribute('aria-pressed', String(si)); document.body.classList.toggle('dios', si);
+    if (si) {
+      document.exitPointerLock?.(); this.sonido.abrir(); void this.pedir();
+      if (!this.d) { this.d = new Desastres({ ...this.a, dano: this.dano, sonido: this.sonido, edificios: () => this.edificios(), destello: (f) => this.brillar(f) }); this.muestra = this.d.muestras(); this.grupo.add(this.d.grupo); this.mira = this.nuevaMira(); this.grupo.add(this.mira); }
+      if (!this.dano.activo) { this.a.tapar(); this.dano.prender(true); }
+      this.a.avisar('Elegí un poder y tocá dónde. Para mirar, arrastrá');
+    } else { if (this.mira) this.mira.visible = false; if (this.d && !this.d.hay) { this.a.tapar(); this.dano.prender(false); } }
+  }
+  private pedir() { return (this.pidiendo ??= traer(this.a.huellas).then(async (b) => { this.huellas = abrirHuellas(JSON.parse(await b.text())); this.todas = undefined; }).catch((e) => { this.pidiendo = undefined; console.warn('huellas', e); })); }
+  private todas?: Huella[]; private otras = -1;
+  private edificios() { const o = this.a.otras(); if (!this.todas || o.length !== this.otras) { const antes = new Map((this.todas ?? []).map((h) => [h.a, h])); this.otras = o.length; this.todas = [...(this.huellas ?? []), ...o.map((a) => antes.get(a) ?? huella(a))]; } return this.todas; }
+
+  /** Para preparar los sombreadores con la imagen tapada. */
+  get preparar(): T.Object3D[] { return this.muestra && this.dano.activo ? [this.muestra] : []; }
+
+  private brillar(f: number) { const e = this.destello; e.style.transition = 'none'; e.style.opacity = String(f * (this.quieto ? 0.25 : 1)); void e.offsetWidth; e.style.transition = 'opacity 1.1s ease-out'; e.style.opacity = '0'; }
+  private rayo(x: number, y: number) {
+    const { camara, lienzo } = this.a, b = lienzo.getBoundingClientRect(), v = new T.Vector3(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2, 0.5).unproject(camara).sub(camara.position).normalize(); return apuntar(this.d!.piso, camara.position, v);
+  }
+  private tocar(x: number, y: number) {
+    const p = this.rayo(x, y); if (!p) { this.a.avisar('Ahí no hay suelo: apuntá más abajo'); return; } if (!this.a.relieve.adentro(p.x, p.z, 600)) { this.a.avisar('Eso queda fuera del mapa'); return; }
+    this.sonido.abrir(); void this.pedir().then(() => this.d!.lanzar(this.poder, p.x, p.z, this.fuerza, this.a.rumbo()));
+  }
+
+  private nuevaMira() { const n = 96, g = new T.BufferGeometry(), idx: number[] = [], uv: number[] = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array((n + 1) * 6), 3)); for (let k = 0; k <= n; k++) { uv.push(k / n, 0, k / n, 1); if (k) idx.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2 - 1, k * 2 + 1, k * 2); } g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const m = new T.Mesh(g, this.d!.m.mira); m.frustumCulled = m.visible = false; m.renderOrder = 1200; return m; }
+  private ponerMira() {
+    const m = this.mira!; if (!this.abierto || !this.hayRaton || document.querySelector('dialog[open]')) { m.visible = false; return; } if (this.miro++ % 2) return;
+    const p = (this.donde = this.rayo(this.raton.x, this.raton.y)); m.visible = !!p; if (!p) return; const r = ALCANCE[this.poder][this.fuerza], a = m.geometry.getAttribute('position'), ancho = Math.max(0.4, Math.hypot(p.x - this.a.ojo.x, p.y - this.a.ojo.y, p.z - this.a.ojo.z) * 0.006);
+    for (let k = 0; k <= 96; k++) for (const s of [0, 1]) { const w = (k / 96) * Math.PI * 2, q = r + (s ? ancho : 0), x = p.x + Math.cos(w) * q, z = p.z + Math.sin(w) * q; a.setXYZ(k * 2 + s, x, this.d!.piso(x, z) + 0.6, z); } a.needsUpdate = true;
+  }
+  get apuntado() { return this.donde; }
+
+  /** Una vez por cuadro, con la cámara ubicada. */
+  paso(dt: number) { if (!this.d || !this.dano.activo) return; this.ponerMira(); this.d.paso(dt); this.rehacer.disabled = !this.d.hay; }
+}

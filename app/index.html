@@ -22,6 +22,14 @@
   <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 15V6a2 2 0 0 1 2-2h9"/></symbol>
   <symbol id="i-subir" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
+  <symbol id="i-volcan" viewBox="0 0 24 24"><path d="m2.5 20 6-10h7l6 10zM8.5 10l2 2.6 1.5-1.8 1.6 2.4L15.5 10M12 7V3.5M8.5 6 7 4M15.5 6 17 4"/></symbol>
+  <symbol id="i-meteorito" viewBox="0 0 24 24"><circle cx="8" cy="16" r="4.5"/><path d="M12.5 12.5 21 4M9.5 9.5 14 5M14.5 15l4.5-4.5"/></symbol>
+  <symbol id="i-lluvia" viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="2"/><circle cx="11.5" cy="19" r="2"/><circle cx="16" cy="11" r="2"/><path d="m7.2 10.3 5-5M13.2 17.3l5-5M17.700 9.3 22 5"/></symbol>
+  <symbol id="i-tsunami" viewBox="0 0 24 24"><path d="M2 20c6 0 7-3 7-7 0-5 4-8 8-8 3 0 5 2 5 4.5-1-1.5-3-2-4.5-1-2 1.3-2 4 0 5.5 1.5 1.2 3 1.5 4.5 1.5M2 20h20"/></symbol>
+  <symbol id="i-terremoto" viewBox="0 0 24 24"><path d="M2 13h4l2-6 3 12 3-15 3 12 1.5-3H22"/></symbol>
+  <symbol id="i-tornado" viewBox="0 0 24 24"><path d="M3 4h18M5 8h13M8 12h9M10 16h5M12 20h2"/></symbol>
+  <symbol id="i-rayo" viewBox="0 0 24 24"><path d="M13 2 5 13.5h6L10 22l8.5-12H12z"/></symbol>
+  <symbol id="i-dios" viewBox="0 0 24 24"><path d="M7 15.5A4.5 4.5 0 0 1 7.5 6.5a5.5 5.5 0 0 1 10.3 1.700A3.700 3.700 0 0 1 17 15.5M12.5 10 9.5 15h4l-2 6"/></symbol>
   <symbol id="i-bajar" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></symbol>
 </svg>
 
@@ -50,8 +58,9 @@
   </nav>
   <span id="dCuadros" hidden></span>
   <div id="menu" class="tabla">
-    <button id="bMapa" title="Mapa (M)"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Mapa</span><kbd>M</kbd></button><button id="bAjustes" title="Ajustes gráficos (G)"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span><kbd>G</kbd></button><button id="bAyuda" title="Controles (H)"><svg class="ic" aria-hidden="true"><use href="#i-controles"/></svg><span>Controles</span><kbd>H</kbd></button><button id="bAcerca" title="Acerca de"><svg class="ic" aria-hidden="true"><use href="#i-acerca"/></svg><span>Acerca de</span></button>
+    <button id="bDios" title="Modo dios (P)" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-dios"/></svg><span>Modo dios</span><kbd>P</kbd></button><button id="bMapa" title="Mapa (M)"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Mapa</span><kbd>M</kbd></button><button id="bAjustes" title="Ajustes gráficos (G)"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span><kbd>G</kbd></button><button id="bAyuda" title="Controles (H)"><svg class="ic" aria-hidden="true"><use href="#i-controles"/></svg><span>Controles</span><kbd>H</kbd></button><button id="bAcerca" title="Acerca de"><svg class="ic" aria-hidden="true"><use href="#i-acerca"/></svg><span>Acerca de</span></button>
   </div>
+  <div id="dios" class="tabla" role="group" aria-label="Modo dios" hidden></div>
   <div id="datos" class="tabla">
     <div id="brujula" aria-hidden="true"></div>
     <div class="renglon"><strong id="dVel"></strong><span id="dAlt"></span><span id="dHora" hidden></span><span id="dVereda" title="Edificio que mirás o vereda que pisás" hidden></span></div>
@@ -87,6 +96,7 @@
     <dt><kbd>G</kbd></dt><dd>Ajustes gráficos</dd>
     <dt><kbd>C</kbd></dt><dd>Copiar el punto de vista: coordenadas, rumbo, inclinación, vereda y edificio. Se puede pegar en el mapa para volver</dd>
     <dt><kbd>N</kbd></dt><dd>Mostrar u ocultar los nombres</dd>
+    <dt><kbd>P</kbd></dt><dd>Modo dios: elegís un desastre y hacés clic donde querés que pase. Para mirar, arrastrá. «Reconstruir todo» deja el pueblo como estaba</dd>
   </dl>
   <p class="teclas">En el celular: palanca a la izquierda, arrastrar el dedo por la vista para mirar.</p>
   <dl class="dedos">
@@ -96,6 +106,7 @@
     <dt>Caminar</dt><dd>Si tocás ese botón mientras volás, aterriza de un golpe</dd>
     <dt>Mapa</dt><dd>Tocá un punto para ir. «Acercar» lo agranda, y se corre con el dedo</dd>
     <dt>Coordenadas</dt><dd>Tocalas, abajo, para copiar el punto de vista. Se puede pegar en el mapa para volver</dd>
+    <dt>Modo dios</dt><dd>Elegí un desastre y tocá dónde. «Reconstruir todo» deja el pueblo como estaba</dd>
     <dt>Ajustes</dt><dd>Si anda lento o se calienta, probá «Baja» o «Potato»</dd>
   </dl>
 </dialog>

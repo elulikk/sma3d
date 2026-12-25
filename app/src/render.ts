@@ -10,6 +10,7 @@ import { OSCURO, usarColores } from './colores';
 import { HORA_U, SOL_ALTO, SOL_COLOR, hora } from './hora';
 import { Posproceso } from './posproceso';
 import { usarVidrios } from './vidrios';
+import { parcharDano } from './dios/dano';
 
 /**
  * Motor de luz. `baja`: una sombra de 260 m y luz ambiente plana, lo más liviano. `media` y `alta`: sombras en tres mapas encajados,
@@ -217,6 +218,7 @@ function parchar() {
     #endif
   }
   ${C.lights_lambert_fragment}`;
+  parcharDano();
   const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
   if (!antes.includes(plana)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
   C.lights_pars_begin += LUZ_GLSL;
@@ -272,7 +274,7 @@ export class Motor {
   ajustarSombras(quiere: { lado?: number; alcance?: number }) { Object.assign(this.quiere, quiere); this.aplicar(); }
 
   /** De qué dependen todos los sombreadores a la vez: si cambia, hay que preparar todo de nuevo (ver portero.ts). */
-  get sello() { return `${this.luces.map((l) => +l.visible + +l.castShadow)}${this.plana.visible}${this.escena.fog === this.honda}${!this.escena.fog}${this.pos.hace}`; }
+  get sello() { return `${this.luces.map((l) => +l.visible + +l.castShadow)}${this.plana.visible}${this.escena.fog === this.honda}${!this.escena.fog}${this.pos.hace}${this.render.clippingPlanes.length}`; }
   /** Dónde se dibuja la escena. */
   get destino() { return this.pos.destino; }
   /** Mapas de sombra que falta hacer. */

@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { marcar } from './dios/dano';
 import type { Relieve } from './relieve';
 import { CaminosMalla } from './caminosMalla';
 import { RampasMalla } from './rampasMalla';
@@ -28,7 +29,7 @@ export class Terreno {
   readonly rampas: RampasMalla;
 
   constructor(private r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
-    this.material = crearMaterial(r, satelite, vias, ripio);
+    this.material = crearMaterial(r, satelite, vias, ripio); marcar(this.material, 'DANO_SUELO');
     this.caminos = new CaminosMalla(r, this.material, (i, j) => { const b = this.bloques.find((b) => i >= b.i && i < b.i + CELDAS && j >= b.j && j < b.j + CELDAS); if (b) b.roto = true; });
     this.rampas = new RampasMalla(r, this.material); this.grupo.add(this.caminos.grupo, this.rampas.grupo);
     const q = (r.n - 1) / CELDAS, km = CELDAS * r.paso;
@@ -113,7 +114,7 @@ export class Terreno {
     const g = new T.BufferGeometry();
     g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const malla = new T.Mesh(g, new T.MeshLambertMaterial({ color: 0x7f9088, side: T.DoubleSide }));
-    malla.matrixAutoUpdate = false; malla.renderOrder = ORDEN;
+    malla.matrixAutoUpdate = false; malla.renderOrder = ORDEN; marcar(malla.material, 'DANO_SUELO');
     return malla;
   }
 }
