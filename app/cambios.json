@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.67.0",
+    "fecha": "2026-12-25",
+    "titulo": "Seis lugares de la avenida San Martín",
+    "cambios": [
+      "La Vieja Aldea con el pórtico más alto y su cartel grande en la esquina",
+      "Paseo del Solar con banderolas y cartel vertical, y Mamuschka con sus rejitas rojas",
+      "San Martín al 1200: rejas bajas alrededor de los árboles, un pino y un cartel redondo; frente al 1301, cerco vivo de colores, cartel de tablas y piedras",
+      "Los tachos, bancos y macetas ya no quedan delante de las puertas",
+      "Tres objetos nuevos para el editor: reja de cantero, cerco vivo y cartel colgante"
+    ]
+  },
+  {
     "version": "0.66.0",
     "fecha": "2026-12-25",
     "titulo": "Carteles, vidrieras y árboles a su altura",

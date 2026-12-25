@@ -307,6 +307,11 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Mobiliario de vereda y cordón amarillo en esquinas de San Martín.
 - Editor 0.13.0: lee una copia completa del último mapa publicado y guarda en el mismo `ediciones.json`.
 
+### Seis lugares de San Martín (v0.67.0, hecho)
+- Paseo del Solar, La Vieja Aldea, Mamuschka, 815761710, 1261 y 1301; lugares y medidas a ojo. Catálogo: 43 props.
+- Medido en la PC del estudio a 1024x768, en el arranque y en San Martín: de 4 a 9 ms por cuadro en Potato, Baja, Media y Alta.
+- Falta: poste azul de parada, arbustos rojos del 1301, segunda matrioshka y mirar el cartel redondo del 1261.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
