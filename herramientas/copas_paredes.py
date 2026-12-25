@@ -7,7 +7,7 @@ import json
 import numpy as np
 import shapely
 from shapely import STRtree
-from shapely.geometry import LineString, Point
+from shapely.geometry import LineString, Point, Polygon
 from arboles_vereda import MARGEN, cuadrado
 from zona import RAIZ
 
@@ -22,20 +22,20 @@ OJO, ENFRENTE, TAPADO = 1.7, 17, .35      # alto de la vista, metros hasta la ve
 
 
 def carteles(edificios, ox, oy):
-    """(nombre, centro, hacia afuera, ancho) de cada cartel de comercio. Van entre 2,1 y 3 m del piso (armarCarteles, en edificios.ts)."""
+    """(nombre, centro, hacia afuera, ancho) de cada cartel de comercio. Van entre 2,5 y 3,3 m del piso (lugarCartel, en edificios.ts)."""
     out = []
     for e in edificios:
         f = e.get("detalle", {}); lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
         for k, s, nombre in [(q[0], None, q[1]) for q in [f.get("cartel")] if q] + [(q[0], q[1], q[2]) for q in f.get("carteles", [])]:
             p, q = lados[k]; largo = np.linalg.norm(q - p); d = (q - p) / largo; n = np.array([d[1], -d[0]])
             sale = next((g[1] for g in f.get("galeria", []) if g[0] == k), next((g[3] for g in f.get("porches", []) if g[0] == k), 0)) + .15
-            out.append((nombre, p + d * (largo / 2 if s is None else s) + n * sale, n, min(largo - .3, 4)))
+            out.append((nombre, p + d * (largo / 2 if s is None else s) + n * sale, n, min(largo - .3, 5)))
     return out
 
 
 def tapa(c, x, y, alto, copa):
-    """Qué parte de un cartel tapa un árbol, mirando de frente desde la vereda opuesta. La copa, como un huevo que empieza a 2,6 m."""
-    _, p, n, ancho = c; t = np.array([-n[1], n[0]]); ojo = p + n * ENFRENTE; medio, media = (2.6 + alto) / 2, (alto - 2.6) / 2; mal = 0; puntos = [(u, z) for u in np.linspace(-.45, .45, 9) for z in (2.3, 2.8)]
+    """Qué parte de un cartel tapa un árbol, mirando de frente desde la vereda opuesta. La copa, como un huevo que empieza a 2,9 m."""
+    _, p, n, ancho = c; t = np.array([-n[1], n[0]]); ojo = p + n * ENFRENTE; medio, media = (2.9 + alto) / 2, (alto - 2.9) / 2; mal = 0; puntos = [(u, z) for u in np.linspace(-.45, .45, 9) for z in (2.7, 3.1)]
     for u, z in puntos:
         a = p + t * ancho * u; v = ojo - a; s = np.clip(((x - a[0]) * v[0] + (y - a[1]) * v[1]) / (v @ v), 0, 1); lado = np.hypot(*(a + v * s - (x, y))); h = z + (OJO - z) * s
         mal += 0 < s < 1 and (lado < .03 * alto or lado < copa and h > medio - media * np.sqrt(1 - (lado / copa) ** 2))
@@ -48,6 +48,8 @@ def separar(a, centro, casas, prohibido, puertas, postes, edificios):
     pisos = [une(s["v"]) for s in centro["veredas"] if s["v"] and not s["id"].startswith(("caminos-", "explanada-"))]; piso_en = STRtree(pisos)
     casa, veda = STRtree(casas), STRtree(prohibido); lejos_de = STRtree([une(centro["cebra"]).buffer(2.5)] + [p.buffer(1.3, cap_style="flat") for p in puertas] + [Point(p).buffer(2) for p in postes])
     toca = lambda t, g: len(t.query(g, predicate="intersects")) > 0
+    calzada = STRtree([Polygon(np.reshape(g[0], (-1, 2)), [np.reshape(h, (-1, 2)) for h in g[1:] if len(h) > 5]).buffer(0) for g in centro["asfalto"]])
+    a_calle = lambda x, y: float(calzada.query_nearest(Point(x, y), return_distance=True, all_matches=False)[1][0])
     aire = lambda x, y: float(casa.query_nearest(Point(x, y), return_distance=True, all_matches=False)[1][0])
     guardado = json.loads((CRUDO / "alcorques.json").read_text(encoding="utf-8")); cuadros = {(q[0], q[1]): q for q in guardado["cuadrados"]}; formas = {k: cuadrado(*k, q[2:4], q[4]) for k, q in cuadros.items()}
     a = a.copy(); K = np.nonzero(a[:, 6] == 1)[0]; d = casa.query_nearest(shapely.points(a[K, :2]), return_distance=True, all_matches=False)[1]
@@ -65,6 +67,8 @@ def separar(a, centro, casas, prohibido, puertas, postes, edificios):
             if any(np.hypot(o[0] - u, o[1] - v) < min(JUNTO, max(hoy, 2)) for o in otros) or toca(veda, p.buffer(.3)) or toca(lejos_de, p) or toca(veda, LineString([(x, y), (u, v)])):
                 continue
             if suyo:                                   # sigue en su vereda, con el cuadrado entero en la baldosa
+                if a_calle(u, v) > max(a_calle(x, y), 1.6):   # siempre contra el cordón
+                    continue
                 c = cuadrado(u, v, suyo[2:4], suyo[4])
                 if not any(pisos[q].contains(c.buffer(MARGEN)) for q in piso_en.query(c)) or toca(veda, c) or any(c.distance(formas[o]) < .3 for o in formas if o != (suyo[0], suyo[1]) and abs(o[0] - u) < 4 and abs(o[1] - v) < 4):
                     continue

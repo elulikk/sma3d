@@ -19,15 +19,18 @@ FILAS = [
     ("san-martin-entre-moreno-y-perez-sur", 1, .95),                     # frente al Banco Nación: fila seguida, púrpura
     ("san-martin-entre-moreno-y-rivadavia-norte", .9, .8),
     ("san-martin-entre-moreno-y-rivadavia-sur", 0, .8),                  # verdes
-    ("san-martin-entre-adolfo-drury-y-belgrano-norte", .75, .65),
+    ("san-martin-entre-adolfo-drury-y-belgrano-norte", .6, 1),
     ("san-martin-entre-adolfo-drury-y-belgrano-sur", 1, .12),
     ("san-martin-entre-belgrano-y-eduardo-elordi-sur", .9, .75),
     ("san-martin-entre-eduardo-elordi-y-sarmiento-sur", .9, .75),
     ("san-martin-entre-eduardo-elordi-y-sarmiento-norte", 0, 0),         # la plaza Sarmiento ya tiene los suyos
     ("san-martin-entre-emilio-frei-y-moreno-norte", 0, 0),               # Parques Nacionales, también
     ("san-martin-entre-adolfo-drury-", .8, .7),                          # supuesto: las dos cuadras de al lado de Drury
-    ("san-martin-entre-belgrano-y-eduardo-elordi-norte", .6, .5),        # supuesto
+    ("san-martin-entre-belgrano-y-eduardo-elordi-norte", .3, 1),       # hilera de caducos altos contra el cordón
     ("san-martin-entre-coronel-rohde-y-rivadavia-", .5, .4),             # supuesto
+    ("san-martin-entre-coronel-diaz-", .2, .5),                          # supuesto
+    ("san-martin-", .2, .6),                                             # supuesto, salvo Curruhuinca, que se vio con árboles finos
+    ("lacar-", .1, .5),                                                  # supuesto
     ("adolfo-drury-entre-san-martin-y-villegas-oeste", 1, .9),
     ("adolfo-drury-entre-san-martin-y-villegas-este", 1, .12),
     ("adolfo-drury-entre-roca-y-san-martin-", .8, .4),                   # supuesto
@@ -38,6 +41,8 @@ FILAS = [
     ("", .15, .07),                                                      # supuesto: en el resto del casco, alguno suelto
 ]
 CASCO_CONIFERAS = 500
+AVENIDA = ("san-martin-", "lacar-", "koessler-esquina-")      # las de árboles finos y altos (arboles_urbanos.py): entran más seguidos
+CADA_FINO, COPA_FINA = 7.5, 3
 CADA, CASCO = 9, 700            # metros entre lugares, y a cuánto de la plaza se deja de agregar
 CANTERO_MEDIO = .65             # canteros del medio de la calle: parte de ciruelos (púrpuras y verdes mezclados en las fotos)
 PARED = .85                     # de un tronco nuevo a la pared: más cerca, la copa se mete en la casa
@@ -119,10 +124,10 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
 
     # ---------- filas nuevas
     nuevos, cuenta = [], {}; hay = cKDTree(a[:, :2])
-    def entra(x, y, junto):
+    def entra(x, y, junto, tope=99):
         """Metros libres hasta el árbol más cercano, contando lo que ocupa su copa."""
         cerca = hay.query_ball_point((x, y), 9)
-        return all(np.hypot(a[q, 0] - x, a[q, 1] - y) > max(junto, a[q, 3] + 1.2) for q in cerca) and all(np.hypot(q[0] - x, q[1] - y) > junto for q in nuevos)
+        return all(np.hypot(a[q, 0] - x, a[q, 1] - y) > max(junto, min(a[q, 3], tope) + 1.2) for q in cerca) and all(np.hypot(q[0] - x, q[1] - y) > junto for q in nuevos)
     def plantar(x, y, ciruelos, tope):
         morado = azar(x, y, 21) < ciruelos; alto = 4.8 + 1.8 * float(azar(x, y, 22))
         nuevos.append((x, y, alto, min(alto * (.4 + .06 * float(azar(x, y, 23))), tope), 1, CIRUELO if morado else ORNAMENTAL))
@@ -133,17 +138,18 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
         v = shapely.get_coordinates(piso); t = v @ d; borde = float(np.percentile(v @ n, 90)); t0, t1 = t.min() + 9, t.max() - 9
         if t1 - t0 < 4:
             continue
-        for q in np.arange(t0, t1, CADA):
+        fina = s["id"].startswith(AVENIDA); R = 3 if fina else 2
+        for q in np.arange(t0, t1, CADA_FINO if fina else CADA):
             m = d * q + n * borde
             if azar(*m, 20) > parte:
                 continue
             q = min(q + (float(azar(*m, 24)) - .5) * 3, t1); mejor = None; x0, y0 = np.floor(d * q + n * (borde - .85)) + .5
-            for x, y in ((x0 + i, y0 + j) for i in range(-2, 3) for j in range(-2, 3)):
+            for x, y in ((x0 + i, y0 + j) for i in range(-R, R + 1) for j in range(-R, R + 1)):
                 al_cordon = borde - np.array([x, y]) @ n; costo = abs(al_cordon - .85) * 3 + abs(np.array([x, y]) @ d - q)
                 if not .6 < al_cordon < 1.45 or mejor and costo > mejor[0]:
                     continue
                 c = cuadrado(x, y, d, 1.05)
-                if piso.contains(c.buffer(MARGEN)) and copa_hasta(x, y) > PARED + .7 and not toca(veda, c) and not toca(lejos_de, Point(x, y).buffer(.3)) and entra(x, y, 5.5):
+                if piso.contains(c.buffer(MARGEN)) and copa_hasta(x, y) > PARED + .7 and not toca(veda, c) and not toca(lejos_de, Point(x, y).buffer(.3)) and entra(x, y, 5.5, COPA_FINA if fina else 99):
                     mejor = costo, x, y, c
             if mejor:
                 _, x, y, c = mejor; plantar(x, y, ciruelos, copa_hasta(x, y)); cuadros.append((c, x, y, s["eje"], 1.05)); cuenta[cual] = cuenta.get(cual, 0) + 1

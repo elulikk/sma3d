@@ -68,6 +68,7 @@ export interface CatalogoEdificios {
 }
 
 const MODULO = 3, PISO = 2.9; // metros que abarca cada textura
+const VIDRIO = 2.65; // hasta dónde llega la vidriera de un comercio (a ojo, contra puertas y gente de las fotos)
 interface Lote { pos: number[]; uv: number[]; col: number[]; basico?: number } // `basico`: cuántos vértices hay sin los rasgos de las casas
 /** Con la calidad baja, los rasgos de las casas sin ficha no se dibujan: van al final de cada malla (graficos.ts). */
 export const EXTRAS = { ver: true };
@@ -80,7 +81,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
   let v = { marco: 0, pilar: 0 }, tienda = false, suelo = 0, sumando = false, finales: string[] | undefined; // del edificio que se está armando
   const cara = (textura: string, color: string, pts: number[][], uvs: number[][]) => {
     const vidriera = textura === 'vidriera', corre = vidriera || textura.endsWith('-ventana') // ver variantes.ts
-      ? PASO * (v.marco + 3 * v.pilar + (vidriera && tienda && pts.every((p) => p[2] < suelo + 2.45) ? 9 : 0)) : 0;
+      ? PASO * (v.marco + 3 * v.pilar + (vidriera && tienda && pts.every((p) => p[2] < suelo + VIDRIO + 0.1) ? 9 : 0)) : 0;
     let l = lotes.get(textura);
     if (!l) lotes.set(textura, (l = { pos: [], uv: [], col: [], basico: sumando ? 0 : undefined }));
     c.set(color);
@@ -127,7 +128,7 @@ export function armarCaras(d: DatosEdificios): Map<string, Lote> {
         const arriba = p > 0 && p === e.pisos - 1 && e.ultimo, t = arriba || (p ? e.muro : bajo), z = e.piso + p * e.alto;
         const hueco = medida(p);
         if (!p && d?.pasaje?.[0] === k) { pasaje(e, a, b, z, colorBajo, bajo, muro, cara); continue; }
-        if (!p && !liso && !hueco && e.caras[k] === 2) { vidriera(e, a, b, z, colorBajo, bajo, u, muro, cara); continue; }
+        if (!p && !liso && !hueco && e.caras[k] === 2) { vidriera(e, a, b, z, colorBajo, bajo, u, muro, cara, k); continue; }
         muro(liso || hueco || t === 'chapa' ? t : `${t}-ventana`, arriba ? e.color_ultimo! : p ? e.color : colorBajo, p ? A : a, p ? B : b, z, z + e.alto, u, e.alto / PISO);
       }
     }
@@ -186,6 +187,7 @@ export function ladoDe(e: Edificio, k: number): Lado {
 }
 
 const MARRON = '#7a5a44', OSCURO = '#5a4334', MIEL = '#c4935c';
+const CARPINTERIA = [MIEL, MIEL, '#a87850', '#8a6446', '#ddd6c6', '#6f7f70'];
 
 /** La chapa acanalada no tiene textura con ventanas: a sus paredes de atrás y de costado se les ponen vanos sueltos. */
 function deChapa(e: Edificio): number[][] {
@@ -204,19 +206,26 @@ function pasaje(e: Edificio, a: number[], b: number[], z: number, color: string,
   cara('madera', '#8a6a4a', [[...q(s0, 0), alto], [...q(s0, hondo), alto], [...q(s1, hondo), alto], [...q(s0, 0), alto], [...q(s1, hondo), alto], [...q(s1, 0), alto]], [[0, 0], [1.3, 0], [1.3, 1], [0, 0], [1.3, 1], [0, 1]]);
 }
 
-/** Planta baja de comercio a escala de persona: antepecho, vidriera, faja de madera para el cartel y una puerta de 2,25 m. */
-function vidriera(e: Edificio, a: number[], b: number[], z: number, color: string, bajo: string, u: number, muro: (t: string, color: string, a: number[], b: number[], z0: number, z1: number, u1: number, v1: number) => void, cara: Cara) {
-  const largo = Math.hypot(b[0] - a[0], b[1] - a[1]), miel = e.detalle?.madera ?? MIEL;
-  muro(bajo, color, a, b, z, z + 0.45, largo / MODULO, 0.45 / PISO);
-  muro('vidriera', '#ffffff', a, b, z + 0.45, z + 2.35, u, 1);
-  muro('madera', miel, a, b, z + 2.35, z + e.alto, largo / MODULO, (e.alto - 2.35) / PISO);
+/** Planta baja de comercio a escala de persona: antepecho, vidriera, faja para el cartel y una puerta de 2,25 m por local, con su paño fijo arriba.
+ * El antepecho, el color de la carpintería y dónde cae la puerta cambian de un edificio a otro, siempre igual para el mismo. */
+function vidriera(e: Edificio, a: number[], b: number[], z: number, color: string, bajo: string, u: number, muro: (t: string, color: string, a: number[], b: number[], z0: number, z1: number, u1: number, v1: number) => void, cara: Cara, k = -1) {
+  let azar = 7; for (const l of `${e.id}${k}`) azar = (azar * 31 + l.charCodeAt(0)) >>> 0;
+  const largo = Math.hypot(b[0] - a[0], b[1] - a[1]), miel = e.detalle?.madera ?? CARPINTERIA[azar % CARPINTERIA.length], pie = [0.3, 0.45, 0.6][(azar >>> 4) % 3];
+  muro(bajo, color, a, b, z, z + pie, largo / MODULO, pie / PISO);
+  muro('vidriera', '#ffffff', a, b, z + pie, z + VIDRIO, u, 1);
+  muro('madera', miel, a, b, z + VIDRIO, z + e.alto, largo / MODULO, (e.alto - VIDRIO) / PISO);
   if (largo < 3) return;
   const x = (b[0] - a[0]) / largo, y = (b[1] - a[1]) / largo, p = (s: number, o: number, h: number) => [a[0] + x * s + y * o, a[1] + y * s - x * o, z + h];
   const paño = (t: string, c: string, s0: number, s1: number, o: number, z0: number, z1: number) =>
     cara(t, c, [p(s0, o, z0), p(s1, o, z0), p(s1, o, z1), p(s0, o, z0), p(s1, o, z1), p(s0, o, z1)], [[0, 0], [0.35, 0], [0.35, 0.8], [0, 0], [0.35, 0.8], [0, 0.8]]);
-  const c = largo / 2;
-  paño('madera', miel, c - 0.65, c + 0.65, 0.04, 0, 2.35);
-  paño('vidriera', '#ffffff', c - 0.5, c + 0.5, 0.06, 0.1, 2.22);
+  const techitos = (e.detalle?.porches ?? []).filter((q) => q[0] === k).map((q) => q[1]), n = Math.max(1, Math.round(largo / 9)), local = largo / n;
+  const corre = e.detalle?.frentes ? 0 : [0, -0.28, 0.28][(azar >>> 8) % 3] * local; // con piezas propias en el frente, al medio como estaba
+  for (const c of techitos.length ? techitos : Array.from({ length: n }, (_, i) => (i + 0.5) * local + (i % 2 ? -corre : corre))) {
+    if (c < 0.75 || c > largo - 0.75) continue;
+    paño('madera', miel, c - 0.65, c + 0.65, 0.04, 0, VIDRIO);
+    paño('vidriera', '#ffffff', c - 0.5, c + 0.5, 0.06, 0.1, 2.2);
+    paño('vidriera', '#ffffff', c - 0.5, c + 0.5, 0.06, 2.28, VIDRIO - 0.08);
+  }
 }
 
 /** Galería, hastiales, porches, balcones, entramado y torres. Usa las mismas texturas que los muros: no suma pasadas de dibujo. */
@@ -443,6 +452,34 @@ export function estiloCartel(nombre: string) {
   return ESTILOS[h % ESTILOS.length];
 }
 
+/**
+ * Dónde va el cartel de un comercio: ancho, alto, base, centro a lo largo del lado y cuánto sale. Casi todo el paño, con la base cerca de 2,6 m
+ * sobre el piso (medidas a ojo de las fotos), siempre por delante de la galería o el balcón y sin pasar el alero ni una abertura del piso alto.
+ */
+export function lugarCartel(e: Edificio, k: number, centro: number | undefined, tablero: Detalle['frontis'] | null, altura: number, texto: number): [number, number, number, number, number] {
+  const d = e.detalle!, { largo, a, p } = ladoDe(e, k), medio = (c: number, w: number) => Math.min(Math.max(c, w / 2), largo - w / 2);
+  if (tablero) {
+    const w = Math.min(tablero[2] - 0.4, Math.min(512, texto) / 64 * (tablero[3] - 0.2)), h = (w * 64) / Math.min(512, texto);
+    return [w, h, e.piso + e.pisos * e.alto + (tablero[3] - h) / 2 - 0.05, medio(tablero[1], w), tablero[4] + 0.04];
+  }
+  const porche = d.porches?.find((q) => q[0] === k), galeria = d.galeria?.find((q) => q[0] === k)?.[1], vuela = d.voladizo?.find((q) => q[0] === k)?.[1] ?? 0;
+  const ochava = d.ochava?.[0] === k, bajo = !!d.faja && vuela > 0 && !ochava, balcon = d.balcon?.some((q) => q[0] === k && q[1] === 1);
+  const h = bajo ? 0.4 : Math.max(0.5, altura + 0.05), c = centro ?? porche?.[1] ?? largo / 2;
+  const otros = (d.carteles ?? []).filter((q) => q[0] === k && q[1] !== centro).map((q) => q[1]); if (centro !== undefined && d.cartel?.[0] === k) otros.push(largo / 2);
+  const libre = Math.min(Infinity, ...otros.map((q) => Math.abs(q - c))) - 0.3, justo = (Math.min(512, texto) / 64) * h; // hasta el cartel de al lado
+  const w = Math.max(0.6, Math.min(largo - 0.3, porche ? porche[2] + 0.3 : Infinity, 8 * h, Math.max(1.2, libre), Math.max(justo, 2 * Math.min(c, largo - c) - 0.3)));
+  const o = porche ? porche[3] + 0.18 : galeria !== undefined ? galeria + 0.14 : balcon ? 1.16 : bajo ? 0.22 : (ochava ? vuela : 0) + 0.14;
+  if (bajo) return [w, h, e.piso + 2.14, medio(c, w), o];
+  if (porche) return [w, h, e.piso + 2.42, medio(c, w), o];
+  if (galeria !== undefined) return [w, h, e.piso + 2.5, medio(c, w), o]; // apoyado en el borde de la galería
+  if (balcon || ochava) return [w, h, e.piso + 2.6, medio(c, w), o]; // el del balcón, sobre su canto
+  // En un solo piso el alero baja delante de la pared, salvo donde termina en punta; en los demás, hasta el antepecho de arriba
+  const [x, y] = p(largo, 0, 0), punta = e.cierre.some((_, i) => i % 9 === 0 && [0, 3, 6].every((j) => Math.abs((e.cierre[i + j] - a[0]) * (y - a[1]) - (e.cierre[i + j + 1] - a[1]) * (x - a[0])) < 0.1 * largo));
+  const puertas = d.vanos?.some((q) => q[0] === k && q[1] === 1 && q[5] < 0.5), tope = vuela ? e.alto - 0.05 : e.pisos > 1 ? e.alto + (puertas ? 0 : 0.55) : punta ? Infinity : e.alto - 0.2;
+  const hAca = Math.min(h, Math.max(0.5, tope - 2.6)); // en una pared baja, más angosto antes que más abajo
+  return [w, hAca, e.piso + Math.min(2.65, tope - hAca), medio(c, w), o];
+}
+
 /** Carteles de madera con el nombre del comercio: una sola imagen y una sola pasada por cuadrado. */
 function armarCarteles(d: DatosEdificios): T.Mesh | null {
   const con = d.edificios.flatMap((e) => [
@@ -461,16 +498,8 @@ function armarCarteles(d: DatosEdificios): T.Mesh | null {
     const l = ladoDe(e, k), y = i * alto;
     const [base, letra, filete, fuente, altura] = estiloCartel(nombre);
     x.fillStyle = fondo || base; x.fillRect(0, y, ancho, alto); x.font = fuente;
-    const mide = Math.min(ancho - 40, x.measureText(nombre).width), usa = Math.min(ancho, mide + 40), a = (ancho - usa) / 2;
-    x.strokeStyle = fondo ? '#ffffff' : filete; x.lineWidth = 3; x.strokeRect(a + 4, y + 5, usa - 8, alto - 10); x.fillStyle = fondo ? '#ffffff' : letra; x.fillText(nombre, ancho / 2, y + alto / 2 + 2, ancho - 40);
-    const porche = e.detalle!.porches?.find((q) => q[0] === k), bajo = !!e.detalle!.faja && !!e.detalle!.voladizo?.some((q) => q[0] === k) && e.detalle!.ochava?.[0] !== k, och = e.detalle!.ochava?.[0] === k ? (e.detalle!.voladizo?.find((q) => q[0] === k)?.[1] ?? 0) : 0;
-    const sale = porche ? porche[3] + 0.18 : // por delante de las tablas del techito
-      (e.detalle!.galeria?.find((q) => q[0] === k)?.[1] ?? 0) + och + (bajo ? 0.22 : 0.14);
-    const h0 = bajo ? 0.4 : altura, w0 = Math.min(l.largo - 0.3, porche ? porche[2] + 0.8 : Infinity, usa / alto * h0);
-    const w = tablero ? Math.min(tablero[2] - 0.4, usa / alto * (tablero[3] - 0.2)) : w0, h = tablero ? w * alto / usa : porche ? Math.max(0.3, w * alto / usa) : h0;
-    const techito = !porche && !tablero && e.detalle!.balcon?.some((q) => q[0] === k && q[1] === 1) ? e.alto - 0.2 - h : Infinity; // debajo del balcón del primer piso, que si no lo tapa
-    const z = tablero ? e.piso + e.pisos * e.alto + (tablero[3] - h) / 2 - 0.05 : e.piso + Math.min(techito, bajo ? 2.14 : sale > 0.2 && !och ? 2.12 : och ? 2.4 : 2.42);
-    const m = Math.min(Math.max(tablero ? tablero[1] : porche ? porche[1] : centro ?? l.largo / 2, w / 2), l.largo - w / 2), o = tablero ? tablero[4] + 0.04 : sale;
+    const [w, h, z, m, o] = lugarCartel(e, k, centro, tablero, altura, x.measureText(nombre).width + 40), usa = Math.min(ancho, (alto * w) / h), a = (ancho - usa) / 2;
+    x.strokeStyle = fondo ? '#ffffff' : filete; x.lineWidth = 3; x.strokeRect(a + 4, y + 5, usa - 8, alto - 10); x.fillStyle = fondo ? '#ffffff' : letra; x.fillText(nombre, ancho / 2, y + alto / 2 + 2, usa - 28);
     const A = l.p(m - w / 2, o, z), B = l.p(m + w / 2, o, z), u0 = a / ancho, u1 = (a + usa) / ancho, v0 = 1 - (y + alto) / lienzo.height, v1 = 1 - y / lienzo.height;
     for (const [q, u, v] of [[A, u0, v0], [B, u1, v0], [B, u1, v1], [A, u0, v0], [B, u1, v1], [A, u0, v1]] as [number[], number, number][]) { pos.push(q[0] + ox, z + (v === v1 ? h : 0), -q[1] - oy); uv.push(u, v); }
   });

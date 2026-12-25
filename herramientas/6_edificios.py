@@ -15,6 +15,7 @@ import alas, ladera, hastiales
 from techos import PEGADO, techo_dos_aguas, techo_faldones
 
 PISO = 2.9
+ALTO_LOCAL = 3.4      # comercio de una sola planta: que entren la vidriera, el cartel y el alero (estimado de las fotos)
 centro = json.loads((CRUDO / "centro.json").read_text(encoding="utf-8"))
 catalogo = json.loads((RAIZ / "app/public/texturas/edificios.json").read_text(encoding="utf-8"))["edificios"]
 mundo = json.loads((SALIDA / "mundo.json").read_text(encoding="utf-8"))
@@ -400,7 +401,7 @@ for id_, t, p in lista:
     if not pisos:
         pisos = 1 if p.area < 60 else r.choice([1, 1, 2]) if p.area < 140 else r.choice([1, 2, 2]) if not comercio else r.choice([2, 2, 3])
     pisos = int(min(6, max(1, pisos)))
-    alto = mano.get("alto") or (2.3 if p.area < 25 else PISO)
+    alto = mano.get("alto") or (2.3 if p.area < 25 else ALTO_LOCAL if pisos == 1 and (comercio or mano.get("vidriera") or mano.get("cartel")) else PISO)
 
     muro = mano.get("muro") or {"wood": "madera", "stone": "piedra", "plaster": "revoque", "cement_block": "revoque", "brick": "revoque"}.get(t.get("building:material")) \
         or r.choices(["madera", "revoque", "piedra"], [4, 4, 1])[0]

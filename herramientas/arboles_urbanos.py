@@ -7,12 +7,15 @@ Supuesto: el mapa de copas es de 2015 a 2019 y promedia; por las fotos de calle,
 import numpy as np
 import shapely
 from shapely import STRtree
+from arboles_vereda import AVENIDA
 from zona import PLAZA
 
 CENTRO = 700                    # metros a la plaza
 VEREDA_CENTRO = (9, 13)         # alto de los comunes en las veredas del centro
 VEREDA_BARRIO = (6.5, 10)
 CIRUELOS = (6, 8)
+# Las de AVENIDA, en las fotos: finos, más altos que un techo de dos plantas
+AVENIDA_COMUN, AVENIDA_CIRUELOS, AVENIDA_COPA = (9.5, 12), (8.5, 10), .27      # la copa, en partes del alto
 ORILLA = 7                      # a esto del arroyo, fuera de veredas y plazas, quedan como en el monte
 AIRE = .3                       # lo que la copa puede pasar la línea de la pared: arriba del alero hay lugar
 FINO = .19                      # la copa más angosta que se acepta, en partes del alto
@@ -26,9 +29,10 @@ def urbanos(a, centro, urbano, espacios, arroyos, muros, tipos, azar):
     def sobre(g, **q):
         m = np.zeros(len(k), bool); m[np.unique(STRtree(g).query(p, **q)[0])] = True; return m
     pisos = [t for s in centro["veredas"] if not s["id"].startswith(("caminos-", "explanada-")) for t in shapely.polygons(np.array(s["v"]).reshape(-1, 3, 3)[:, :, :2] + (ox, oy)) if t.area > 1e-3]
+    fina = sobre([t for s in centro["veredas"] if s["id"].startswith(AVENIDA) for t in shapely.polygons(np.array(s["v"]).reshape(-1, 3, 3)[:, :, :2] + (ox, oy)) if t.area > 1e-3], predicate="dwithin", distance=.8)
     vereda, verde = sobre(pisos, predicate="dwithin", distance=.8), sobre(espacios, predicate="within"); orilla = sobre(arroyos, predicate="dwithin", distance=ORILLA) & ~vereda & ~verde
     suyo = (urbano[k] | vereda | verde) & ~orilla
-    k, d, vereda, verde, p = k[suyo], d[suyo], vereda[suyo], verde[suyo], p[suyo]; b = a[k]; x, y, h = b[:, 0], b[:, 1], b[:, 2].copy(); antes = h.copy()
+    k, d, vereda, verde, fina, p = k[suyo], d[suyo], vereda[suyo], verde[suyo], fina[suyo] & ~verde[suyo], p[suyo]; b = a[k]; x, y, h = b[:, 0], b[:, 1], b[:, 2].copy(); antes = h.copy()
 
     b[(b[:, 5] == NIRE) & ~verde, 5] = ORNAMENTAL                      # un ñire de 3 m en la vereda es una mata
     comun, morado = b[:, 5] == ORNAMENTAL, b[:, 5] == CIRUELO
@@ -39,13 +43,16 @@ def urbanos(a, centro, urbano, espacios, arroyos, muros, tipos, azar):
     sube = np.where(vereda & ~verde, np.where(d < CENTRO, entre(VEREDA_CENTRO), entre(VEREDA_BARRIO)), sube)
     h = np.where(comun, np.maximum(h, sube), np.where(morado, entre(CIRUELOS), np.maximum(h, np.where(b[:, 5] == MAITEN, 8, 7.5))))
 
+    h = np.where(fina & comun, entre(AVENIDA_COMUN), np.where(fina & morado, entre(AVENIDA_CIRUELOS), h))
+
     # Copa: crece con el árbol, pero sin meterse en la pared. Donde casi no hay lugar, el árbol es más bajo.
     aire = STRtree(muros).query_nearest(p, return_distance=True, all_matches=False)[1] + AIRE
     copa = np.maximum(b[:, 3] * np.sqrt(np.maximum(h / antes, 1)), np.where(vereda & (comun | morado), .3 * h, 0)); m = comun | morado
     tope = np.where(m, np.maximum(aire, np.where(vereda, 1.25, b[:, 3])), np.maximum(aire, b[:, 3])); copa = np.minimum(copa, np.minimum(tope, 7.75))
+    copa = np.where(fina & m, np.minimum(copa, AVENIDA_COPA * h), copa)
     h = np.where(comun & vereda, np.minimum(h, np.maximum(copa / FINO, 7.5)), h)
     b[:, 2] = np.round(h * 2) / 2; b[:, 3] = copa; b[:, 6] = 1; a[k] = b
     decir = lambda n, q: print(f"   {n}: {int(q.sum())} | alto p10/50/90", *np.percentile(b[q, 2], [10, 50, 90]).round(1), "(antes", *np.percentile(antes[q], [10, 50, 90]).round(1), end=")\n") if q.any() else None
     print("de la ciudad, podados:", len(k), "| en la orilla del arroyo, sin tocar:", int(orilla.sum()))
-    decir("vereda del centro, comunes", comun & vereda & ~verde & (d < CENTRO)); decir("vereda de barrio, comunes", comun & vereda & ~verde & (d >= CENTRO)); decir("ciruelos", morado); decir("plazas, comunes", comun & verde); decir("lotes, comunes", comun & ~vereda & ~verde)
+    decir("vereda del centro, comunes", comun & vereda & ~verde & (d < CENTRO)); decir("vereda de barrio, comunes", comun & vereda & ~verde & (d >= CENTRO)); decir("avenida y Lácar, finos", fina & m); decir("ciruelos", morado); decir("plazas, comunes", comun & verde); decir("lotes, comunes", comun & ~vereda & ~verde)
     return a
