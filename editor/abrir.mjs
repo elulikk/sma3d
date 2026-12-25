@@ -2,6 +2,7 @@
  * Abre SMA 3D Editor en su propia ventana. Si ya está andando usa ese; si no, lo levanta escondido, y se cierra solo a los minutos de cerrar la
  * última ventana. El programa corre desde %USERPROFILE%/SMA3D-Editor (actualizador.ts); esta carpeta pone el mapa y guarda los cambios. Si la
  * versión que toca no abre, vuelve sola a la anterior, y en última instancia usa el programa de esta carpeta.
+ * El mapa se mira desde una copia completa de lo publicado, en la misma carpeta; EDITOR_MAPA=proyecto mira el de esta, como esté.
  *   --sin-ventana       solo lo deja andando
  *   --preparar          arma la primera copia y termina, sin abrir nada
  *   --reinicio-de=PID   espera a que ese servidor termine y levanta el que quedó instalado (lo usa «Reiniciar»)
@@ -10,7 +11,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, openSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 const raiz = resolve(import.meta.dirname, '..'), puerto = Number(process.env.EDITOR_PUERTO) || 5203, base = `http://127.0.0.1:${puerto}`, registro = join(tmpdir(), 'sma3d-editor.log');
 const carpeta = createHash('sha256').update(raiz.toLowerCase()).digest('hex').slice(0, 16), esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -27,8 +28,8 @@ const vivo = (pid) => { try { process.kill(pid, 0); return true; } catch { retur
 /** Levanta el programa de una carpeta. Devuelve vacío si contestó, o por qué no. */
 async function levantar(programa) {
   const log = openSync(registro, 'w'), copia = programa !== raiz, [vite, ...args] = A.orden(programa); if (!existsSync(vite)) return `Faltan las dependencias en ${programa}. Corré "npm install" ahí.`;
-  const { EDITOR_REVISION: _, EDITOR_PROYECTO: __, ...env } = process.env;
-  const s = spawn(process.execPath, [vite, ...args], { cwd: programa, detached: true, windowsHide: true, stdio: ['ignore', log, log], env: { ...env, EDITOR_SE_CIERRA: '1', ...(copia ? { EDITOR_PROYECTO: raiz } : {}) } });
+  const { EDITOR_REVISION: _, EDITOR_PROYECTO: __, EDITOR_MAPA: pedido, ...env } = process.env, mapa = pedido === 'proyecto' ? pedido : !copia ? '' : await A.mapaPara(casa, raiz, programa, A.instaladaEn(casa, basename(programa))?.commit).catch((e) => { A.anotar(casa, `mapa: ${e.message}`); return ''; }); // si algo falla, el de siempre
+  const s = spawn(process.execPath, [vite, ...args], { cwd: programa, detached: true, windowsHide: true, stdio: ['ignore', log, log], env: { ...env, EDITOR_SE_CIERRA: '1', ...(copia ? { EDITOR_PROYECTO: raiz } : {}), ...(mapa ? { EDITOR_MAPA: mapa } : {}) } });
   let cayo = false; s.on('exit', () => { cayo = true; }); s.on('error', () => { cayo = true; }); s.unref();
   for (const fin = Date.now() + 45000; !(await quien()); await esperar(300)) {
     if (cayo) return `No arrancó. ${readFileSync(registro, 'utf-8').replace(/\x1b\[[\d;]*m/g, '').trim().split(/[\r\n]+/).slice(0, 3).join(' ').slice(0, 300)}`;
