@@ -37,8 +37,10 @@ export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; cap
  */
 export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
 const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1 };
-/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`. Sin ninguno se guarda como 1, igual que antes. */
-export interface Ediciones { formato: 1 | 2 | 3 | 4; casas?: CasaPropia[]; edificios: Record<string, { en: Lugar; nombre?: string; cambios: CambioEdificio }>; cosas: Cosa[]; cercos?: Cerco[] }
+/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`. Sin ninguno se guarda como 1, igual que antes. */
+/** `en`: dónde estaba al venir. `copia`: es uno nuevo, igual a ese edificio; su clave empieza con la del original. */
+export interface Cambiado { en: Lugar; nombre?: string; copia?: string; cambios: CambioEdificio }
+export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
 
 export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
 export const estaVacia = (e: Ediciones) => !e.cosas.length && !e.cercos?.length && !e.casas?.length && !Object.keys(e.edificios).length;
@@ -51,7 +53,7 @@ const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
 export function validar(x: unknown): Ediciones {
   const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
-  if (!objeto(x) || ![1, 2, 3, 4].includes(x.formato)) return mal('formato desconocido');
+  if (!objeto(x) || ![1, 2, 3, 4, 5].includes(x.formato)) return mal('formato desconocido');
   if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
   const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
@@ -65,7 +67,7 @@ export function validar(x: unknown): Ediciones {
   const frente = (f: unknown) => objeto(f) && Object.keys(f).every((q) => ['cartel', 'galeria', 'balcon'].includes(q))
     && (f.cartel === undefined || claves.cartel(f.cartel)) && (f.balcon === undefined || claves.balcon(f.balcon)) && (f.galeria === undefined || num(f.galeria, 0, 6));
   for (const [id, e] of Object.entries(x.edificios)) {
-    if (!objeto(e) || !lugar(e.en) || !objeto(e.cambios)) return mal(`edificio ${id}`);
+    if (!objeto(e) || !lugar(e.en) || !objeto(e.cambios) || e.copia !== undefined && !(typeof e.copia === 'string' && id !== e.copia && e.cambios.lugar)) return mal(`edificio ${id}`);
     for (const [k, v] of Object.entries(e.cambios)) if (!Object.hasOwn(claves, k) || !claves[k as keyof CambioEdificio](v)) return mal(`edificio ${id}, \`${k}\``);
   }
   const vistos = new Set<string>();
@@ -177,7 +179,7 @@ export function aplicarCasa(c: Casa, q: CambioEdificio): Casa {
 }
 
 /** Los contornos que quedaron vacíos en los volúmenes lejanos, y los de los edificios mudados donde están ahora. */
-export function mudanzas(ed: Ediciones): { era: number[]; es: number[] | null }[] { return Object.values(ed.edificios).flatMap(({ cambios: { lugar, fuera } }) => (lugar ? [{ era: lugar.era, es: fuera ? null : contornoMudado(lugar) }] : [])); }
+export function mudanzas(ed: Ediciones): { era: number[] | null; es: number[] | null }[] { return Object.values(ed.edificios).flatMap(({ copia, cambios: { lugar, fuera } }) => (lugar ? [{ era: copia ? null : lugar.era, es: fuera ? null : contornoMudado(lugar) }] : [])); }
 
 const pisos = new WeakMap<DatosChunk, { clave: string; d: DatosChunk }>(); // el último piso cortado de cada cuadrado: así un cambio de otra cosa no lo rehace
 const redondo = (v: number) => Math.round(v * 100) / 100;

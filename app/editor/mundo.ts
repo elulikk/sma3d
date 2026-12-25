@@ -88,7 +88,7 @@ export class Mundo {
   }
   private planosMudados: Plano[] = [];
   /** Pone los edificios movidos o agrandados, y vacía de lejos el lugar que dejaron. */
-  private async mudar(ed: Ediciones) { this.chunks.vaciar(mudanzas(ed).map((m) => m.era)); await this.mudados.editar(ed); this.motor?.sombrasViejas(); }
+  private async mudar(ed: Ediciones) { this.chunks.vaciar(mudanzas(ed).flatMap((m) => (m.era ? [m.era] : []))); await this.mudados.editar(ed); this.motor?.sombrasViejas(); }
   private conCasas: Promise<void> = Promise.resolve();
   private enManzana = (x: number, z: number) => this.chunks.escalon(x, z) > 0;
   /** Los lados de un edificio donde puede ir algo, primero los que dan a la calle. */
@@ -159,9 +159,10 @@ export class Mundo {
     const falta = new Set<string>(), capa = this.nuevaCapa(ed), { lado, esquina: [ex, ey] } = this.indice, alrededor = (en: Lugar) => {
       const i = Math.floor((en[0] - ex) / lado), j = Math.floor((ey - en[1]) / lado); return VECINOS.map(([u, v]) => `${i + u}_${j + v}`).filter((k) => k in this.indice.chunks); };
     if (Object.keys(ed.edificios).length) await this.conCasas;
-    for (const [id, { en, cambios }] of Object.entries(ed.edificios)) {
+    for (const [clave, { en, cambios, copia }] of Object.entries(ed.edificios)) {
+      const id = copia ?? clave;
       let e: Edificio | undefined; for (const k of alrededor(en)) if ((e = (await this.crudo(k)).edificios.find((q) => q.id === id))) break;
-      if (e ? cambios.frentes && cambios.frentes.lados !== ladosDe(e) : this.casas && !this.casas.cruda(id)) falta.add(id); // sin `casas` todavía no se sabe
+      if (e ? cambios.frentes && cambios.frentes.lados !== ladosDe(e) : this.casas && !this.casas.cruda(id)) falta.add(clave); // sin `casas` todavía no se sabe
     }
     for (const c of ed.cercos ?? []) if (c.casa && !ed.casas?.some((q) => q.id === c.casa)) {
       let esta = false; for (const k of alrededor(c.en!)) if ((await this.crudo(k)).edificios.some((q) => q.id === c.casa)) { esta = true; break; }

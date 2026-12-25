@@ -197,12 +197,15 @@ function geometria(casas: Casa[], colores: T.Color[], altura?: Altura): T.Buffer
 }
 
 /** Las casas de un cuadrado con los cambios del editor. Sin ninguno, la misma lista. */
-const conCambios = (l: Casa[], ed: Ediciones) => (l.some((c) => ed.edificios[c.id]) ? l.map((c) => (ed.edificios[c.id] ? aplicarCasa(c, ed.edificios[c.id].cambios) : c)) : l), fuera = (c: Casa, ed?: Ediciones) => !!ed?.edificios[c.id]?.cambios.fuera;
+const conCambios = (l: Casa[], ed: Ediciones) => {
+  const copias = Object.entries(ed.edificios).filter(([, q]) => q.copia); if (!copias.length && !l.some((c) => ed.edificios[c.id])) return l;
+  return l.flatMap((c) => [ed.edificios[c.id] ? aplicarCasa(c, ed.edificios[c.id].cambios) : c, ...copias.filter(([, q]) => q.copia === c.id).map(([id, q]) => ({ ...aplicarCasa(c, q.cambios), id }))]);
+}, fuera = (c: Casa, ed?: Ediciones) => !!ed?.edificios[c.id]?.cambios.fuera;
 
 /** Los edificios de todo el mapa que no tienen detalle: un volumen con su techo, una malla por cuadrado de 1 km (se descarta sola si no se mira). */
 export class Casas {
   readonly grupo = new T.Group();
-  readonly todas: Casa[];
+  todas: Casa[];
   private cuadrados: Cuadrado[];
   private colores: T.Color[];
   private grilla = new Map<number, number[]>(); // números en `todas`
@@ -246,15 +249,15 @@ export class Casas {
   cruda(id: string): Casa | undefined { for (const l of this.crudos) { const c = l.find((q) => q.id === id); if (c) return c; } return undefined; }
   /** Pone otros cambios y rehace solo los cuadrados que tocan: el del lote se apaga y el nuevo va aparte. */
   editar(ed: Ediciones) {
-    let desde = 0, mudo = false; const antes = this.ed; this.ed = ed;
+    const antes = this.ed; this.ed = ed; const A = antes?.edificios ?? {}, B = ed.edificios, tocadas = new Set([...Object.keys(A), ...Object.keys(B)].filter((k) => A[k]?.cambios !== B[k]?.cambios).map((k) => (B[k] ?? A[k]).copia ?? k)); if (!tocadas.size) return;
     this.cuadrados.forEach((q, i) => {
-      const suyas = this.crudos[i], n = desde; desde += suyas.length;
-      if (!suyas.some((c) => antes?.edificios[c.id]?.cambios !== ed.edificios[c.id]?.cambios)) return; mudo = true;
-      q.casas = conCambios(suyas, ed); q.casas.forEach((c, k) => { this.todas[n + k] = c; });
+      const suyas = this.crudos[i];
+      if (!suyas.some((c) => tocadas.has(c.id))) return;
+      q.casas = conCambios(suyas, ed);
       const vieja = this.aparte.get(i); if (vieja) { this.grupo.remove(vieja); vieja.geometry.dispose(); } else (this.grupo.children[0] as T.BatchedMesh).setVisibleAt(i, false);
       const m = new T.Mesh(geometria(q.casas.filter((c) => !fuera(c, ed)), this.colores, this.altura), conDetalle ? this.m.detallado : this.m.liso); m.castShadow = m.receiveShadow = true; this.aparte.set(i, m); this.grupo.add(m);
     });
-    if (mudo) this.engrillar();
+    this.todas = this.cuadrados.flatMap((q) => q.casas); this.engrillar();
   }
   /** La malla de una casa sola, para marcarla. */
   mallaDe(c: Casa) { return geometria([c], this.colores, this.altura); }

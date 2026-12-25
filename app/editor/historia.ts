@@ -25,8 +25,8 @@ export class Historia {
 
 /** Suma cambios a un edificio; `undefined` saca ese cambio. */
 export function conEdificio(ed: Ediciones, id: string, en: Lugar, nombre: string, c: CambioEdificio): Ediciones {
-  const cambios = Object.fromEntries(Object.entries({ ...ed.edificios[id]?.cambios, ...c }).filter(([, v]) => v !== undefined)) as CambioEdificio, { [id]: _, ...otros } = ed.edificios;
-  return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en: ed.edificios[id]?.en ?? en, ...(nombre ? { nombre } : {}), cambios } } : otros };
+  const copia = ed.edificios[id]?.copia, cambios = Object.fromEntries(Object.entries({ ...ed.edificios[id]?.cambios, ...c }).filter(([, v]) => v !== undefined)) as CambioEdificio, { [id]: _, ...otros } = ed.edificios;
+  return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en: ed.edificios[id]?.en ?? en, ...(nombre ? { nombre } : {}), ...(copia ? { copia } : {}), cambios } } : otros };
 }
 export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: _, ...otros } = ed.edificios; return { ...ed, edificios: otros }; };
 /** Pone, cambia o (con `a` null) borra una cosa. Lo agregado que se borra no deja rastro. */

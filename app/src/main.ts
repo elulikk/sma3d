@@ -24,6 +24,7 @@ import { CESPED, MaterialesSuelo, type CatalogoVeredas } from './centro';
 import { MaterialesEdificios, type CatalogoEdificios } from './edificios';
 import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
+import { fotoCon, manchas } from './mapa';
 import { Mudados, planosDe } from './mudados';
 import { Propias, aMundo, contorno } from './propias';
 import { alcancePatio } from './patio';
@@ -140,7 +141,7 @@ async function iniciar() {
   const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z), terreno.material); propias.editar(capa.ed.casas ?? []);
   const mudados = new Mudados(materialesCasas, async (id, en) => { const k = capa.cuadradoDe(en), d = await bajarChunk(k, indice.chunks[k].huella), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen } : null; }, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), (x, z) => relieve.natural(x, z), (p) => propias.bordes(p));
   const planos = [...propias.planos, ...planosDe(capa.ed)], mudas = mudanzas(capa.ed); if (planos.length) { relieve.aplanar(planos); terreno.caminos.rehacer(); alCortar.push(() => { propias.apoyar(); mudados.apoyar(); }); }
-  if (mudas.length) { chunks.vaciar(mudas.map((m) => m.era)); void pedidos.seguir(mudados.editar(capa.ed)).then(() => motor.sombrasViejas(), (e) => console.warn('mudados', e)); }
+  if (mudas.length) { chunks.vaciar(mudas.flatMap((m) => (m.era ? [m.era] : []))); void pedidos.seguir(mudados.editar(capa.ed)).then(() => motor.sombrasViejas(), (e) => console.warn('mudados', e)); }
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
@@ -266,7 +267,9 @@ async function iniciar() {
     Object.assign($('yo').style, {
       left: `${((j.x - relieve.x0) / relieve.lado) * 100}%`, top: `${((j.z - relieve.z0) / relieve.lado) * 100}%`, transform: `rotate(${-j.giro}rad)`,
     });
-    const i = mapa.querySelector('img')!; if (!i.src) i.src = URL.createObjectURL(foto); // la misma foto del terreno, sin bajarla de nuevo
+    const i = mapa.querySelector('img')!; if (!i.src) { // la misma foto del terreno, sin bajarla de nuevo
+      i.src = URL.createObjectURL(foto); const l = manchas(capa.ed); if (l.length) void fotoCon(l, imagen, relieve).then((b) => { if (b) i.src = URL.createObjectURL(b); }, (e) => console.warn('mapa', e));
+    }
     abrir('dMapa'); acercarMapa(false);
   };
   const mapa = $('mapa'), visor = $('visor');

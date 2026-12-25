@@ -88,6 +88,10 @@ function borrar() {
 }
 function duplicar() {
   const p = elegido?.que === 'propia' && propiaDe(elegido.id); if (p) { const d = p.largo + 6, n: CasaPropia = alNivel({ ...p, id: nuevoId(), en: [redondo(p.en[0] + Math.cos(p.giro) * d), redondo(p.en[1] + Math.sin(p.giro) * d)] }, natural); elegido = { que: 'propia', id: n.id }; return cambiar(conCasa(historia.actual, n)); }
+  if (elegido?.que === 'edificio') {
+    const s = elegido, q = mudador.quien; if (q?.id !== s.id) return avisar('Este edificio no se puede duplicar.'); const id = `${historia.actual.edificios[s.id]?.copia ?? s.id}c${nuevoId().slice(0, 4)}`, n = mudador.duplicar(id); if (!n) return avisar('No hay lugar libre cerca para otro igual.');
+    elegido = { que: 'edificio', id, en: q.en }; mudador.dejar(); cambiar(n); return avisar('Duplicado al lado. Movelo con las flechas.');
+  }
   if (elegido?.que !== 'cosa') return; const a = puestaDe(elegido); if (!a) return;
   const { de: _, sigue: __, ...base } = elegido.base, d = Math.max(1.5, (a.copa ?? 0) * 1.5); elegido = { que: 'cosa', base: { ...base, id: nuevoId() } }; poner({ ...a, en: [a.en[0] + d, a.en[1]] });
 }
@@ -96,7 +100,7 @@ function volver(id: string, edificio: boolean) {
   if (propiaDe(id)) { if (elegido?.que === 'propia' && elegido.id === id) elegido = null; return cambiar(sinCasa(historia.actual, id)); }
   if (cercoDe(id)) { if (elegido?.que === 'cerco' && elegido.id === id) elegido = null; return cambiar(sinCerco(historia.actual, id)); }
   const c = cosaDe(id); if (elegido?.que === 'cosa' && elegido.base.id === id && !elegido.vino) elegido = null; // no se sabe dónde quedó: hay que volver a elegirlo
-  const era = historia.actual.edificios[id]?.cambios.lugar?.era; if (edificio) mudador.dejar(); // el cerco vuelve con él
+  const { copia, cambios } = historia.actual.edificios[id] ?? {}, era = copia ? undefined : cambios?.lugar?.era; if (copia && elegido?.que === 'edificio' && elegido.id === id) elegido = null; if (edificio) mudador.dejar(); // el cerco vuelve con él
   cambiar(edificio ? sinEdificio(era ? conLugar(historia.actual, id, [0, 0], '', { era }, (q) => cercar.rehuecar(q)) : historia.actual, id) : sinCosa(historia.actual, id)); if (c && !c.de) avisar('Era algo agregado con el editor: se sacó.');
 }
 
@@ -180,7 +184,7 @@ function traerMudador(s: Extract<Eleccion, { que: 'edificio' }>) {
 function dejarDeMudar(cancela = false) { const t = mudador.largar(cancela); marca.visible = tirador!.getHelper().visible = tirador!.enabled = true; marcar(); if (t) avisar(t); pedirDibujo(); }
 function borrarEdificio(s: Extract<Eleccion, { que: 'edificio' }>) {
   const q = mudador.quien; if (q?.id !== s.id) return avisar('Este edificio no se puede borrar.'); const cerco = historia.actual.cercos?.find((c) => c.casa === s.id && c.puntos.length); elegido = null;
-  const n = conEdificio(historia.actual, q.id, q.en, q.nombre, { lugar: mudador.lugar!, fuera: true }); mudador.dejar(); cambiar(cerco ? sinCerco(n, cerco.id) : n); avisar('Edificio borrado. Ctrl+Z lo trae de vuelta; también está en Cambios.');
+  const n = historia.actual.edificios[q.id]?.copia ? sinEdificio(historia.actual, q.id) : conEdificio(historia.actual, q.id, q.en, q.nombre, { lugar: mudador.lugar!, fuera: true }); mudador.dejar(); cambiar(cerco ? sinCerco(n, cerco.id) : n); avisar('Edificio borrado. Ctrl+Z lo trae de vuelta; también está en Cambios.');
 }
 /** La casa elegida, donde está ahora el tirador y con el suelo a la altura que le toca ahí. */
 function casaEnAncla(): CasaPropia | null {
@@ -419,7 +423,7 @@ function pintarEdificio(p: HTMLElement, s: Extract<Eleccion, { que: 'edificio' }
     hacer('h3', {}, 'Paredes'), fila('Material', lista(e.muro, MUROS, MATERIALES, (v) => cambia({ muro: v })), hay('muro')), fila('Color', color('color', visto(e.color, e.muro, e.finales)), hay('color')),
     hacer('h3', {}, 'Planta baja'), fila('Material', lista(bajo, MUROS, MATERIALES, (v) => cambia({ planta_baja: v })), hay('planta_baja')), fila('Color', color('color_bajo', visto(e.color_bajo ?? (bajo === e.muro ? e.color : '#ffffff'), bajo, e.finales)), hay('color_bajo')), fila('Vidriera', vidriera, hay('vidriera')),
     ...pintarFrentes(e, q.origen, c, cambia), ...seccionCerco(s.id), hacer('p', {}, MUDANZA),
-    hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Borrar', onclick: borrar }), ...(ficha ? [boton] : [])));
+    hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Duplicar', onclick: duplicar }), hacer('button', { textContent: 'Borrar', onclick: borrar }), ...(ficha ? [boton] : [])));
 }
 
 const RUMBOS = ['este', 'noreste', 'norte', 'noroeste', 'oeste', 'suroeste', 'sur', 'sureste'];
@@ -440,7 +444,7 @@ function pintarCasa(p: HTMLElement, s: Extract<Eleccion, { que: 'edificio' }>, c
   let espera = 0; const color = (clave: 'color' | 'color_techo', v: string) => { const i = hacer('input', { type: 'color', value: v, oninput: () => { clearTimeout(espera); espera = window.setTimeout(() => cambia({ [clave]: i.value }, true), 90); }, onchange: () => { clearTimeout(espera); cambia({ [clave]: i.value }, true); } }); return i; };
   p.replaceChildren(hacer('h2', {}, 'Casa'), hacer('p', {}, `${calle ? `${calle} · ` : ''}E ${Math.round(s.en[0])} N ${Math.round(s.en[1])}`), fila('Pisos', numero(Math.max(1, Math.round(casa.alto / PISO_CASA)), 1, 12, 1, (v) => cambia({ pisos: Math.round(v) })), c.pisos !== undefined),
     fila('Paredes', color('color', colores.muro), c.color !== undefined), fila('Techo', lista(casa.dosAguas ? 'dos-aguas' : 'plano', ['dos-aguas', 'plano'], FORMA, (v) => cambia({ forma: v as CambioEdificio['forma'] })), c.forma !== undefined), fila('Color techo', color('color_techo', colores.techo), c.color_techo !== undefined),
-    ...seccionCerco(s.id), hacer('p', {}, 'Es una casa simple, de las de fuera del centro: no tiene materiales, balcones ni carteles.'), hacer('p', {}, MUDANZA), hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Borrar', onclick: borrar }), ...(volverla ? [volverla] : [])));
+    ...seccionCerco(s.id), hacer('p', {}, 'Es una casa simple, de las de fuera del centro: no tiene materiales, balcones ni carteles.'), hacer('p', {}, MUDANZA), hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Duplicar', onclick: duplicar }), hacer('button', { textContent: 'Borrar', onclick: borrar }), ...(volverla ? [volverla] : [])));
 }
 
 // ---------- casas propias
