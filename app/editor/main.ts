@@ -7,6 +7,7 @@ import { MEDIOS, armarCaras, ladoDe, type Edificio } from '../src/edificios';
 import { MUEBLES } from '../src/muebles';
 import { FORMAS } from '../src/techos';
 import { conectar, lugarGuardado, ofrecerVolver } from './actualizar';
+import { conectarPublicar } from './publicar';
 import { buscar, llano, type Sitio } from './buscar';
 import { ladoCercano, tocaArbol, tocaCasa, tocaCerco, tocaEdificio, tocaForma, tocaSuelo, type Blanco } from './elegir';
 import { Historia, conArbol, conCosa, conCercos, conEdificio, conFrente, sinCerco, sinCosa, sinEdificio } from './historia';
@@ -427,7 +428,7 @@ async function guardar(): Promise<boolean> {
   try {
     const r = await fetch('./api/ediciones', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ base: huella, ediciones }) }), x = await r.json();
     if (r.status === 409) { avisar('No se guardó: el archivo de cambios se modificó desde que abriste el editor. Recargá la página para traer lo nuevo; lo que hiciste recién hay que repetirlo.', 12000); return false; }
-    if (!r.ok) throw new Error(x.error); huella = x.huella; historia.anotarGuardado(ediciones); avisar('Guardado. En internet se ve cuando se publique una versión nueva.'); return true;
+    if (!r.ok) throw new Error(x.error); huella = x.huella; historia.anotarGuardado(ediciones); avisar('Guardado en esta compu. Para que se vea en la web, tocá Publicar.'); return true;
   } catch (e) { console.error(e); avisar(`No se pudo guardar: ${e instanceof TypeError ? 'el servidor del editor está cerrado. Abrilo de nuevo con el ícono, sin cerrar esta ventana, y volvé a guardar' : (e as Error).message}.`, 12000); return false; } finally { guardando = false; pintarBarra(); }
 }
 async function verEnElJuego() {
@@ -451,7 +452,7 @@ async function iniciar() {
   document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => (b.onclick = () => abrirPestania(b.dataset.ficha as typeof pestania))); let tecleo = 0; $('busca').oninput = () => { clearTimeout(tecleo); tecleo = window.setTimeout(() => void pintarBusqueda(), 150); };
   $('busca').onkeydown = (e) => { if (e.key === 'Enter') $('hallados').querySelector('button')?.click(); };
   let suelto = false; addEventListener('beforeunload', (e) => { if (historia.sucio && !suelto) e.preventDefault(); });
-  conectar({ sucio: () => historia.sucio, guardar, avisar, soltar: () => { suelto = true; }, lugar: () => { const { x, y, z } = mundo.camara.position; return [x, y, z, giro.y, giro.x]; } }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
+  conectarPublicar({ sucio: () => historia.sucio, guardar, avisar, poner: (e) => { elegir(null); cambiar(e); } }); conectar({ sucio: () => historia.sucio, guardar, avisar, soltar: () => { suelto = true; }, lugar: () => { const { x, y, z } = mundo.camara.position; return [x, y, z, giro.y, giro.x]; } }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
   let antes = performance.now(), tapado = true, conArboles = false, conCasas = false; const inicio = antes;
   const cuadro = (ahora: number) => {
     const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conCasas && mundo.casas) { conCasas = true; pintarLista(); } if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol

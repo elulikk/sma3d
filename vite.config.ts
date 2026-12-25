@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 
 const leer = (f: string) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf-8'));
@@ -21,9 +22,10 @@ export default defineConfig({
       // Los mapas de normales (-n.jpg) se bajan solos al acercarse (ver normales.ts).
       // Los cuadrados se bajan solos al acercarse, por su huella (ver chunks.ts): acá va solo lo que está siempre cargado
       datos.push(...['indice.json', 'lejos.bin'].map((f) => `./datos/chunks/${f}?v=${version}`));
+      const ediciones = createHash('sha256').update(readFileSync(new URL('./app/public/datos/ediciones.json', import.meta.url))).digest('hex'); // el editor publica sin cambiar la versión: así se nota igual
       this.emitFile({
         type: 'asset', fileName: 'version.json',
-        source: JSON.stringify({ version, cambios: leer('./app/cambios.json'), archivos: [...Object.keys(paquete).filter((f) => f !== 'index.html').map((f) => './' + f), ...datos, './'] }),
+        source: JSON.stringify({ version, ediciones, cambios: leer('./app/cambios.json'), archivos: [...Object.keys(paquete).filter((f) => f !== 'index.html').map((f) => './' + f), ...datos, './'] }),
       });
     },
   }],

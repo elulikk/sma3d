@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { validar, type Ediciones } from '../app/src/ediciones';
 import { anotar, esMayor, git, motivo, versionEn } from './actualizador';
+import { resumir } from './resumir';
 import { huella } from './servidor';
 
 /*
@@ -17,16 +18,6 @@ class ErrorPublicar extends Error {}
 /** `lista`: falta confirmar. `igual`: no hay nada nuevo para subir. `demora`: se subió, pero la web todavía no lo muestra. */
 export interface EstadoPublicar { fase: 'nada' | 'mirando' | 'igual' | 'lista' | 'trabajando' | 'publicado' | 'demora'; resumen: string[]; /** De qué archivo y sobre qué publicado es el resumen: confirmar vale solo para eso. */ sello: string; pasos: readonly string[]; paso: number; error: string; web: string }
 
-const cuantos = (n: number, uno: string, varios: string) => (n ? [`${n} ${n === 1 ? uno : varios}`] : []);
-/** Qué cambia en la web, en palabras. */
-export function resumir(antes: Ediciones, ahora: Ediciones): string[] {
-  const dif = <V>(a: Record<string, V>, b: Record<string, V>) => ({ nuevos: Object.keys(b).filter((k) => !(k in a)), otros: Object.keys(b).filter((k) => k in a && JSON.stringify(a[k]) !== JSON.stringify(b[k])), menos: Object.keys(a).filter((k) => !(k in b)) });
-  const porId = <V extends { id: string }>(l: V[] = []) => Object.fromEntries(l.map((x) => [x.id, x])), cosas = porId(ahora.cosas), e = dif(antes.edificios, ahora.edificios), c = dif(porId(antes.cosas), cosas), q = dif(porId(antes.cercos), porId(ahora.cercos));
-  const son = (f: (x: Ediciones['cosas'][number]) => boolean) => c.nuevos.filter((k) => f(cosas[k])).length;
-  return [...cuantos(e.nuevos.length + e.otros.length, 'edificio cambiado', 'edificios cambiados'), ...cuantos(son((x) => !x.de), 'árbol u objeto agregado', 'árboles u objetos agregados'), ...cuantos(son((x) => !!x.de && !!x.a) + c.otros.length, 'árbol u objeto movido o cambiado', 'árboles u objetos movidos o cambiados'),
-    ...cuantos(son((x) => !x.a), 'árbol u objeto sacado', 'árboles u objetos sacados'), ...cuantos(q.nuevos.length, 'cerco nuevo', 'cercos nuevos'), ...cuantos(q.otros.length, 'cerco cambiado', 'cercos cambiados'),
-    ...cuantos(e.menos.length + c.menos.length + q.menos.length, 'cambio que hoy está en la web se saca', 'cambios que hoy están en la web se sacan')];
-}
 /** La página que arma GitHub para ese repositorio, o vacío. */
 export function paginaDe(origen: string): { web: string; api: string } {
   const [, d, r] = origen.match(/github\.com[/:]([\w-]+)\/([\w.-]+?)(?:\.git)?\/?$/) ?? []; return d ? { web: `https://${d.toLowerCase()}.github.io/${r}/`, api: `https://api.github.com/repos/${d}/${r}/actions/runs` } : { web: '', api: '' };
@@ -35,7 +26,8 @@ const enPalabras = (e: unknown) => {
   if (e instanceof ErrorPublicar) return e.message; const t = motivo(e);
   if (/could not resolve|unable to access|timed out|connection|tardó más/i.test(t)) return 'No se pudo llegar a GitHub. Fijate si hay internet y probá de nuevo.';
   if (/authentication|could not read username|permission|denied|403|401/i.test(t)) return 'GitHub no aceptó la cuenta de esta compu. Hay que volver a iniciar sesión en GitHub.';
-  return `Algo falló: ${t.split(/[\r\n]/)[0].slice(0, 200)}`;
+  if (/remote rejected|declined/i.test(t)) return 'GitHub no aceptó el cambio. No se subió nada.';
+  return `Algo falló: ${t.split(/[\r\n]/)[0].replace(/\/\/[^@\s/]+@/g, '//').slice(0, 200)}`; // la dirección puede traer la cuenta
 };
 
 export interface OpcionesPublicar { web?: string; api?: string; /** Cada cuánto se mira la web, y hasta cuándo, en ms. */ cada?: number; tope?: number }

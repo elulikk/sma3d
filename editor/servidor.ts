@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
 import type { Actualizaciones } from './actualizaciones';
 import type { Publicador } from './publicar';
+import { resumir } from './resumir';
 import { VACIAS, validar, type Ediciones } from '../app/src/ediciones';
 
 /*
@@ -25,6 +26,11 @@ export class Archivo {
     if (!existsSync(this.ruta)) return { ediciones: VACIAS, huella: '' };
     const t = readFileSync(this.ruta, 'utf-8'); return { ediciones: validar(JSON.parse(t)), huella: huella(t) };
   }
+  /** Las copias que hay, de la más nueva a la más vieja. */
+  copias() {
+    return (existsSync(this.respaldos) ? readdirSync(this.respaldos) : []).filter((f) => RESPALDO.test(f)).sort().reverse().flatMap((nombre) => { const e = this.copia(nombre); return e ? [{ nombre, cuando: nombre.replace(RESPALDO, '$1T$2:$3:$4.$5'), tiene: resumir(VACIAS, e) }] : []; });
+  }
+  copia(nombre: string): Ediciones | null { if (!RESPALDO.test(nombre)) return null; try { return validar(JSON.parse(readFileSync(join(this.respaldos, nombre), 'utf-8'))); } catch { return null; } }
   /** `base`: la huella de lo que se abrió. Devuelve la nueva, o null si en el disco hay otra cosa. */
   guardar(nuevas: unknown, base: string): string | null {
     const e = validar(nuevas), hay = existsSync(this.ruta) ? readFileSync(this.ruta, 'utf-8') : null, texto = escribir(e);
@@ -38,6 +44,8 @@ export class Archivo {
     return huella(texto);
   }
 }
+
+const RESPALDO = /^ediciones-(\d{4}-\d\d-\d\d)T(\d\d)-(\d\d)-(\d\d)-(\d{3}Z)\.json$/;
 
 /** Lo que hace falta además del archivo. `soloLeer`: se está revisando si esta versión arranca, y no puede guardar ni actualizar. */
 export interface Servicio { alPedir?: () => void; carpeta?: string; version?: string; /** Por qué no se puede abrir el mapa, o vacío. */ mapa?: () => string; soloLeer?: boolean; actualizaciones?: Actualizaciones; publicador?: Publicador }
@@ -65,6 +73,7 @@ export function atender(archivo: Archivo, { alPedir = () => {}, carpeta = '', ve
         if (que === 'mirar') void publicador.mirar(); else if (!publicador.empezar(JSON.parse(t).sello)) return decir(409, publicador.estado());
         return decir(200, publicador.estado());
       }
+      if (url.startsWith('/api/respaldos') && q.method === 'GET') { const que = url.slice(15), x = que ? archivo.copia(que) : archivo.copias(); return x ? decir(200, x) : decir(404, { error: 'no existe' }); }
       if (url !== '/api/ediciones') return decir(404, { error: 'no existe' });
       if (q.method === 'GET') return decir(200, archivo.leer());
       if (q.method !== 'PUT') return decir(405, { error: 'no se puede' });

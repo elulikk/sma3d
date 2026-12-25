@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.5.0", "fecha": "2026-12-25", "titulo": "Publicar en la web",
+    "cambios": [
+      "Botón Publicar: sube a la web lo que guardaste. Antes muestra qué va a cambiar, y después avisa cuando ya se ve.",
+      "Si no hay internet o algo falla, lo dice y no se pierde nada.",
+      "Guardados anteriores, en Cambios: mirá cualquiera en el mapa y quedate con el que quieras."
+    ]
+  },
+  {
     "version": "0.4.0", "fecha": "2026-12-25", "titulo": "Cercos para todos",
     "cambios": [
       "Herramienta Cercos, en la barra de abajo: diez tipos en tarjetas con dibujo, con su alto y su color.",

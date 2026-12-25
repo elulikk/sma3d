@@ -122,6 +122,10 @@ describe('guardar en el disco', () => {
     const h = a.guardar(conCerco, '')!; expect(a.leer().ediciones).toEqual({ ...conCerco, formato: 2 });
     a.guardar({ ...a.leer().ediciones, cercos: [] }, h); expect(JSON.parse(readFileSync(f, 'utf-8'))).toEqual(VACIAS);
   });
+  it('muestra los guardados anteriores y no lee otra cosa', () => {
+    const d = join(dir, 'c'), a = new Archivo(join(dir, 'e.json'), d); expect(a.copias()).toEqual([]); const h = a.guardar(ed, '')!; a.guardar(VACIAS, h); const [c] = a.copias();
+    expect(c.tiene).toEqual(['1 árbol u objeto movido o cambiado']); expect(Math.abs(Date.parse(c.cuando) - Date.now())).toBeLessThan(60000); expect(a.copia(c.nombre)).toEqual(ed); expect(a.copia('../e.json')).toBeNull();
+  });
   it('solo acepta pedidos del propio editor, desde esta compu', async () => {
     const f = join(dir, 'e.json'), s = createServer((q, r) => void atender(new Archivo(f, join(dir, 'c')))(q, r, () => r.end())); await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
     const { port } = s.address() as AddressInfo, pedir = (headers: Record<string, string>) => new Promise<number>((bien, mal) => {

@@ -78,8 +78,12 @@ async function bajar(alAvanzar: (p: number) => void) {
   return { mundo, extra, alturas, foto, imagen: await createImageBitmap(foto) };
 }
 
-/** Lo cambiado con el editor (ediciones.ts). Si falta o está roto, el mapa va como vino. */
-const traerEdiciones = (): Promise<Ediciones> => traer(dato('ediciones.json')).then(async (b) => validar(JSON.parse(await b.text()))).catch((e) => { console.warn(e); return VACIAS; });
+/** Lo cambiado con el editor (ediciones.ts). Si falta o está roto, el mapa va como vino. Pregunta siempre si hay algo nuevo: cambia sin que cambie la versión. */
+let huellaEdiciones = '';
+const traerEdiciones = (): Promise<Ediciones> => traer(dato('ediciones.json'), { cache: 'no-cache' }).then(async (b) => {
+  if (import.meta.env.PROD) void b.arrayBuffer().then((d) => crypto.subtle.digest('SHA-256', d)).then((h) => { huellaEdiciones = [...new Uint8Array(h)].map((x) => x.toString(16).padStart(2, '0')).join(''); }).catch(() => {});
+  return validar(JSON.parse(await b.text()));
+}).catch((e) => { console.warn(e); return VACIAS; });
 
 async function iniciar() {
   abrirAparte();
@@ -445,7 +449,7 @@ for (const c of cambios) {
   for (const l of c.cambios) { const i = document.createElement('li'); i.textContent = l; u.append(i); }
   d.append(h, u); $('novedades').append(d);
 }
-if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar, (f) => !f.includes(LA_OTRA));
+if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar, (f) => !f.includes(LA_OTRA), () => huellaEdiciones);
 iniciar().catch((e) => {
   console.error(e); $('barraCarga').hidden = $('elegir').hidden = true;
   $('estado').textContent = /webgl/i.test(String(e)) ? 'Este navegador no puede mostrar 3D: activá la aceleración por hardware y recargá.' : 'Algo falló al armar el mapa. Recargá la página para probar de nuevo.';

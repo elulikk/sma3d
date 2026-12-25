@@ -6,7 +6,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ARCHIVO, Publicador, paginaDe, resumir } from '../editor/publicar';
+import { ARCHIVO, Publicador, paginaDe } from '../editor/publicar';
+import { resumir } from '../editor/resumir';
 import { Archivo, atender, escribir } from '../editor/servidor';
 import { VACIAS, type Ediciones } from '../app/src/ediciones';
 
@@ -56,7 +57,7 @@ describe('publicar', () => {
     await p.mirar(); expect(p.estado().resumen).toEqual(['2 cercos nuevos', '1 cambio que hoy está en la web se saca']); guarda(con('a')); p.empezar(p.estado().sello); expect((await hasta(p)).error).toMatch(/cambió el mapa/); expect(JSON.parse(enMain()).cercos[0].id).toBe('z');
   }, lento);
   it('sin internet, si no aceptan el cambio o si el archivo está roto, lo dice y no cambia nada', async () => {
-    const p = nuevo(), main = git(origen, 'rev-parse', 'main'); await p.mirar(); writeFileSync(join(origen, 'hooks/pre-receive'), '#!/bin/sh\necho permission denied >&2\nexit 1\n', { mode: 0o755 }); p.empezar(p.estado().sello); expect(await hasta(p)).toMatchObject({ fase: 'nada', error: expect.stringMatching(/no aceptó la cuenta/) }); expect(git(origen, 'rev-parse', 'main')).toBe(main);
+    const p = nuevo(), main = git(origen, 'rev-parse', 'main'); await p.mirar(); writeFileSync(join(origen, 'hooks/pre-receive'), '#!/bin/sh\nexit 1\n', { mode: 0o755 }); p.empezar(p.estado().sello); expect(await hasta(p)).toMatchObject({ fase: 'nada', error: expect.stringMatching(/no aceptó el cambio/) }); expect(git(origen, 'rev-parse', 'main')).toBe(main);
     git(proyecto, 'remote', 'set-url', 'origin', 'http://127.0.0.1:1/nada'); antes = foto(); await p.mirar(); expect(p.estado()).toMatchObject({ fase: 'nada', error: expect.stringMatching(/No se pudo llegar a GitHub/) });
     pon(proyecto, ARCHIVO, '{"formato":7}'); antes = foto(); await p.mirar(); expect(p.estado().error).toMatch(/tiene un error/);
   }, lento);
