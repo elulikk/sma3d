@@ -1,5 +1,5 @@
 {
-  "formato": 1,
+  "formato": 2,
   "piezas": {
     "datos/mundo.json": ["x0", "y1", "paso", "n", "vias", "lugares"],
     "datos/chunks/indice.json": ["lado", "esquina", "alto", "asfalto", "hormigon", "manzanas", "tierra", "rampas", "hitos", "chunks"],

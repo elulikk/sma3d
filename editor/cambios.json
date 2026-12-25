@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.18.1", "fecha": "2026-12-25", "titulo": "Los mapas nuevos no traban al editor",
+    "cambios": [
+      "Si el mapa publicado es muy nuevo para el editor instalado, se abre la última copia que entiende, en lugar de quedar en «No se pudo abrir»."
+    ]
+  },
+  {
     "version": "0.18.0", "fecha": "2026-12-25", "titulo": "Orillas con árboles",
     "cambios": [
       "Al dibujar, correr o ensanchar un arroyo, los árboles de las orillas se plantan solos.",
