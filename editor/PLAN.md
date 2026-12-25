@@ -89,7 +89,13 @@ Medida de listo: que se use de punta a punta sin Claude (hacer, ver, guardar, de
 5. **B2, calles existentes:** ancho y tipo; acompañan cordón, vereda, sendas, postes y árboles; límite y aviso si no entra.
    - **Hecho en 0.11.0**, de a una cuadra en vez de con nodos. `ediciones.json` las guarda en `calles` (formato 9): recorrido, cómo era y cómo queda. `app/src/callesCambiadas.ts` tiene las cuentas: lo que está al costado se corre (`Correr`), lo que gana la calzada lo cede la vereda, y a 6 m del cordón ya no se mueve nada. `app/editor/cuadras.ts` busca la cuadra, mide el ancho real entre cordones y pone el límite.
    - **Falta:** los nodos, para que una cuadra cambie de ancho a lo largo; las cuadras con puente no cambian de ancho; las rutas (`rutas.json`) no se cambian, y al partir una calle `rutasPartidas` les corre los metros; en la montaña, el corte de la ladera queda con el ancho de antes; el volumen lejano de las manzanas no cambia.
-6. **B3, ríos y arroyos:** los mismos nodos; el agua siempre baja; el puente se alarga o se avisa. Esperar a que los puentes estén en main antes de tocar `arroyo.ts` y `12_arroyo.py`. El lago, afuera.
+6. **B3, ríos y arroyos:** los mismos nodos; el agua siempre baja; el puente se alarga o se avisa. El lago, afuera.
+   - **Hecho en 0.12.0** (formato 10). Los del mapa se cambian de a un tramo, de un puente al siguiente, y van en `cauces`: cómo eran las orillas y qué cambia en cada nodo. Los dibujados van en `arroyos`, con sus nodos. `app/src/campoCauce.ts` corre el tramo y lo que está al costado; `app/src/arroyosCambiados.ts` devuelve lo mismo que trae `arroyos.json`, así que el agua, el lecho y el hueco se arman como siempre. Sin cambios son los mismos datos. `app/editor/tramos.ts` pone los límites y `regar.ts` es la herramienta.
+   - **El agua:** guarda la profundidad que tenía y nunca sube; si tendría que subir o quedar a más de 4,5 m, no deja. Un arroyo nuevo corre para donde baja el terreno, se une a otro o llega al lago.
+   - **Puentes:** los del mapa quedan fijos. Donde una calle cruza un arroyo nuevo se hace un tablero simple.
+   - **Ancho:** si de un lado hay una vereda o una casa, crece para el otro; donde no entra, cada nodo llega hasta donde puede.
+   - **Uniones:** en los dibujados, la orilla de cada uno se abre donde entra el otro (`otros` y `Cauce.en` en `arroyo.ts`). En las que ya trae el mapa todavía cruza la orilla de uno por adentro del otro: no se tocó, porque cambia cómo se ve el juego sin ediciones.
+   - **Falta:** mover los puentes y las desembocaduras; las líneas celestes chicas de los cerros no se cambian; un arroyo nuevo no puede cruzar a otro ni entrar en una manzana del centro.
 7. **Ayuda:** una hoja corta con dibujos de cada herramienta y sus teclas, que crece con cada entrega.
 
 ## Objetos del catálogo (0.9.0)
@@ -111,7 +117,7 @@ Pedido del 25/12/2026. Va antes que B2.
 
 ### Cuánto costaría por cada pared
 Poco: una entrega chica, parecida a la de carteles por frente.
-- Los datos ya tienen lugar: `frentes` guarda cosas por lado. Se suman `muro` y `color`, también para las casas propias, y el formato pasa a 10.
+- Los datos ya tienen lugar: `frentes` guarda cosas por lado. Se suman `muro` y `color`, también para las casas propias, y el formato pasa a 11.
 - El dibujo es lo que falta: `armarCaras` (`edificios.ts`) usa un material para todas las paredes y hay que elegirlo por lado. No suma pasadas de dibujo.
 - `detalle.lados` ya pinta un lado con otro material, pero sin ventanas: no alcanza.
 - En el editor, el borde y la vista previa marcarían un solo lado; ya se sabe en cuál se hizo clic.

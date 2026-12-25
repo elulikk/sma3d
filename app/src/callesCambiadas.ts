@@ -1,5 +1,6 @@
 import type { Tablero } from './calles';
 import type { DatosChunk, IndiceChunks } from './chunks';
+import { campoDe, type CampoCauce, type Cauces } from './campoCauce';
 import type { Lugar } from './ediciones';
 import type { Mundo } from './relieve';
 import type { DatosRutas } from './rutasDatos';
@@ -42,17 +43,17 @@ export function tramo(p: readonly Lugar[], a: number, b: number): Lugar[] {
   return l;
 }
 
-/** Hacia dónde se corre lo que está al costado de las calles que cambiaron de ancho. */
+/** Hacia dónde se corre lo que está al costado de las calles que cambiaron de ancho y de los arroyos que se movieron. */
 export class Correr {
   private l: { c: CalleCambiada; L: number; x0: number; y0: number; x1: number; y1: number }[];
-  constructor(calles: Calles = {}) {
+  constructor(calles: Calles = {}, private campos: readonly CampoCauce[] = []) {
     this.l = Object.values(calles).filter((c) => Math.abs(c.ancho - c.era.ancho) > 0.01).map((c) => {
       const m = c.era.ancho / 2 + CEDE + Math.max(...c.bocas, PASA), xs = c.puntos.map((p) => p[0]), ys = c.puntos.map((p) => p[1]);
       return { c, L: largo(c.puntos), x0: Math.min(...xs) - m, y0: Math.min(...ys) - m, x1: Math.max(...xs) + m, y1: Math.max(...ys) + m };
     });
   }
   /** Si en ese rectángulo se corre algo. */
-  toca(x0: number, y0: number, x1: number, y1: number) { return this.l.some((q) => q.x0 < x1 && q.x1 > x0 && q.y0 < y1 && q.y1 > y0); }
+  toca(x0: number, y0: number, x1: number, y1: number) { const si = (q: { x0: number; y0: number; x1: number; y1: number }) => q.x0 < x1 && q.x1 > x0 && q.y0 < y1 && q.y1 > y0; return this.l.some(si) || this.campos.some(si); }
   /** Dónde queda un punto del mapa. El mismo si no se corre. */
   ir(p: Lugar): Lugar {
     let [x, y] = p, movio = false;
@@ -61,7 +62,7 @@ export class Correr {
       const a = c.bocas[0] || PASA, b = c.bocas[1] || PASA, f = Math.max(0, Math.min(1, (t + a) / (2 * a), (L + b - t) / (2 * b))); if (!f) continue; // en el cruce se reparte con la cuadra que sigue
       const n = d <= h0 ? (d * h1) / h0 : R - ((R - d) * (R - h1)) / (R - h0), k = 1 + ((n - d) * f) / d; x = en[0] + (x - en[0]) * k; y = en[1] + (y - en[1]) * k; movio = true;
     }
-    return movio ? [x, y] : p;
+    let sale: Lugar = movio ? [x, y] : p; for (const c of this.campos) sale = c.ir(sale); return sale;
   }
   /** Al revés: qué punto del mapa quedó acá. */
   vuelta(q: Lugar): Lugar {
@@ -71,6 +72,12 @@ export class Correr {
 }
 const corridas = new WeakMap<Calles, Correr>(), NADA = new Correr();
 export function correrDe(c?: Calles): Correr { if (!c) return NADA; let q = corridas.get(c); if (!q) corridas.set(c, (q = new Correr(c))); return q; }
+
+const SIN: Calles = {}, juntas = new WeakMap<Calles, WeakMap<Cauces, Correr>>();
+/** Las calles y los arroyos a la vez: siempre el mismo para los mismos cambios. */
+export function correrTodo({ calles, cauces }: { calles?: Calles; cauces?: Cauces }): Correr {
+  if (!cauces) return correrDe(calles); const c = calles ?? SIN; let m = juntas.get(c); if (!m) juntas.set(c, (m = new WeakMap())); let q = m.get(cauces); if (!q) m.set(cauces, (q = new Correr(c, Object.values(cauces).map(campoDe)))); return q;
+}
 
 /** Parte un recorrido del mapa donde empieza y termina la cuadra. Null si no pasa por ella. */
 export function partir(p: readonly Lugar[], c: Pick<CalleCambiada, 'puntos'>): { puntos: Lugar[]; adentro: boolean }[] | null {
@@ -115,7 +122,7 @@ export function pisosDe(calles: Calles = {}): Tablero[] {
 }
 
 /** Un contorno con puntos cada pocos metros cerca de lo que se corre, y corrido. */
-function contorno(a: number[], k: Correr, cerrado: boolean): number[] {
+export function contorno(a: number[], k: Correr, cerrado: boolean): number[] {
   const l = pares(a), xs = l.map((p) => p[0]), ys = l.map((p) => p[1]); if (!k.toca(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys))) return a;
   const n: number[] = []; for (let i = 0; i < l.length; i++) {
     n.push(...k.ir(l[i])); const b = l[(i + 1) % l.length]; if (!cerrado && i === l.length - 1) break; const [x, y] = l[i], d = Math.hypot(b[0] - x, b[1] - y), m = Math.ceil(d / 3);

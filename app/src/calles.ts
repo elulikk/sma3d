@@ -63,7 +63,7 @@ export interface Hoja { ox: number; oz: number; lado: number; px: number; minPx:
 
 /** Pinta calles y arroyos. No usa three.js ni la página, para poder andar en un hilo aparte (calles.worker.ts). */
 export class Pintor {
-  private trazos: Trazo[]; private rios: Path2D; private calzada: Path2D; private huecos: Path2D; private hormigon: number[][]; private tableros: Tablero[]; private losa: Path2D; private rutas: { x0: number; z0: number; x1: number; z1: number; asfalto: Path2D; /** De más ancha a más justa, como ORILLA; la última, justa. */ banquina: Path2D[] }[];
+  private trazos: Trazo[]; private rios: Path2D; private calzada: Path2D; private huecos: Path2D[]; private hormigon: number[][]; private tableros: Tablero[]; private losa: Path2D; private rutas: { x0: number; z0: number; x1: number; z1: number; asfalto: Path2D; /** De más ancha a más justa, como ORILLA; la última, justa. */ banquina: Path2D[] }[];
   constructor(d: DatosCalles) {
     const relleno = (pols: number[][][]) => {
       const f = new Path2D();
@@ -87,7 +87,7 @@ export class Pintor {
       const e = p.filter((_, i) => i % 5 === 0), n = p.filter((_, i) => i % 5 === 1), m = 12, camino = (sobra?: number) => relleno([[contornoRuta(p, sobra)]]);
       return { x0: Math.min(...e) - m, x1: Math.max(...e) + m, z0: -Math.max(...n) - m, z1: -Math.min(...n) + m, asfalto: camino(), banquina: [...ORILLA.map(([sobra]) => sobra / 2), 0].map(camino) };
     });
-    this.rios = relleno(d.rios); this.calzada = relleno(d.asfalto); this.huecos = relleno(d.cauces); this.hormigon = d.hormigon; this.tableros = d.tableros ?? [];
+    this.rios = relleno(d.rios); this.calzada = relleno(d.asfalto); this.huecos = d.cauces.map((h) => relleno([h])); this.hormigon = d.hormigon; this.tableros = d.tableros ?? [];
     this.losa = relleno([this.tableros.flatMap(({ piso: p }) => Array.from({ length: p.length / 6 }, (_, i) => { // todos para el mismo lado: así no quedan rayas entre uno y otro
       const [ax, ay, bx, by, ex, ey] = p.slice(i * 6, i * 6 + 6); return (bx - ax) * (ey - ay) > (ex - ax) * (by - ay) ? [ax, ay, bx, by, ex, ey] : [ax, ay, ex, ey, bx, by];
     }))]);
@@ -111,7 +111,7 @@ export class Pintor {
     c.globalAlpha = 1;
     const rutas = this.rutas.filter((v) => !(v.x1 < ox || v.z1 < oz || v.x0 > ox + lado || v.z0 > oz + lado));
     if (!fina) { c.fillStyle = banquina(1); for (const v of rutas) c.fill(v.banquina.at(-1)!); }
-    if (fina) { c.lineWidth = 5; c.strokeStyle = '#000'; c.stroke(huecos); } // la orilla no lleva agua pintada
+    if (fina) { c.lineWidth = 5; c.strokeStyle = '#000'; for (const h of huecos) c.stroke(h); } // la orilla no lleva agua pintada
     if (fina) this.tierra(c, aca.filter((v) => v.tipo === 1));
     if (fina && rutas.length) { // después de los caminos de tierra: en la boca, sus huellas llegan hasta el asfalto
       c.globalCompositeOperation = 'lighten'; ORILLA.forEach(([, cuanta], i) => { c.fillStyle = banquina(cuanta); for (const v of rutas) c.fill(v.banquina[i]); }); c.globalCompositeOperation = 'source-over';
@@ -133,7 +133,7 @@ export class Pintor {
         c.lineWidth = w; c.strokeStyle = color; c.beginPath(); for (let i = 0; i < p.length; i += 2) i ? c.lineTo(p[i], -p[i + 1]) : c.moveTo(p[i], -p[i + 1]); c.stroke();
       }
     }
-    if (fina) { c.fillStyle = '#0ff'; c.fill(huecos, 'evenodd'); c.fillStyle = '#fff'; c.fill(this.losa); }
+    if (fina) { c.fillStyle = '#0ff'; for (const h of huecos) c.fill(h, 'evenodd'); c.fillStyle = '#fff'; c.fill(this.losa); }
     // Borde negro: fuera de la ventana no hay nada.
     c.setTransform(1, 0, 0, 1, 0, 0); c.strokeStyle = '#000'; c.lineWidth = 4; c.strokeRect(0, 0, px, px);
   }

@@ -1,7 +1,8 @@
 import type { CalleCambiada, Calles, TipoCalle } from '../src/callesCambiadas';
-import { ANCHOS, CEDE, TIPOS_CALLE, correrDe, largo, tramo } from '../src/callesCambiadas';
+import { ANCHOS, CEDE, TIPOS_CALLE, largo, tramo } from '../src/callesCambiadas';
 import type { Ediciones, Lugar } from '../src/ediciones';
 import type { Mundo } from '../src/relieve';
+import { acompanar } from './tramos';
 
 /*
  * Las calles del mapa de a una cuadra: cuál es la de un lugar, cómo es y cuánto se puede ensanchar.
@@ -92,14 +93,10 @@ export function conCuadras(ed: Ediciones, l: readonly { c: Cuadra; m: Medida }[]
     const ya = calles[c.clave], era = ya?.era ?? m.era, ancho = r2(Math.max(ANCHOS[0], Math.min(m.tope, cambio.ancho ?? ya?.ancho ?? era.ancho))), tipo = cambio.tipo ?? ya?.tipo ?? era.tipo;
     if (Math.abs(ancho - era.ancho) < 0.05 && tipo === era.tipo) delete calles[c.clave]; else calles[c.clave] = { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era, ancho, tipo };
   }
-  return acompanar(ed, calles);
+  return conLista(ed, calles);
 }
-export function sinCuadras(ed: Ediciones, claves: readonly string[]): Ediciones { const calles = { ...ed.calles }; for (const k of claves) delete calles[k]; return acompanar(ed, calles); }
-function acompanar(ed: Ediciones, calles: Calles): Ediciones {
-  const { calles: antes, ...resto } = ed, hay = Object.keys(calles).length > 0, A = correrDe(antes), B = correrDe(hay ? calles : undefined);
-  const cosas = ed.cosas.map((c) => { if (!c.a) return c; const q = B.ir(A.vuelta(c.a.en)); return Math.hypot(q[0] - c.a.en[0], q[1] - c.a.en[1]) < 0.02 ? c : { ...c, a: { ...c.a, en: [r2(q[0]), r2(q[1])] as Lugar } }; });
-  return { ...resto, cosas: cosas.every((c, i) => c === ed.cosas[i]) ? ed.cosas : cosas, ...(hay ? { calles } : {}) };
-}
+export function sinCuadras(ed: Ediciones, claves: readonly string[]): Ediciones { const calles = { ...ed.calles }; for (const k of claves) delete calles[k]; return conLista(ed, calles); }
+function conLista(ed: Ediciones, calles: Calles): Ediciones { const { calles: _, ...resto } = ed; return acompanar(ed, { ...resto, ...(Object.keys(calles).length ? { calles } : {}) }); }
 export const nombreDeCuadra = (nombre: string, [a, b]: [string, string] | []) => `${nombre || 'Calle sin nombre'}${a && b ? `, entre ${a} y ${b}` : a || b ? `, desde ${a || b}` : ''}`;
 /** Los dos bordes de la calzada, en pares de puntos. */
 export function bordeCalle(puntos: readonly Lugar[], ancho: number, suelo: (x: number, z: number) => number): number[] {
