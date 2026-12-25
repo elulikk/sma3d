@@ -2,6 +2,7 @@ import * as T from 'three';
 import { ajustes, Regulador, type Clave } from './ajustes';
 import { ponerRadio } from './chunks';
 import { calidadRender, efectosRender, type Motor } from './render';
+import { EXTRAS } from './edificios';
 
 const DE_LUZ: Clave[] = ['calidadRender', 'sombras', 'alcanceSombras', 'reflejos', 'oclusion', 'brillo', 'bruma', 'nubes'];
 
@@ -10,7 +11,7 @@ export function engancharGraficos(render: T.WebGLRenderer, motor: Motor) {
   let regulador = new Regulador(), pixeles = 0;
   const luz = () => {
     const { calidadRender: nivel, sombras: lado, alcanceSombras: alcance, reflejos, oclusion, brillo, bruma, nubes } = ajustes.valores;
-    calidadRender(nivel); efectosRender({ sombras: lado > 0, reflejos, oclusion, brillo, bruma, nubes }); motor.ajustarSombras({ lado, alcance });
+    EXTRAS.ver = nivel !== 'baja'; calidadRender(nivel); efectosRender({ sombras: lado > 0, reflejos, oclusion, brillo, bruma, nubes }); motor.ajustarSombras({ lado, alcance });
   };
   luz(); for (const k of DE_LUZ) ajustes.registrar(k, () => {}); // un preajuste cambia varias juntas: se aplican todas de una vez
   ajustes.alCambiar((_, cambiadas) => { if (DE_LUZ.some((k) => cambiadas.includes(k))) luz(); });
