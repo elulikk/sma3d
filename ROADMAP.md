@@ -342,6 +342,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Los materiales de cada patio son inventados: el mapa no los trae.
 - Sigue: más construcciones y medianeras en las manzanas con pocos edificios; alrededores del hospital y del muelle.
 
+### Manzanas más llenas (v0.74.0, hecho)
+- `5_rellenos.py` busca huecos en las manzanas del casco y guarda `herramientas/rellenos.json`; entran al mapa como cualquier edificio (identificadores desde 4100000000).
+- Son inventadas: si aparece una foto del lugar, se borra la línea del archivo y se hace el edificio real.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

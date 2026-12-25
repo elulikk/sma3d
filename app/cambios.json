@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.74.0",
+    "fecha": "2026-12-25",
+    "titulo": "Manzanas más llenas",
+    "cambios": [
+      "165 construcciones nuevas en las manzanas del centro que se veían vacías: galpones, casas de fondo, cuartos y locales al ras de la vereda",
+      "Son inventadas, para completar: el mapa no trae qué hay en esos lotes. No tapan árboles ni los edificios hechos a mano"
+    ]
+  },
+  {
     "version": "0.73.0",
     "fecha": "2026-12-25",
     "titulo": "El centro sin baldíos",
