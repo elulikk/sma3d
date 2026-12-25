@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.54.0",
+    "fecha": "2026-12-25",
+    "titulo": "Veredas anchas de verdad",
+    "cambios": [
+      "Las veredas pasan de 3 a unos 6 metros: entran varias personas una al lado de la otra. Árboles, postes, bancos y rampas se acomodaron",
+      "La avenida, Elordi y Roca quedan con dos carriles y un auto estacionado de cada lado",
+      "Once edificios nuevos en Koessler y Juez del Valle",
+      "Las galerías ya no quedan encima de los carteles de las esquinas"
+    ]
+  },
+  {
     "version": "0.53.0",
     "fecha": "2026-12-25",
     "titulo": "Las letras del lago, la YPF del ACA y Eco Aventura",

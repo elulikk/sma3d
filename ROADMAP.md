@@ -224,6 +224,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Falta: se atraviesan caminando las columnas, letras y muros; tres fichas de piedra para revisar (1377033118, 836892629 y 836899933), que pueden haber quedado claras.
 - Pedido: app editora del mapa en 3D, estilo motor de juegos.
 
+### Veredas anchas y editor (v0.54, hecho)
+- Veredas de unos 6 m desde el cordón o hasta la pared. Un 17 % del frente queda bajo 4,5 m (38 % en la avenida) porque la casa está ahí.
+- SMA 3D Editor, primera entrega: se abre desde el ícono del escritorio y guarda en `app/public/datos/ediciones.json`. Antes de publicar cambios del editor, correr `11_chunks.py`.
+- Corregido en `6_edificios.py`: los postes de esquina y el asfalto se comparaban en coordenadas corridas 81 y 72 m.
+- Falta en el editor: buscador, paleta para agregar cosas, balcones y carteles por frente, edificios hechos a mano y actualizaciones estilo ERIK.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

@@ -106,7 +106,7 @@ asfalto = shapely.union_all([Polygon(q[0], q[1:]).buffer(0) for q in ([list(zip(
 comercios = [(Point(*linea([e])[0]), e["tags"]["name"]) for e in elementos if e["type"] == "node" and e.get("tags", {}).get("name") and any(k in e["tags"] for k in ("shop", "amenity", "tourism", "office"))]
 
 f = SALIDA / "carteles.json"     # los postes de esquina, si ya se corrió 7_carteles.py
-postes = [Point(q[0] - ox, q[1] - oy) for q in json.loads(f.read_text(encoding="utf-8"))["postes"]] if f.exists() else []
+postes = [Point(q[:2]) for q in json.loads(f.read_text(encoding="utf-8"))["postes"]] if f.exists() else []
 
 def detalle(via, mano, t, p, lados):
     """Traduce lo que dice el catálogo a lados del contorno. `lados`: (número, a, b, normal, da a la calle)."""
@@ -323,7 +323,7 @@ def rasgos_casa(id_, p, lados, caras, muro, barrio, piso, con_vanos=()):
 CERCOS = {"centro": (50, 15, 20, 0, 15), "barrio": (30, 40, 12, 8, 10), "tierra": (30, 30, 5, 30, 5)}
 ANCHO_CALLE = {"primary": 5, "secondary": 4.5, "tertiary": 4.5, "residential": 4, "unclassified": 4, "living_street": 3.5, "service": 2.5, "pedestrian": 3, "footway": 1, "path": .8, "steps": 1, "cycleway": 1.2, "track": 2.5}
 _suelo = [Polygon([(v[i + k] + ox, v[i + k + 1] + oy) for k in (0, 3, 6)]) for s in centro["veredas"] for v in [s["v"]] for i in range(0, len(v), 9)]
-_suelo += [Polygon(list(zip(a[0][::2], a[0][1::2])), [list(zip(q[::2], q[1::2])) for q in a[1:]]).buffer(0) for a in ([[[c + (ox if k % 2 == 0 else oy) for k, c in enumerate(r)] for r in a] for a in centro["asfalto"]])]
+_suelo += [Polygon(list(zip(a[0][::2], a[0][1::2])), [list(zip(q[::2], q[1::2])) for q in a[1:]]).buffer(0) for a in centro["asfalto"]]
 _suelo += [LineString(linea(e["geometry"])).buffer(ANCHO_CALLE[e["tags"]["highway"]]) for e in elementos if e["type"] == "way" and e.get("tags", {}).get("highway") in ANCHO_CALLE]
 _suelo += [LineString(linea(e["geometry"])).buffer(3) for e in elementos if e["type"] == "way" and "waterway" in e.get("tags", {})]
 def _aros(g):
