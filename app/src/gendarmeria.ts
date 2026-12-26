@@ -218,7 +218,7 @@ export function gendarmeria(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; 
 
 /** Losas de la vereda hasta el cordón redondeado de la esquina, dejando libres los alcorques. */
 const SUBE = 0.17, CORDON: P[] = [[-4.3, 5.35], [3.4, 5.35], [4.7, 5.15], [5.9, 4.65], [6.9, 3.85], [7.65, 2.85], [8.15, 1.65], [8.25, 0.4], [8.25, -4.3]];
-export const ALCORQUES: P[] = [[6.8, -16.7]];
+export const ALCORQUES: P[] = [[6.8, -16.7], [-13, 4.7]];
 function vereda(p: Piezas, suelo: Suelo) {
   const gris = (i: number, k: number) => new T.Color(0x969188).multiplyScalar(0.92 + 0.15 * azarDe(i * 5 + 1, k * 3 + 2)).getHex();
   const losas = (x0: number, x1: number, z0: number, z1: number) => {

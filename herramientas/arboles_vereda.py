@@ -35,7 +35,6 @@ FILAS = [
     ("adolfo-drury-entre-san-martin-y-villegas-este", 1, .12),
     ("adolfo-drury-entre-roca-y-san-martin-", .8, .4),                   # supuesto
     ("roca-entre-adolfo-drury-y-belgrano-", .5, .14),
-    ("roca-entre-belgrano-y-eduardo-elordi-sur", .5, .7),               # Gendarmería: árboles sobre la vereda, se ven en la foto
     ("belgrano-entre-san-martin-y-villegas-", 0, .25),
     ("eduardo-elordi-entre-san-martin-y-villegas-este", 0, 1),           # frente a Cardón: árboles grandes contra el cordón, visto en tres fotos
     ("eduardo-elordi-entre-perito-moreno-y-roca-este", 0, 0),            # MAG, Paimún y Tienda Elordi: sin árboles, visto en dos capturas
@@ -48,6 +47,7 @@ CASCO_CONIFERAS = 500
 AVENIDA = ("san-martin-", "lacar-", "koessler-esquina-")      # las de árboles finos y altos (arboles_urbanos.py): entran más seguidos
 CADA_FINO, COPA_FINA = 7.5, 3
 CADA, CASCO = 9, 700            # metros entre lugares, y a cuánto de la plaza se deja de agregar
+FIJOS = [(304.4, 227.9), (311.7, 231.1), (319, 234.4)]     # vistos en una foto donde la regla no planta: Roca, al lado de Gendarmería
 CANTERO_MEDIO = .65             # canteros del medio de la calle: parte de ciruelos (púrpuras y verdes mezclados en las fotos)
 PARED = .85                     # de un tronco nuevo a la pared: más cerca, la copa se mete en la casa
 MARGEN = .1                     # del cuadrado al cordón o al borde de la vereda
@@ -157,6 +157,13 @@ def de_vereda(a, centro, prohibido, muros, puertas, postes, azar, ORNAMENTAL, CI
                     mejor = costo, x, y, c
             if mejor:
                 _, x, y, c = mejor; plantar(x, y, ciruelos, copa_hasta(x, y)); cuadros.append((c, x, y, s["eje"], 1.05)); cuenta[cual] = cuenta.get(cual, 0) + 1
+
+    for x, y in FIJOS:
+        s = next((s for s, piso in pisos if piso.contains(Point(x, y))), None)
+        if s:
+            nuevos.append((x, y, 7.0, min(3.0, copa_hasta(x, y)), 1, ORNAMENTAL)); cuadros.append((cuadrado(x, y, s["eje"], 1.05), x, y, s["eje"], 1.05))
+        else:
+            print("árbol anotado fuera de la vereda:", x, y)
 
     # ---------- canteros del medio de la calle: van en el pasto, sin cuadrado, con arbustos bajos entre árbol y árbol
     medios = 0

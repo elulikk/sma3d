@@ -92,7 +92,7 @@ AIRE = {"cartel-poste": 1.8, "cartel-madera": 2.2, "cartel-parque": 2.5, "panel"
 VEDA += [(Point(q[0] + ox, q[1] + oy), AIRE.get(t, .9)) for t, l in muebles["puestos"].items() if AIRE.get(t, .9) for q in l]
 VEDA += [(LineString(aro(t)), centro["rampas"]["fondo"]) for l in centro["rampas"]["lineas"].values() for t in l if len(t) >= 4]     # las rampas quedan libres
 VEDA += [(Point(31.4 + ox, 64.8 + oy), 3.6), (Point(-65 + ox, -30.5 + oy), 4.5)]        # entradas de la municipalidad y de Parques
-VEDA += [(LineString([(297.1 + ox, 217.3 + oy), (290.6 + ox, 219.9 + oy)]), 2.2)]        # la puerta de Gendarmería, en la ochava de Roca y Belgrano
+VEDA += [(LineString([(297.1, 217.3), (290.6, 219.9)]), 2.2)]        # la puerta de Gendarmería, en la ochava de Roca y Belgrano
 # Las puertas y pórticos de las fichas (frentes): por delante se entra, así que ahí no va nada
 for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]:
     f = e.get("detalle", {}); lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]
@@ -352,6 +352,8 @@ for nombre, cosas in {AVENIDA: (("banco", 30, 58, .75, .8), ("maceton", 8, 44, .
                             if not repetido(que, p):
                                 poner(que, p, -calle if que == "banco" else calle, radio, {"color": "#1b1d1f"} if que == "tacho" else None)
                             break
+# frente a la ochava de Gendarmería no hay bancos (fotos)
+puestos["banco"] = [q for q in puestos["banco"] if math.dist((q[0] + ox, q[1] + oy), (297, 221)) > 14]
 # cestos que sí están en el mapa: a la vereda más cercana, si está a pocos metros
 cestos = 0
 for e in osm:
