@@ -184,7 +184,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Paralelas, transversales, hormigón y copas (v0.44, hecho)
 - Villegas de Rohde a Sarmiento y Roca de Moreno a Elordi, con fotos libres; qué foto corresponde a cada edificio es estimado.
 - `copas_paredes.py`: 4.567 copas pasaban más de 50 cm una pared, ahora 0 (2.260 corridas, 4.488 angostadas, 10 sacadas).
-- Falta: Roca de Rohde a Moreno y de Elordi a Sarmiento, Jumbo Express, Rohde, Rivadavia y Sarmiento, la obra junto a Don Queso y la casa verde con torre cerca de Belgrano, sin ubicar.
+- Falta: Roca de Rohde a Moreno y de Elordi a Sarmiento, Rohde, Rivadavia y Sarmiento, la obra junto a Don Queso y la casa verde con torre cerca de Belgrano, sin ubicar.
 
 ### Roca y Sarmiento (v0.45, hecho)
 - 16 fichas en Roca y Villegas y 7 en Sarmiento, con fotos libres; Roca 796, 797, 806 y Remises son aproximados.
@@ -431,6 +431,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Riscos (`19_riscos.py`, `riscos.ts`): 24.076, puestos por regla donde no hay árboles y hay ladera; lejos de calles, casas, agua, pistas de esquí y campos. La forma sale de una piedra escaneada de Poly Haven (CC0). Hay que volver a correrlo si cambian los árboles.
 - Costo medido de los riscos: cerca de 0,9 ms por cuadro con unos 5.000 a la vista.
 - Lago (`ambiente.ts`): `CLARA` es cuánto tapa cada metro de agua y `ORILLA` cuánto se ve en el borde.
+
+### Jumbo Express (v0.85.1, hecho)
+- `jumbo.ts`, de tres fotos; medidas ±10 %. La ochava del mapa (6,4 m) se corrigió a 3,9 m. Supuestos: contrafrente, medianera y qué dice cada vidriera.
+- Falta: el local rojo de al lado, sobre Roca, sigue en versión simple.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
