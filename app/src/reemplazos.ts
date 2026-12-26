@@ -1,10 +1,11 @@
-/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
-export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
+/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
+export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
 /** El techo de la punta del muelle: se camina por abajo, así que tampoco se choca. */
 export const ABIERTOS = new Set(['664958376']);
 export const dibujado = (id: string) => !MODELADOS.has(id) && !ABIERTOS.has(id);
 /** Contornos (este, norte) de los que están en cuadrados con detalle, para sacarlos también del volumen que se ve de lejos. */
 export const HUELLAS = [
+  [197.61, 175.15, 194.12, 173.64, 196.79, 169.99, 183.11, 164.08, 186.33, 156.64, 185.23, 156.17, 187.69, 150.48, 188.79, 150.95, 190.3, 147.47, 189.2, 146.99, 191.34, 142.03, 192.45, 142.51, 194.11, 138.66, 193.01, 138.18, 195.16, 133.22, 196.26, 133.7, 200.31, 124.34, 206.63, 123.59, 212.87, 126.29, 215.54, 130.93, 211.49, 140.29, 212.59, 140.77, 210.45, 145.72, 209.35, 145.25, 207.68, 149.1, 208.78, 149.58, 206.64, 154.54, 205.54, 154.06, 204.03, 157.55, 205.13, 158.02, 202.67, 163.71, 201.56, 163.24, 198.35, 170.67, 199.36, 171.11],
   [306.26, 109.58, 312.98, 112.43, 314.83, 117.02, 307.84, 133.5, 297.9, 129.28],
   [-422, -448, -429, -456, -433, -453, -426, -444], [-446.1, -452.4, -440.3, -445.8, -447.6, -439.5, -448.6, -440.7, -452.7, -437.1, -454.9, -439.7, -450.2, -443.8, -451.7, -445.6, -449.7, -447.3, -450.7, -448.5],
   [-443, -455, -436, -448, -433, -451, -439, -458], [-492, -483, -479, -494, -472, -485, -485, -475],
