@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.108.0",
+    "fecha": "2026-12-26",
+    "titulo": "Vía Bon, el kiosco de Roca",
+    "cambios": [
+      "El kiosco Vía Bon (Gral. Roca 1032, frente a la plaza Sarmiento), con su carpintería amarilla, el cartel de caramelos y las vidrieras llenas.",
+      "Sus vecinos: la torre de ladrillo de la hostería con el porche de madera y el edificio blanco con entramado y galería.",
+      "En la vereda: canteros con piedritas, el cartel naranja, el poste con sus cables y el contenedor verde."
+    ]
+  },
+  {
     "version": "0.107.0",
     "fecha": "2026-12-26",
     "titulo": "La montaña, de piedra",
