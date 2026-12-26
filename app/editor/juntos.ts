@@ -15,7 +15,7 @@ import { asentar, conLugar, debajo, decir, type Terreno } from './mudar';
 /** Un edificio como vino del mapa: lo que hace falta para apoyarlo en otro lado. */
 export interface Vino { nombre: string; era: number[]; piso: number; fondo: number }
 export type Miembro = { que: 'cosa'; base: Omit<Cosa, 'a'>; vino?: Puesta } | { que: 'esquina'; id: string; vino?: CartelEsquina } | { que: 'marca'; id: string; vino?: Marca } | { que: 'propia'; id: string } | { que: 'cerco'; id: string } | { que: 'pegado'; id: string } | { que: 'edificio'; id: string; en: Lugar; trae: Vino; copia?: true };
-export interface Con { terreno: Terreno; pisa: Pisa; pie(en: Lugar): PieHallado | null; vereda(en: Lugar): number | null; repasa(c: Cerco): Cerco; traia(casa: string): boolean; nuevoId(): string }
+export interface Con { terreno: Terreno; pisa: Pisa; pie(en: Lugar): PieHallado | null; vereda(en: Lugar): number | null; repasa(c: Cerco, contorno?: number[]): Cerco; traia(casa: string): boolean; nuevoId(): string }
 const r2 = (v: number) => Math.round(v * 100) / 100, corrido = ([x, y]: Lugar, [u, v]: Lugar): Lugar => [r2(x + u), r2(y + v)];
 
 /** Quién es, para saber si ya está elegido. Lo que vino del mapa y no se tocó estrena id en cada clic: vale de dónde es. */
@@ -68,10 +68,10 @@ export function correrVarios(ed: Ediciones, l: readonly Miembro[], d: Lugar, con
     } else if (m.que === 'esquina') { const c = cartel(ed, m)!, a = { ...c.a!, en: corrido(c.a!.en, d) }, id = copia ? con.nuevoId() : c.id; n = conCartel(n, copia ? { id, a } : { ...c, a }); sale.push(copia ? { que: 'esquina', id } : m); }
     else if (m.que === 'marca') { const c = pintada(ed, m)!, a = { ...c.a!, en: corrido(c.a!.en, d) }, id = copia ? con.nuevoId() : c.id; n = conMarca(n, copia ? { id, tipo: c.tipo, a } : { ...c, a }); sale.push(copia ? { que: 'marca', id } : m); }
     else if (m.que === 'propia') {
-      const c = casa(ed, m.id)!, q = cambiada(c, { en: corrido(c.en, d) }, con.terreno.natural); revisar(planta(c), planta(q)); if (!copia) { n = llevarCasa(n, q); sale.push(m); continue; }
+      const c = casa(ed, m.id)!, q = cambiada(c, { en: corrido(c.en, d) }, con.terreno.natural); revisar(planta(c), planta(q)); if (!copia) { n = llevarCasa(n, q, solo ? con.repasa : undefined); sale.push(m); continue; }
       const id = con.nuevoId(); nuevas.set(c.id, id); n = copiarPegados(conCasa(n, { ...q, id }), c.id, id, q.en, con.nuevoId); sale.push({ que: 'propia', id });
     } else if (m.que === 'edificio') {
-      const t = lugar(ed, m), [x, y] = t.corre ?? [0, 0], q = asentar({ ...t, corre: [x + d[0], y + d[1]] }, m.trae, con.terreno); revisar(enPares(contornoMudado(t)), enPares(contornoMudado(q))); if (!copia) { n = conLugar(n, m.id, m.en, m.trae.nombre, q); sale.push(m); continue; }
+      const t = lugar(ed, m), [x, y] = t.corre ?? [0, 0], q = asentar({ ...t, corre: [x + d[0], y + d[1]] }, m.trae, con.terreno); revisar(enPares(contornoMudado(t)), enPares(contornoMudado(q))); if (!copia) { n = conLugar(n, m.id, m.en, m.trae.nombre, q, solo ? con.repasa : undefined); sale.push(m); continue; }
       const ficha = ed.edificios[m.id], de = ficha?.copia ?? m.id, id = `${de}c${con.nuevoId().slice(0, 4)}`, en = ficha?.en ?? m.en; nuevas.set(m.id, id); n = copiarPegados({ ...n, edificios: { ...n.edificios, [id]: { en, ...(m.trae.nombre ? { nombre: m.trae.nombre } : {}), copia: de, cambios: { ...ficha?.cambios, lugar: q } } } }, m.id, id, en, con.nuevoId); sale.push({ que: 'edificio', id, en, trae: m.trae, copia: true });
     } else if (m.que === 'cerco') { const c = cerco(ed, m.id)!, puntos = c.puntos.map((p) => corrido(p, d)), { casa: _, en: __, ...libre } = c, q: Cerco = copia ? { ...libre, id: con.nuevoId(), puntos } : { ...c, puntos }; n = conCercos(n, [solo ? con.repasa(q) : q]); sale.push({ que: 'cerco', id: q.id }); }
     else if (!copia) sale.push(m); // lo pegado a una pared no se corre: va con su edificio

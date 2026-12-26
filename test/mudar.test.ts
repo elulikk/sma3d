@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { asentar, conLugar, debajo, iman, paredes } from '../app/editor/mudar';
-import { diferencias, sinEdificio } from '../app/editor/historia';
+import { ajustarCasa, diferencias, llevarCasa, sinEdificio } from '../app/editor/historia';
 import { VACIAS, aplicarCasa, mudanzas, validar, type Capa, type Cerco, type Ediciones } from '../app/src/ediciones';
 import { contornoMudado, marco, type Traslado } from '../app/src/mudanza';
 import { planosDe } from '../app/src/mudados';
 import { escribir } from '../editor/servidor';
 import type { Casa } from '../app/src/casas';
+import type { CasaPropia } from '../app/src/propias';
 import { colores, manchas } from '../app/src/mapa';
 
 const era = [0, 0, 12, 0, 12, 8, 0, 8], vino = { piso: 100.2, fondo: 99 }, llano = { natural: () => 100, escalon: () => 0 }, cuesta = { natural: (x: number) => 100 + Math.max(0, x - 20) * 0.4, escalon: () => 0 };
@@ -27,6 +28,14 @@ describe('mover y agrandar desde el editor', () => {
     const cerco = { id: 'c', casa: '7', en: [6, 4], cerrado: true, puntos: [[-2, -3], [14, -3], [14, 10], [-2, 10]], tipo: 'tablas', alto: 1, color: '#ffffff' } as unknown as Cerco, ed: Ediciones = { ...VACIAS, formato: 2, cercos: [cerco] };
     const t = asentar({ era, corre: [100, 50], crece: [0, 4, 0, 0] }, vino, llano), a = caja(contornoMudado(t)), n = conLugar(ed, '7', [6, 4], '', t), b = caja(n.cercos![0].puntos.flat()); [-2, 2, -3, 2].forEach((m, i) => expect(b[i] - a[i]).toBeCloseTo(m, 1));
     const g = conLugar(n, '7', [0, 0], '', asentar({ ...t, giro: 0.5 }, vino, llano)); expect(g.edificios['7'].en).toEqual([6, 4]); const v = conLugar(g, '7', [6, 4], '', { era }); expect(v.edificios['7']).toBeUndefined(); caja(v.cercos![0].puntos.flat()).forEach((q, i) => expect(q).toBeCloseTo([-2, 14, -3, 10][i], 1));
+  });
+  it('al mudarlo o agrandarlo, el portón del cerco acompaña y se revisa con el lugar nuevo', () => {
+    const cerco = { id: 'c', casa: '7', en: [6, 4], cerrado: true, puntos: [[-2, -3], [14, -3], [14, 10], [-2, 10]], porton: { lado: 0, en: 8, ancho: 1.1 }, tipo: 'tablas', alto: 1, color: '#ffffff' } as unknown as Cerco, ed: Ediciones = { ...VACIAS, formato: 2, cercos: [cerco] }, t = asentar({ era, crece: [0, 8, 0, 0] }, vino, llano);
+    let visto: number[] = []; const n = conLugar(ed, '7', [6, 4], '', t, (c, a) => { visto = a; return c; }); expect(n.cercos![0].porton!.en).toBeCloseTo(12, 1); expect(caja(visto)).toEqual([0, 20, 0, 8]);
+  });
+  it('una casa propia que se mueve o se gira también revisa su cerco', () => {
+    const casa = { id: 'k', en: [0, 0], giro: 0, base: 'rect', largo: 10, fondo: 6, pisos: 1, techo: 'dos-aguas', muro: 'madera', color: '#a68260', cubierta: 'chapa', color_cubierta: '#4b5a52', y: 700 } as CasaPropia, ed: Ediciones = { ...VACIAS, casas: [casa], cercos: [{ id: 'c', casa: casa.id, en: casa.en, cerrado: true, puntos: [[-9, -9], [9, -9], [9, 9], [-9, 9]], tipo: 'tablas', alto: 1, color: '#ffffff' }] }; let veces = 0; const repasa = (c: Cerco) => { veces++; return c; };
+    llevarCasa(ed, { ...casa, en: [20, 0] }, repasa); expect(veces).toBe(1); ajustarCasa(ed, { ...casa, giro: 0.5 }, repasa); expect(veces).toBe(2);
   });
   it('se guarda con formato 4, se puede leer, y deja y ocupa su lugar', () => {
     const t = asentar({ era, corre: [60, 0], giro: 0.3 }, vino, cuesta), ed = conLugar(VACIAS, '7', [6, 4], 'x', t), l = validar(JSON.parse(escribir(ed))); expect(l.formato).toBe(4); expect(l.edificios).toEqual(ed.edificios); expect(planosDe(ed)).toHaveLength(1); expect(planosDe(ed)[0]).toBe(planosDe(ed)[0]);

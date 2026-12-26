@@ -33,10 +33,10 @@ export function lado(c: Pick<Cerco, 'puntos'>, k: number) {
   const a = c.puntos[k], b = c.puntos[(k + 1) % c.puntos.length], largo = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6, u: Lugar = [(b[0] - a[0]) / largo, (b[1] - a[1]) / largo];
   return { a, b, largo, u, en: (s: number): Lugar => [a[0] + u[0] * s, a[1] + u[1] * s] };
 }
-/** De dónde a dónde va el portón en su lado, siempre adentro. */
+/** De dónde a dónde va el portón en su lado, siempre adentro. Si justo ahí hay un hueco, no hay portón. */
 export function vano(c: Cerco): [number, number] | null {
   const p = c.porton; if (!p || p.lado >= lados(c) || c.sin?.includes(p.lado)) return null;
-  const { largo } = lado(c, p.lado), ancho = Math.min(p.ancho, largo - 0.3); if (ancho < 0.7) return null; const s = Math.min(largo - ancho / 2, Math.max(ancho / 2, p.en)); return [s - ancho / 2, s + ancho / 2];
+  const { largo } = lado(c, p.lado), ancho = Math.min(p.ancho, largo - 0.3); if (ancho < 0.7) return null; const s = Math.min(largo - ancho / 2, Math.max(ancho / 2, p.en)); if (c.huecos?.some((h) => h[0] === p.lado && h[1] < s && h[2] > s)) return null; return [s - ancho / 2, s + ancho / 2];
 }
 /** Los pedazos que se levantan: los lados, menos los apagados, los huecos y el portón. Un retazo de medio metro entre dos huecos, no. */
 export function tramos(c: Cerco): Tramo[] {

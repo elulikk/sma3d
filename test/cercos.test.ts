@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CLASES, Cercos, armar, lado, tramos, vano, type TipoCerco } from '../app/src/cercos';
 import { VACIAS, estaVacia, validar, type Cerco } from '../app/src/ediciones';
-import { cercar, conHuecos, correrLado, imantar, lotear, variar, type Pisa } from '../app/editor/lote';
+import { cercar, conHuecos, correrLado, correrPunto, correrTodo, imantar, lotear, repasar, repasarVecinos, variar, type Pisa } from '../app/editor/lote';
 import { Suelos } from '../app/editor/pisar';
 import { Historia, conCercos, conCosa, sinCerco } from '../app/editor/historia';
 
@@ -73,4 +73,40 @@ describe('poner cercos parejos', () => {
 it('un sendero sin dibujar adentro de una manzana no corta el cerco; afuera, sí', () => {
   const mundo = { vias: [[0, 1.8, '', [0, 5, 20, 5], 'footway'], [0, 3, '', [0, 9, 20, 9], 'stream']], lagos: [] } as never, para = (manzana: boolean) => new Suelos(mundo, () => manzana, () => false, () => null).para(undefined, []);
   expect(para(true)(10, 5)).toBe(''); expect(para(false)(10, 5)).toBe('calle'); expect(para(true)(10, 9)).toBe('agua');
+});
+
+describe('cercos que no se rompen al editarlos', () => {
+  const nada: Pisa = () => '', suelos = new Suelos({ vias: [], lagos: [] } as never, () => true, () => false, () => null), revisa = (c: Cerco, otros: readonly Cerco[]) => repasar(c, suelos.para(c.casa, otros), []);
+  const deLado = (k: number, c: Cerco) => tramos(c).filter((t) => t.lado === k && !t.hoja).map((t) => [t.desde, t.hasta]);
+  it('sin frente a la calle, la entrada es a pie: el portón de auto daba al vecino', () => {
+    const e = { tipo: 'tablas' as const, alto: 1.8, color: '#8a6a4a' }, grande = [0, 0, 14, 0, 14, 12, 0, 12]; expect(cercar('x', { id: '1', en: [7, 6], anillo: grande }, e, nada, [], true)!.porton!.ancho).toBe(1.1);
+    expect(cercar('x', { id: '1', en: [7, 6], anillo: grande }, e, (_x, y) => (y < -4 ? 'vereda' : ''), [], true)!.porton).toMatchObject({ lado: 0, ancho: 3 });
+  });
+  it('al correr un lado o un punto, el portón del lado vecino no se mueve de lugar', () => {
+    const c: Cerco = { ...cuadrado, porton: { lado: 1, en: 4, ancho: 1.1 } }, donde = (q: Cerco) => lado(q, q.porton!.lado).en(q.porton!.en); expect(donde(correrLado(c, 0, 3))).toEqual([10, 4]); expect(donde(correrPunto(c, 1, [10, -2]))).toEqual([10, 4]);
+  });
+  it('correr un lado de más frena antes de dar vuelta el cerco', () => {
+    const n = correrLado(cuadrado, 0, -20); expect(n.puntos[0][1]).toBeGreaterThan(7); expect(n.puntos[0][1]).toBeLessThanOrEqual(7.5); expect(lado(n, 1).u[1]).toBeGreaterThan(0.99); expect(correrLado(cuadrado, 0, 20).puntos[0]).toEqual([0, -20]);
+  });
+  it('se mueve un punto o el cerco entero; un punto encima de otro, no', () => {
+    const abierto: Cerco = { ...cuadrado, cerrado: undefined }; expect(correrPunto(abierto, 3, [-5, 8]).puntos[3]).toEqual([-5, 8]); expect(correrPunto(abierto, 1, [0.1, 0])).toBe(abierto); expect(correrTodo(cuadrado, 5, -1).puntos).toEqual([[5, -1], [15, -1], [15, 7], [5, 7]]);
+  });
+  it('al sacar o correr un cerco, el del vecino completa la medianera; al apagarle un lado, no', () => {
+    const b: Cerco = revisa({ ...cuadrado, id: 'c2', puntos: [[10, 0], [20, 0], [20, 8], [10, 8]] }, [cuadrado]); expect(deLado(3, b)).toEqual([]);
+    const [solo] = repasarVecinos([cuadrado, b], [b], revisa); expect(deLado(3, solo)).toEqual([[0, 8]]); const [, corrido] = repasarVecinos([cuadrado, b], [correrTodo(cuadrado, -3, 0), b], revisa); expect(deLado(3, corrido)).toEqual([[0, 8]]);
+    const l = [{ ...cuadrado, sin: [1] }, b]; expect(repasarVecinos([cuadrado, b], l, revisa)).toBe(l);
+  });
+  it('el vecino no tapa la entrada de la medianera, y la entrada no queda en un hueco', () => {
+    const a: Cerco = { ...cuadrado, porton: { lado: 1, en: 4, ancho: 3 } }; expect(deLado(3, revisa({ ...cuadrado, id: 'c2', puntos: [[10, 0], [20, 0], [20, 8], [10, 8]] }, [a]))).toEqual([]);
+    const n = repasar(a, (x) => (x > 9.5 ? 'vereda' : ''), []); expect(vano(n)).not.toBeNull(); expect(n.porton!.lado).not.toBe(1); expect(vano({ ...a, huecos: [[1, 3, 5]] })).toBeNull();
+  });
+  it('un edificio mudado no agujerea su cerco con el lugar donde estaba', () => {
+    const p: Pisa = (x, y) => (x > -4 && x < 4 && y > 2 && y < 6 ? 'casa' : ''); expect(repasar(cuadrado, p, []).huecos).toBeDefined(); expect(repasar(cuadrado, p, [], [6, 2, 9, 2, 9, 6, 6, 6]).huecos).toBeUndefined();
+  });
+  it('a mano, la vuelta cierra a escuadra y en el primer punto', () => {
+    expect(imantar([0.4, 8.1], [[0, 0], [10, 0], [10, 8]], [], nada, 0)).toEqual([0, 8]); expect(imantar([0.5, 0.6], [[0, 0], [10, 0], [10, 8], [0, 8]], [], nada, 0)).toEqual([0, 0]);
+  });
+  it('el lote no corta en cruz un cerco ajeno', () => {
+    const otro: Cerco = { ...cuadrado, id: 'c2', cerrado: undefined, puntos: [[8, -3], [8, 3]] }, l = lotear([4, 6, 12, 6, 12, 14, 4, 14], suelos.para('1', [otro])); expect(lado(l, 0).a[1]).toBeGreaterThan(2.5);
+  });
 });
