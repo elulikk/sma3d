@@ -26,7 +26,7 @@ export const SM = new Pared(PLANTA[0], PLANTA[1]), OCHAVA = new Pared(PLANTA[1],
 export const PUERTA = { u0: 7.8, u1: 9.4 };
 
 const ALTO = 7.3, SUBE = 0.17, VUELO = 0.55;
-const VERDE = '#2b8047', MARCO = 0x1d5232, VIDRIO = 0x1f2a2e, MIEL = 0xb27a42, CLARA = 0xd9c49c, BLANCO = 0xe9e6dc, CHAPA = '#35322f', HIERRO = 0x1d1f21;
+const VERDE = '#1a6e35', MARCO = 0x154a2a, VIDRIO = 0x1f2a2e, MIEL = 0xb27a42, CLARA = 0xd9c49c, BLANCO = 0xe9e6dc, CHAPA = '#35322f', HIERRO = 0x1d1f21;
 
 export function bunker(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: number } {
   const { g, f, m, piso: nivel, barra, tri, dosAguas, muro } = maqueta(suelo, { alero: 0x6b4a30, canto: 0x2a2623, marco: MARCO, vidrio: VIDRIO, cubierta: 'chapa', techo: CHAPA });
@@ -61,7 +61,7 @@ export function bunker(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
     for (const h of [h0, h1 - 0.1]) pon(g, color, p, (u0 + u1) / 2, h, u1 - u0, 0.1, 0.1);
   };
   // la puerta de la izquierda, verde, con una hoja abierta y oscura
-  marco(SM, 0.55, 2.65, 0, 2.75, MARCO); pon(g, 0x368455, SM, 1.1, 0.05, 1.0, 2.6, 0.05); pon(g, 0x0f1413, SM, 2.07, 0.05, 0.96, 2.6, 0.03); pon(f, 0xc9ccc8, SM, 1.45, 1.1, 0.05, 0.18, 0.04, 0.05);
+  marco(SM, 0.55, 2.65, 0, 2.75, MARCO); pon(g, 0x2a7546, SM, 1.1, 0.05, 1.0, 2.6, 0.05); pon(g, 0x0f1413, SM, 2.07, 0.05, 0.96, 2.6, 0.03); pon(f, 0xc9ccc8, SM, 1.45, 1.1, 0.05, 0.18, 0.04, 0.05);
   // la puerta principal: dos hojas vidriadas de marco claro, banderola y escalón
   const { u0, u1 } = PUERTA, um = (u0 + u1) / 2;
   marco(SM, u0, u1, 0.1, 2.85, BLANCO); pon(g, VIDRIO, SM, um, 0.2, u1 - u0 - 0.2, 2.55, 0.04);
@@ -141,7 +141,7 @@ export function bunker(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
   marco(GAS, 0.6, 3.5, 0.95, 2.75, 0x2c241f); pon(g, VIDRIO, GAS, 2.05, 1.05, 2.7, 1.6, 0.04); marco(GAS, 4.3, 7.0, 0.95, 2.75, 0x2c241f); pon(g, VIDRIO, GAS, 5.65, 1.05, 2.5, 1.6, 0.04);
   for (const u of [1.55, 2.55, 5.65]) pon(f, 0x2c241f, GAS, u, 1.0, 0.07, 1.7, 0.09);
   // el zócalo de piedras claras desparejas
-  for (let i = 0; i < 42; i++) { const u = 0.1 + i * 0.175, h = 0.35 + 0.45 * azarDe(i, 81); g.suma('pintado', new T.IcosahedronGeometry(0.14 + 0.07 * azarDe(i, 82), 0).scale(1, 0.8 + h, 0.55).rotateZ(azarDe(i, 83)).translate(u, y + 0.12 + 0.12 * (i % 3), 0.06).applyMatrix4(GAS.en), [0xd8d4ca, 0xb4b0a4, 0xe4e1d8][i % 3]); }
+  for (let i = 0; i < 42; i++) { const u = 0.1 + i * 0.175, h = 0.35 + 0.45 * azarDe(i, 81); g.suma('pintado', new T.IcosahedronGeometry(0.11 + 0.05 * azarDe(i, 82), 0).scale(1, 0.8 + h, 0.55).rotateZ(azarDe(i, 83)).translate(u, y + 0.12 + 0.12 * (i % 3), 0.06).applyMatrix4(GAS.en), [0xb8b2a4, 0x969184, 0xc6c0b2][i % 3]); }
   // la galería: chapa oscura que vuela sobre pilares, con el hastial bajo hacia la calle
   const gx = gas[0][0], fin = gas[1][0] - 0.1;
   { const a: T.Vector3Tuple = [gx, y + 3.0, 1.35], b: T.Vector3Tuple = [fin, y + 3.0, 1.35], c: T.Vector3Tuple = [fin, y + 3.7, 0], d: T.Vector3Tuple = [gx, y + 3.7, 0];
