@@ -2,6 +2,7 @@ import * as T from 'three';
 import { cola } from './cola';
 import { Ocupado, Ribera, sumar } from './ribera';
 import { enClaro } from './plantados';
+import { agrandar } from './gigantes';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
 import { definir } from './ambiente';
@@ -226,6 +227,7 @@ export class Arboles {
     const { r } = this, { lado } = this.indice, c = lado / CUADRO, x0 = r.x0 + i * lado, z0 = r.z0 + j * lado;
     const listas: number[][] = Array.from({ length: c * c }, () => []);
     for (let k = 0; k < a.n; k++) if (!this.agua(x0 + a.este[k], z0 + a.sur[k])) listas[Math.floor(a.sur[k] / CUADRO) * c + Math.floor(a.este[k] / CUADRO)].push(k);
+    const tapado = this.ribera?.ocupado, ocupado = tapado ? (x: number, y: number) => tapado.en(x, y) : undefined;
     const cambios = this.capa?.arboles(a, this.indice.tipos, x0, z0, lado, (k) => k in this.indice.teselas, `${i}_${j}`);
     return [...listas.flatMap((l, q) => {
       if (!l.length) return [];
@@ -235,10 +237,12 @@ export class Arboles {
       l.forEach((k, o) => {
         const de: [number, number] = [x0 + a.este[k], -z0 - a.sur[k]], en = (k < vino.n && this.capa?.correr.ir(de)) || de, // los de la orilla ya salen del arroyo corrido
            x = en[0], z = -en[1], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
-        pos.set([x, y, z, a.alto[k]], o * 4); const s = azar(), h = a.alto[k], p = (limpio[o] = a.podado[k] ? limpioDe(h, s) : 0), vs = this.modelos[a.tipo[k]].media, m = vs[p ? varianteDe(vs, a.copa[k] / h, s) : 0], R = (m.radio * h) / m.alto; // el mismo ancho que va a tener de cerca
-        dat.set([anchoDe(a.copa[k], R, p ? ANGOSTO : undefined) * R, a.tipo[k], s, o / l.length], o * 4);
-        caja.expandByPoint(v.set(x, y, z)); caja.expandByPoint(v.set(x, y + a.alto[k], z));
-        if (this.editable) puestos.push({ tipo: this.indice.tipos[a.tipo[k]], en: [x, -z], alto: h, copa: a.copa[k], azar: s, giro: s * Math.PI * 2, podado: !!a.podado[k], ...(en === de ? {} : { de }) });
+        const g = k < vino.n && !a.podado[k] ? agrandar(x, z, y, () => r.pendiente(x, z, 20), ocupado) : 1, copa = a.copa[k] * g;
+        const s = azar(), h = a.alto[k] * g; pos.set([x, y, z, h], o * 4);
+        const p = (limpio[o] = a.podado[k] ? limpioDe(h, s) : 0), vs = this.modelos[a.tipo[k]].media, m = vs[p ? varianteDe(vs, copa / h, s) : 0], R = (m.radio * h) / m.alto; // el mismo ancho que va a tener de cerca
+        dat.set([anchoDe(copa, R, p ? ANGOSTO : undefined) * R, a.tipo[k], s, o / l.length], o * 4);
+        caja.expandByPoint(v.set(x, y, z)); caja.expandByPoint(v.set(x, y + h, z));
+        if (this.editable) puestos.push({ tipo: this.indice.tipos[a.tipo[k]], en: [x, -z], alto: h, copa, azar: s, giro: s * Math.PI * 2, podado: !!a.podado[k], ...(en === de ? {} : { de }) });
       });
       const quedan = cambios?.quitar.size ? [...l.keys()].filter((o) => !cambios.quitar.has(l[o])) : null; // recién acá: así los demás conservan su forma
       if (quedan) {
