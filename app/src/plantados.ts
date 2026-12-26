@@ -1,3 +1,4 @@
+import { ARBOLES as COSTANERA } from './costaneraTraza';
 import { ISLA, pelada } from './isla';
 
 type P = [este: number, norte: number];
@@ -18,6 +19,8 @@ export const PLANTADOS: { en: P; alto: number; copa: number; tipo: string }[] = 
   { en: [183.14, 166.27], alto: 16, copa: 6.2, tipo: 'conifera' }, { en: [182.72, 158.68], alto: 7.5, copa: 2, tipo: 'conifera' },
   // el segundo de los de copa liviana frente a Jumbo, sobre Elordi (jumbo.ts, TRONCOS)
   { en: [377.68, 294.12], alto: 9, copa: 2.9, tipo: 'ornamental' },
+  // la costanera del Lácar: álamos, la playa de tierra y los cipreses de los ciervos (costaneraTraza.ts)
+  ...COSTANERA,
   { en: [1573.4, 516], alto: 15, copa: 5.6, tipo: 'maiten' }, { en: [1567, 512], alto: 13, copa: 5, tipo: 'maiten' },
 ];
 
