@@ -17,6 +17,15 @@ function viga(p: Piezas, de: P3, a: P3, ancho: number, alto: number, color: stri
   p.suma('pintado', g.applyMatrix4(new T.Matrix4().lookAt(v, u, new T.Vector3(0, 1, 0))).translate((u.x + v.x) / 2, (u.y + v.y) / 2, (u.z + v.z) / 2), color);
 }
 const CELESTE = '#75aadb', BLANCO = '#f4f4f4', enPared = () => [];
+/** Las cuatro ruedas de un vehículo: ejes en `xs`, radio `r` y ancho total `w`. */
+function ruedas(p: Piezas, xs: number[], r: number, w: number) {
+  for (const x of xs) for (const s of [-1, 1]) for (const [rr, a, c] of [[r, 0.28, 0x17181a], [r * 0.55, 0.3, 0x9aa0a4]]) p.suma('pintado', new T.CylinderGeometry(rr, rr, a, 16).rotateX(Math.PI / 2).translate(x, r, s * (w / 2 - 0.12)), c);
+}
+/** Letras sobre un costado (z = cte), legibles desde afuera. */
+function costados(p: Piezas, texto: unknown, ancho: number, alto: number, x: number, y: number, z: number, color: string) {
+  const q = new Piezas(); letrero(q, String(texto), ancho * 2, alto, 0, 0, color);
+  for (const [m, g] of q.juntas()) p.suma(m, g.rotateY(z > 0 ? 0 : Math.PI).translate(x, y, z), color);
+}
 
 export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: (d: Datos) => number[][] }> = {
   /** Cordilina (la "palmera" de las veredas): tronco fino y un penacho de hojas en punta. */
@@ -311,5 +320,27 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     }
     hueso([0.5, y + 1.22, 0], [0.82, y + 1.78, 0], 0.2, 0.11, 9); pon(new T.SphereGeometry(0.12, 10, 8).scale(1.15, 1, 0.8).translate(0.87, y + 1.84, 0)); hueso([0.88, y + 1.83, 0], [1.16, y + 1.74, 0], 0.095, 0.055, 8);
     hueso([-0.66, y + 1.2, 0], [-0.78, y + 1.02, 0], 0.05, 0.02, 5); return p;
+  } },
+
+  /** Camioneta doble cabina estacionada, con la trompa hacia +x. `texto`: letras comunes en las puertas. */
+  camioneta: { radio: 0.9, bultos: () => enFila(5, 0.95), modelo: ({ color = '#eceeed', texto }: Datos = {}) => {
+    const p = new Piezas(), pon = (c: T.ColorRepresentation, w: number, h: number, d: number, x: number, y: number) => p.caja('pintado', w, h, d, x, y, 0, c);
+    ruedas(p, [-1.65, 1.6], 0.38, 1.86);
+    pon(color, 5.1, 0.55, 1.86, 0, 0.45); pon(color, 2.1, 0.75, 1.82, 0.15, 1); pon(0x2b3d47, 1.9, 0.48, 1.85, 0.15, 1.18); pon(color, 0.08, 0.48, 1.86, 0.1, 1.18);
+    pon(color, 1.25, 0.15, 1.84, 1.9, 1); pon(tono(color, 0.9), 1.65, 0.35, 1.86, -1.7, 1); pon(0x33373c, 1.45, 0.03, 1.66, -1.7, 1.35);
+    pon(0x2d3033, 0.14, 0.25, 1.9, 2.58, 0.45); pon(0x2d3033, 0.14, 0.2, 1.9, -2.58, 0.45);
+    for (const s of [-1, 1]) { p.caja('pintado', 0.06, 0.16, 0.3, -2.56, 0.8, s * 0.72, 0xa8231f); p.caja('pintado', 0.06, 0.16, 0.34, 2.56, 0.78, s * 0.66, 0xf4f1dc); if (texto) costados(p, texto, 0.34, 0.2, 0.5, 0.78, s * 0.945, '#1b62ad'); }
+    return p;
+  } },
+
+  /** Camión blindado de caudales: caja alta y cabina corta, con la trompa hacia +x. */
+  'camion-blindado': { radio: 1.2, bultos: () => enFila(5.6, 1.15), modelo: ({ color = '#eceeed', texto }: Datos = {}) => {
+    const p = new Piezas(), pon = (c: T.ColorRepresentation, w: number, h: number, d: number, x: number, y: number, z = 0) => p.caja('pintado', w, h, d, x, y, z, c);
+    ruedas(p, [-1.6, 1.85], 0.46, 2.2);
+    pon(0x2d3033, 5.5, 0.25, 1.8, 0, 0.5); pon(color, 3.9, 2.05, 2.3, -0.85, 0.72); pon(color, 1.55, 1.55, 2.2, 1.95, 0.72); pon(0x2b3d47, 0.05, 0.55, 1.9, 2.72, 1.6); pon(tono(color, 0.92), 3.5, 0.14, 2, -0.85, 2.77);
+    for (const s of [-1, 1]) { pon(0x2b3d47, 0.7, 0.5, 0.03, 1.95, 1.65, s * 1.11); pon(0x2b3d47, 0.45, 0.3, 0.03, -0.1, 2.05, s * 1.16); pon(tono(color, 0.8), 0.04, 1.7, 0.04, -1.35, 0.85, s * 1.16); if (texto) costados(p, texto, 0.55, 0.36, -1.9, 1.75, s * 1.17, '#1b62ad'); }
+    pon(tono(color, 0.8), 0.03, 1.8, 0.05, -2.82, 0.85); pon(0x2b3d47, 0.03, 0.28, 0.4, -2.82, 1.95, 0.55); for (const s of [-1, 1]) pon(0xa8231f, 0.05, 0.18, 0.28, -2.81, 0.8, s * 0.92);
+    if (texto) { const q = new Piezas(); letrero(q, texto, 1.1, 0.42, 0, 0, '#1b62ad'); for (const [m, g] of q.juntas()) p.suma(m, g.rotateY(-Math.PI / 2).translate(-2.84, 2.45, 0), '#1b62ad'); }
+    return p;
   } },
 };

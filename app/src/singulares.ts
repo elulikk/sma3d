@@ -11,6 +11,7 @@ import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { GALERIA, cartelesGaleria, galeria } from './galeria';
 import { conFotos } from './maqueta';
 import { REGIONAL, cartelesRegional, regional } from './regional';
+import { BPN, bpn, cartelesBpn } from './bpn';
 import { PAMPERO, cartelesPampero, pampero } from './pampero';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
@@ -375,6 +376,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(REGIONAL, altura(REGIONAL.en[0], -REGIONAL.en[1])), o = regional(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesRegional(o.y));
+  }
+  {
+    const { g, suelo } = lugar(BPN, altura(BPN.en[0], -BPN.en[1])), o = bpn(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesBpn(o.y));
   }
   {
     const { g, suelo } = lugar(CAUPOLICAN, altura(CAUPOLICAN.en[0], -CAUPOLICAN.en[1])), o = caupolican(suelo);
