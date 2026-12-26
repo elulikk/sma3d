@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.98.0",
+    "fecha": "2026-12-26",
+    "titulo": "Costanera del Lácar",
+    "cambios": [
+      "La costanera desde el portón de troncos, al final de Roca, hasta las letras de San Martín de los Andes junto al muelle: adoquines en abanico, veredas de lajas y bolardos de madera.",
+      "Álamos, cipreses, faroles altos de madera, casillas, bancos y el monumento de los ciervos donde la avenida San Martín llega al lago.",
+      "La estación solar, y la baranda y los postes con banderines detrás de las letras.",
+      "Ocho objetos nuevos para el editor: portón de troncos, cerco de estacas, tapia de piedra, casilla, farol y bolardo de madera, contenedor y estación solar."
+    ]
+  },
+  {
     "version": "0.97.0",
     "fecha": "2026-12-26",
     "titulo": "Banco Provincia (BPN)",
