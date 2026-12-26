@@ -8,6 +8,7 @@ import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { GALERIA, cartelesGaleria, galeria } from './galeria';
+import { COMISARIA, cartelesComisaria, comisaria } from './comisaria';
 import { conFotos } from './maqueta';
 import { PAMPERO, cartelesPampero, pampero } from './pampero';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
@@ -389,6 +390,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(GALERIA, altura(GALERIA.en[0], -GALERIA.en[1])), o = galeria(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesGaleria(o.y));
+  }
+  {
+    const { g, suelo } = lugar(COMISARIA, altura(COMISARIA.en[0], -COMISARIA.en[1])), o = comisaria(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesComisaria(o.y));
   }
   {
     const { g, suelo } = lugar(JUMBO, altura(JUMBO.en[0], -JUMBO.en[1])), o = jumbo(suelo);
