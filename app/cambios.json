@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.96.0",
+    "fecha": "2026-12-26",
+    "titulo": "Comisaría 23",
+    "cambios": [
+      "La Comisaría 23, en Belgrano y Perito Moreno, modelada a mano: casa baja blanca con chapa y marcos azules, la puerta de madera con el escudo, el pilar de piedra y sus carteles.",
+      "El galpón con su portón de chapa, el paso techado al patio, el paredón azul y la camioneta policial.",
+      "El jardín de la esquina con canteros azules, la ermita, los faroles, el mástil con la bandera, un abeto y la vereda ancha."
+    ]
+  },
+  {
     "version": "0.95.0",
     "fecha": "2026-12-26",
     "titulo": "Deco Store",
