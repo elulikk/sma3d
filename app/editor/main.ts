@@ -345,9 +345,10 @@ function clic(x: number, y: number, juntar = false) {
 // ---------- la cámara
 const teclas = new Set<string>(); let mirando = false, corriendo = false, alt = false, suelto = false, empuje = 24, paso = 0; const giro = { y: 0, x: -0.5 };
 // La vista isométrica (iso.ts): `lejos` en metros de la cámara normal. `mouse`: dónde está el cursor en la ventana, o null si salió.
-let iso: { foco: T.Vector3; lejos: number } | null = null, bordes = true, mouse: { x: number; y: number } | null = null, enBorde = 0;
+const SIN_MAPA = { left: 1, right: 0, top: 1, bottom: 0 }; // sobre un panel solo empuja el filo de la ventana
+let iso: { foco: T.Vector3; lejos: number } | null = null, bordes = true, mouse: { x: number; y: number; enMapa: boolean } | null = null, enBorde = 0;
 const recordar = () => { try { localStorage.setItem('sma3d-editor-vista', JSON.stringify({ iso: !!iso, bordes, calle: aLaCalle })); } catch { /* sin memoria, arranca en la normal */ } };
-function pintarVista() { $('iso').ariaPressed = String(!!iso); $('bordes').ariaPressed = String(bordes); $('bordes').hidden = $('girarI').hidden = $('girarD').hidden = !iso; $('comoSeMueve').textContent = iso ? `${bordes ? 'W A S D, flechas o cursor al borde' : 'W A S D o flechas'}: correr el mapa · rueda: acercarse · botón derecho: girar · F: enfocar · V: vista normal` : 'Botón derecho: mirar · con W A S D Q E: moverse · rueda: acercarse · F: enfocar · V: vista isométrica'; }
+function pintarVista() { $('iso').ariaPressed = String(!!iso); $('bordes').ariaPressed = String(bordes); $('bordes').hidden = $('girarI').hidden = $('girarD').hidden = !iso; $('comoSeMueve').title = $('comoSeMueve').textContent = iso ? `${bordes ? 'W A S D, flechas o cursor al borde' : 'W A S D o flechas'}: correr el mapa · rueda: acercarse · botón derecho: girar · F: enfocar · V: vista normal` : 'Botón derecho: mirar · con W A S D Q E: moverse · rueda: acercarse · F: enfocar · V: vista isométrica'; }
 /** Pone la cámara donde dice la vista isométrica. Con `suave`, el punto que se mira sube y baja de a poco con el terreno. */
 function posarIso(suave = 1) {
   const { foco, lejos } = iso!, c = mundo.camara, m = mundo.relieve, borde = 200; foco.x = T.MathUtils.clamp(foco.x, m.x0 + borde, m.x0 + m.lado - borde); foco.z = T.MathUtils.clamp(foco.z, m.z0 + borde, m.z0 + m.lado - borde);
@@ -367,7 +368,7 @@ function girarIso(sentido: number) { if (!iso) return; giro.y = cuartoDeVuelta(g
 /** W A S D, las flechas y el cursor en los bordes corren el mapa; más rápido de lejos y con Mayúsculas. */
 function moverIso(dt: number) {
   const va = (...k: string[]) => +k.some((q) => teclas.has(q)); let dx = va('ArrowRight', 'KeyD') - va('ArrowLeft', 'KeyA'), dy = va('ArrowDown', 'KeyS') - va('ArrowUp', 'KeyW'); const { foco } = iso!, zoom = +teclas.has('PageDown') - +teclas.has('PageUp'), libre = bordes && mouse && !apretado && document.hasFocus() && !document.querySelector('dialog[open]');
-  const [bx, by] = libre ? empujeDeBorde(mouse!.x, mouse!.y, $('lienzo').getBoundingClientRect(), innerWidth, innerHeight) : [0, 0]; enBorde = bx || by ? enBorde + dt : 0; if (enBorde > ESPERA) { dx += bx; dy += by; } // un instante de espera: pasar de largo hacia un panel no mueve nada
+  const [bx, by] = libre ? empujeDeBorde(mouse!.x, mouse!.y, mouse!.enMapa ? $('lienzo').getBoundingClientRect() : SIN_MAPA, innerWidth, innerHeight) : [0, 0]; enBorde = bx || by ? enBorde + dt : 0; if (enBorde > ESPERA) { dx += bx; dy += by; } // un instante de espera: pasar de largo hacia un panel no mueve nada
   if (zoom) iso!.lejos = acotar(iso!.lejos * Math.exp(zoom * dt * 1.5)); const y = foco.y, quieto = Math.abs(mundo.relieve.altura(foco.x, foco.z) - y) < 0.05; if (!dx && !dy && !zoom && quieto) return;
   const l = Math.max(1, Math.hypot(dx, dy)), v = ((iso!.lejos * 0.75 + 6) * (corriendo ? 2.5 : 1) * dt) / l, [x, z] = correr(dx * v, dy * v, giro.y); foco.x += x; foco.z += z; posarIso(1 - Math.exp(-dt * 7)); if (enBorde > ESPERA && poniendo) seguirFantasma(mouse!.x, mouse!.y);
 }
@@ -399,7 +400,7 @@ let dejarDeTirar: (cancela?: boolean) => void = () => {};
 function manejar(lienzo: HTMLCanvasElement) {
   let x = 0, y = 0, x0 = 0, y0 = 0, corre = false, conTirador = false;
   lienzo.addEventListener('contextmenu', (e) => e.preventDefault());
-  for (const q of ['pointermove', 'pointerdown', 'pointerup'] as const) addEventListener(q, (e) => { mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; apretado = e.buttons; }, true);
+  for (const q of ['pointermove', 'pointerdown', 'pointerup'] as const) addEventListener(q, (e) => { mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY, enMapa: e.target === $('lienzo') } : null; apretado = e.buttons; }, true);
   document.documentElement.addEventListener('pointerleave', () => { mouse = null; }); addEventListener('blur', () => { mouse = null; apretado = 0; });
   lienzo.addEventListener('pointerdown', (e) => {
     lienzo.focus(); alt = cercar.alt = e.altKey; x = x0 = e.clientX; y = y0 = e.clientY; conTirador = !!tirador?.axis || arrastra;
@@ -456,7 +457,7 @@ function manejar(lienzo: HTMLCanvasElement) {
     if (brocha && k === 'Escape') { dejarMateriales(); return; }
     if (poniendo && (k === 'Escape' || k === 'KeyR')) { k === 'KeyR' ? girarFantasma() : dejarDePoner(); return; }
     if (k === 'KeyV') ponerIso(!iso); else if (iso && (k === 'Comma' || k === 'Period')) girarIso(k === 'Comma' ? -1 : 1); else if (k === 'KeyF') enfocarElegido(); else if (k === 'KeyC') ponerRumbo(!aLaCalle);
-    else if (k === 'Delete' || k === 'Backspace') borrar(); else if (k === 'Escape') elegir(null);
+    else if (k === 'Delete' || k === 'Backspace') borrar(); else if (k === 'Escape') { if (elegido || viendoInicio) cerrarPanel(); else if (catalogo) abrirCatalogo(''); else if (pestania) abrirPestania(''); }
   });
   addEventListener('keyup', (e) => { teclas.delete(e.code); corriendo = e.shiftKey; suelto = e.ctrlKey; alt = cercar.alt = trazar.alt = regar.alt = e.altKey; });
 }
@@ -526,17 +527,31 @@ function plantar(x: number, y: number) {
   else { const base = { id, clase: 'objeto' as const, tipo: p.tipo, capa: p.capa }, a: Puesta = { en: lugar, giro, escala: 1, ...(p.datos ? { datos: p.datos } : {}) }; plantado = { que: 'cosa', base }; cambiar(conCosa(ed, base, a)); avisarCalle(p.tipo, a); }
 }
 let grupos = OBJETOS, fotos: Map<Planta, string> | null = null, arbolado: (Planta & { color: string })[] = [];
+/** Las miniaturas, una sola vez. */
+function retratarTodo() { if (!fotos) try { fotos = retratar(grupos.flatMap(([, l]) => l)); } catch (e) { console.warn('miniaturas', e); fotos = new Map(); } } // sin miniaturas quedan los nombres
+type Catalogo = '' | 'arboles' | 'objetos' | 'frentes' | 'marcas' | 'materiales';
+let catalogo: Catalogo = '', herramienta = 'elegir'; const grupoDe: Partial<Record<Catalogo, string>> = {}; // la pestaña abierta de cada catálogo
+/** Las pestañas de la bandeja. Devuelve la que está abierta. */
+function pintarGrupos(l: string[], buscando = false): string {
+  const hoy = l.includes(grupoDe[catalogo] ?? '') ? grupoDe[catalogo]! : l[0] ?? '';
+  $('grupos').replaceChildren(...l.map((g) => { const b = hacer('button', { type: 'button', textContent: g, onclick: () => { grupoDe[catalogo] = g; $<HTMLInputElement>('buscaCosa').value = ''; pintarPaleta(); $('paleta').scrollLeft = 0; } }); b.setAttribute('aria-pressed', String(!buscando && g === hoy)); return b; })); return hoy;
+}
+function marcarHerramientas() { document.querySelectorAll<HTMLElement>('[data-herramienta],[data-catalogo]').forEach((b) => b.setAttribute('aria-pressed', String(catalogo ? b.dataset.catalogo === catalogo : b.dataset.herramienta === herramienta))); }
+/** Abre una categoría de la barra de abajo; la misma otra vez, o vacío, la cierra. */
+function abrirCatalogo(q: Catalogo) {
+  if (q === catalogo) q = ''; if (herramienta !== 'elegir') usarHerramienta('elegir'); if (brocha) dejarMateriales(); if (poniendo) dejarDePoner();
+  catalogo = q; $('catalogo').hidden = !q; $<HTMLInputElement>('buscaCosa').value = ''; marcarHerramientas(); pintarPaleta(); $('paleta').scrollLeft = 0;
+}
 function pintarPaleta() {
-  if (pestania !== 'agregar') return; const caja = $('paleta'); if (!mundo.arboles) { caja.replaceChildren(hacer('p', {}, 'Cargando las especies…')); return; }
+  if (!catalogo) return; if (catalogo === 'materiales') return pintarMateriales(); const caja = $('paleta'); $('colorMaterial').hidden = true; if (!mundo.arboles) { $('grupos').replaceChildren(); caja.replaceChildren(hacer('p', {}, 'Cargando las especies…')); return; }
   if (!arbolado.length) { const l = mundo.arboles.tiposDeArbol; arbolado = deArbolado(l).map((p, i) => ({ ...p, color: l[i].color })); }
-  if (!fotos) try { fotos = retratar(grupos.flatMap(([, l]) => l)); } catch (e) { console.warn('miniaturas', e); fotos = new Map(); } // sin miniaturas quedan los nombres
-  const boton = (p: Planta, foto: Node | null) => { const b = hacer('button', { onclick: () => empezarAPoner(p) }, ...(foto ? [foto] : []), hacer('span', {}, p.nombre)); b.setAttribute('aria-pressed', String(p === poniendo)); return b; };
-  const arriba = caja.scrollTop, dibujo = (p: Planta & { color: string }) => { const s = hacer('i'); s.innerHTML = silueta(p.tipo, p.color); return s; }, foto = (p: Planta) => { const src = fotos!.get(p); return src ? hacer('img', { src, alt: '' }) : null; };
-  const casa = () => hacer('button', { title: 'Arrastrala al mapa', onpointerdown: traerCasa, onclick: () => usarHerramienta('casa') }, (() => { const i = hacer('i'); i.innerHTML = document.querySelector('[data-herramienta=casa] svg')!.outerHTML; return i; })(), hacer('span', {}, 'Casa'));
-  type Boton = { nombre: string; hacer: () => HTMLElement }; const todo: [string, Boton[]][] = [['Construir', [{ nombre: 'Casa', hacer: casa }]], ['Marcas de la calle', MARCAS.map((p) => ({ nombre: p.nombre, hacer: () => { const i = hacer('i'); i.innerHTML = p.dibujo; return boton(p, i); } }))], ['Árboles', arbolado.map((p) => ({ nombre: p.nombre, hacer: () => boton(p, dibujo(p)) }))], ...grupos.map(([g, l]): [string, Boton[]] => [g, l.map((p) => ({ nombre: p.nombre, hacer: () => boton(p, foto(p)) }))])];
-  const cual = $<HTMLSelectElement>('grupoCosa'), solo = cual.value; cual.replaceChildren(hacer('option', { value: '', textContent: 'Todas las categorías' }), ...todo.map(([g]) => hacer('option', { value: g, textContent: g, selected: g === solo }))); const l = filtrar(todo, $<HTMLInputElement>('buscaCosa').value, solo);
-  caja.replaceChildren(...(l.length ? l.flatMap(([g, q]) => [hacer('h3', {}, g), hacer('div', { className: `muestras${g === 'Construir' ? ' construir' : ''}` }, ...q.map((b) => b.hacer()))]) : [hacer('p', {}, 'No hay nada con ese nombre. Probá con otra palabra o con todas las categorías.')]),
-    ...(sinProps ? [hacer('p', {}, `El mapa trae ${sinProps === 1 ? 'un objeto' : `${sinProps} objetos`} que este editor todavía no conoce. Actualizalo para usarlos.`)] : [])); caja.scrollTop = arriba;
+  retratarTodo(); const dibujado = (svg: string) => { const i = hacer('i'); i.innerHTML = svg; return i; };
+  const boton = (p: Planta, foto: Node | null) => { const b = hacer('button', { type: 'button', title: p.nombre, onclick: () => empezarAPoner(p) }, ...(foto ? [foto] : []), hacer('span', {}, p.nombre)); b.setAttribute('aria-pressed', String(p === poniendo)); return b; }, foto = (p: Planta) => { const src = fotos!.get(p); return src ? hacer('img', { src, alt: '' }) : null; };
+  type Boton = { nombre: string; hacer: () => HTMLElement }; const conFoto = ([g, l]: [string, Planta[]]): [string, Boton[]] => [g, l.map((p) => ({ nombre: p.nombre, hacer: () => boton(p, foto(p)) }))], reparte = (frente: boolean) => grupos.map(([g, l]): [string, Planta[]] => [g, l.filter((p) => (g === 'Partes de frente' || p.clase === 'pared') === frente)]).filter(([, l]) => l.length).map(conFoto);
+  const todo: Record<'arboles' | 'objetos' | 'frentes' | 'marcas', [string, Boton[]][]> = { arboles: [['Árboles', arbolado.map((p) => ({ nombre: p.nombre, hacer: () => boton(p, dibujado(silueta(p.tipo, p.color))) }))]], objetos: reparte(false), frentes: reparte(true).sort(([a], [b]) => +(b === 'Partes de frente') - +(a === 'Partes de frente')), marcas: [['Marcas de la calle', MARCAS.map((p) => ({ nombre: p.nombre, hacer: () => boton(p, dibujado(p.dibujo)) }))]] };
+  const texto = $<HTMLInputElement>('buscaCosa').value.trim(), l = texto ? filtrar(Object.values(todo).flat(), texto) : filtrar(todo[catalogo], '', pintarGrupos(todo[catalogo].map(([g]) => g))); if (texto) pintarGrupos(todo[catalogo].map(([g]) => g), true); // al buscar se mira en todo el catálogo
+  const corrido = caja.scrollLeft; caja.className = 'muestras'; caja.replaceChildren(...(l.length ? l.flatMap(([, q]) => q.map((b) => b.hacer())) : [hacer('p', {}, texto ? 'No hay nada con ese nombre. Probá con otra palabra.' : 'Este mapa no trae nada de esto todavía.')]),
+    ...(sinProps ? [hacer('p', {}, `El mapa trae ${sinProps === 1 ? 'un objeto' : `${sinProps} objetos`} que este editor todavía no conoce. Actualizalo para usarlos.`)] : [])); caja.scrollLeft = corrido;
 }
 
 // ---------- materiales
@@ -589,16 +604,14 @@ function dejarMateriales() { if (!brocha) return; brocha = null; sinPrevia(); $(
 let telas: { m: Material; boton: HTMLElement; tela: HTMLElement }[] = [];
 function vestir(t: HTMLElement, m: Material) { if (m.foto) { t.style.backgroundImage = `url("${m.foto}?v=${__VERSION__}")`; t.style.backgroundSize = `${Math.round((m.metros ?? 2) * 60)}%`; t.style.backgroundColor = tinteDe({ m, color: colorMaterial }); } else if (m.dibujo) t.innerHTML = `<svg viewBox="8 0 44 40" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${m.dibujo}</svg>`; }
 function marcarTelas() { for (const { m, boton, tela } of telas) { boton.setAttribute('aria-pressed', String(m === brocha?.m)); if (m.foto) vestir(tela, m); } }
-function abrirMateriales(si: boolean) {
-  if (si && poniendo) dejarDePoner(); if (!si && brocha) dejarMateriales(); document.querySelectorAll<HTMLElement>('[data-agregar]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.agregar === 'materiales') === si)));
-  $('materiales').hidden = !si; $('filtro').hidden = $('paleta').hidden = si;
-}
+let materiales: [string, Material[]][] | null = null;
 function pintarMateriales() {
   telas = []; const elige = (c: string) => { colorMaterial = c; if (brocha) { brocha = { ...brocha, color: c }; sinPrevia(); } marcarColor(); marcarTelas(); };
   const puntos = COLORES.map((c) => { const b = hacer('button', { type: 'button', className: c ? '' : 'natural', title: c ? c : 'Natural', ariaLabel: c ? `Color ${c}` : 'Color natural', onclick: () => elige(c) }); if (c) b.style.background = c; return b; });
   const otro = hacer('input', { type: 'color', value: '#a68260', ariaLabel: 'Otro color', oninput: () => elige(otro.value) }), rueda = hacer('label', { className: 'otro', title: 'Otro color' }, otro), marcarColor = () => { puntos.forEach((b, i) => b.setAttribute('aria-pressed', String(COLORES[i] === colorMaterial))); rueda.classList.toggle('puesto', !COLORES.includes(colorMaterial)); }; marcarColor();
-  $('materiales').replaceChildren(hacer('p', {}, 'Arrastrá una muestra al mapa. O tocala, y después cada edificio que quieras.'), hacer('h3', {}, 'Color'), hacer('div', { className: 'colores', role: 'group', ariaLabel: 'Color' }, ...puntos, rueda),
-    ...gruposDeMaterial(mundo.catalogo, mundo.catVeredas, MUROS, TECHOS).flatMap(([g, l]) => [hacer('h3', {}, g), hacer('div', { className: 'telas' }, ...l.map((m) => { const tela = hacer('span', { className: 'tela' }), boton = hacer('button', { type: 'button', title: 'Arrastrala al mapa', onpointerdown: (e: PointerEvent) => traerMaterial(e, m), onclick: () => { if (soltada) soltada = false; else tomarMaterial(m); } }, tela, hacer('span', {}, m.nombre)); vestir(tela, m); boton.setAttribute('aria-pressed', 'false'); telas.push({ m, boton, tela }); return boton; }))]));
+  $('colorMaterial').hidden = false; $('colorMaterial').replaceChildren(hacer('div', { className: 'colores', role: 'group', ariaLabel: 'Color' }, ...puntos, rueda), hacer('span', {}, 'Arrastrá una muestra al mapa, o tocala y después cada edificio.'));
+  materiales ??= gruposDeMaterial(mundo.catalogo, mundo.catVeredas, MUROS, TECHOS); const texto = $<HTMLInputElement>('buscaCosa').value.trim(), hoy = pintarGrupos(materiales.map(([g]) => g), !!texto), l = filtrar(materiales, texto, texto ? '' : hoy).flatMap(([, q]) => q), caja = $('paleta'), corrido = caja.scrollLeft;
+  caja.className = 'muestras telas'; caja.replaceChildren(...(l.length ? l.map((m) => { const tela = hacer('span', { className: 'tela' }), boton = hacer('button', { type: 'button', title: 'Arrastrala al mapa', onpointerdown: (e: PointerEvent) => traerMaterial(e, m), onclick: () => { if (soltada) soltada = false; else tomarMaterial(m); } }, tela, hacer('span', {}, m.nombre)); vestir(tela, m); boton.setAttribute('aria-pressed', String(m === brocha?.m)); telas.push({ m, boton, tela }); return boton; }) : [hacer('p', {}, 'No hay ningún material con ese nombre.')])); caja.scrollLeft = corrido;
 }
 let soltada = false; // el clic que llega después de arrastrar y volver a la misma muestra
 /** Traer una muestra con el botón apretado y soltarla en el mapa. */
@@ -644,11 +657,14 @@ async function pintarBusqueda() {
   const metros = (s: Sitio) => { const en = s.grupo === 'Calle' ? calles.punto(s.titulo, desde) : s.en, d = Math.hypot(en[0] - desde[0], en[1] - desde[1]); return d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`; };
   caja.replaceChildren(...(l.length ? [hacer('ul', { className: 'sitios' }, ...l.slice(0, TOPE).map((s) => hacer('li', {}, hacer('button', { onclick: () => ir(s) }, s.titulo, hacer('small', {}, [s.grupo, s.detalle || (s.grupo === 'Árbol' ? calles.de(s.en) : ''), metros(s)].filter(Boolean).join(' · ')))))), ...(l.length > TOPE ? [hacer('p', {}, `Hay ${l.length - TOPE} más. Sumá una calle o un nombre para achicar la lista.`)] : [])] : [hacer('p', {}, 'No encontré nada con eso. Probá con menos palabras.')]));
 }
-let pestania: 'buscar' | 'agregar' | 'cambios' = 'agregar';
+let pestania: '' | 'buscar' | 'cambios' = '';
+/** La ventana de la izquierda; la misma otra vez, o vacío, la cierra. */
 function abrirPestania(p: typeof pestania) {
-  pestania = p; document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.ficha === p))); for (const q of ['buscar', 'agregar', 'cambios']) $(`f-${q}`).hidden = q !== p;
-  if (p === 'agregar') pintarPaleta(); else { if (poniendo) dejarDePoner(); if (brocha) dejarMateriales(); } if (p === 'buscar') { $('busca').focus(); void pintarBusqueda(); }
+  pestania = p === pestania ? '' : p; $('izquierda').hidden = !pestania; document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ficha === pestania))); for (const q of ['buscar', 'cambios']) $(`f-${q}`).hidden = q !== pestania;
+  if (pestania === 'buscar') { $('busca').focus(); void pintarBusqueda(); }
 }
+/** La cruz de la ventana de propiedades: termina lo que se esté haciendo ahí. */
+function cerrarPanel() { if (brocha) dejarMateriales(); else if (poniendo) dejarDePoner(); else { viendoInicio = clavando = false; elegir(null); pintarPanel(); pedirDibujo(); } }
 
 const MUDANZA = 'Las flechas lo mueven, el aro lo gira y las bolitas amarillas agrandan cada pared. Se pega solo a la vereda y al vecino; con Ctrl, no. Alt y arrastrar deja una copia. En rojo no entra.';
 const ETIQUETAS: Record<keyof CambioEdificio, string> = { pisos: 'pisos', forma: 'forma del techo', techo: 'techo', color_techo: 'color del techo', muro: 'paredes', color: 'color', planta_baja: 'planta baja', color_bajo: 'color de planta baja', vidriera: 'vidriera', balcon: 'balcones', cartel: 'cartel', frentes: 'frentes', lugar: 'lugar y tamaño', fuera: 'borrado' };
@@ -686,11 +702,11 @@ function pintarInicio(p: HTMLElement) {
     fila('Modo propuesto', modo), hacer('p', {}, 'La portada deja marcado ese modo, y con Enter se entra. El jugador igual puede elegir otro.'), hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Volver al de siempre', disabled: !historia.actual.inicio, onclick: () => { cambiar(conInicio(historia.actual, null)); ponerBandera(); } })));
 }
 function pintarPanel() {
-  const p = $('panel'), s = elegido; if (s || poniendo || brocha) viendoInicio = clavando = false; bandera.visible = viendoInicio; if (viendoInicio) return pintarInicio(p);
+  const p = $('panel'), s = elegido; $('ventana').hidden = !s && !poniendo && !brocha && !viendoInicio; if (s || poniendo || brocha) viendoInicio = clavando = false; bandera.visible = viendoInicio; if (viendoInicio) return pintarInicio(p);
   if (brocha) { p.replaceChildren(hacer('h2', {}, `Pintar: ${brocha.m.nombre}`), hacer('p', {}, 'Cada clic en el mapa pinta uno. El borde naranja marca qué va a cambiar.'), hacer('p', {}, brocha.m.donde === 'vereda' ? 'Va en las veredas, de a una cuadra.' : brocha.m.donde === 'camino' ? 'Va en las calles del mapa, de a una cuadra, y en los caminos dibujados. Tierra y tablones, solo en los dibujados.' : 'Abajo cambia solo la planta baja. También va en cercos y en casas hechas con el editor; las casas simples toman el color.'), hacer('p', {}, 'Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarMateriales }))); return; }
   if (poniendo?.clase === 'pared') { p.replaceChildren(hacer('h2', {}, `${mueve ? 'Pasar a otra pared' : 'Agregar'}: ${poniendo.nombre}`), hacer('p', {}, 'Hacé clic en la pared donde lo quieras. Se acomoda a su altura de siempre; con Alt queda justo donde apuntás.'), hacer('p', {}, 'Va a acompañar al edificio si lo movés o lo agrandás. Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarDePoner }))); return; }
   if (poniendo) { p.replaceChildren(hacer('h2', {}, `Agregar: ${poniendo.nombre}`), hacer('p', {}, 'Hacé clic en el suelo donde lo quieras. Podés poner varios seguidos.'), hacer('p', {}, 'R lo gira. Esc termina.'), hacer('div', { className: 'botones' }, hacer('button', { className: 'fuerte', textContent: 'Terminar', onclick: dejarDePoner }))); return; }
-  if (!s) { p.replaceChildren(hacer('h2', {}, 'Propiedades'), hacer('p', {}, 'Hacé clic en algo del mapa para ver y cambiar sus propiedades. Si hay varias cosas una detrás de otra, repetí el clic.')); return; }
+  if (!s) { p.replaceChildren(); return; }
   if (s.que === 'cerco') { const c = cercoDe(s.id); if (c) return pintarCerco(p, c); elegido = null; marcar(); return pintarPanel(); }
   if (s.que === 'marca') { const m = marcaDe(s); if (m?.a) return pintarMarca(p, m); elegido = null; marcar(); return pintarPanel(); }
   if (s.que === 'pegado') { const c = pegadoDe(s.id); if (c) return pintarPegado(p, c); elegido = null; marcar(); return pintarPanel(); }
@@ -871,7 +887,7 @@ const cercar: Cercar = new Cercar({
   bajo: (x, y) => { const b = blancos(rayoEn(x, y).clone()).find((q) => q.b.que === 'edificio' || q.b.que === 'casa' || q.b.que === 'propia')?.b; if (b?.que === 'propia') return cercableDe(b.c.id); if (b?.que === 'edificio') return cercableDe(b.e.id); return b?.que === 'casa' ? cercableCasa(b.c) : null; },
   elegir: (id) => { elegido = id ? { que: 'cerco', id } : null; marcar(); pintarPanel(); pedirDibujo(30); },
 }, $('bandeja'));
-function usarHerramienta(h: string) { if (brocha) dejarMateriales(); if (h === 'cercos' && poniendo) dejarDePoner(); if (h === 'cercos' && elegido && elegido.que !== 'cerco') elegir(null); if (h === 'casa') { if (poniendo) dejarDePoner(); if (elegido) elegir(null); } if (h === 'caminos' || h === 'arroyos') { if (poniendo) dejarDePoner(); if (elegido) elegir(null); } if (h !== 'cercos' && cercar.activa) cercar.usar(false); if (h !== 'caminos' && trazar.activa) trazar.usar(false); if (h !== 'arroyos' && regar.activa) regar.usar(false); casar.usar(h === 'casa'); if (h === 'caminos') trazar.usar(true); if (h === 'arroyos') regar.usar(true); $('centro').classList.toggle('trazando', h === 'caminos' || h === 'arroyos'); if (h === 'cercos') cercar.usar(true); $('centro').classList.toggle('casando', h === 'casa'); $('centro').classList.toggle('cercando', h === 'cercos'); document.querySelectorAll<HTMLElement>('[data-herramienta]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.herramienta === h))); }
+function usarHerramienta(h: string) { if (h !== 'elegir' && catalogo) abrirCatalogo(''); if (brocha) dejarMateriales(); if (h === 'cercos' && poniendo) dejarDePoner(); if (h === 'cercos' && elegido && elegido.que !== 'cerco') elegir(null); if (h === 'casa') { if (poniendo) dejarDePoner(); if (elegido) elegir(null); } if (h === 'caminos' || h === 'arroyos') { if (poniendo) dejarDePoner(); if (elegido) elegir(null); } if (h !== 'cercos' && cercar.activa) cercar.usar(false); if (h !== 'caminos' && trazar.activa) trazar.usar(false); if (h !== 'arroyos' && regar.activa) regar.usar(false); casar.usar(h === 'casa'); if (h === 'caminos') trazar.usar(true); if (h === 'arroyos') regar.usar(true); $('centro').classList.toggle('trazando', h === 'caminos' || h === 'arroyos'); if (h === 'cercos') cercar.usar(true); $('centro').classList.toggle('casando', h === 'casa'); $('centro').classList.toggle('cercando', h === 'cercos'); herramienta = h; marcarHerramientas(); }
 /** Lo saca. Si el edificio venía con uno del mapa, ese tampoco vuelve: para eso está «Volver a como venía». */
 function sacarCerco(id: string) {
   const c = cercoDe(id); if (!c) return; elegido = null;
@@ -908,7 +924,7 @@ async function verEnElJuego() {
 }
 
 /** La Ayuda, en el tema de lo que se está haciendo. */
-function ayudar() { const h = document.querySelector<HTMLElement>('[data-herramienta][aria-pressed=true]')?.dataset.herramienta; abrirAyuda($<HTMLDialogElement>('dAyuda'), temaDe(brocha ? 'materiales' : poniendo ? (poniendo.clase === 'pared' ? 'pared' : poniendo.clase === 'marca' ? 'marcas' : 'objetos') : elegido?.que ?? h ?? '')); }
+function ayudar() { const h = { '': herramienta, arboles: 'objetos', objetos: 'objetos', frentes: 'pared', marcas: 'marcas', materiales: 'materiales' }[catalogo]; abrirAyuda($<HTMLDialogElement>('dAyuda'), temaDe(brocha ? 'materiales' : poniendo ? (poniendo.clase === 'pared' ? 'pared' : poniendo.clase === 'marca' ? 'marcas' : 'objetos') : elegido?.que ?? h)); }
 /** La primera vez, cómo se usa. Después queda en el botón Ayuda. */
 function presentar() { try { if (localStorage.getItem('sma3d-editor-ayuda')) return; localStorage.setItem('sma3d-editor-ayuda', '1'); } catch { /* sin memoria, se muestra siempre */ } abrirAyuda($<HTMLDialogElement>('dAyuda')); }
 
@@ -925,16 +941,18 @@ async function iniciar() {
   $('rumbo').onclick = () => ponerRumbo(!aLaCalle); ponerRumbo(aLaCalle);
   $('deshacer').onclick = deshacer; $('rehacer').onclick = rehacer; $('guardar').onclick = () => void guardar(); $('juego').onclick = () => void verEnElJuego(); $('acerca').onclick = () => $<HTMLDialogElement>('dAcerca').showModal(); $('ayuda').onclick = ayudar;
   document.querySelector<HTMLElement>('[data-herramienta=casa]')!.onpointerdown = traerCasa;
-  document.querySelectorAll<HTMLElement>('[data-herramienta]').forEach((b) => (b.onclick = () => usarHerramienta(b.dataset.herramienta!)));
+  document.querySelectorAll<HTMLElement>('[data-herramienta]').forEach((b) => (b.onclick = () => { if (catalogo) abrirCatalogo(''); usarHerramienta(b.dataset.herramienta === herramienta ? 'elegir' : b.dataset.herramienta!); }));
   document.querySelectorAll<HTMLElement>('[data-ficha]').forEach((b) => (b.onclick = () => abrirPestania(b.dataset.ficha as typeof pestania))); let tecleo = 0; $('busca').oninput = () => { clearTimeout(tecleo); tecleo = window.setTimeout(() => void pintarBusqueda(), 150); };
   $('busca').onkeydown = (e) => { if (e.key === 'Enter') $('hallados').querySelector('button')?.click(); };
-  document.querySelectorAll<HTMLElement>('[data-agregar]').forEach((b) => (b.onclick = () => abrirMateriales(b.dataset.agregar === 'materiales'))); pintarMateriales();
-  $('buscaCosa').oninput = $('grupoCosa').onchange = () => pintarPaleta();
+  document.querySelectorAll<HTMLElement>('[data-catalogo]').forEach((b) => (b.onclick = () => abrirCatalogo(b.dataset.catalogo as Catalogo))); $('buscaCosa').oninput = () => { pintarPaleta(); $('paleta').scrollLeft = 0; };
+  $('cerrarCatalogo').onclick = () => abrirCatalogo(''); $('cerrarIzquierda').onclick = () => abrirPestania(''); $('cerrarPanel').onclick = cerrarPanel;
+  for (const q of ['paleta', 'grupos']) $(q).addEventListener('wheel', (e) => { if (!e.deltaX && !e.ctrlKey) { e.preventDefault(); $(q).scrollLeft += e.deltaY; } }, { passive: false }); // la tira corre de costado con la rueda
+  $('izquierda').addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('#lista button,#hallados button')) return; if (poniendo) dejarDePoner(); if (brocha) dejarMateriales(); }, true);
   let suelto = false; addEventListener('beforeunload', (e) => { if (historia.sucio && !suelto) e.preventDefault(); });
   conectarPublicar({ sucio: () => historia.sucio, guardar, avisar, poner: (e) => { elegir(null); cambiar(e); } }); conectar({ sucio: () => historia.sucio, guardar, avisar, soltar: () => { suelto = true; }, lugar: () => { const { x, y, z } = camaraNormal(); return [x, y, z, giro.y, giro.x]; } }); setInterval(() => void fetch('./api/quien').catch(() => {}), 60000);
   let antes = performance.now(), tapado = true, conArboles = false, conCasas = false; const inicio = antes;
   const cuadro = (ahora: number) => {
-    const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conCasas && mundo.casas) { conCasas = true; pintarLista(); } if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol
+    const dt = Math.min(0.1, (ahora - antes) / 1000); antes = ahora; moverCamara(dt); const faltan = mundo.faltan; if (!conCasas && mundo.casas) { conCasas = true; pintarLista(); } if (!conArboles && mundo.arboles) { conArboles = true; pintarLista(); retratarTodo(); pintarPaleta(); } // recién ahí se sabe cómo se llama cada árbol
     if (tapado) { $('estado').textContent = 'Armando el pueblo…'; if ((!mundo.chunks.faltan && mundo.arboles && ahora - inicio > 1500) || ahora - inicio > 25000) { tapado = false; $('carga').hidden = true; presentar(); } }
     if (!sucio && !faltan) return; cercar.medir(); casar.medir(); mudador.medir(); trazar.medir(); regar.medir(); anchar.medir(); if (sucio) sucio--; if (faltan) pedirDibujo(3); // quieto y con todo listo no se dibuja: la placa descansa
     mundo.pegados.oculto = (elegido?.que === 'edificio' || elegido?.que === 'propia') && (arrastra || mudador.tira || casar.tira) ? elegido.id : null; mundo.dibujar(); if (!(paso++ % 6)) { const c = camaraNormal(); $('donde').textContent = `E ${c.x.toFixed(0)} · N ${(-c.z).toFixed(0)} · ${(c.y - mundo.suelo(c.x, c.z)).toFixed(0)} m de alto`; }

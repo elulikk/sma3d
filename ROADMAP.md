@@ -513,6 +513,7 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
   qué se ve desde cada cuadra. En las bocacalles y volando, apagado.
 
 ## 7. SMA 3D Editor
+- Hecho (0.20.0): interfaz nueva al estilo de Cities: Skylines. Mapa a pantalla completa, categorías abajo con bandeja y pestañas (`abrirCatalogo` en `app/editor/main.ts`), ventana flotante para lo elegido.
 - Hecho (0.1.0): cámara libre, elegir con resaltado, edificios (pisos, techo, paredes, planta baja, vidriera, balcones, cartel), mover, girar,
   escalar, duplicar y borrar árboles y objetos, deshacer, guardar, volver a como venía y ver en el juego.
 - Hecho (0.2.0): paleta para agregar árboles y objetos, buscador por nombre, calle o tipo, cuadrado de tierra que sigue al árbol y cierra la baldosa,

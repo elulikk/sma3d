@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.20.0", "fecha": "2026-12-25", "titulo": "Como un juego de ciudades",
+    "cambios": [
+      "Interfaz nueva: el mapa ocupa toda la pantalla y los controles flotan encima.",
+      "Abajo, un ícono por categoría: Caminos, Arroyos, Casa, Cercos, Árboles, Objetos, Frentes, Marcas y Materiales. Cada uno abre su bandeja, con pestañas y miniaturas grandes.",
+      "Lo que elegís abre su propia ventana a la derecha, que se cierra con la cruz o con Esc. Sin nada elegido, no tapa el mapa.",
+      "Buscar, Cambios y Punto de inicio son tres botones redondos, arriba a la izquierda.",
+      "En el tablero de abajo están la vista, dónde estás, deshacer, rehacer, Guardar y Publicar.",
+      "El buscador de la bandeja encuentra árboles, objetos y marcas a la vez, y la rueda corre la tira de costado.",
+      "Tocar de nuevo una herramienta la cierra."
+    ]
+  },
+  {
     "version": "0.19.0", "fecha": "2026-12-25", "titulo": "Sendas que se agarran y un tirador todo en uno",
     "cambios": [
       "Las sendas peatonales se eligen con un clic y se arrastran, se giran, se duplican, se borran y cambian de largo y de franjas.",
