@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.84.1",
+    "fecha": "2026-12-25",
+    "titulo": "Obeid y Sarmiento, a nivel",
+    "cambios": [
+      "La esquina de Obeid y Sarmiento ya no es en subida: quedó plana, igual que Obeid hasta Elordi. El cerro arranca detrás de la calle",
+      "La zona de San Martín, Koessler y Curruhuinca vuelve a verse completa, con sus vidrieras, veredas y canteros: quedaba con las casas lisas de lejos",
+      "San Martín y Mariano Moreno: se fueron los tachos repetidos",
+      "Los carteles de las esquinas muestran lo que se les cambie con el editor"
+    ]
+  },
+  {
     "version": "0.84.0",
     "fecha": "2026-12-25",
     "titulo": "Volar sin límite",

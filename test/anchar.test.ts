@@ -4,7 +4,7 @@ import { conNodo, correrNodo, entra, nodosDe, sumarNodo, topeDe } from '../app/e
 import { Cuadras, conAnchos, conCuadras, medir, sinCuadras, type Entorno } from '../app/editor/cuadras';
 import { diferencias } from '../app/editor/historia';
 import { Manzanas } from '../app/src/centro';
-import { Correr, afinar, anchoEn, conCalles, conIndice, largo, pisosDe, rutasPartidas, tramo, type CalleCambiada } from '../app/src/callesCambiadas';
+import { Correr, afinar, anchoEn, conCalles, conIndice, correrPiso, largo, pisosDe, rutasPartidas, tramo, type CalleCambiada } from '../app/src/callesCambiadas';
 import { Capa, VACIAS, validar, type Lugar } from '../app/src/ediciones';
 import type { DatosChunk, IndiceChunks } from '../app/src/chunks';
 import type { Mundo } from '../app/src/relieve';
@@ -58,4 +58,17 @@ describe('los nodos de una cuadra', () => {
     const capa = new Capa(ed, indice, () => false), lugar = tramo(c.puntos, 0, n[k].s).at(-1)! as Lugar, clave = capa.cuadradoDe(lugar), d = json(`chunks/${clave}.json`) as DatosChunk, x = capa.chunk(clave, d); expect(x.cordon.length % 18 === 0 || x.cordon.length % 9 === 0).toBe(true); expect(x.cordon.length).toBeGreaterThan(d.cordon.length); expect(x.cordon.every(Number.isFinite)).toBe(true); expect(x.edificios).toBe(d.edificios);
     for (const v of x.veredas) { expect(v.v.length % 9).toBe(0); expect((v.borde?.length ?? 0) % 12).toBe(0); } expect(diferencias(VACIAS, ed, capa).cuadrados.has(clave)).toBe(true); expect(largo(c.puntos)).toBeGreaterThan(n[k].s);
   });
+});
+
+it('en las cuadras de verdad, un ancho que sube y baja no se cuelga partiendo el piso', () => {
+  const [ex, ey] = indice.esquina, L = indice.lado, todas = ['Mariano Moreno', 'Avenida San Martín', 'Coronel Díaz', 'Juez del Valle'].flatMap((n) => cuadras.de(n)).filter((q) => Math.hypot(q.puntos[0][0], q.puntos[0][1]) < 600); expect(todas.length).toBeGreaterThan(20);
+  for (const q of todas) {
+    const m = medir(q, entorno), S = largo(q.puntos), w = m.era.ancho, nodos = [{ s: q.bocas[0], ancho: w + 6 }]; if (!m.era.cordon) continue; for (let s = q.bocas[0] + 3, i = 0; s < S - q.bocas[1] - 3; s += 3, i++) nodos.push({ s, ancho: w + 3 + 3 * Math.cos(i * 0.45) });
+    const k = new Correr({ a: { nombre: q.nombre, puntos: q.puntos, bocas: q.bocas, era: m.era, ancho: w + 3, tipo: m.era.tipo, nodos } }); for (const u of new Set(q.puntos.map(([x, y]) => `${Math.floor((x - ex) / L)}_${Math.floor((ey - y) / L)}`))) if (u in indice.chunks) { const d = json(`chunks/${u}.json`) as DatosChunk; expect(correrPiso(d, k, L, () => 0).cordon.every(Number.isFinite)).toBe(true); }
+  }
+});
+
+it('San Martín hasta Koessler, como la dejó el usuario: el cuadrado se arma (quedaba pelado, sin vidrieras ni vereda)', () => {
+  const calles = {"772_298_863_336": {"nombre": "Avenida San Martín", "puntos": [[772.41, 297.8], [863.2, 336.3]], "bocas": [6, 6], "era": {"ancho": 10, "tipo": "hormigon", "cordon": true}, "ancho": 12.72, "tipo": "hormigon", "nodos": [{"s": 6, "ancho": 12.43}, {"s": 34.87, "ancho": 12.19}, {"s": 63.74, "ancho": 12.54}, {"s": 92.62, "ancho": 13.71}]}} as unknown as Record<string, CalleCambiada>, d = json('chunks/47_34.json') as DatosChunk;
+  const r = correrPiso(d, new Correr(calles), indice.lado, () => 0); expect(r.cordon.length).toBeGreaterThan(1000); expect(r.cordon.every(Number.isFinite)).toBe(true);
 });

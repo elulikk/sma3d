@@ -8,6 +8,7 @@ import { contornoMudado, marco } from '../src/mudanza';
 import { aCasa, aMundo, contorno } from '../src/propias';
 import { TOLERANCIA, type Frente, type Inicio } from '../src/ediciones';
 import type { Pegado } from '../src/pegado';
+import type { CartelEsquina } from '../src/esquinas';
 import type { Marca } from '../src/marcas';
 
 /** Los cambios de la sesión, para deshacer y rehacer. Cada estado es un objeto que no se modifica. */
@@ -34,6 +35,11 @@ export function conEdificio(ed: Ediciones, id: string, en: Lugar, nombre: string
   return { ...ed, edificios: Object.keys(cambios).length ? { ...otros, [id]: { en: ed.edificios[id]?.en ?? en, ...(nombre ? { nombre } : {}), ...(copia ? { copia } : {}), cambios } } : otros };
 }
 export const sinEdificio = (ed: Ediciones, id: string): Ediciones => { const { [id]: q, ...otros } = ed.edificios, n = { ...ed, edificios: otros }; return q?.copia ? sinPegadosDe(n, id) : n; };
+
+/** Pone o cambia un cartel de esquina. */
+export const conCartel = (ed: Ediciones, c: CartelEsquina): Ediciones => ({ ...ed, carteles: (ed.carteles ?? []).some((q) => q.id === c.id) ? ed.carteles!.map((q) => (q.id === c.id ? c : q)) : [...(ed.carteles ?? []), c] });
+/** Lo deja como venía; si era nuevo, lo saca. */
+export function sinCartel(ed: Ediciones, id: string): Ediciones { const { carteles = [], ...n } = ed, l = carteles.filter((c) => c.id !== id); return l.length ? { ...n, carteles: l } : n; }
 
 /** Pone o cambia algo pintado en la calle. */
 export const conMarca = (ed: Ediciones, m: Marca): Ediciones => ({ ...ed, marcas: (ed.marcas ?? []).some((q) => q.id === m.id) ? ed.marcas!.map((q) => (q.id === m.id ? m : q)) : [...(ed.marcas ?? []), m] });
@@ -143,7 +149,7 @@ export function diferencias(a: Ediciones, b: Ediciones, capa: Pick<Capa, 'cuadra
   const VA = new Set(a.caminos), VB = new Set(b.caminos); // sobre un camino no hay árboles, y si corta la ladera se mueve lo que estaba apoyado
   for (const c of [...VA, ...VB]) if (VA.has(c) !== VB.has(c)) for (const [x, y] of curva(c, 30)) { arboles.push([x, y]); if (TIPOS_CAMINO[c.tipo].auto) for (const u of [-25, 25]) for (const v of [-25, 25]) cuadrados.add(capa.cuadradoDe([x + u, y + v])); }
   for (const id of new Set([...Object.keys(a.calles ?? {}), ...Object.keys(b.calles ?? {})])) { // la vereda y lo que tiene encima acompañan al cordón
-    const [p, q] = [a.calles?.[id], b.calles?.[id]], c = (q ?? p)!; if (p === q || !p?.nodos && !q?.nodos && (p?.ancho ?? c.era.ancho) === (q?.ancho ?? c.era.ancho)) continue; const L = largo(c.puntos), n = Math.max(1, Math.ceil(L / 30));
+    const [p, q] = [a.calles?.[id], b.calles?.[id]], c = (q ?? p)!; if (p === q || !p?.nodos && !q?.nodos && p?.vereda === q?.vereda && (p?.ancho ?? c.era.ancho) === (q?.ancho ?? c.era.ancho)) continue; const L = largo(c.puntos), n = Math.max(1, Math.ceil(L / 30));
     for (let i = 0; i <= n; i++) { const [x, y] = tramo(c.puntos, 0, Math.max(0.01, (L * i) / n)).at(-1)!; arboles.push([x, y]); for (const u of [-26, 26]) for (const v of [-26, 26]) for (const s of [0, 250]) for (const t of s ? [[-s, 0], [s, 0], [0, -s], [0, s]] : [[0, 0]]) cuadrados.add(capa.cuadradoDe([x + u + t[0], y + v + t[1]])); } // una vereda puede ser del cuadrado de al lado
   }
   for (const id of new Set([...Object.keys(a.cauces ?? {}), ...Object.keys(b.cauces ?? {})])) if (a.cauces?.[id] !== b.cauces?.[id]) for (const c of [a.cauces?.[id], b.cauces?.[id]]) if (c) campoDe(c).es.forEach((q, i, l) => { // el pasto y los árboles de la orilla

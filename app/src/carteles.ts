@@ -1,10 +1,8 @@
 import * as T from 'three';
-
-/** Lo que arma herramientas/7_carteles.py. Cada poste: este, norte y dos calles (dirección, nombre, sentido); al final, la altura de cada cuadra o -1. */
-export interface DatosCarteles { nombres: string[]; postes: number[][] }
+import { ALTO_POSTE as ALTO, ALTURAS, FLECHA, TABLA, conCarteles, postesDe, type CartelEsquina, type DatosCarteles, type Esquina, type Tabla } from './esquinas';
+export type { DatosCarteles } from './esquinas';
 
 const CERCA = 170, MAXIMO = 90; // de más lejos un cartel no llega a verse
-const ALTO = 3.1, TABLA = { ancho: 0.98, alto: 0.42 }, FLECHA = 0.34;
 
 const CORTAS: [RegExp, string][] = [
   [/\bAvenida\b/, 'Av.'], [/\bTeniente\b/, 'Tte.'], [/\bGeneral\b/, 'Gral.'], [/\bCoronel\b/, 'Cnel.'], [/\bCapitán\b/, 'Cap.'], [/\bBrigadier\b/, 'Brig.'],
@@ -31,7 +29,11 @@ export class Carteles {
   private canto = new T.BoxGeometry(1, TABLA.alto, 0.045);
   private frente = new T.PlaneGeometry(1, TABLA.alto);
 
-  constructor(private d: DatosCarteles, private piso: (x: number, z: number) => number, version: string) {
+  /** Los que trae el mapa, y los que quedan con los cambios del editor. */
+  readonly vienen: Esquina[]; todos: ReturnType<typeof conCarteles>;
+
+  constructor(d: DatosCarteles, private piso: (x: number, z: number) => number, version: string, private cambios: readonly CartelEsquina[] = []) {
+    this.vienen = postesDe(d); this.todos = conCarteles(this.vienen, cambios);
     const map = new T.TextureLoader().load(`./texturas/edificios/madera.jpg?v=${version}`);
     map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(0.25, 0.4); map.rotation = Math.PI / 2;
     this.madera = new T.InstancedMesh(poste(), new T.MeshLambertMaterial({ map, color: 0xd9ab84 }), MAXIMO);
@@ -39,17 +41,22 @@ export class Carteles {
     this.grupo.add(this.madera);
   }
 
+  /** Pone otros cambios. Devuelve si hubo alguno. */
+  editar(l: readonly CartelEsquina[] = []): boolean {
+    if (l.length === this.cambios.length && l.every((c, i) => c === this.cambios[i])) return false;
+    this.cambios = l; this.todos = conCarteles(this.vienen, l); this.ux = NaN; return true;
+  }
   /** Rehace los carteles cercanos cuando el jugador se movió lo suficiente. */
   actualizar(x: number, z: number, sobreSuelo: number) {
     this.grupo.visible = sobreSuelo < 150;
     if (!this.grupo.visible || Math.hypot(x - this.ux, z - this.uz) < 20) return;
     this.ux = x; this.uz = z; this.puestas.clear();
-    const cerca = this.d.postes.map((p) => ({ p, d: Math.hypot(p[0] - x, -p[1] - z) })).filter((c) => c.d < CERCA).sort((a, b) => a.d - b.d).slice(0, MAXIMO);
+    const cerca = this.todos.map(({ e }) => ({ p: e, d: Math.hypot(e.en[0] - x, -e.en[1] - z) })).filter((c) => c.d < CERCA).sort((a, b) => a.d - b.d).slice(0, MAXIMO);
     const m = new T.Matrix4();
     cerca.forEach(({ p }, i) => {
-      const px = p[0], pz = -p[1], y = this.piso(px, pz);
-      this.madera.setMatrixAt(i, m.makeRotationY(Math.atan2(p[3], p[2])).setPosition(px, y, pz));
-      for (const [o, alto] of [[2, 2.52], [6, 2.0]]) this.calle(px, y + alto, pz, p[o], p[o + 1], this.d.nombres[p[o + 2]], p[o + 3], p[o === 2 ? 10 : 11]);
+      const px = p.en[0], pz = -p.en[1], y = this.piso(px, pz);
+      this.madera.setMatrixAt(i, m.makeRotationY(p.tablas[0].giro).setPosition(px, y, pz));
+      p.tablas.forEach((t, k) => { if (t.nombre) this.calle(px, y + ALTURAS[k], pz, t); });
     });
     this.madera.count = cerca.length; this.madera.instanceMatrix.needsUpdate = true;
     for (const [clave, m] of this.tablas) if (!this.puestas.has(clave)) { this.grupo.remove(m); m.dispose(); this.tablas.delete(clave); }
@@ -64,8 +71,8 @@ export class Carteles {
   }
 
   /** Tabla con el nombre de un lado del poste y la de las flechas del otro, las dos a lo largo de su calle. */
-  private calle(x: number, y: number, z: number, ux: number, uy: number, nombre: string, sentido: number, altura: number) {
-    const lugar = new T.Matrix4().makeRotationY(Math.atan2(uy, ux)).setPosition(x, y, z); // +x local = se aleja de la esquina por la calle
+  private calle(x: number, y: number, z: number, { giro, nombre, sentido, altura }: Tabla) {
+    const lugar = new T.Matrix4().makeRotationY(giro).setPosition(x, y, z); // +x local = se aleja de la esquina por la calle
     const poner = (clave: string, centro: number, ancho: number, cara = 0) => {
       const l = this.puestas.get(clave) ?? []; if (!l.length) this.puestas.set(clave, l);
       l.push(new T.Matrix4().makeRotationY(cara < 0 ? Math.PI : 0).scale(new T.Vector3(ancho, 1, 1)).setPosition(centro, 0, 0.024 * cara).premultiply(lugar));
@@ -96,7 +103,7 @@ export class Carteles {
         if (s) flecha(h / 2, s); else { flecha(h * 0.3, -1); flecha(h * 0.7, 1); }
       } else {
         k.lineWidth = 6; k.beginPath(); k.roundRect(16, 16, w - 32, h - 32, 34); k.stroke();
-        const [nombre, altura] = clave.slice(2).split('|'), r = renglones(nombre), medio = +altura < 0 ? h / 2 + 5 : h / 2 - 20;
+        const corte = clave.lastIndexOf('|'), nombre = clave.slice(2, corte), altura = clave.slice(corte + 1), r = renglones(nombre), medio = +altura < 0 ? h / 2 + 5 : h / 2 - 20;
         let t = (r.length > 1 ? 74 : 92) - (+altura < 0 ? 0 : 16);
         const fuente = () => (k.font = `600 ${t}px "Trebuchet MS", "Segoe UI", sans-serif`);
         for (fuente(); t > 24 && r.some((l) => k.measureText(l).width > w - 72); fuente()) t -= 3;
