@@ -22,6 +22,7 @@ import { BPN, bpn, cartelesBpn } from './bpn';
 import { ESCUELA, cartelesEscuela, escuela } from './escuela';
 import { PARQUES, VEREDA, parques } from './parques';
 import { SUELO_PROPIO, VIEJA_DELI, cartelesViejaDeli, viejaDeli } from './viejadeli';
+import { SUELO_TERMINAL, TERMINAL, terminal } from './terminal';
 import { BUNKER, bunker, cartelesBunker } from './bunker';
 import { VIABON, cartelesViabon, viabon } from './viabon';
 import { PAMPERO, cartelesPampero, pampero } from './pampero';
@@ -343,6 +344,7 @@ export function contornos(estaciones: Estacion[]): number[][] {
     ...EXPLANADA.map((q) => q.flatMap(([x, z]) => aMundo(MUELLE, x, z))),
     ...PISOS_TEATRO.map((q) => q.flatMap(([x, z]) => aMundo(TEATRO, x, z))),
     ...VEREDA.map((q) => q.flatMap(([x, z]) => aMundo(PARQUES, x, z))),
+    ...SUELO_TERMINAL.map((q) => q.flatMap(([x, z]) => aMundo(TERMINAL, x, z))),
     ...SUELO_PROPIO.map((q) => q.flatMap(([x, z]) => aMundo(VIEJA_DELI, x, z))),
     ...Object.values(PISOS).map((q) => q.flatMap(([x, z]) => aMundo(HOSPITAL, x, z))),
     caja_(YPF, PLAYA.x0 - 0.5, PLAYA.z0 - 1, PLAYA.x1 + 0.5, PLAYA.z1 + 0.5),
@@ -474,6 +476,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(VIEJA_DELI, altura(VIEJA_DELI.en[0], -VIEJA_DELI.en[1])), o = viejaDeli(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesViejaDeli(suelo, o.y));
+  }
+  {
+    const { g, suelo } = lugar(TERMINAL, altura(TERMINAL.en[0], -TERMINAL.en[1])), o = terminal(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito));
   }
   {
     const { g, suelo } = lugar(PARQUES, altura(PARQUES.en[0], -PARQUES.en[1])), o = parques(suelo);
