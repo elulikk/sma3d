@@ -68,6 +68,7 @@ AMARILLOS = [
     ((153.9, 42.1), 6.5), ((158.5, 31.0), 6.5),                     # Rosas (Turismo)
     ((99.7, 4.9), 7.0),                                             # Coronel Pérez
     ((882.5, 358.5), 9.0), ((893, 342.5), 9.0),                     # San Martín y Curruhuinca, las dos esquinas de Koessler
+    ((507.0, 640.0), 9.0), ((496.0, 642.0), 9.0),                   # Mascardi, las dos veredas del puente del Pocahullo
     ((-99.9, -65.5), 8.0),                                          # el hotel de Rivadavia
 ]
 

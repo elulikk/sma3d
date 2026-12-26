@@ -56,6 +56,10 @@ ACERAS = {
     "koessler-esquina-curruhuinca-norte": ([(860.6, 412), (881.7, 356.9), (885.8, 358.0), (920.7, 364.6), (945, 369.2)], [(940, 400), (868, 425)], 7.6, 6.0),
     "koessler-esquina-curruhuinca-sur": ([(893.4, 334.6), (892.5, 338), (892.4, 342.2), (895.9, 343.8), (900, 345.9)], [(903.5, 338), (900, 334)], 2.0, 2.5),
     "curruhuinca-al-lado-de-la-estacion": ([(897.4, 324.0), (904.9, 306.0), (909.9, 294.4)], [(920, 298), (908, 328)], 2.6, 1.0),
+    # Mascardi, Héroes de Malvinas y el callejón Altos de Curruhuinca, al salir del puente: explanada de hormigón, no una rotonda. Cordones por satélite y foto de calle (5/2026)
+    "mascardi-entre-malvinas-y-roca-este": ([(535, 604.1), (521.8, 598.7), (513.6, 614.5), (510.8, 620.4), (507.0, 641.0), (508.2, 644.9), (513, 644.3), (519, 643.4)], [(524, 638), (522, 618), (538, 610)], 2.2, 2.0),
+    "mascardi-esquina-altos-de-curruhuinca": ([(495.5, 673), (499.6, 665.8), (502.2, 661.6), (508.5, 660.2), (515, 661.2), (521, 663.4)], [(518, 671), (504, 680)], 1.4, 1.2),
+    "malvinas-esquina-altos-de-curruhuinca": ([(519.2, 657.2), (514.6, 655.6), (513.9, 651.7), (521, 650.9), (533, 650.4)], [(556, 660)], 1.2, 1.0),
 }
 
 

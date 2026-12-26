@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.84.2",
+    "fecha": "2026-12-25",
+    "titulo": "La vereda de Mascardi",
+    "cambios": [
+      "Misionero Mascardi tiene vereda y cordón también del lado este, desde Roca hasta el puente del Pocahullo, y dobla hacia Héroes de Malvinas",
+      "Al salir del puente, las esquinas del callejón Altos de Curruhuinca también llevan vereda, y los cordones del puente son amarillos"
+    ]
+  },
+  {
     "version": "0.84.1",
     "fecha": "2026-12-25",
     "titulo": "Obeid y Sarmiento, a nivel",
