@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.113.0",
+    "fecha": "2026-12-26",
+    "titulo": "Bunker, la esquina de San Martín y Sarmiento",
+    "cambios": [
+      "Bunker Resto Bar como se ve en la calle: dos plantas verde oscuro, ventanas en arco, la faja de tablas de largos desparejos y el zócalo de madera y blanco.",
+      "La puerta principal da a San Martín; en la ochava hay ventana y cantero.",
+      "Sus dos vecinos: el local de techo oscuro con el cartel GAS y la casa gris sobre Sarmiento.",
+      "La vereda con sus árboles, rejitas, macetones con pasto, poste con cables y postes azules."
+    ]
+  },
+  {
     "version": "0.112.0",
     "fecha": "2026-12-26",
     "titulo": "El Lácar tiene fondo",
