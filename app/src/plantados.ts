@@ -17,8 +17,8 @@ export const PLANTADOS: { en: P; alto: number; copa: number; tipo: string }[] = 
   { en: [394.5, 146.19], alto: 6.5, copa: 1.9, tipo: 'ornamental' }, { en: [372.44, 135.19], alto: 6, copa: 1.9, tipo: 'ornamental' }, { en: [413.94, 152.59], alto: 6, copa: 1.8, tipo: 'ornamental' },
   // los dos caducos de las veredas del BPN (bpn.ts): el de Obeid y el de Belgrano
   { en: [435.55, -99.71], alto: 8, copa: 2.6, tipo: 'ornamental' }, { en: [415.64, -93.5], alto: 8.5, copa: 2.7, tipo: 'ornamental' },
-  // los de la parroquia: el cedro azulado de la esquina y el pino ralo del costado
-  { en: [183.14, 166.27], alto: 16, copa: 6.2, tipo: 'conifera' }, { en: [182.72, 158.68], alto: 7.5, copa: 2, tipo: 'conifera' },
+  // el cedro azulado de la esquina de la parroquia (los del costado van en drury.ts)
+  { en: [183.14, 166.27], alto: 16, copa: 6.2, tipo: 'conifera' },
   // el segundo de los de copa liviana frente a Jumbo, sobre Elordi (jumbo.ts, TRONCOS)
   { en: [377.68, 294.12], alto: 9, copa: 2.9, tipo: 'ornamental' },
   // la costanera del Lácar: álamos, la playa de tierra y los cipreses de los ciervos (costaneraTraza.ts)

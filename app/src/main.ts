@@ -362,15 +362,14 @@ async function iniciar() {
     return true;
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
-    const parca = j.modo === 'volar' && j.estilo === 'parca';
-    if (parca && /^Digit[1-9]$/.test(k)) dios?.usar(+k[5]); else if (parca && k === 'Digit0') elegir('volar'); // en la parca los números son los poderes
-    else if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'KeyF') aterrizar();
+    if (dios?.tecla(k)) return;
+    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'KeyF') aterrizar();
     else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyG') abrir('dAjustes'); else if (k === 'KeyC') copiar();
     else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres); else if (k === 'KeyP') dios?.alternar();
     else if (k === 'KeyV') { ajustes.poner('velocidadLibre', !ajustes.valores.velocidadLibre); avisar(ajustes.valores.velocidadLibre ? 'Sin velocidad máxima: con Shift seguís acelerando' : 'Velocidad máxima según la altura'); }
-  });
+  }, (e) => !!dios?.rueda(e));
   dios = new ModoDios({
-    render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), boton: $('bDios'), lugar: $('dios'), barra: $('poderesParca'), enRisco, soltar: () => elegir('volar'),
+    render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), boton: $('bDios'), lugar: $('dios'), barra: $('poderesParca'), enRisco,
     jugando: () => jugando && !carga.tapado, rumbo: () => Math.atan2(-Math.cos(j.giro), -Math.sin(j.giro)), sombras: () => motor.sombrasViejas(), nublar: (si) => clima.elegir(si ? 'nublado' : ajustes.valores.clima), apoyar: () => { for (const f of alCortar) f(); },
     otras: () => { const l = casas?.todas ?? []; if (l.length !== otras.n) otras = { n: l.length, a: [...l.map((c) => c.anillo), ...indice.hitos.edificios.map((e) => e.anillos[0].map((v, i) => v + indice.hitos.origen[i % 2]))] }; return otras.a; },
     tapar: () => { carga.que = 'el modo dios'; carga.cambio(['sombras']); },

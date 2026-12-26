@@ -7,7 +7,7 @@ export class Controles {
   private teclas = new Set<string>();
   private palanca = { x: 0, y: 0, correr: false }; private vertical = 0;
   private bola = document.querySelector<HTMLElement>('#palanca i')!;
-  constructor(private lienzo: HTMLCanvasElement, private j: Jugador, alTeclear: (k: string) => void) {
+  constructor(private lienzo: HTMLCanvasElement, private j: Jugador, alTeclear: (k: string) => void, private rueda?: (e: WheelEvent) => boolean) {
     addEventListener('keydown', (e) => {
       if (!this.activo || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
       this.teclas.add(e.code);
@@ -51,7 +51,7 @@ export class Controles {
     });
     for (const f of ['pointerup', 'pointercancel', 'lostpointercapture']) lienzo.addEventListener(f, (e) => { if ((e as PointerEvent).pointerId === dedo) dedo = -1; });
     lienzo.addEventListener('wheel', (e) => {
-      e.preventDefault();
+      e.preventDefault(); if (this.activo && this.rueda?.(e)) return;
       if (this.activo && j.modo === 'volar') j.crucero = Math.max(8, Math.min(400, j.crucero * (e.deltaY < 0 ? 1.2 : 1 / 1.2)));
     }, { passive: false });
   }

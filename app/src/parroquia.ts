@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { ADORNOS } from './adornos';
+import { costado } from './drury';
 import { paredConArco } from './hitos';
 import { maqueta } from './maqueta';
 import type { Caja, Fotos } from './maqueta';
@@ -50,13 +51,14 @@ export function parroquia(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
   // ---------- nave, brazos y ábside
   const ALTO = 7.3, PEND = 0.38, cumbre = ALTO + 8.3 * PEND;
   muro('revoque', BLANCO, NAVE, y - 1.5, y + ALTO); dosAguas(NAVE, 'z', y + ALTO, PEND, 0.5, 'revoque', BLANCO);
-  for (const b of BRAZOS) { muro('revoque', CREMA, b, y - 1.5, y + ALTO - 1.2 * PEND); dosAguas(b, 'z', y + ALTO - 1.2 * PEND, PEND, 0.35, 'revoque', CREMA); for (const l of ['e', 'o'] as const) pega(g, 0xa89d85, l, l === 'e' ? b[1] : b[0], (b[2] + b[3]) / 2, y - 1.4, b[3] - b[2] + 0.1, 2.3, 0.08); }
+  // los brazos asoman al oeste; sobre Drury (+x) va el costado de piedra (drury.ts)
+  for (const [x0, , z0, z1] of BRAZOS) { const b: Caja = [x0, -1, z0, z1]; muro('revoque', CREMA, b, y - 1.5, y + ALTO - 1.2 * PEND); dosAguas([x0, -0.7, z0, z1], 'z', y + ALTO - 1.2 * PEND, PEND, 0.35, 'revoque', CREMA); pega(g, 0xa89d85, 'o', x0, (z0 + z1) / 2, y - 1.4, z1 - z0 + 0.1, 2.3, 0.08); }
   m.suma('revoque', prisma(ABSIDE, 8.2).translate(0, y - 1.5, 0), BLANCO);
   ABSIDE.slice(1).forEach(([x, z], i) => { const [a, b] = ABSIDE[i], h = y + 6.7; tri('chapa', CHAPA, [[x, h, z], [a, h, b], [-8.6, y + cumbre - 0.6, -47.7]]); });
-  for (const l of ['e', 'o'] as const) for (const z of [-6, -7.6, -9.2, -10.8, -20.8, -30.2, -40, -42.2, -44.4]) { // ventanas finas entre pilares, con el zócalo abajo
-    const at = l === 'e' ? NAVE[1] : NAVE[0]; pega(g, VIDRIO, l, at, z, y + 1.1, 0.5, 4.4, 0.04); for (const s of [-0.62, 0.62]) pega(g, PINTURA, l, at, z + s, y, 0.3, 6.4, 0.24);
+  for (const z of [-6, -7.6, -9.2, -10.8, -20.8, -30.2, -40, -42.2, -44.4]) { // ventanas finas entre pilares (lado oeste), con el zócalo abajo
+    pega(g, VIDRIO, 'o', NAVE[0], z, y + 1.1, 0.5, 4.4, 0.04); for (const s of [-0.62, 0.62]) pega(g, PINTURA, 'o', NAVE[0], z + s, y, 0.3, 6.4, 0.24);
   }
-  for (const [a, b] of [[-12.7, FRENTE], [-22.7, -18.9], [-32.3, -28.1], [-47.9, -37.7]]) for (const x of [NAVE[0] - 0.05, NAVE[1] + 0.05]) muro('piedra', PIEDRA, [x - 0.1, x + 0.1, a, b], y - 1.4, y + 0.9);
+  for (const [a, b] of [[-12.7, FRENTE], [-22.7, -18.9], [-32.3, -28.1], [-47.9, -37.7]]) for (const x of [NAVE[0] - 0.05]) muro('piedra', PIEDRA, [x - 0.1, x + 0.1, a, b], y - 1.4, y + 0.9);
 
   // ---------- frente a Roca: zócalo, ventanas altas, imagen y cruz calada
   const s = FRENTE; muro('piedra', PIEDRA, [-15.6, -10.4, s - 0.1, s + 0.2], y - 1, y + 0.85); muro('piedra', PIEDRA, [-7.5, -0.15, s - 0.1, s + 0.2], y - 1, y + 0.85);
@@ -119,6 +121,7 @@ export function parroquia(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
   g.suma('pintado', new T.BoxGeometry(1.12, 1.6, 0.09).rotateY(Math.PI / 4).translate(-1.4, y + 1.85, 1.7), 0x1f2224);
   g.incluir(ADORNOS['farol-pared'].modelo({ base: 2.2 }), new T.Matrix4().makeRotationY(Math.PI).setPosition(-11.15, y, at));
   for (let i = 0; i < 7; i++) { const x = 0.7 + azarDe(i, 3) * 1.1, z = -6.3 - i * 0.42; g.suma('pintado', new T.IcosahedronGeometry(0.42 + 0.15 * azarDe(i, 5), 1).scale(1, 0.85, 1).translate(x, suelo(x, z) + 0.4, z), i % 3 ? 0x6a3a30 : 0x55472f); }
+  costado({ g, f, m, suelo, y });
   return { gruesa: g, fina: f, piso: new Piezas(), fotos: m, y };
 }
 

@@ -270,6 +270,40 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Ermita en triángulo: dos vigas claras en A, fondo oscuro, la imagen y un banco adelante. */
+  'ermita-a': { radio: 0.7, modelo: ({ color = '#eceae2', fondo = '#4a3a2e' }: Datos = {}) => {
+    const p = new Piezas(); for (const s of [-1, 1]) viga(p, [s * 0.8, 0, 0], [s * 0.02, 2.45, 0], 0.17, 0.22, color);
+    for (let i = 0; i < 6; i++) p.caja('pintado', 1.2 - i * 0.2, 0.32, 0.06, 0, 0.1 + i * 0.32, 0.08, fondo);
+    p.caja('pintado', 0.2, 0.55, 0.12, 0, 0.75, -0.02, '#d9d3c4'); p.suma('pintado', new T.SphereGeometry(0.09, 7, 5).translate(0, 1.38, -0.02), '#d9d3c4');
+    p.caja('pintado', 1.3, 0.08, 0.34, 0, 0.42, -0.45, '#6b4a30'); for (const x of [-0.55, 0.55]) p.caja('pintado', 0.09, 0.42, 0.3, x, 0, -0.45, '#4a3424');
+    return p;
+  } },
+
+  /** Araucaria: tronco derecho y pisos de ramas gruesas que se levantan en la punta. */
+  araucaria: { radio: 0.35, modelo: ({ color = '#2c4630', alto = 9 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.06, alto * 0.025, alto * 0.95, 8).translate(0, alto * 0.475, 0), '#5d4a3a');
+    const n = 10; for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), y = alto * (0.2 + 0.73 * k), r = alto * 0.24 * (1 - 0.75 * k);
+      for (let j = 0; j < 7; j++) {
+        const a = j * 0.898 + i * 0.52, l = r * (0.85 + 0.3 * azarDe(i, j + 7)), c = tono(color, 0.8 + 0.4 * azarDe(i * 5, j));
+        const rama = (z0: number, y0: number, largo: number, cae: number, grueso: number) => p.suma('pintado', new T.CylinderGeometry(grueso * 0.6, grueso, largo, 4, 1, true).translate(0, largo / 2, 0).rotateX(cae).translate(0, y + y0, z0).rotateY(a), c);
+        rama(0, 0, l * 0.75, 1.75, alto * 0.015); rama(l * 0.73, -l * 0.13, l * 0.4, 0.75, alto * 0.014);
+      }
+    }
+    p.suma('pintado', new T.SphereGeometry(alto * 0.04, 7, 5).translate(0, alto * 0.96, 0), color);
+    return p;
+  } },
+
+  /** Ciprés: una llama angosta y tupida desde casi el suelo. */
+  cipres: { radio: 0.35, modelo: ({ color = '#2b4128', alto = 11 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.1, 0.17, alto * 0.2, 7).translate(0, alto * 0.1, 0), '#5d4a3a');
+    const n = 46; for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), ancho = alto * 0.085 * Math.sin(Math.PI * (0.18 + 0.82 * k)) + 0.12, a = i * 2.4;
+      p.suma('pintado', new T.IcosahedronGeometry(ancho * 0.75, 0).scale(1, 1.9, 1).translate(Math.cos(a) * ancho * 0.45, alto * (0.14 + 0.78 * k), Math.sin(a) * ancho * 0.45), tono(color, 0.75 + 0.5 * azarDe(i, 11)));
+    }
+    return p;
+  } },
+
   /** Surtidor de nafta de dos caras. */
   surtidor: { radio: 0.45, modelo: ({ color = '#1c4fa3', fondo = '#f1f0ea' }: Datos = {}) => { const p = new Piezas(); surtidor(p, p, 0, 0, 0, color, fondo); return p; } },
 
@@ -510,6 +544,20 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     for (const s of [-1, 1]) { pon(0x2b3d47, 0.7, 0.5, 0.03, 1.95, 1.65, s * 1.11); pon(0x2b3d47, 0.45, 0.3, 0.03, -0.1, 2.05, s * 1.16); pon(tono(color, 0.8), 0.04, 1.7, 0.04, -1.35, 0.85, s * 1.16); if (texto) costados(p, texto, 0.55, 0.36, -1.9, 1.75, s * 1.17, '#1b62ad'); }
     pon(tono(color, 0.8), 0.03, 1.8, 0.05, -2.82, 0.85); pon(0x2b3d47, 0.03, 0.28, 0.4, -2.82, 1.95, 0.55); for (const s of [-1, 1]) pon(0xa8231f, 0.05, 0.18, 0.28, -2.81, 0.8, s * 0.92);
     if (texto) { const q = new Piezas(); letrero(q, texto, 1.1, 0.42, 0, 0, '#1b62ad'); for (const [m, g] of q.juntas()) p.suma(m, g.rotateY(-Math.PI / 2).translate(-2.84, 2.45, 0), '#1b62ad'); }
+    return p;
+  } },
+
+  /** Bicicleta de montaña parada, con la rueda de adelante hacia -x. */
+  bicicleta: { radio: 0.25, bultos: () => enFila(1.7, 0.2), modelo: ({ color = '#eceeed', fondo = '#e2a21f' }: Datos = {}) => {
+    const p = new Piezas(), R = 0.33, atras: P3 = [0.54, R, 0], adel: P3 = [-0.56, R, 0], caja: P3 = [0.1, 0.3, 0], asiento: P3 = [0.26, 0.82, 0], tubo: P3 = [-0.34, 0.8, 0];
+    for (const [x] of [atras, adel]) {
+      p.suma('pintado', new T.TorusGeometry(R, 0.028, 6, 24).translate(x, R, 0), 0x17181a); p.suma('pintado', new T.TorusGeometry(R - 0.045, 0.01, 4, 24).translate(x, R, 0), 0x9aa0a4);
+      for (let i = 0; i < 6; i++) p.suma('pintado', new T.BoxGeometry(0.006, 2 * (R - 0.05), 0.006).rotateZ((i * Math.PI) / 6).translate(x, R, 0), 0xb9bdc0);
+    }
+    for (const [a, b] of [[caja, asiento], [caja, tubo], [asiento, tubo]]) viga(p, a, b, 0.04, 0.045, color);
+    viga(p, caja, atras, 0.03, 0.03, color); viga(p, asiento, atras, 0.03, 0.03, color); viga(p, tubo, adel, 0.035, 0.04, fondo); viga(p, tubo, [-0.3, 0.98, 0], 0.03, 0.03, '#26282a');
+    viga(p, [-0.3, 0.98, -0.3], [-0.3, 0.98, 0.3], 0.025, 0.025, '#26282a'); viga(p, asiento, [0.3, 0.93, 0], 0.025, 0.025, '#9aa0a4'); p.caja('pintado', 0.26, 0.05, 0.12, 0.3, 0.92, 0, 0x1d1e20);
+    p.suma('pintado', new T.TorusGeometry(0.09, 0.012, 4, 16).translate(caja[0], caja[1], 0.04), 0x2b2d2f);
     return p;
   } },
 };

@@ -9,6 +9,7 @@ import { CAUPOLICAN, cartelesCaupolican, caupolican } from './caupolican';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
+import { CASO, caso, cartelesCaso } from './caso';
 import { GALERIA, cartelesGaleria, galeria } from './galeria';
 import { DECO, cartelesDeco, deco } from './deco';
 import { COMISARIA, cartelesComisaria, comisaria } from './comisaria';
@@ -28,6 +29,7 @@ import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './mu
 import { CALBUCO, calbuco, pisosCalbuco } from './calbuco';
 import { PLAYAS } from './isla';
 import { PARROQUIA, cartelesParroquia, parroquia } from './parroquia';
+import { vecinosDrury } from './drury';
 import { PLAYON, TRASTIENDA, cartelGomeria, gomeria } from './gomeria';
 import { ROJO, cartelesRojo, rojo } from './rojo';
 import { TIENDA, cartelesTienda, tienda } from './tienda';
@@ -412,6 +414,7 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(PARROQUIA, altura(PARROQUIA.en[0], -PARROQUIA.en[1])), o = parroquia(suelo);
     sumar(g, o, 6000); g.add(conFotos(o, materiales, granito), cartelesParroquia(o.y));
+    const v = vecinosDrury(suelo); sumar(g, v, 4000); g.add(conFotos(v, materiales, granito));
   }
   {
     const { g, suelo } = lugar(TIENDA, altura(TIENDA.en[0], -TIENDA.en[1])), o = tienda(suelo);
@@ -432,6 +435,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(JUMBO, altura(JUMBO.en[0], -JUMBO.en[1])), o = jumbo(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesJumbo(o.y));
+  }
+  {
+    const { g, suelo } = lugar(CASO, altura(CASO.en[0], -CASO.en[1])), o = caso(suelo);
+    sumar(g, o, 3000); g.add(conFotos(o, materiales, granito), cartelesCaso(o.y, Math.max(suelo(0, 0), suelo(9, 0), suelo(0, -6), suelo(9, -6)) + 0.06));
   }
   {
     const { g, suelo } = lugar(DECO, altura(DECO.en[0], -DECO.en[1])), o = deco(suelo);
