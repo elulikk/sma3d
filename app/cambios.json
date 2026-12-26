@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.92.0",
+    "fecha": "2026-12-26",
+    "titulo": "El Regional",
+    "cambios": [
+      "El Regional, ahumados y dulces, en la esquina de San Martín y Belgrano: puerta en la ochava entre troncos barnizados, laja gris, alero con luces y techo de chapa azul.",
+      "El cartel grande con sus remates de hierro, los carteles tallados de «Ahumados artesanales», las vidrieras, las macetas y la vereda hasta el cordón.",
+      "Prop nuevo para el editor: maceta negra con arbusto en punta."
+    ]
+  },
+  {
     "version": "0.91.0",
     "fecha": "2026-12-26",
     "titulo": "Hotel Caupolicán",
