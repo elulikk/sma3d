@@ -7,10 +7,14 @@ const memoria = (inicial?: string) => {
 };
 
 describe('ajustes gráficos', () => {
-  it('arranca en automática, más liviana en equipos táctiles', () => {
+  it('arranca en automática en la PC y en Baja en el celular', () => {
     const pc = new Ajustes(memoria(), false), celu = new Ajustes(memoria(), true);
-    expect(pc.preajuste).toBe('automatica'); expect(pc.valores.edificios).toBe(360); expect(pc.valores.campo).toBe(68);
+    expect(pc.preajuste).toBe('automatica'); expect(celu.preajuste).toBe('baja'); expect(pc.valores.edificios).toBe(360); expect(pc.valores.campo).toBe(68);
     expect(celu.valores.edificios).toBeLessThan(pc.valores.edificios); expect(celu.valores.sombras).toBeLessThan(pc.valores.sombras);
+  });
+  it('en el celular, un «automática» guardado antes pasa a Baja; elegida ahora, se respeta', () => {
+    expect(new Ajustes(memoria(JSON.stringify({ preajuste: 'automatica', valores: {} })), true).preajuste).toBe('baja');
+    const m = memoria(); new Ajustes(m, true).elegir('automatica'); expect(new Ajustes(m, true).preajuste).toBe('automatica');
   });
   it('todo valor de preajuste cabe en su control', () => {
     for (const p of ['papa', 'baja', 'media', 'alta', 'automatica'] as const) for (const [k, v] of Object.entries(calidadDe(p, false)))

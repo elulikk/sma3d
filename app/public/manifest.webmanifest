@@ -1,0 +1,13 @@
+{
+  "name": "SMA 3D · San Martín de los Andes",
+  "short_name": "SMA 3D",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#12262b",
+  "theme_color": "#12262b",
+  "icons": [
+    { "src": "./icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icono-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

@@ -610,3 +610,8 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - Roma en 3D para recorrer en el navegador, de Jordan Gizmos ([video](https://www.youtube.com/watch?v=ErXOEkNMImU),
   [guía](https://gizmo-labs.com/guides/claude-code-blender-city/)). De ahí salen las alturas por vecinos, el mapa plano de control, la
   resolución que se adapta y el sol medido en la foto. Su detalle fino llega a 1,5 km del centro; el resto son bloques en cuadrados de 500 m.
+
+### El agua del Lácar con hondura (v0.112.0, hecho: `fondo.ts`, `ambiente.ts`)
+- El terreno bajo el agua sigue parejo: la hondura es estimada en el sombreador a partir de la distancia a la orilla que se ve. Verde claro en la orilla, verde azulado y azul casi negro en lo hondo; el Lácar real llega a 277 m (IGN). De la bahía no hay batimetría.
+- Algas en la bahía del pueblo (la playa de arena no), la pared del Abanico bajo el agua, orilla con espuma y paños de calma y rizado. Sin mallas ni texturas descargadas.
+- [ ] Al pie del Abanico queda una franja de tierra y pasto entre la pared y el agua: es del terreno, no del agua.
