@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.122.0",
+    "fecha": "2026-12-26",
+    "titulo": "La subida, con sus colores",
+    "cambios": [
+      "La carnicería de la esquina de Los Robles, oscura y con su cartel; el complejo blanco, las cabañas de madera y las casas de la subida con sus colores.",
+      "Más árboles junto al paredón del cementerio y portones en los muros."
+    ]
+  },
+  {
     "version": "0.121.0",
     "fecha": "2026-12-26",
     "titulo": "La subida al cementerio",

@@ -40,7 +40,7 @@
     "vidriera": {"archivo": "fotos/vidriera.webp", "relieve": "vidriera-n.jpg"}
   },
   "edificios": {
-  "1432741605": {"muro": "chapa", "color": "#2a2d31", "planta_baja": "chapa", "color_bajo": "#2a2d31", "techo": "chapa", "color_techo": "#33373d", "cartel": "CARNICERÍA Y AUTOSERVICIO"},
+  "1432741605": {"muro": "chapa", "color": "#363a40", "planta_baja": "chapa", "color_bajo": "#363a40", "techo": "chapa", "color_techo": "#33373d", "cartel": "CARNICERÍA Y AUTOSERVICIO", "pisos": 1, "alto": 5.6, "vidriera": true, "mira": 150},
   "1432741342": {"muro": "madera", "color": "#a87c4e", "techo": "tejuela", "color_techo": "#4a4a46"},
   "1432741594": {"pisos": 3, "muro": "revoque", "color": "#f1eee6", "techo": "chapa", "color_techo": "#6d7378"},
   "1432741596": {"muro": "revoque", "color": "#ece8de", "techo": "chapa", "color_techo": "#6d7378"},
