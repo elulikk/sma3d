@@ -1,5 +1,40 @@
 [
   {
+    "version": "0.89.1",
+    "fecha": "2026-12-26",
+    "titulo": "Los árboles de la cuadra de Cardón",
+    "cambios": [
+      "Frente a Cardón, sobre Elordi, ahora están los árboles contra el cordón."
+    ]
+  },
+  {
+    "version": "0.89.0",
+    "fecha": "2026-12-26",
+    "titulo": "Cardón, en Elordi y San Martín",
+    "cambios": [
+      "La casa celeste de la esquina de Elordi y San Martín, con Cardón: buhardillas blancas, los escudos de las 24 provincias, toldos bordó, vidrieras, zócalo de piedra negra y guirnaldas de colores.",
+      "Su vereda, con adoquines, canteros con pastos y árboles contra el cordón."
+    ]
+  },
+  {
+    "version": "0.88.0",
+    "fecha": "2026-12-26",
+    "titulo": "Spirit Patagonia",
+    "cambios": [
+      "Spirit Patagonia, en San Martín y Elordi, está hecho de nuevo: la puerta doble de vidrio en la ochava con su portal de piedra, el hastial de madera con el cuadrado rosa, el nombre en el frente, el tablero de los deportes, vidrieras con recuadro de piedra y el techo de chapa oscura",
+      "La vereda de esa esquina es de losas grises y tiene sus palmeras, que también quedan en el editor como objeto para poner donde quieras"
+    ]
+  },
+  {
+    "version": "0.87.0",
+    "fecha": "2026-12-26",
+    "titulo": "El local rojo de Roca",
+    "cambios": [
+      "El local rojo pegado a Jumbo, sobre Roca, está hecho de nuevo: vidrieras, puerta, la columna de piedra con su cartel ovalado y las tres lámparas de brazo, que de noche alumbran el frente",
+      "Al lado están el cuerpo gris más bajo y el cerco de tablas con pasto al pie, y la vereda es de losas oscuras"
+    ]
+  },
+  {
     "version": "0.86.0",
     "fecha": "2026-12-26",
     "titulo": "Pampero",

@@ -70,7 +70,7 @@ describe('frentes en ochava', () => {
     }
   });
   it('los locales de esquina tienen la entrada en el lado que corta la esquina', () => {
-    expect(locales.map((q) => q.e.id).sort()).toEqual(['1375912671', '1432750897', '815761707', '815761712', '815953944', '815953946', '815953953', '815953956', '815953967', '836631011', '836634351']);
+    expect(locales.map((q) => q.e.id).sort()).toEqual(['1375912671', '1432750897', '815761707', '815761712', '815953944', '815953946', '815953953', '815953956', '815953967', '836631011']);
     const postes = (JSON.parse(readFileSync(new URL('../app/public/datos/carteles.json', import.meta.url), 'utf-8')) as { postes: number[][] }).postes;
     for (const { d, e, f } of locales) {
       const n = e.anillos[0].length / 2, rumbo = (k: number) => { const l = ladoDe(e, (k + n) % n), a = l.p(0, 0, 0), b = l.p(0, 1, 0); return Math.atan2(b[0] - a[0], b[1] - a[1]); };
