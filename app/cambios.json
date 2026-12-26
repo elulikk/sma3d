@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.89.1",
+    "fecha": "2026-12-26",
+    "titulo": "Los árboles de la cuadra de Cardón",
+    "cambios": [
+      "Frente a Cardón, sobre Elordi, ahora están los árboles contra el cordón."
+    ]
+  },
+  {
     "version": "0.89.0",
     "fecha": "2026-12-26",
     "titulo": "Cardón, en Elordi y San Martín",
