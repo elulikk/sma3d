@@ -18,7 +18,7 @@ export const OCHAVA: [P, P] = [[-CORTE, 0], [0, -CORTE]];
 export const PLANTA: P[] = [[0, -FONDO], OCHAVA[1], OCHAVA[0], [-ANCHO, 0], [-ANCHO, -FONDO]];
 
 /** Una pared: de `a` a `b`, de izquierda a derecha para el que la mira desde la calle. */
-class Pared {
+export class Pared {
   largo: number; en: T.Matrix4;
   constructor(a: P, b: P) {
     this.largo = Math.hypot(b[0] - a[0], b[1] - a[1]); const dx = (b[0] - a[0]) / this.largo, dz = (b[1] - a[1]) / this.largo;
@@ -167,16 +167,27 @@ function vereda(f: Piezas, p: Piezas, suelo: Suelo) {
   }
 }
 
-/** Vidrieras, carteles y las luces de noche. Todo en letras comunes: ni el logo ni las marcas de lo que venden. */
-export function cartelesJumbo(y: number): T.Group {
-  const g = new T.Group();
-  /** Una lámina pegada a la pared. `luz`: cuánto brilla de noche, con las luces del pueblo. */
-  const hoja = (p: Pared, u: number, h: number, w: number, alto_: number, d: number, luz: number, px: number, dibuja: (c: CanvasRenderingContext2D, w: number, h: number) => void) => {
+/** Láminas pegadas a una pared. `luz`: cuánto brillan de noche, con las luces del pueblo. */
+export function laminas(g: T.Group, y: number) {
+  return (p: Pared, u: number, h: number, w: number, alto_: number, d: number, luz: number, px: number, dibuja: (c: CanvasRenderingContext2D, w: number, h: number) => void) => {
     const l = document.createElement('canvas'); l.width = px; l.height = Math.round((px * alto_) / w); const c = l.getContext('2d')!; c.textAlign = 'center'; c.textBaseline = 'middle'; dibuja(c, l.width, l.height);
     const map = new T.CanvasTexture(l); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
     const mat = new T.MeshLambertMaterial({ map, transparent: true, alphaTest: 0.3, ...(luz ? { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0 } : {}) }), q = new T.Mesh(new T.PlaneGeometry(w, alto_).translate(u, y + h + alto_ / 2, d).applyMatrix4(p.en), mat);
     if (luz) q.onBeforeRender = () => { mat.emissiveIntensity = luz * HORA_U.horaCielo.value.z; }; g.add(q);
   };
+}
+/** De noche, los apliques bañan la pared: centro de cada mancha, su alto y su medida. */
+export function banar(g: T.Group, y: number, donde: [Pared, number][], h = 2.98, ancho = 0.85, alto = 3.6) {
+  const l = document.createElement('canvas'); l.width = 32; l.height = 128; const c = l.getContext('2d')!, im = c.createImageData(32, 128);
+  for (let j = 0; j < 128; j++) for (let i = 0; i < 32; i++) { const v = Math.abs(j - 63.5) / 63.5, a = Math.abs(i - 15.5) / 15.5 / (0.3 + 0.7 * v), q = Math.max(0, 1 - a * a) * (1 - v) ** 1.3; im.data.set([255 * q, 176 * q, 92 * q, 255], (j * 32 + i) * 4); }
+  c.putImageData(im, 0, 0); const map = new T.CanvasTexture(l); map.colorSpace = T.SRGBColorSpace; const luz = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
+  for (const [p, u] of donde) { const q = new T.Mesh(new T.PlaneGeometry(ancho, alto).translate(u, y + h, 0.045).applyMatrix4(p.en), luz); q.onBeforeRender = () => { luz.opacity = 0.75 * HORA_U.horaCielo.value.z; }; g.add(q); }
+}
+
+/** Vidrieras, carteles y las luces de noche. Todo en letras comunes: ni el logo ni las marcas de lo que venden. */
+export function cartelesJumbo(y: number): T.Group {
+  const g = new T.Group();
+  const hoja = laminas(g, y);
   const letras = (c: CanvasRenderingContext2D, t: string, x: number, h: number, alto_: number, ancho: number, tipo = '700 # Arial, sans-serif') => { c.font = tipo.replace('#', `${alto_}px`); c.fillText(t, x, h, ancho); };
   VANOS.forEach((v, n) => hoja(v.p, v.u, v.h0, v.w, v.h1 - v.h0, -HONDO + 0.03, 0.75, v.que === 'altillo' ? 128 : 512, (c, w, h) => {
     const k = w / v.w, en = (alto_: number) => h - (alto_ - v.h0) * k, az = (i: number, j: number) => azarDe(i + n * 31, j), color = (i: number) => TONOS[((i % 7) + 7) % 7];
@@ -200,10 +211,6 @@ export function cartelesJumbo(y: number): T.Group {
     c.fillStyle = '#c92f3a'; ['TÓNERS', 'CARTUCHOS', 'Y TINTAS'].forEach((t, i) => letras(c, t, w / 2, h * (0.59 + i * 0.05), h * 0.045, w * 0.86, '800 # Arial, sans-serif')); c.fillStyle = '#24477e'; letras(c, 'JUMBO EXPRESS', w / 2, h * 0.9, h * 0.035, w * 0.7, '800 # Georgia, serif');
   });
   hoja(ROCA, 5.05, 3.65, 0.62, 0.36, 0.03, 0, 256, (c, w, h) => { c.fillStyle = '#27458c'; c.fillRect(0, 0, w, h); c.strokeStyle = c.fillStyle = '#eef0f4'; c.lineWidth = 4; c.strokeRect(7, 7, w - 14, h - 14); letras(c, 'GRAL. ROCA', w / 2, h * 0.52, h * 0.3, w * 0.82); });
-  // de noche, los apliques bañan el ladrillo
-  const l = document.createElement('canvas'); l.width = 32; l.height = 128; const c = l.getContext('2d')!, im = c.createImageData(32, 128);
-  for (let j = 0; j < 128; j++) for (let i = 0; i < 32; i++) { const v = Math.abs(j - 63.5) / 63.5, a = Math.abs(i - 15.5) / 15.5 / (0.3 + 0.7 * v), q = Math.max(0, 1 - a * a) * (1 - v) ** 1.3; im.data.set([255 * q, 176 * q, 92 * q, 255], (j * 32 + i) * 4); }
-  c.putImageData(im, 0, 0); const map = new T.CanvasTexture(l); map.colorSpace = T.SRGBColorSpace; const luz = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0 });
-  for (const [p, u] of APLIQUES) { const q = new T.Mesh(new T.PlaneGeometry(0.85, 3.6).translate(u, y + 2.98, 0.045).applyMatrix4(p.en), luz); q.onBeforeRender = () => { luz.opacity = 0.75 * HORA_U.horaCielo.value.z; }; g.add(q); }
+  banar(g, y, APLIQUES);
   return g;
 }
