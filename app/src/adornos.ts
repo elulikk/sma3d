@@ -321,4 +321,33 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     hueso([0.5, y + 1.22, 0], [0.82, y + 1.78, 0], 0.2, 0.11, 9); pon(new T.SphereGeometry(0.12, 10, 8).scale(1.15, 1, 0.8).translate(0.87, y + 1.84, 0)); hueso([0.88, y + 1.83, 0], [1.16, y + 1.74, 0], 0.095, 0.055, 8);
     hueso([-0.66, y + 1.2, 0], [-0.78, y + 1.02, 0], 0.05, 0.02, 5); return p;
   } },
+
+  /** Auto estacionado, con la trompa hacia +x. */
+  auto: { radio: 0.85, bultos: () => enFila(4.2, 0.9), modelo: ({ color = '#e8e8e6' }: Datos = {}) => {
+    const p = new Piezas(), pon = (c: T.ColorRepresentation, w: number, h: number, d: number, x: number, y: number) => p.caja('pintado', w, h, d, x, y, 0, c);
+    for (const x of [-1.3, 1.32]) for (const s of [-1, 1]) for (const [r, a, c] of [[0.32, 0.22, '#17181a'], [0.18, 0.24, '#9aa0a4']] as const) p.suma('pintado', new T.CylinderGeometry(r, r, a, 12).rotateX(Math.PI / 2).translate(x, 0.32, s * 0.76), c);
+    pon(color, 4.2, 0.55, 1.74, 0, 0.34); pon('#2b3d47', 2.3, 0.5, 1.64, -0.4, 0.89); pon(color, 1.85, 0.09, 1.66, -0.5, 1.39);
+    for (const x of [-1.5, -0.45, 0.62]) pon(color, 0.1, 0.5, 1.68, x, 0.89);
+    for (const s of [-1, 1]) { p.caja('pintado', 0.05, 0.14, 0.34, -2.11, 0.66, s * 0.62, '#a8231f'); p.caja('pintado', 0.05, 0.13, 0.38, 2.11, 0.64, s * 0.6, '#f4f1dc'); }
+    return p;
+  } },
+
+  /** Moto estacionada, con el frente hacia +x. */
+  moto: { radio: 0.3, bultos: () => enFila(2, 0.35), modelo: ({ color = '#1c1e21' }: Datos = {}) => {
+    const p = new Piezas();
+    for (const x of [-0.68, 0.68]) p.suma('pintado', new T.TorusGeometry(0.25, 0.07, 6, 14).translate(x, 0.32, 0), '#17181a');
+    p.caja('pintado', 0.8, 0.26, 0.22, -0.05, 0.36, 0, '#3a3d40'); p.caja('pintado', 0.5, 0.22, 0.28, 0.15, 0.62, 0, color); p.caja('pintado', 0.6, 0.1, 0.24, -0.38, 0.68, 0, '#17181a');
+    viga(p, [0.68, 0.32, 0], [0.42, 0.98, 0], 0.07, 0.07, '#9aa0a4'); p.caja('pintado', 0.06, 0.05, 0.6, 0.4, 0.96, 0, '#2b2e31'); p.caja('pintado', 0.14, 0.16, 0.18, 0.56, 0.74, 0, color);
+    return p;
+  } },
+
+  /** Carrito de supermercado: canasto de alambre sobre cuatro rueditas. */
+  carrito: { radio: 0.35, modelo: ({ color = '#aeb4b8' }: Datos = {}) => {
+    const p = new Piezas();
+    for (const x of [-0.32, 0.32]) for (const z of [-0.22, 0.22]) { p.caja('pintado', 0.09, 0.09, 0.05, x, 0, z, '#222426'); viga(p, [x, 0.08, z], [x * 1.1, 0.55, z], 0.025, 0.025, color); }
+    for (const h of [0.55, 0.72, 0.95]) { for (const z of [-0.25, 0.25]) p.caja('pintado', 0.82, 0.02, 0.02, 0, h, z, color); for (const x of [-0.41, 0.41]) p.caja('pintado', 0.02, 0.02, 0.5, x, h, 0, color); }
+    for (let x = -0.41; x < 0.42; x += 0.137) for (const z of [-0.25, 0.25]) p.caja('pintado', 0.012, 0.4, 0.012, x, 0.55, z, color);
+    p.caja('pintado', 0.04, 0.035, 0.56, -0.5, 1.02, 0, '#2f6b3f'); for (const z of [-0.25, 0.25]) viga(p, [-0.41, 0.95, z], [-0.5, 1.03, z], 0.02, 0.02, color);
+    return p;
+  } },
 };

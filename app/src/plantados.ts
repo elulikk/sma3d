@@ -18,6 +18,8 @@ export const PLANTADOS: { en: P; alto: number; copa: number; tipo: string }[] = 
   { en: [183.14, 166.27], alto: 16, copa: 6.2, tipo: 'conifera' }, { en: [182.72, 158.68], alto: 7.5, copa: 2, tipo: 'conifera' },
   // el segundo de los de copa liviana frente a Jumbo, sobre Elordi (jumbo.ts, TRONCOS)
   { en: [377.68, 294.12], alto: 9, copa: 2.9, tipo: 'ornamental' },
+  // las islas de la playa de La Anónima (anonima.ts, ISLAS)
+  { en: [-280.85, 31.94], alto: 7, copa: 2.6, tipo: 'maiten' }, { en: [-274.68, 10.61], alto: 6, copa: 2.2, tipo: 'ciruelo' }, { en: [-262.79, 15.88], alto: 9, copa: 3, tipo: 'ornamental' }, { en: [-234.45, 28.44], alto: 5.5, copa: 1.9, tipo: 'maiten' }, { en: [-216.17, 36.54], alto: 6, copa: 2, tipo: 'ciruelo' },
   { en: [1573.4, 516], alto: 15, copa: 5.6, tipo: 'maiten' }, { en: [1567, 512], alto: 13, copa: 5, tipo: 'maiten' },
 ];
 
