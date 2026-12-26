@@ -14,6 +14,8 @@ export const PLANTADOS: { en: P; alto: number; copa: number; tipo: string }[] = 
   { en: [1529, 581], alto: 9, copa: 4.2, tipo: 'maiten' }, { en: [1524.8, 581.1], alto: 8.5, copa: 4.4, tipo: 'maiten' }, { en: [1514, 577], alto: 11, copa: 4.6, tipo: 'maiten' }, { en: [1536, 574], alto: 12, copa: 4.6, tipo: 'coihue' }, { en: [1522, 573], alto: 12, copa: 4.8, tipo: 'coihue' },
   // los de la parroquia: el cedro azulado de la esquina y el pino ralo del costado
   { en: [183.14, 166.27], alto: 16, copa: 6.2, tipo: 'conifera' }, { en: [182.72, 158.68], alto: 7.5, copa: 2, tipo: 'conifera' },
+  // el segundo de los de copa liviana frente a Jumbo, sobre Elordi (jumbo.ts, TRONCOS)
+  { en: [377.68, 294.12], alto: 9, copa: 2.9, tipo: 'ornamental' },
   { en: [1573.4, 516], alto: 15, copa: 5.6, tipo: 'maiten' }, { en: [1567, 512], alto: 13, copa: 5, tipo: 'maiten' },
 ];
 

@@ -4,6 +4,7 @@ import { azarDe } from './suelos';
 import type { MaterialesEdificios } from './edificios';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
+import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { conFotos } from './maqueta';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
@@ -371,6 +372,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(TIENDA, altura(TIENDA.en[0], -TIENDA.en[1])), o = tienda(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesTienda(o.y, o.ym));
+  }
+  {
+    const { g, suelo } = lugar(JUMBO, altura(JUMBO.en[0], -JUMBO.en[1])), o = jumbo(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesJumbo(o.y));
   }
   {
     const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);
