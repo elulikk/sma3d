@@ -2,6 +2,8 @@ import { COLORES_GLSL } from './colores';
 import * as T from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import type { Efectos, Nivel } from './render';
+import { GOTAS_GLSL } from './ambiente';
+import { CLIMA_U } from './clima';
 
 /**
  * Lo que se hace sobre la imagen ya dibujada: la escena va a una textura con luz sin recortar (HDR) y antialias (4 muestras, o 2 en pantallas densas); de su
@@ -47,6 +49,40 @@ const OCLUSION = `
     }
     gl_FragColor = vec4(mix(clamp(suma / float(CORTES), 0., 1.), 1., smoothstep(1., .25, largo / px.y * .5)), z, 0., 1.);
   }`;
+/**
+ * Reflejo del piso mojado: donde la transparencia vino negativa (render.ts) se sigue el rayo rebotado por la imagen ya dibujada hasta dar
+ * contra algo. Sale a media resolución, con cuánto pesa en la transparencia; lo que no encuentra queda con el cielo que ya tenía.
+ */
+const ESPEJO = `${GOTAS_GLSL}
+  uniform highp sampler2D tHondo; uniform sampler2D tC; uniform vec4 lente, climA; uniform vec2 px; uniform mat4 mundo, vista;
+  float lejos(float h){ return lente.z * lente.w / (lente.w - h * (lente.w - lente.z)); }
+  float hondo(vec2 u){ return lejos(textureLod(tHondo, u, 0.).r); }
+  vec2 enPantalla(vec3 q){ return q.xy / (-q.z * lente.xy) * .5 + .5; }
+  float ruido(vec2 p){ vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec4 h = fract(sin(vec4(0., 1., 57., 58.) + dot(i, vec2(1., 57.))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+  void main(){
+    gl_FragColor = vec4(0.);
+    float a = textureLod(tC, vUv, 0.).a, h = textureLod(tHondo, vUv, 0.).r; if (a > -.02 || h >= 1.) return;
+    float charco = step(1.5, -a), f = clamp(-a - 2. * charco, 0., .9), z = lejos(h); vec3 P = vec3((vUv * 2. - 1.) * lente.xy * z, -z), w = (mundo * vec4(P, 1.)).xyz;
+    // El agua de un charco está quieta salvo por las gotas; el asfalto mojado tiene grano y el reflejo sale roto y estirado
+    vec2 n = (vec2(ruido(w.xz * 11.), ruido(w.xz * 11. + 31.)) - .5) * mix(.09, .006, charco) * smoothstep(60., 10., z);
+    if (charco > 0. && climA.y > 0. && z < 26.) n += climGotas(w.xz, climB.x) * .16 * climA.y * smoothstep(26., 8., z);
+    vec3 N = normalize((vista * vec4(n.x, 1., n.y, 0.)).xyz), R = reflect(normalize(P), N);
+    float azar = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), paso = .12 + z * .012, t = paso * (.4 + azar * .6), antes = 0.;
+    for (int i = 0; i < 34; i++) {
+      vec3 q = P + R * t; if (q.z > -lente.z) return;
+      vec2 u = enPantalla(q); if (u.x < 0. || u.x > 1. || u.y < 0. || u.y > 1.) return;
+      float d = -q.z - hondo(u);
+      if (d > 0. && d < paso * 1.6 + .4) {
+        for (int k = 0; k < 5; k++) { float m = (antes + t) * .5; vec3 c = P + R * m; if (-c.z - hondo(enPantalla(c)) > 0.) t = m; else antes = m; }
+        u = enPantalla(P + R * t);
+        vec2 borde = smoothstep(vec2(0.), vec2(.07), u) * smoothstep(vec2(0.), vec2(.07), 1. - u); float largo = mix(px.y * 5., px.y * .6, charco);
+        vec3 c = vec3(0.); for (int k = -2; k <= 2; k++) c += textureLod(tC, u + vec2(0., float(k) * largo), 0.).rgb;
+        float peso = f * borde.x * borde.y;
+        gl_FragColor = vec4(max(c / 5., 0.) * peso, peso); return;
+      }
+      antes = t; t += paso; paso *= 1.14;
+    }
+  }`;
 /** Promedia el dibujo de 4 × 4 de la oclusión sin pasarse de un objeto a otro. */
 const ALISAR = `
   uniform sampler2D tO; uniform vec2 px;
@@ -69,7 +105,7 @@ const SUBIR = `
     gl_FragColor = vec4(mix(textureLod(tA, vUv, 0.).rgb, s / 16., .62), 1.);
   }`;
 const FINAL = `${COLORES_GLSL}
-  uniform sampler2D tC, tB, tO; uniform highp sampler2D tHondo; uniform vec4 lente; uniform vec2 medio; uniform float exposicion, brillo;
+  uniform sampler2D tC, tB, tO, tE; uniform highp sampler2D tHondo; uniform vec4 lente; uniform vec2 medio; uniform float exposicion, brillo;
   // Curva de película (ACES, ajuste de S. Hill)
   vec3 curva(vec3 c){
     c = mat3(.59719, .076, .0284, .35458, .90834, .13383, .04823, .01566, .83777) * c;
@@ -78,6 +114,13 @@ const FINAL = `${COLORES_GLSL}
   }
   void main(){
     vec4 c = texture2D(tC, vUv); c.rgb = max(c.rgb, 0.);
+    float deja = 1.;
+    if (c.a < 0.) { // piso mojado
+      #ifdef ESPEJO
+      if (c.a < -.02) { vec4 e = texture2D(tE, vUv); c.rgb = c.rgb * (1. - e.a) + e.rgb; deja = 1. - e.a; }
+      #endif
+      c.a = .6;
+    }
     #ifdef OCLUSION
     {
       // De media resolución a completa, eligiendo entre los cuatro vecinos los que están a la misma distancia
@@ -102,11 +145,11 @@ const HALO = 6; // reducciones a la mitad para esparcir el brillo
 
 export class Posproceso {
   private escena: T.WebGLRenderTarget;
-  private ao: T.WebGLRenderTarget[]; private halo: T.WebGLRenderTarget[] = []; private sube: T.WebGLRenderTarget[] = [];
+  private ao: T.WebGLRenderTarget[]; private espejo: T.WebGLRenderTarget; private halo: T.WebGLRenderTarget[] = []; private sube: T.WebGLRenderTarget[] = [];
   private lente = { value: new T.Vector4() };
-  private mOclusion: T.ShaderMaterial; private mAlisar: T.ShaderMaterial; private mBajar: T.ShaderMaterial; private mSubir: T.ShaderMaterial; private mFinal: T.ShaderMaterial;
+  private mEspejo: T.ShaderMaterial; private mOclusion: T.ShaderMaterial; private mAlisar: T.ShaderMaterial; private mBajar: T.ShaderMaterial; private mSubir: T.ShaderMaterial; private mFinal: T.ShaderMaterial;
   private hoja = new FullScreenQuad(); private tam = new T.Vector2();
-  private usa = { oclusion: false, brillo: false };
+  private usa = { oclusion: false, brillo: false, espejo: false };
   /** Cuánto se aclara la imagen: los días grises, un poco. */
   claridad = 1; private exposicion = 1.95;
   /** Si hay algo para hacer; si no, la escena se dibuja derecho a la pantalla. */
@@ -117,26 +160,28 @@ export class Posproceso {
     const destino = (type: T.TextureDataType, format: T.PixelFormat = T.RGBAFormat, mas = {}) => new T.WebGLRenderTarget(1, 1, { type, format, depthBuffer: false, ...mas });
     this.escena = destino(T.HalfFloatType, T.RGBAFormat, { depthBuffer: true, samples: 4 }); this.escena.depthTexture = new T.DepthTexture(1, 1, T.UnsignedIntType);
     this.ao = [0, 1].map(() => destino(T.HalfFloatType, T.RGFormat, { minFilter: T.NearestFilter, magFilter: T.NearestFilter }));
+    this.espejo = destino(T.HalfFloatType);
     for (let i = 0; i < HALO; i++) { this.halo.push(destino(T.HalfFloatType)); this.sube.push(destino(T.HalfFloatType)); }
     const v = (value: unknown) => ({ value }), px = () => v(new T.Vector2());
+    this.mEspejo = pase(ESPEJO, { tHondo: v(this.escena.depthTexture), tC: v(this.escena.texture), lente: this.lente, px: px(), climA: CLIMA_U.climA, climB: CLIMA_U.climB, mundo: v(new T.Matrix4()), vista: v(new T.Matrix4()) });
     this.mOclusion = pase(OCLUSION, { tHondo: v(this.escena.depthTexture), tC: v(this.escena.texture), lente: this.lente, px: px(), radio: v(1.5) }, { CORTES: 2, PASOS: 4 });
     this.mAlisar = pase(ALISAR, { tO: v(this.ao[0].texture), px: px() });
     this.mBajar = pase(BAJAR, { tC: v(null), px: px(), tope: v(0) }); this.mSubir = pase(SUBIR, { tC: v(null), tA: v(null), px: px() });
-    this.mFinal = pase(FINAL, { tC: v(this.escena.texture), tB: v(this.sube[0].texture), tO: v(this.ao[1].texture), tHondo: v(this.escena.depthTexture), lente: this.lente, medio: px(), exposicion: v(1.95), brillo: v(0.06) });
+    this.mFinal = pase(FINAL, { tC: v(this.escena.texture), tB: v(this.sube[0].texture), tO: v(this.ao[1].texture), tE: v(this.espejo.texture), tHondo: v(this.escena.depthTexture), lente: this.lente, medio: px(), exposicion: v(1.95), brillo: v(0.06) });
   }
 
-  usar({ oclusion, brillo }: Efectos, n: Nivel) {
-    this.usa = { oclusion, brillo };
+  usar({ oclusion, brillo, reflejos }: Efectos, n: Nivel) {
+    this.usa = { oclusion, brillo, espejo: reflejos && n !== 'baja' };
     const [c, p] = n === 'alta' ? [3, 6] : [2, 4]; Object.assign(this.mOclusion.defines, { CORTES: c, PASOS: p }); this.mOclusion.needsUpdate = true;
-    const f = this.mFinal; f.defines = { ...(oclusion && { OCLUSION: '' }), ...(brillo && { BRILLO: '' }) }; f.needsUpdate = true; this.exposicion = n === 'baja' ? 1.75 : 1.95;
-    for (const d of [...(this.hace ? [] : [this.escena]), ...(oclusion ? [] : this.ao), ...(brillo ? [] : [...this.halo, ...this.sube])]) d.dispose(); // devuelve la memoria de video; si hace falta se vuelve a pedir sola
+    const f = this.mFinal; f.defines = { ...(oclusion && { OCLUSION: '' }), ...(brillo && { BRILLO: '' }), ...(this.usa.espejo && { ESPEJO: '' }) }; f.needsUpdate = true; this.exposicion = n === 'baja' ? 1.75 : 1.95;
+    for (const d of [...(this.hace ? [] : [this.escena]), ...(oclusion ? [] : this.ao), ...(this.usa.espejo ? [] : [this.espejo]), ...(brillo ? [] : [...this.halo, ...this.sube])]) d.dispose(); // devuelve la memoria de video; si hace falta se vuelve a pedir sola
   }
 
   private medir() {
     const { x, y } = this.render.getDrawingBufferSize(this.tam); if (this.escena.width === x && this.escena.height === y) return;
     this.escena.samples = !this.render.getContextAttributes()?.antialias ? 0 : this.render.getPixelRatio() >= 1.5 ? 2 : 4; // con píxeles tan chicos, 4 no se distinguen
     const mitad = (v: number, n: number) => Math.max(1, Math.ceil(v / 2 ** n)); this.escena.setSize(x, y);
-    for (const a of this.ao) a.setSize(mitad(x, 1), mitad(y, 1));
+    for (const a of [...this.ao, this.espejo]) a.setSize(mitad(x, 1), mitad(y, 1));
     for (let i = 0; i < HALO; i++) { this.halo[i].setSize(mitad(x, i + 1), mitad(y, i + 1)); this.sube[i].setSize(mitad(x, i + 1), mitad(y, i + 1)); }
   }
 
@@ -151,6 +196,9 @@ export class Posproceso {
     if (usa.oclusion) {
       this.mOclusion.uniforms.radio.value = 1.6 + Math.min(alto, 400) * 0.02; de(this.mOclusion, ao[0]); this.pasar(this.mOclusion, ao[0]);
       de(this.mAlisar, ao[0]); this.pasar(this.mAlisar, ao[1]);
+    }
+    if (usa.espejo && CLIMA_U.climB.value.z > 0.5 && CLIMA_U.climA.value.z > 0) {
+      const u = this.mEspejo.uniforms; (u.mundo.value as T.Matrix4).copy(camara.matrixWorld); (u.vista.value as T.Matrix4).copy(camara.matrixWorldInverse); de(this.mEspejo, this.escena); this.pasar(this.mEspejo, this.espejo);
     }
     if (usa.brillo) {
       const b = this.mBajar.uniforms, s = this.mSubir.uniforms;

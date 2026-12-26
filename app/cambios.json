@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.116.0",
+    "fecha": "2026-12-26",
+    "titulo": "Todo mojado",
+    "cambios": [
+      "Cuando llueve, las calles y veredas se ven mojadas de verdad: reflejan las casas, los autos, los carteles y las luces.",
+      "Charcos más grandes y marcados, con las gotas haciendo ondas.",
+      "Las paredes se oscurecen con chorreaduras y la chapa del auto brilla."
+    ]
+  },
+  {
     "version": "0.115.0",
     "fecha": "2026-12-26",
     "titulo": "El mapa, en 3D",

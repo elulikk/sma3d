@@ -140,6 +140,7 @@ const HOJAS = '( defined( HOJAS ) || defined( FINO ) || ! defined( OPAQUE ) )';
 const MOJADO = `
   ${GOTAS_GLSL}
   float climHondo = 0.; // cuánto se junta el agua acá: lo pone el terreno (la calle sí, el pasto no)
+  float climEspejo = 0.; // lo que le toca reflejar de verdad en el posproceso (posproceso.ts)
   float climMoja = 0., climCharco = 0.; vec3 climN = vec3(0., 1., 0.); // para el reflejo, que va al final
   float climRuido(vec2 p){ vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec4 h = fract(sin(vec4(0., 1., 57., 58.) + dot(i, vec2(1., 57.))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
   void climMojar(inout vec3 c, inout vec3 normal, vec3 rayo, vec3 cara){
@@ -147,10 +148,12 @@ const MOJADO = `
     vec2 u = (q.xz + cara.xz * .45) / entoCentro.w; if (climB.y > .5 && max(abs(u.x), abs(u.y)) < .98) climMoja *= 1. - smoothstep(.5, 1.4, textureLod(entoMapa, entoUv(u), 0.).r - ALTURA. - q.y);
     float arriba = smoothstep(-.1, .6, cara.y); climMoja *= mix(.45, 1., arriba);
     if (climA.w > 0. && climB.z > .5 && climHondo > -.3 && d < 110. && cara.y > .97) {
-      float h = climRuido(p.xz / 3.1) * .6 + climRuido(p.xz / .9 + 5.) * .25 + climRuido(p.xz / .23) * .06 + climHondo, tope = mix(1.05, .64, climA.w);
+      float h = climRuido(p.xz / 3.1) * .6 + climRuido(p.xz / .9 + 5.) * .25 + climRuido(p.xz / .23) * .06 + climHondo, tope = mix(1.05, .58, climA.w);
       climCharco = smoothstep(tope, tope + .07, h) * smoothstep(.97, .99, cara.y) * smoothstep(110., 50., d) * step(.5, climMoja);
     }
-    c *= mix(1., mix(.56, .38, climCharco), climMoja);
+    c *= mix(1., mix(.52, .3, climCharco), climMoja);
+    // En las paredes el agua baja en chorreaduras, más oscuras
+    if (climMoja > .01 && d < 90.) c *= 1. - .34 * climA.z * (1. - arriba) * smoothstep(.45, .75, climRuido(vec2((p.x + p.z) * 2.7, p.y * .3))) * smoothstep(90., 40., d);
     climN = normalize(mix(inverseTransformDirection(normal, viewMatrix), vec3(0., 1., 0.), max(climCharco, climMoja * .5 * arriba)));
     if (climCharco > 0. && climA.y > 0. && d < 26.) { vec2 g = climGotas(p.xz, climB.x) * .16 * climA.y * climCharco * smoothstep(26., 8., d); climN = normalize(climN + vec3(g.x, 0., g.y)); }
     climMoja *= arriba * smoothstep(420., 120., d) * (1. - .85 * step(climHondo, -.5)); normal = normalize((viewMatrix * vec4(climN, 0.)).xyz);
@@ -158,8 +161,9 @@ const MOJADO = `
 const REFLEJA = `
   #if NUM_HEMI_LIGHTS == 0 && ! ${HOJAS}
   if (climMoja > .01 && climB.z > .5) {
-    vec3 v = normalize(vLuzRayo), e = reflect(v, climN); e.y = abs(e.y); float roce = pow(1. - max(dot(-v, climN), 0.), 4.), f = climMoja * mix(.02 + (climN.y > .96 ? .38 : .2) * roce, .06 + .9 * roce, climCharco);
+    vec3 v = normalize(vLuzRayo), e = reflect(v, climN); e.y = abs(e.y); float roce = pow(1. - max(dot(-v, climN), 0.), 4.), plano = step(.96, climN.y), f = climMoja * mix(mix(.04 + .3 * roce, .04 + .46 * roce, plano), .16 + .8 * roce, climCharco);
     outgoingLight = mix(outgoingLight, luzFondo(e) * mix(.5, 1., smoothstep(.03, .3, e.y)), f); luzDirecta = mix(luzDirecta, .8, f); // bajo, refleja lo de enfrente: más oscuro
+    if (plano * f > .03) climEspejo = min(f, .9) + 2. * step(.5, climCharco); // los charcos, aparte: reflejan nítido
   }
   #endif`;
 
@@ -182,7 +186,7 @@ function parchar() {
   C.tonemapping_fragment = `#if ${honda}
     gl_FragColor.rgb = luzAire(gl_FragColor.rgb, cameraPosition.y, vLuzRayo);
     #if defined( OPAQUE ) && ! defined( TONE_MAPPING )
-      gl_FragColor.a = mix(1., gl_FragColor.a, luzPasaAire(cameraPosition.y, vLuzRayo).g);
+      if (gl_FragColor.a >= 0.) gl_FragColor.a = mix(1., gl_FragColor.a, luzPasaAire(cameraPosition.y, vLuzRayo).g); // negativa: piso que refleja
     #endif
   #endif
   ${C.tonemapping_fragment}`;
@@ -204,7 +208,7 @@ function parchar() {
     #ifdef FINO
     gl_FragColor.a = 2.; // briznas (pasto, coirón): ni se oscurecen ni oscurecen a lo de al lado, o el pasto a la sombra queda negro
     #else
-    gl_FragColor.a = luzDirecta;
+    gl_FragColor.a = climEspejo > 0. ? -climEspejo : luzDirecta; // negativa: piso mojado, y cuánto refleja
     #endif
   #endif`;
   C.lights_lambert_fragment = `
@@ -218,6 +222,15 @@ function parchar() {
     #endif
   }
   ${C.lights_lambert_fragment}`;
+  // La chapa de los autos (Phong): además de oscurecerse, brilla por todos lados
+  C.lights_phong_fragment = `
+  #if NUM_HEMI_LIGHTS == 0 && ! ${HOJAS}
+  if (climA.z > .002) {
+    vec3 climCara = normalize(cross(dFdx(vLuzRayo), dFdy(vLuzRayo))); climMojar(diffuseColor.rgb, normal, vLuzRayo, dot(climCara, vLuzRayo) > 0. ? -climCara : climCara);
+    climMoja = max(climMoja, .7 * climA.z);
+  }
+  #endif
+  ${C.lights_phong_fragment}`;
   parcharDano();
   const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
   if (!antes.includes(plana)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
