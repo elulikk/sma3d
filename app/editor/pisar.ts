@@ -27,7 +27,7 @@ export class Suelos {
   }
   /** `casa`: el edificio que se cerca. `cercos`: los que ya están, menos el que se está haciendo. */
   para(casa: string | undefined, cercos: readonly Cerco[]): Pisa {
-    const otros = cercos.flatMap(tramos);
+    const otros = cercos.flatMap(({ porton: _, ...c }) => tramos(c)); // la entrada también es suya: el vecino no se la tapa
     return (x, y) => {
       const c = `${Math.floor(x / CELDA)}_${Math.floor(y / CELDA)}`, manzana = this.enManzana(x, -y), e = this.edificio(x, -y);
       if (e) return e === casa ? 'casa' : 'vecino'; if (this.veredas.get(c)?.some((t) => dentroDe([t], x, y))) return 'vereda';

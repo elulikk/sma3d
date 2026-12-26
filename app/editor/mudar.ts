@@ -5,7 +5,7 @@ import { aplicarCasa, type CambioEdificio, type Cerco, type Ediciones, type Luga
 import { acompanar, contornoMudado, limitar, llevar, marco, type Mudanza, type Traslado } from '../src/mudanza';
 import { huella } from '../src/mudados';
 import { alturaPareja } from '../src/planos';
-import { conEdificio } from './historia';
+import { conEdificio, conPuntos } from './historia';
 import type { Pisa } from './lote';
 import type { Mundo } from './mundo';
 
@@ -48,12 +48,12 @@ export function iman({ en: [x, y], sale: [u, v] }: { en: Lugar; sale: Lugar }, p
 }
 
 /** Guarda dónde quedó un edificio, y lleva con él su cerco. `t` quieto: vuelve a como vino. */
-export function conLugar(ed: Ediciones, id: string, en: Lugar, nombre: string, t: Traslado, repasa: (c: Cerco) => Cerco = (c) => c): Ediciones {
+export function conLugar(ed: Ediciones, id: string, en: Lugar, nombre: string, t: Traslado, repasa: (c: Cerco, contorno: number[]) => Cerco = (c) => c): Ediciones {
   const de = ed.edificios[id]?.cambios.lugar ?? { era: t.era }, n = conEdificio(ed, id, en, nombre, { lugar: quieto(t) && !ed.edificios[id]?.copia ? undefined : t, fuera: undefined }); if (!ed.cercos?.some((c) => c.casa === id && c.puntos.length)) return n;
-  const va = acompanar(marco(t.era), de, t); return { ...n, cercos: ed.cercos.map((c) => (c.casa === id && c.puntos.length ? repasa({ ...c, puntos: c.puntos.map(va) }) : c)) };
+  const va = acompanar(marco(t.era), de, t); return { ...n, cercos: ed.cercos.map((c) => (c.casa === id && c.puntos.length ? repasa(conPuntos(c, c.puntos.map(va)), contornoMudado(t)) : c)) };
 }
 
-interface Con { mundo: Mundo; ed: () => Ediciones; cambiar(n: Ediciones): void; dibujar(): void; repasar(c: Cerco): Cerco }
+interface Con { mundo: Mundo; ed: () => Ediciones; cambiar(n: Ediciones): void; dibujar(): void; repasar(c: Cerco, contorno: number[]): Cerco }
 interface Quien { id: string; en: Lugar; nombre: string; era: number[]; piso: number; fondo: number; e?: Edificio; origen?: Lugar; casa?: Casa }
 const BIEN = 0x6fe08a, MAL = 0xff4d3d;
 

@@ -55,7 +55,7 @@ const DE_CAPA: Record<string, string> = { calle: 'Cosas de la calle', arbolado: 
 const nombreDeArbol = (t: string) => mundo.arboles?.tiposDeArbol.find((q) => q.tipo === t)?.nombre ?? nombreDe(t);
 
 // ---------- el estado
-function cambiar(n: Ediciones, clave = '') { historia.hacer(n, clave); refrescar(); }
+function cambiar(n: Ediciones, clave = '') { historia.hacer(cercar.vecinos(n), clave); refrescar(); }
 let mostrando: Promise<void> = Promise.resolve();
 /** Lleva lo que se ve a como dice el historial. `campos`: si hay que rehacer el panel (no, mientras se escribe en él). */
 function refrescar(campos = true) {
@@ -158,7 +158,7 @@ function volver(id: string, edificio: boolean) {
   if (cercoDe(id)) { if (elegido?.que === 'cerco' && elegido.id === id) elegido = null; return cambiar(sinCerco(historia.actual, id)); }
   const c = cosaDe(id); if (elegido?.que === 'cosa' && elegido.base.id === id && !elegido.vino) elegido = null; // no se sabe dónde quedó: hay que volver a elegirlo
   const { copia, cambios } = historia.actual.edificios[id] ?? {}, era = copia ? undefined : cambios?.lugar?.era; if (copia && elegido?.que === 'edificio' && elegido.id === id) elegido = null; if (edificio) mudador.dejar(); // el cerco vuelve con él
-  cambiar(edificio ? sinEdificio(era ? conLugar(historia.actual, id, [0, 0], '', { era }, (q) => cercar.rehuecar(q)) : historia.actual, id) : sinCosa(historia.actual, id)); if (c && !c.de) avisar('Era algo agregado con el editor: se sacó.');
+  cambiar(edificio ? sinEdificio(era ? conLugar(historia.actual, id, [0, 0], '', { era }, (q, a) => cercar.rehuecar(q, a)) : historia.actual, id) : sinCosa(historia.actual, id)); if (c && !c.de) avisar('Era algo agregado con el editor: se sacó.');
 }
 
 // ---------- la marca de lo elegido y los tiradores
@@ -240,7 +240,7 @@ function armarTirador(lienzo: HTMLElement) {
     const otra = copia; copia = false; if (!movido) { arrastra = false; desde = null; if (elegido?.que === 'edificio') dejarDeMudar(); return; } if (otra) avisar('Duplicado: el original quedó en su lugar.');
     if (elegido?.que === 'pegado') { arrastra = false; const r = pegadoEnAncla(); if (r) { const n = otra ? { ...r.p, id: nuevoId() } : r.p; elegido = { que: 'pegado', id: n.id }; cambiar(conPegado(historia.actual, n)); if (!r.entra) avisar('Es más ancho que la pared.'); } return; }
     if (elegido?.que === 'marca') { arrastra = false; return marcaEnAncla(otra); }
-    if (elegido?.que === 'propia') { arrastra = false; const c = casaEnAncla(), h = c && mundo.propias.de(c.id); casar.esconder(); marca.visible = true; if (h) h.grupo.visible = true; if (c && otra) { const n = { ...c, id: nuevoId() }; elegido = { que: 'propia', id: n.id }; cambiar(copiarPegados(conCasa(historia.actual, n), c.id, n.id, n.en, nuevoId)); } else if (c) cambiar(llevarCasa(historia.actual, c)); return; }
+    if (elegido?.que === 'propia') { arrastra = false; const c = casaEnAncla(), h = c && mundo.propias.de(c.id); casar.esconder(); marca.visible = true; if (h) h.grupo.visible = true; if (c && otra) { const n = { ...c, id: nuevoId() }; elegido = { que: 'propia', id: n.id }; cambiar(copiarPegados(conCasa(historia.actual, n), c.id, n.id, n.en, nuevoId)); } else if (c) cambiar(llevarCasa(historia.actual, c, (q, a) => cercar.rehuecar(q, a))); return; }
     if (elegido?.que === 'edificio') { arrastra = false; if (!otra) return dejarDeMudar(); return copiarEdificio(elegido); }
     arrastra = false; if (!desde || elegido?.que !== 'cosa') return; const a = desde, { position: p, scale: s } = ancla, modo = tirador!.getMode(); desde = null; if (otra) { const { de: _, sigue: __, ...base } = elegido.base; elegido = { que: 'cosa', base: { ...base, id: nuevoId() } }; }
     const giro = new T.Euler().setFromQuaternion(ancla.quaternion, 'YXZ').y;
@@ -281,7 +281,7 @@ function pintarMarca(p: HTMLElement, m: Marca) {
 }
 
 // ---------- mover y agrandar edificios
-const mudador: Mudador = new Mudador({ mundo, ed: () => historia.actual, cambiar: (n) => cambiar(n), dibujar: () => pedirDibujo(), repasar: (c) => cercar.rehuecar(c) });
+const mudador: Mudador = new Mudador({ mundo, ed: () => historia.actual, cambiar: (n) => cambiar(n), dibujar: () => pedirDibujo(), repasar: (c, a) => cercar.rehuecar(c, a) });
 /** Le pone las flechas y las bolitas al edificio elegido, cuando llega como vino del mapa. */
 function traerMudador(s: Extract<Eleccion, { que: 'edificio' }>) {
   if (mudador.quien?.id !== s.id) tirador?.detach();
@@ -404,7 +404,7 @@ function manejar(lienzo: HTMLCanvasElement) {
   document.documentElement.addEventListener('pointerleave', () => { mouse = null; }); addEventListener('blur', () => { mouse = null; apretado = 0; });
   lienzo.addEventListener('pointerdown', (e) => {
     lienzo.focus(); alt = cercar.alt = e.altKey; x = x0 = e.clientX; y = y0 = e.clientY; conTirador = !!tirador?.axis || arrastra;
-    if (!e.button && elegido?.que === 'cerco' && !(cercar.activa && cercar.modo === 'mano')) { const c = cercoDe(elegido.id); if (c && cercar.agarrar(rayoEn(x, y), c, x, y)) { conTirador = true; lienzo.setPointerCapture(e.pointerId); } }
+    if (!e.button && elegido?.que === 'cerco' && !cercar.marcando) { const c = cercoDe(elegido.id); if (c && cercar.agarrar(rayoEn(x, y), c, x, y)) { conTirador = true; lienzo.setPointerCapture(e.pointerId); } }
     if (!e.button && elegido?.que === 'propia' && !arrastra) { const c = propiaDe(elegido.id); if (c && casar.agarrar(rayoEn(x, y), c)) { conTirador = true; tirador!.enabled = false; lienzo.setPointerCapture(e.pointerId); } }
     if (!e.button && elegido?.que === 'edificio' && !arrastra && mudador.quien?.id === elegido.id && mudador.agarrar(rayoEn(x, y))) { conTirador = true; tirador!.enabled = false; lienzo.setPointerCapture(e.pointerId); }
     if (!e.button && elegido?.que === 'marca' && !conTirador && !poniendo && !brocha && agarrarMarca(x, y, e.altKey)) lienzo.setPointerCapture(e.pointerId);
@@ -429,7 +429,7 @@ function manejar(lienzo: HTMLCanvasElement) {
     else if (corre) { const c = mundo.camara, k = Math.max(4, c.position.y - mundo.suelo(c.position.x, c.position.z)) * 0.0022; c.position.add(new T.Vector3(-dx * k, dy * k, 0).applyQuaternion(c.quaternion)); posarCamara(); }
   });
   /** Termina de tirar de una manija; `cancela` la deja como estaba. */
-  dejarDeTirar = (cancela = false) => { const c = casar.largar(cancela), h = elegido?.que === 'propia' && mundo.propias.de(elegido.id); if (h) h.grupo.visible = true; marca.visible = tirador!.getHelper().visible = tirador!.enabled = true; if (c) cambiar(ajustarCasa(historia.actual, c, (q) => cercar.rehuecar(q))); pedirDibujo(); };
+  dejarDeTirar = (cancela = false) => { const c = casar.largar(cancela), h = elegido?.que === 'propia' && mundo.propias.de(elegido.id); if (h) h.grupo.visible = true; marca.visible = tirador!.getHelper().visible = tirador!.enabled = true; if (c) cambiar(ajustarCasa(historia.actual, c, (q, a) => cercar.rehuecar(q, a))); pedirDibujo(); };
   const soltar = (e: PointerEvent) => { if (e.button === 2 || e.type !== 'pointerup') { mirando = false; tirador!.enabled = true; teclas.clear(); } corre = false; };
   lienzo.addEventListener('pointerup', (e) => { soltar(e); if (!e.button && llevando) { const { movio } = llevando; soltarMarca(); if (movio) return; } if (anchar.arrastra) return anchar.soltar(); if (regar.arrastra) return regar.soltar(); if (regar.trazando) return regar.soltarTrazo(); if (trazar.arrastra) return trazar.soltar(); if (trazar.trazando) return trazar.soltarTrazo(); if (mudador.tira) return dejarDeMudar(); if (casar.tira) return dejarDeTirar(); if (cercar.arrastra) return cercar.soltar(); if (!e.button && !conTirador && Math.hypot(e.clientX - x0, e.clientY - y0) < 4) clic(e.clientX, e.clientY, e.shiftKey); });
   lienzo.addEventListener('pointercancel', (e) => { soltar(e); soltarMarca(true); anchar.soltar(true); regar.soltar(true); regar.soltarTrazo(true); trazar.soltar(true); trazar.soltarTrazo(true); if (mudador.tira) dejarDeMudar(true); if (casar.tira) dejarDeTirar(true); }); addEventListener('blur', () => { soltarMarca(true); anchar.soltar(true); regar.soltar(true); regar.soltarTrazo(true); trazar.soltar(true); trazar.soltarTrazo(true); if (mudador.tira) dejarDeMudar(true); if (casar.tira) dejarDeTirar(true); teclas.clear(); mirando = corre = corriendo = false; if (tirador) tirador.enabled = true; });
@@ -797,7 +797,7 @@ function traerCasa(e: PointerEvent) {
 }
 function pintarPropia(p: HTMLElement, c: CasaPropia) {
   let espera = 0; const abierto = !!p.querySelector<HTMLDetailsElement>('details.casa')?.open, arriba = p.scrollTop, cambia = (n: Partial<CasaPropia>, seguido = '') => {
-    const hace = () => { const q = propiaDe(c.id); if (!q) return; historia.hacer(ajustarCasa(historia.actual, cambiada(q, n, natural), (k) => cercar.rehuecar(k)), seguido ? `${c.id} ${seguido}` : ''); refrescar(!seguido); }; clearTimeout(espera); if (seguido) espera = window.setTimeout(hace, 90); else hace();
+    const hace = () => { const q = propiaDe(c.id); if (!q) return; historia.hacer(ajustarCasa(historia.actual, cambiada(q, n, natural), (k, a) => cercar.rehuecar(k, a)), seguido ? `${c.id} ${seguido}` : ''); refrescar(!seguido); }; clearTimeout(espera); if (seguido) espera = window.setTimeout(hace, 90); else hace();
   };
   const sitio = alNivel(c, natural).y, aviso = queEncima(c, mundo), mas = hacer('details', { className: 'casa', open: abierto }, hacer('summary', {}, 'Más opciones'), ...detalles(c, cambia), hacer('h3', {}, 'Suelo'), deslizador(redondo(c.y - sitio), -3, 3, (v) => cambia({ y: redondo(sitio + v) }, 'suelo'), 'Subir o bajar'));
   const h = mundo.propias.de(c.id), nombres = paredes(c), puesto: CambioEdificio = { frentes: { lados: nombres.length, de: Object.fromEntries(nombres.map((n, i) => [i, c.frentes?.[n] ?? {}])) } };
@@ -883,7 +883,7 @@ const cercable = (e: Edificio, o: Lugar): Cercable => ({ id: e.id, en: medio(e, 
 const cercableCasa = (c: Casa): Cercable => { const xs = c.anillo.filter((_, i) => !(i % 2)), ys = c.anillo.filter((_, i) => i % 2); return { id: c.id, en: [redondo((Math.min(...xs) + Math.max(...xs)) / 2), redondo((Math.min(...ys) + Math.max(...ys)) / 2)], anillo: c.anillo }; };
 function cercableDe(id: string): Cercable | null { const h = mundo.propias.de(id); if (h) return cercable(h.e, h.c.en); const q = edificioDe(id); if (q) return cercable(q.e, q.origen); const c = casaDe(id); return c ? cercableCasa(c) : null; }
 const cercar: Cercar = new Cercar({
-  mundo, ed: () => historia.actual, cambiar, avisar, dibujar: () => pedirDibujo(), nuevoId, vidrio, suelo: (x, y) => lugarEn(x, y), todos: () => [...[...mundo.propias.todas].map((h) => cercable(h.e, h.c.en)), ...[...mundo.mudados.todos].map((h) => cercable(h.e, h.origen)), ...mundo.chunks.armados.flatMap(([, d]) => d.edificios.map((e) => cercable(e, d.origen))), ...(mundo.casas?.todas ?? []).map(cercableCasa)],
+  mundo, ed: () => historia.actual, cambiar, avisar, dibujar: () => pedirDibujo(), nuevoId, vidrio, rayo: (x, y) => rayoEn(x, y).clone(), lejos: (x, y) => blancos(rayoEn(x, y).clone(), true)[0]?.t ?? Infinity, suelo: (x, y) => lugarEn(x, y), todos: () => [...[...mundo.propias.todas].map((h) => cercable(h.e, h.c.en)), ...[...mundo.mudados.todos].map((h) => cercable(h.e, h.origen)), ...mundo.chunks.armados.flatMap(([, d]) => d.edificios.map((e) => cercable(e, d.origen))), ...(mundo.casas?.todas ?? []).map(cercableCasa)],
   bajo: (x, y) => { const b = blancos(rayoEn(x, y).clone()).find((q) => q.b.que === 'edificio' || q.b.que === 'casa' || q.b.que === 'propia')?.b; if (b?.que === 'propia') return cercableDe(b.c.id); if (b?.que === 'edificio') return cercableDe(b.e.id); return b?.que === 'casa' ? cercableCasa(b.c) : null; },
   elegir: (id) => { elegido = id ? { que: 'cerco', id } : null; marcar(); pintarPanel(); pedirDibujo(30); },
 }, $('bandeja'));
@@ -897,7 +897,7 @@ function pintarCerco(p: HTMLElement, c: Cerco) {
   const q = CLASES[c.tipo], casa = c.casa ? cercableDe(c.casa) : null, nombre = c.casa && edificioDe(c.casa)?.e.nombre, como = !c.porton ? 'no' : c.porton.hoja ? 'cerrado' : 'abierto', pon = (n: Partial<Cerco>, clave = '') => { if (clave) { historia.hacer(conCercos(historia.actual, [{ ...cercoDe(c.id)!, ...n }]), `${c.id} ${clave}`); refrescar(false); } else cercar.guardar({ ...cercoDe(c.id)!, ...n }); };
   p.replaceChildren(hacer('h2', {}, q.nombre), hacer('p', {}, sueltos.has(c.id) ? 'El edificio que rodeaba ya no está en el mapa.' : c.casa ? `Cerco de ${nombre || (casaDe(c.casa) || propiaDe(c.casa) ? 'una casa' : 'un edificio')}` : 'Cerco hecho a mano'), tarjetas(c.tipo, (t) => pon(estiloDe(t))),
     deslizador(c.alto, q.min, q.max, (alto) => pon({ alto }, 'alto')), muestras(q.colores, c.color, (color, seguido) => pon({ color }, seguido ? 'color' : '')),
-    hacer('h3', {}, 'Lados'), hacer('p', {}, 'Un clic saca o pone el lado. En el mapa, arrastrá las bolitas para correrlos.'), plano(c, casa?.anillo ?? null, (k) => cercar.alternar(cercoDe(c.id)!, k)),
+    hacer('h3', {}, 'Lados'), hacer('p', {}, `Un clic saca o pone el lado. En el mapa, las bolitas naranjas corren un lado y las blancas, un punto${c.casa ? '' : '; la verde lleva el cerco entero'}. Esc cancela.`), plano(c, casa?.anillo ?? null, (k) => cercar.alternar(cercoDe(c.id)!, k)),
     hacer('h3', {}, 'Entrada'), hacer('div', { className: 'tres', role: 'group', ariaLabel: 'Entrada' }, ...([['no', 'Sin entrada'], ['abierto', 'Abierta'], ['cerrado', 'Con portón']] as const).map(([k, t]) => { const b = hacer('button', { type: 'button', textContent: t, onclick: () => cercar.porton(cercoDe(c.id)!, k) }); b.setAttribute('aria-pressed', String(k === como)); return b; })),
     ...(c.porton ? [hacer('details', {}, hacer('summary', {}, 'Más opciones'), fila('Ancho (m)', numero(c.porton.ancho, 0.7, 12, 0.1, (ancho) => pon({ porton: { ...c.porton!, ancho } }))))] : []),
     hacer('div', { className: 'botones' }, hacer('button', { textContent: 'Enfocar', onclick: enfocarElegido }), hacer('button', { textContent: 'Sacar el cerco', onclick: () => sacarCerco(c.id) }), ...(c.casa && mundo.traiaCerco(c.casa) ? [hacer('button', { textContent: 'Volver a como venía', onclick: () => volver(c.id, false) })] : [])));
