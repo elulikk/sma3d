@@ -50,14 +50,14 @@ export class ModoDios {
   /** Los poderes a mano para la parca. Los números quedan para cambiar de modo: se eligen con la rueda y se tiran con clic. */
   private armarBarra() {
     const boton = (id: string, nombre: string, que: string, tecla: string, hacer: () => void) => { const letra = crear('span', '', nombre), b = crear('button', '', icono(id), letra, ...(tecla ? [crear('kbd', '', tecla)] : [])); b.title = tecla ? `${que} (${tecla})` : que; b.onclick = () => { if (this.a.jugando()) hacer(); b.blur(); }; this.a.barra.append(b); return { b, letra }; };
-    const l = PODERES.map(([p, nombre, que]) => boton(p, p === 'lluvia' ? 'Lluvia' : nombre, que, '', () => { this.mano = p; this.poner(); this.tirar(); })), t = boton('tamano', '', 'Tamaño del poder', 'T', () => this.agrandar()); boton('rehacer', 'Rehacer', 'Reconstruir todo', 'R', () => this.reconstruir());
+    const nada = boton('nada', 'Nada', 'Ningún poder', '', () => { this.mano = null; this.poner(); }).b, l = PODERES.map(([p, nombre, que]) => boton(p, p === 'lluvia' ? 'Lluvia' : nombre, que, '', () => { this.mano = p; this.poner(); this.tirar(); })), t = boton('tamano', '', 'Tamaño del poder', 'T', () => this.agrandar()); boton('rehacer', 'Rehacer', 'Reconstruir todo', 'R', () => this.reconstruir());
     this.a.barra.addEventListener('wheel', (e) => { if (this.rueda(e)) e.preventDefault(); }, { passive: false });
-    const antes = this.poner; this.poner = () => { antes(); l.forEach(({ b }, i) => b.setAttribute('aria-pressed', String(PODERES[i][0] === this.mano))); t.letra.textContent = ['Chico', 'Grande', 'Máximo'][this.fuerza]; }; this.poner();
+    const antes = this.poner; this.poner = () => { antes(); nada.setAttribute('aria-pressed', String(!this.mano)); this.a.barra.classList.toggle('nada', !this.mano); l.forEach(({ b }, i) => b.setAttribute('aria-pressed', String(PODERES[i][0] === this.mano))); t.letra.textContent = ['Chico', 'Grande', 'Máximo'][this.fuerza]; }; this.poner();
   }
   private agrandar() { this.fuerza = ((this.fuerza + 1) % 3) as Fuerza; this.poner(); this.a.avisar(`Tamaño: ${TAMANOS[this.fuerza].toLowerCase()}`); }
   /** Una tecla de la parca. Falso si no es de ella. */
   tecla(k: string) { if (!this.parca || this.abierto || !this.a.jugando() || (k !== 'KeyT' && k !== 'KeyR')) return false; if (k === 'KeyT') this.agrandar(); else this.reconstruir(); return true; }
-  /** La rueda pasa al poder que sigue, sin tirarlo; después del último queda ninguno. Falso si no es de la parca. */
+  /** La rueda pasa al poder que sigue, sin tirarlo; «Nada» va primero, y después del último se vuelve a él. Falso si no es de la parca. */
   rueda(e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>) {
     if (!this.parca || this.abierto || !this.a.jugando()) return false; const d = e.deltaY * (e.deltaMode ? 40 : 1); if (d * this.giro < 0) this.giro = 0; this.giro += d; if (Math.abs(this.giro) < 60) return true; // un panel táctil manda muchos pasos chiquitos
     const n = PODERES.length + 1, i = PODERES.findIndex(([p]) => p === this.mano) + 1, s = (i + (this.giro > 0 ? 1 : n - 1)) % n; this.giro = 0; this.mano = s ? PODERES[s - 1][0] : null; this.poner(); return true;
