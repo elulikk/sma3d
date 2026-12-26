@@ -142,6 +142,13 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Maceta negra que se ensancha, con un arbusto recortado en punta. */
+  'maceta-arbusto': { radio: 0.3, modelo: ({ color = '#1f2123', alto = 1.2 }: Datos = {}) => {
+    const p = new Piezas(), k = alto / 1.2; p.suma('pintado', new T.CylinderGeometry(0.29 * k, 0.21 * k, 0.5 * k, 16).translate(0, 0.25 * k, 0), color); p.suma('pintado', new T.CylinderGeometry(0.31 * k, 0.31 * k, 0.05 * k, 16).translate(0, 0.5 * k, 0), tono(color, 1.25));
+    for (let i = 0; i < 70; i++) { const t = i / 70, a = i * 2.4, r = 0.27 * (1 - t) * k, q = (0.11 - 0.05 * t) * k; p.suma('pintado', new T.IcosahedronGeometry(q, 0).translate(Math.cos(a) * r * (0.6 + 0.4 * azarDe(i, 3)), (0.57 + 0.58 * t) * k, Math.sin(a) * r * (0.6 + 0.4 * azarDe(i, 8))), tono('#4a6e30', 0.75 + 0.55 * azarDe(i, 5))); }
+    return p;
+  } },
+
   /** Jardinera angosta para colgar de una baranda o debajo de una ventana. */
   'jardinera-pared': { radio: 0, bultos: enPared, modelo: ({ color = '#4f8a4a', fondo = '#c8463a', con = 'flores', largo = 1, base = 1 }: Datos = {}) => {
     const p = new Piezas(), n = Math.max(3, Math.round(largo / 0.2)); p.caja('pintado', largo, 0.2, 0.2, 0, base, -0.12, color); p.caja('pintado', largo + 0.04, 0.04, 0.22, 0, base + 0.18, -0.12, tono(color, 0.8));
@@ -197,6 +204,15 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     p.suma('pintado', new T.CylinderGeometry(0.13, 0.17, 0.1, 10).translate(0, alto + 0.05, 0), color);
     p.suma('pintado', new T.SphereGeometry(0.24, 12, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.95, 0.6).translate(0, alto + 0.1, 0), color); p.suma('pintado', new T.CylinderGeometry(0.065, 0.085, 0.16, 10).translate(0, alto + 0.35, 0), color);
     p.suma('pintado', new T.SphereGeometry(0.13, 12, 9).scale(0.88, 1.16, 1).translate(0, alto + 0.53, -0.01), color); p.suma('pintado', new T.ConeGeometry(0.025, 0.07, 5).rotateX(-0.35).translate(0, alto + 0.52, -0.145), color);
+    return p;
+  } },
+
+  /** Antena de radio: mástil reticulado de tres patas con su varilla roja arriba. */
+  antena: { radio: 0.2, modelo: ({ color = '#9a9da0', alto = 5.2 }: Datos = {}) => {
+    const p = new Piezas(), pata = (k: number, h: number): P3[] => [[-0.16 * k, h, -0.1 * k], [0.16 * k, h, -0.1 * k], [0, h, 0.18 * k]];
+    pata(1, 0).forEach((q, i) => viga(p, q, pata(0.4, alto)[i], 0.045, 0.045, color));
+    for (let h = 0.45, i = 0; h < alto; h += 0.45, i++) { const k = 1 - (h / alto) * 0.6, a = pata(k, h), b = pata(k, h - 0.45); viga(p, b[i % 2], a[(i + 1) % 2], 0.025, 0.025, color); viga(p, a[0], a[2], 0.025, 0.025, color); viga(p, a[1], a[2], 0.025, 0.025, color); }
+    viga(p, [0, alto, 0], [0.001, alto + 1.1, 0], 0.03, 0.03, '#c7433a');
     return p;
   } },
 
