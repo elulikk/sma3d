@@ -7,6 +7,7 @@ import { HORMIGON } from './calles';
 import { TIERRA, type Vias } from './vias';
 import { RIPIO } from './ripio';
 import { ASFALTO, ASFALTO_U } from './asfalto';
+import { celda } from './pedregal';
 import { MANTO, MANTO_GLSL, MANTO_SUELO, conManto } from './manto';
 import { RELIEVE_RIPIO, RIPIO_N, shaderConRelieve } from './normales';
 
@@ -142,7 +143,7 @@ function texturaNormales(r: Relieve) {
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i, x = Math.max(1, Math.min(n - 2, i)), y = Math.max(1, Math.min(n - 2, j)), q = y * n + x;
     const nx = -(h[q + 1] - h[q - 1]) / (2 * paso), nz = -(h[q + n] - h[q - n]) / (2 * paso), s = 1 / Math.hypot(nx, 1, nz);
-    d[k * 4] = (nx * s * 0.5 + 0.5) * 255; d[k * 4 + 1] = s * 255; d[k * 4 + 2] = (nz * s * 0.5 + 0.5) * 255; d[k * 4 + 3] = 255;
+    d[k * 4] = (nx * s * 0.5 + 0.5) * 255; d[k * 4 + 1] = s * 255; d[k * 4 + 2] = (nz * s * 0.5 + 0.5) * 255; d[k * 4 + 3] = celda(r.x0 + i * paso, r.z0 + j * paso);
   }
   const t = new T.DataTexture(d, n, n);
   t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
@@ -222,7 +223,28 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         float roca = smoothstep(.72, .55, nMundo.y) * smoothstep(.35, .65, g2.b * .6 + g1.g * .4) * cerca;
         suelo = mix(suelo, vec3(.19, .18, .165) * (.7 + g1.b * .6), roca * .7);
 
+        vec3 nPelada = nMundo;
         ${MANTO_SUELO}
+        // En la montaña, donde no hay árboles es piedra (ver pedregal.ts): tapa el pasto, la tierra y el manto de copas. Los caminos se pintan después
+        float pd = texture2D(tNor, uvN).a;
+        float pedregal = smoothstep(.22, .44, pd + (g2.r - .5) * .2 + (g1.g - .5) * .14 * cerca); // el borde, irregular
+        // Vetas y chorreaduras que bajan torcidas por la piedra, miradas de costado
+        float u = (abs(nPelada.x) > abs(nPelada.z) ? vMundo.z : vMundo.x) + vMundo.y * .45;
+        vec3 r1 = texture2D(tRui, vMundo.xz / 233.).rgb, r2 = texture2D(tRui, vec2(u / 190., vMundo.y / 1100.)).rgb, r3 = texture2D(tRui, vec2(u / 43. + .5, vMundo.y / 310.)).rgb, r4 = texture2D(tRui, vec2(u / 13., vMundo.y / 26.)).rgb, r5 = texture2D(tRui, vec2(u / 4.3, vMundo.y / 4.3)).rgb;
+        float parado = smoothstep(.88, .6, nPelada.y);
+        vec3 roqueda = mix(vec3(.15, .143, .132), vec3(.243, .208, .168), smoothstep(.3, .7, r1.g)) * (.55 + .9 * r1.r);
+        roqueda *= 1. + parado * (.7 * smoothstep(.52, .8, r3.b) - .68 * smoothstep(.45, .7, r2.g) + (r4.r - .5) * .9 * (1. - smoothstep(600., 2500., dist)));
+        roqueda *= 1. + grano * .7 * cerca;
+        roqueda *= 1. + parado * ((r5.g - .5) * .8 * (1. - smoothstep(120., 500., dist)) + (r4.b - .5) * .7 * (1. - smoothstep(500., 1800., dist))); // grano sin estirar: de cerca no queda como pintada
+        float nieve = smoothstep(.34, .55, dot(lejano, vec3(.3, .5, .2))) * smoothstep(1350., 1650., vMundo.y);
+        pedregal *= 1. - nieve;
+        suelo = mix(suelo, roqueda, pedregal * .95);
+        // A ras pero con relieve: lomos, escalones y grietas que solo cambian la luz
+        vec3 b1 = texture2D(tRui, vMundo.xz / 67. + .21).rgb, b2 = texture2D(tRui, vMundo.xz / 19. + .63).rgb;
+        vec2 lomo = (b1.rg - .5) * .9 + (b2.rg - .5) * .8 * (1. - smoothstep(250., 1100., dist)) + (g1.rg - .5) * .7 * (1. - smoothstep(40., 220., dist));
+        float grieta = (1. - smoothstep(.0, .05, abs(b1.b - .5))) * (1. - smoothstep(150., 900., dist));
+        suelo *= 1. - .3 * grieta * pedregal;
+        nMundo = normalize(mix(nMundo, nPelada + vec3(r3.r - .5, 0., r2.b - .5) * (.3 + .7 * parado) + vec3(lomo.x, 0., lomo.y), pedregal));
         // Talud de un camino: arriba tierra cavada, con piedra donde quedó más parado; abajo relleno suelto, que el pasto va tapando
         float pelado = abs(vCorte.y);
         if (pelado > .01) {

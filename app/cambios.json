@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.107.0",
+    "fecha": "2026-12-26",
+    "titulo": "La montaña, de piedra",
+    "cambios": [
+      "En la montaña, lo que no tiene árboles ahora es piedra o sendero: nada de pasto ni tierra lisa.",
+      "El cerro Abanico es una gran pared de roca frente al lago, con sus canaletas y algún manchón de árboles.",
+      "La piedra es parte del cerro, a ras y con relieve; solo en algunos lugares sobresale como paredón o roca grande."
+    ]
+  },
+  {
     "version": "0.106.0",
     "fecha": "2026-12-26",
     "titulo": "Paredones y piedras en la montaña",
