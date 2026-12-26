@@ -12,6 +12,7 @@ import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { GALERIA, cartelesGaleria, galeria } from './galeria';
 import { DECO, cartelesDeco, deco } from './deco';
 import { COMISARIA, cartelesComisaria, comisaria } from './comisaria';
+import { PISOS_TEATRO, TEATRO, cartelesTeatro, teatro } from './teatro';
 import { conFotos } from './maqueta';
 import { REGIONAL, cartelesRegional, regional } from './regional';
 import { PARQUES, VEREDA, parques } from './parques';
@@ -330,6 +331,7 @@ export function contornos(estaciones: Estacion[]): number[][] {
     ...PATIOS_DE_LOSAS, ...pisosCalbuco(), ...PLAYAS.map((p) => p.flat()),
     ...PATIOS_ENFRENTE.map((q) => q.flatMap(([x, z]) => aMundo(ENFRENTE, x, z))),
     ...EXPLANADA.map((q) => q.flatMap(([x, z]) => aMundo(MUELLE, x, z))),
+    ...PISOS_TEATRO.map((q) => q.flatMap(([x, z]) => aMundo(TEATRO, x, z))),
     ...VEREDA.map((q) => q.flatMap(([x, z]) => aMundo(PARQUES, x, z))),
     ...Object.values(PISOS).map((q) => q.flatMap(([x, z]) => aMundo(HOSPITAL, x, z))),
     caja_(YPF, PLAYA.x0 - 0.5, PLAYA.z0 - 1, PLAYA.x1 + 0.5, PLAYA.z1 + 0.5),
@@ -408,6 +410,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(GALERIA, altura(GALERIA.en[0], -GALERIA.en[1])), o = galeria(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesGaleria(o.y));
+  }
+  {
+    const { g, suelo } = lugar(TEATRO, altura(TEATRO.en[0], -TEATRO.en[1])), o = teatro(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesTeatro(o.y));
   }
   {
     const { g, suelo } = lugar(COMISARIA, altura(COMISARIA.en[0], -COMISARIA.en[1])), o = comisaria(suelo);
