@@ -20,6 +20,7 @@ export class Jugador {
   modo: Modo = 'volar';
   estilo: Estilo = 'traje';
   /** Cuántos edificios hay alrededor de un punto, de 0 a 1: entre casas se vuela más despacio. */ cercania: (x: number, z: number) => number = () => 0;
+  /** Metros de risco sobre el terreno. */ risco: (x: number, z: number) => number = () => 0;
   /** La velocidad máxima de este momento, en m/s. */ tope = topeDe(0);
   /** Sin velocidad máxima, ni por la altura ni por los edificios. */ libre = false;
   vel = 0;                      // m/s, para mostrar
@@ -40,7 +41,7 @@ export class Jugador {
 
   suelo(x = this.x, z = this.z) { const t = this.r.altura(x, z); return t + this.escalonDe(x, z, t); }
   /** Cuánto se aparta el piso del terreno: sube en la vereda y baja en el cauce de un arroyo. */
-  private escalonDe(x: number, z: number, t = this.r.altura(x, z)) { return this.escalon(x, z) - this.hondura(x, z, t, this.cauce); }
+  private escalonDe(x: number, z: number, t = this.r.altura(x, z)) { return this.escalon(x, z) + this.risco(x, z) - this.hondura(x, z, t, this.cauce); }
   /** Metros libres sobre el lecho si ahí pasa un puente por encima del que va por el cauce; si no, Infinity. */
   private techo(x: number, z: number) {
     if (!this.cauce) return Infinity;
@@ -128,7 +129,8 @@ export class Jugador {
     this.mover(this.vx * dt, this.vz * dt);
     if (this.sube < 1) this.sube = Math.min(1, this.sube + dt / DESPEGUE.dura);
     const piso = this.base() + (this.sube < 1 ? this.desde + (DESPEGUE.alto - this.desde) * suave(this.sube) : 2);
-    this.y = Math.min(7000, Math.max(piso, this.y + this.vy * dt));
+    const y = this.y + this.vy * dt, duro = piso - this.risco(this.x, this.z); // contra un risco no salta de golpe a la cima: lo sube rápido
+    this.y = Math.min(7000, Math.max(duro, y >= piso ? y : y + (piso - y) * (1 - Math.exp(-dt * 10))));
     this.vel = Math.hypot(this.vx, this.vy, this.vz);
   }
 

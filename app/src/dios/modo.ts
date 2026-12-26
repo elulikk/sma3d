@@ -14,7 +14,7 @@ const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...de
 const icono = (id: string) => { const s = crear('span'); s.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`; return s.firstElementChild!; };
 
 interface Afuera extends Omit<Lugar, 'dano' | 'sonido' | 'edificios' | 'destello'> {
-  render: T.WebGLRenderer; camara: T.PerspectiveCamera; lienzo: HTMLElement; boton: HTMLElement; lugar: HTMLElement; huellas: string; jugando(): boolean; rumbo(): number;
+  render: T.WebGLRenderer; camara: T.PerspectiveCamera; lienzo: HTMLElement; boton: HTMLElement; lugar: HTMLElement; /** La barra de la parca. */ barra: HTMLElement; /** Metros de risco sobre el terreno. */ enRisco(x: number, z: number): number; /** Dejar la parca. */ soltar(): void; huellas: string; jugando(): boolean; rumbo(): number;
   /** Las casas de afuera del casco y los edificios especiales: llegan después. */ otras(): number[][];
   /** Congela la imagen mientras se preparan los sombreadores nuevos. */ tapar(): void;
 }
@@ -23,13 +23,15 @@ interface Afuera extends Omit<Lugar, 'dano' | 'sonido' | 'edificios' | 'destello
 export class ModoDios {
   abierto = false; readonly grupo = new T.Group(); readonly dano: Dano; private d?: Desastres; private sonido = new Sonido(); private poder: Poder = 'volcan'; private fuerza: Fuerza = 1; private mira?: T.Mesh; private donde: { x: number; y: number; z: number } | null = null;
   private huellas?: Huella[]; private pidiendo?: Promise<void>; private raton = new T.Vector2(); private hayRaton = false; private muestra?: T.Object3D; private destello = crear('div'); private quieto = matchMedia('(prefers-reduced-motion: reduce)').matches; private miro = 0;
+  private parca = false; private poner = () => {}; private piso = (x: number, z: number) => this.d!.piso(x, z) + this.a.enRisco(x, z);
   private rehacer = crear('button', 'rehacer', 'Reconstruir todo');
 
   constructor(private a: Afuera) {
-    this.dano = new Dano(a.render); this.destello.id = 'destello'; a.lienzo.after(this.destello); a.boton.onclick = () => { this.alternar(); a.boton.blur(); }; this.armarPanel();
+    this.dano = new Dano(a.render); this.destello.id = 'destello'; a.lienzo.after(this.destello); a.boton.onclick = () => { this.alternar(); a.boton.blur(); }; this.armarPanel(); this.armarBarra();
     let x = 0, y = 0, cuando = 0; const l = a.lienzo;
     l.addEventListener('pointerdown', (e) => { x = e.clientX; y = e.clientY; cuando = e.timeStamp; });
     l.addEventListener('pointermove', (e) => { this.raton.set(e.clientX, e.clientY); this.hayRaton = e.pointerType === 'mouse'; });
+    l.addEventListener('mousedown', (e) => { if (e.button === 0 && this.parca && !this.abierto && document.pointerLockElement === l) this.tirar(); }); // el primer clic solo toma el mouse
     l.addEventListener('pointerup', (e) => { if (this.abierto && a.jugando() && e.button === 0 && Math.hypot(e.clientX - x, e.clientY - y) < 9 && e.timeStamp - cuando < 450) this.tocar(e.clientX, e.clientY); }); // arrastrar sigue siendo mirar
   }
   get desastres() { return this.d; }
@@ -37,21 +39,45 @@ export class ModoDios {
   arrasado(x: number, z: number) { return this.dano.activo && this.dano.celdas.tiene(x, z); }
 
   private armarPanel() {
-    const { lugar } = this.a, lista = crear('div', 'poderes'), botones = PODERES.map(([p, nombre, que]) => { const b = crear('button', '', icono(p), crear('span', '', nombre)); b.title = que; b.onclick = () => { this.poder = p; poner(); b.blur(); }; lista.append(b); return b; });
-    const tira = crear('div', 'tira'), radios = TAMANOS.map((n, i) => { const r = crear('input'); r.type = 'radio'; r.name = 'fuerza'; r.checked = i === 1; r.onchange = () => { this.fuerza = i as Fuerza; r.blur(); }; tira.append(crear('label', '', r, crear('span', '', n))); return r; }); tira.setAttribute('role', 'radiogroup'); tira.setAttribute('aria-label', 'Tamaño'); void radios;
-    const poner = () => botones.forEach((b, i) => b.setAttribute('aria-pressed', String(PODERES[i][0] === this.poder)));
+    const { lugar } = this.a, lista = crear('div', 'poderes'), botones = PODERES.map(([p, nombre, que]) => { const b = crear('button', '', icono(p), crear('span', '', nombre)); b.title = que; b.onclick = () => { this.poder = p; this.poner(); b.blur(); }; lista.append(b); return b; });
+    const tira = crear('div', 'tira'), radios = TAMANOS.map((n, i) => { const r = crear('input'); r.type = 'radio'; r.name = 'fuerza'; r.checked = i === 1; r.onchange = () => { this.fuerza = i as Fuerza; this.poner(); r.blur(); }; tira.append(crear('label', '', r, crear('span', '', n))); return r; }); tira.setAttribute('role', 'radiogroup'); tira.setAttribute('aria-label', 'Tamaño');
+    this.poner = () => { botones.forEach((b, i) => b.setAttribute('aria-pressed', String(PODERES[i][0] === this.poder))); radios.forEach((r, i) => { r.checked = i === this.fuerza; }); };
     const suena = crear('input', 'llave'); suena.type = 'checkbox'; suena.checked = true; suena.setAttribute('role', 'switch'); suena.onchange = () => { this.sonido.activo = suena.checked; if (!suena.checked) this.sonido.callar(); suena.blur(); };
-    this.rehacer.onclick = () => { this.d?.reconstruir(); this.a.avisar('Todo como estaba'); this.rehacer.blur(); }; lugar.append(lista, tira, crear('label', 'suena', 'Sonido', suena), this.rehacer); poner();
+    this.rehacer.onclick = () => { this.reconstruir(); this.rehacer.blur(); }; lugar.append(lista, tira, crear('label', 'suena', 'Sonido', suena), this.rehacer); this.poner();
   }
+  private reconstruir() { this.d?.reconstruir(); this.a.avisar('Todo como estaba'); }
+
+  /** Los poderes a mano para la parca: del 1 al 7 se tiran, con el 8 cambia el tamaño y con el 9 vuelve todo a como estaba. */
+  private armarBarra() {
+    const boton = (n: number, id: string, nombre: string, que: string, hacer: () => void) => { const letra = crear('span', '', nombre), b = crear('button', '', icono(id), letra, crear('kbd', '', String(n))); b.title = `${que} (${n})`; b.onclick = () => { hacer(); b.blur(); }; this.a.barra.append(b); return { b, letra }; };
+    const l = PODERES.map(([p, nombre, que], i) => boton(i + 1, p, p === 'lluvia' ? 'Lluvia' : nombre, que, () => this.usar(i + 1))), t = boton(8, 'tamano', '', 'Tamaño del poder', () => this.usar(8)); boton(9, 'rehacer', 'Rehacer', 'Reconstruir todo', () => this.usar(9)); boton(0, 'volar', 'Traje', 'Dejar la parca y volver al traje', () => this.a.soltar());
+    const antes = this.poner; this.poner = () => { antes(); l.forEach(({ b }, i) => b.setAttribute('aria-pressed', String(PODERES[i][0] === this.poder))); t.letra.textContent = ['Chico', 'Grande', 'Máximo'][this.fuerza]; }; this.poner();
+  }
+  /** Una tecla de la barra. */
+  usar(n: number) {
+    if (!this.a.jugando()) return; if (n === 9) return this.reconstruir();
+    if (n === 8) { this.fuerza = ((this.fuerza + 1) % 3) as Fuerza; this.poner(); return this.a.avisar(`Tamaño: ${TAMANOS[this.fuerza].toLowerCase()}`); }
+    const p = PODERES[n - 1]; if (!p) return; this.poder = p[0]; this.poner(); this.tirar();
+  }
+  /** Tira el poder elegido al medio de la pantalla. */
+  private tirar() { this.alistar(); const b = this.a.lienzo.getBoundingClientRect(); this.tocar(b.left + b.width / 2, b.top + b.height / 2); }
+  /** Al tomar o dejar la parca. */
+  empuniar(si: boolean) { if (si === this.parca) return; this.parca = si; if (si) { this.alistar(); this.a.avisar('Del 1 al 7 tirás un poder donde mirás; con clic, lo repetís'); } else this.guardar(); }
+
+  /** Baja lo que falta y prepara los sombreadores, una sola vez mientras se usa. */
+  private alistar() {
+    this.sonido.abrir(); void this.pedir();
+    if (!this.d) { this.d = new Desastres({ ...this.a, dano: this.dano, sonido: this.sonido, edificios: () => this.edificios(), destello: (f) => this.brillar(f) }); this.muestra = this.d.muestras(); this.grupo.add(this.d.grupo); this.mira = this.nuevaMira(); this.grupo.add(this.mira); }
+    if (!this.dano.activo) { this.a.tapar(); this.dano.prender(true); }
+  }
+  private guardar() { if (this.abierto || this.parca) return; if (this.mira) this.mira.visible = false; if (this.d && !this.d.hay) { this.a.tapar(); this.dano.prender(false); } }
 
   alternar(si = !this.abierto) {
     if (si === this.abierto || !this.a.jugando()) return; this.abierto = si; this.a.lugar.hidden = !si; this.a.boton.setAttribute('aria-pressed', String(si)); document.body.classList.toggle('dios', si);
     if (si) {
-      document.exitPointerLock?.(); this.sonido.abrir(); void this.pedir();
-      if (!this.d) { this.d = new Desastres({ ...this.a, dano: this.dano, sonido: this.sonido, edificios: () => this.edificios(), destello: (f) => this.brillar(f) }); this.muestra = this.d.muestras(); this.grupo.add(this.d.grupo); this.mira = this.nuevaMira(); this.grupo.add(this.mira); }
-      if (!this.dano.activo) { this.a.tapar(); this.dano.prender(true); }
+      document.exitPointerLock?.(); this.alistar();
       this.a.avisar('Elegí un poder y tocá dónde. Para mirar, arrastrá');
-    } else { if (this.mira) this.mira.visible = false; if (this.d && !this.d.hay) { this.a.tapar(); this.dano.prender(false); } }
+    } else this.guardar();
   }
   private pedir() { return (this.pidiendo ??= traer(this.a.huellas).then(async (b) => { this.huellas = abrirHuellas(JSON.parse(await b.text())); this.todas = undefined; }).catch((e) => { this.pidiendo = undefined; console.warn('huellas', e); })); }
   private todas?: Huella[]; private otras = -1;
@@ -62,7 +88,7 @@ export class ModoDios {
 
   private brillar(f: number) { const e = this.destello; e.style.transition = 'none'; e.style.opacity = String(f * (this.quieto ? 0.25 : 1)); void e.offsetWidth; e.style.transition = 'opacity 1.1s ease-out'; e.style.opacity = '0'; }
   private rayo(x: number, y: number) {
-    const { camara, lienzo } = this.a, b = lienzo.getBoundingClientRect(), v = new T.Vector3(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2, 0.5).unproject(camara).sub(camara.position).normalize(); return apuntar(this.d!.piso, camara.position, v);
+    const { camara, lienzo } = this.a, b = lienzo.getBoundingClientRect(), v = new T.Vector3(((x - b.left) / b.width) * 2 - 1, 1 - ((y - b.top) / b.height) * 2, 0.5).unproject(camara).sub(camara.position).normalize(); return apuntar(this.piso, camara.position, v);
   }
   private tocar(x: number, y: number) {
     const p = this.rayo(x, y); if (!p) { this.a.avisar('Ahí no hay suelo: apuntá más abajo'); return; } if (!this.a.relieve.adentro(p.x, p.z, 600)) { this.a.avisar('Eso queda fuera del mapa'); return; }
@@ -71,9 +97,9 @@ export class ModoDios {
 
   private nuevaMira() { const n = 96, g = new T.BufferGeometry(), idx: number[] = [], uv: number[] = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array((n + 1) * 6), 3)); for (let k = 0; k <= n; k++) { uv.push(k / n, 0, k / n, 1); if (k) idx.push(k * 2 - 2, k * 2 - 1, k * 2, k * 2 - 1, k * 2 + 1, k * 2); } g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const m = new T.Mesh(g, this.d!.m.mira); m.frustumCulled = m.visible = false; m.renderOrder = 1200; return m; }
   private ponerMira() {
-    const m = this.mira!; if (!this.abierto || !this.hayRaton || document.querySelector('dialog[open]')) { m.visible = false; return; } if (this.miro++ % 2) return;
-    const p = (this.donde = this.rayo(this.raton.x, this.raton.y)); m.visible = !!p; if (!p) return; const r = ALCANCE[this.poder][this.fuerza] * (this.poder === 'meteorito' ? ONDA : 1), a = m.geometry.getAttribute('position'), ancho = Math.max(0.4, Math.hypot(p.x - this.a.ojo.x, p.y - this.a.ojo.y, p.z - this.a.ojo.z) * 0.006);
-    for (let k = 0; k <= 96; k++) for (const s of [0, 1]) { const w = (k / 96) * Math.PI * 2, q = r + (s ? ancho : 0), x = p.x + Math.cos(w) * q, z = p.z + Math.sin(w) * q; a.setXYZ(k * 2 + s, x, this.d!.piso(x, z) + 0.6, z); } a.needsUpdate = true;
+    const m = this.mira!; const centro = this.parca && !this.abierto; if (!(centro || (this.abierto && this.hayRaton)) || document.querySelector('dialog[open]')) { m.visible = false; return; } if (this.miro++ % 2) return;
+    const b = this.a.lienzo.getBoundingClientRect(), p = (this.donde = centro ? this.rayo(b.left + b.width / 2, b.top + b.height / 2) : this.rayo(this.raton.x, this.raton.y)); m.visible = !!p; if (!p) return; const r = ALCANCE[this.poder][this.fuerza] * (this.poder === 'meteorito' ? ONDA : 1), a = m.geometry.getAttribute('position'), ancho = Math.max(0.4, Math.hypot(p.x - this.a.ojo.x, p.y - this.a.ojo.y, p.z - this.a.ojo.z) * 0.006);
+    for (let k = 0; k <= 96; k++) for (const s of [0, 1]) { const w = (k / 96) * Math.PI * 2, q = r + (s ? ancho : 0), x = p.x + Math.cos(w) * q, z = p.z + Math.sin(w) * q; a.setXYZ(k * 2 + s, x, this.piso(x, z) + 0.6, z); } a.needsUpdate = true;
   }
   get apuntado() { return this.donde; }
 

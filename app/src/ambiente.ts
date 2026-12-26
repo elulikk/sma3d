@@ -76,10 +76,12 @@ export function crearCielo(ruido: T.Texture) {
   return malla;
 }
 
+/** Cuánto tapa cada metro de agua, y cuánto se ve el agua justo en el borde. */
+const CLARA = '.17', ORILLA = '.04';
 /** Alturas y color del terreno, para que el lago refleje los cerros. */
 export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, satelite: T.Texture) {
   const m = new T.ShaderMaterial({
-    fog: true,
+    fog: true, transparent: true,
     uniforms: T.UniformsUtils.merge([T.UniformsLib.fog, { sol: { value: SOL }, bruma: { value: BRUMA }, t: { value: 0 }, r: { value: null } }]),
     vertexShader: `varying vec3 w;
       #include <fog_pars_vertex>
@@ -88,15 +90,16 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
       }`,
     fragmentShader: `varying vec3 w; uniform vec3 sol, bruma; uniform float t; uniform sampler2D r; uniform float espejado; ${VIENTO_GLSL}
       ${SALPICA_GLSL}
+      uniform sampler2D tAlt; uniform vec4 zona;
       #ifdef REFLEJO
-      uniform sampler2D tAlt, tSat, tRui; uniform vec4 zona; uniform int pasos;
+      uniform sampler2D tSat, tRui; uniform int pasos;
       #endif
       #include <common>
       #include <fog_pars_fragment>
       ${GOTAS_GLSL}
+      float cota(vec2 p){ return textureLod(tAlt, ((p - zona.xy) / zona.z * (zona.w - 1.) + .5) / zona.w, 0.).r + 640.; }
       #ifdef REFLEJO
       ${NUBES_GLSL}
-      float cota(vec2 p){ return textureLod(tAlt, ((p - zona.xy) / zona.z * (zona.w - 1.) + .5) / zona.w, 0.).r + 640.; }
       // Lo que se ve en el espejo: se avanza por el rayo a pasos cada vez más largos hasta dar contra un cerro; si no hay, el cielo
       vec3 espejo(vec3 e){
         float s = 25., antes = 0.; bool toca = false;
@@ -146,7 +149,9 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         c += vec3(1., .9, .7) * pow(max(dot(e, sol), 0.), 380.) * 2.5 * espejado * horaDir * horaCerro(w.xz) * max(0., 1. - climA.x * 1.5);
         gl_FragColor = vec4(c, 1.);
         #endif
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, espuma, min(surca.z, 1.) * .72);
+        // En lo bajo se ve el fondo: cuanta más agua hay en el camino, más tapa. Lo que espeja no deja pasar
+        float hondo = max(0., w.y - cota(w.xz)), agua = 1. - exp(-hondo * ${CLARA} / max(v.y, .25)), cubre = mix(${ORILLA}, 1., agua); cubre = 1. - (1. - cubre) * (1. - min(f, 1.) * espejado);
+        gl_FragColor.rgb = mix(gl_FragColor.rgb + vec3(.01, .05, .045) * horaAmb * exp(-hondo * .5) * agua, espuma, min(surca.z, 1.) * .72); gl_FragColor.a = max(cubre, min(surca.z, 1.));
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

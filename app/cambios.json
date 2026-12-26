@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.85.0",
+    "fecha": "2026-12-25",
+    "titulo": "Los poderes de la parca y los riscos",
+    "cambios": [
+      "La parca tiene su barra de poderes: del 1 al 7 los tirás volando, donde estás mirando, sin entrar al modo dios. Con clic se repite el último, el 8 cambia el tamaño, el 9 reconstruye todo y el 0 vuelve al traje",
+      "Riscos gigantes en los claros de la montaña, de menos de media manzana a casi dos. Se puede caminar por encima, y se apagan en Ajustes",
+      "El agua del lago es transparente en la orilla: se ve el fondo y el borde ya no queda marcado"
+    ]
+  },
+  {
     "version": "0.84.4",
     "fecha": "2026-12-25",
     "titulo": "Roca y Elordi",
