@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.105.0",
+    "fecha": "2026-12-26",
+    "titulo": "La playa del lago, solo arena",
+    "cambios": [
+      "La playa del lago Lácar queda limpia: sin matas, pasto ni piedras sobre la arena."
+    ]
+  },
+  {
     "version": "0.104.0",
     "fecha": "2026-12-26",
     "titulo": "Caso Comercial",
