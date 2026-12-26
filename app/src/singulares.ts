@@ -5,7 +5,9 @@ import type { MaterialesEdificios } from './edificios';
 import { CARDON, cardon, cartelesCardon } from './cardon';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
+import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { conFotos } from './maqueta';
+import { PAMPERO, cartelesPampero, pampero } from './pampero';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
 import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './muelle';
@@ -366,12 +368,20 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesMamuschka(o.y));
   }
   {
+    const { g, suelo } = lugar(PAMPERO, altura(PAMPERO.en[0], -PAMPERO.en[1])), o = pampero(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesPampero(o.y));
+  }
+  {
     const { g, suelo } = lugar(PARROQUIA, altura(PARROQUIA.en[0], -PARROQUIA.en[1])), o = parroquia(suelo);
     sumar(g, o, 6000); g.add(conFotos(o, materiales, granito), cartelesParroquia(o.y));
   }
   {
     const { g, suelo } = lugar(TIENDA, altura(TIENDA.en[0], -TIENDA.en[1])), o = tienda(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesTienda(o.y, o.ym));
+  }
+  {
+    const { g, suelo } = lugar(JUMBO, altura(JUMBO.en[0], -JUMBO.en[1])), o = jumbo(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesJumbo(o.y));
   }
   {
     const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);
