@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.84.4",
+    "fecha": "2026-12-25",
+    "titulo": "Roca y Elordi",
+    "cambios": [
+      "La esquina de Roca y Elordi está hecha de nuevo: Tienda Elordi con su vidriera en la ochava, la veterinaria Paimún y MAG Tecnología, con sus carteles, vidrieras y planta alta de entramado",
+      "Esa vereda es ahora de canto rodado sobre Elordi y de adoquincito en la esquina, con sus gabinetes, arbustos y farol"
+    ]
+  },
+  {
     "version": "0.84.3",
     "fecha": "2026-12-25",
     "titulo": "La Parroquia San José",
