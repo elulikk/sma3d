@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.117.0",
+    "fecha": "2026-12-26",
+    "titulo": "La Escuela 274",
+    "cambios": [
+      "La Escuela Provincial N.º 274 «Padre Enrique Olivares», en Gabriel Obeid y Drury, ahora es como la de verdad: ladrillo a la vista, la entrada con su escalinata, las letras y el cartel de madera sobre Obeid.",
+      "En la esquina, el cuerpo alto con la chimenea y la rampa; sobre Drury, el ala larga con sus ventanas, rejas y la escalera blanca.",
+      "Vereda, jardín, cerco, poste con los nombres de las calles y dos serbales frente a la entrada."
+    ]
+  },
+  {
     "version": "0.116.0",
     "fecha": "2026-12-26",
     "titulo": "Todo mojado",
