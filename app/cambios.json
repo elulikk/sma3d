@@ -1,5 +1,57 @@
 [
   {
+    "version": "0.100.0",
+    "fecha": "2026-12-26",
+    "titulo": "La Vieja Deli",
+    "cambios": [
+      "La Vieja Deli, el resto bar de Villegas y la costanera: casa de madera oscura con su entrada y el óvalo del nombre, galería vidriada sobre piedra, hastiales con cabriadas y paneles solares.",
+      "Su terreno: pérgola con enredaderas, cantero, césped con vallita, tótem tallado, vereda de lajas y postes con reflectores.",
+      "De noche se prenden las guirnaldas y se ve el salón iluminado.",
+      "Dos piezas nuevas para el editor: vallita baja de hierro y poste de madera con reflectores."
+    ]
+  },
+  {
+    "version": "0.99.0",
+    "fecha": "2026-12-26",
+    "titulo": "Teatro San José",
+    "cambios": [
+      "El Teatro San José, sobre Capitán Drury, rehecho a mano: galpón de tablas con el techo desparejo, la puerta de dos hojas con banderola, la ventana del altillo y su cartel de madera.",
+      "La casita de informes de ocho lados, con sus ventanas de paños y la linterna arriba.",
+      "El jardín con el camino a la puerta, los dos faroles, los arbustos, el banco de tronco, la talla y la vereda de lajas."
+    ]
+  },
+  {
+    "version": "0.98.0",
+    "fecha": "2026-12-26",
+    "titulo": "Costanera del Lácar",
+    "cambios": [
+      "La costanera desde el portón de troncos, al final de Roca, hasta las letras de San Martín de los Andes junto al muelle: adoquines en abanico, veredas de lajas y bolardos de madera.",
+      "Álamos, cipreses, faroles altos de madera, casillas, bancos y el monumento de los ciervos donde la avenida San Martín llega al lago.",
+      "La estación solar, y la baranda y los postes con banderines detrás de las letras.",
+      "Ocho objetos nuevos para el editor: portón de troncos, cerco de estacas, tapia de piedra, casilla, farol y bolardo de madera, contenedor y estación solar."
+    ]
+  },
+  {
+    "version": "0.97.0",
+    "fecha": "2026-12-26",
+    "titulo": "Banco Provincia (BPN)",
+    "cambios": [
+      "El BPN de Belgrano y Gabriel Obeid, modelado a mano: tablas rojizas, zócalo de piedra, techo de chapa azul, la torre con sus carteles y la casa blanca del ventanal de madera.",
+      "El jardín de la esquina con el cartel de madera, las matas, las piedras y el bicicletero; las casillas de entrada, la vereda y dos árboles.",
+      "La playa con el camión blindado, una camioneta y el muro de piedra. Los dos vehículos quedan para usar en el editor."
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "fecha": "2026-12-26",
+    "titulo": "Comisaría 23",
+    "cambios": [
+      "La Comisaría 23, en Belgrano y Perito Moreno, modelada a mano: casa baja blanca con chapa y marcos azules, la puerta de madera con el escudo, el pilar de piedra y sus carteles.",
+      "El galpón con su portón de chapa, el paso techado al patio, el paredón azul y la camioneta policial.",
+      "El jardín de la esquina con canteros azules, la ermita, los faroles, el mástil con la bandera, un abeto y la vereda ancha."
+    ]
+  },
+  {
     "version": "0.95.0",
     "fecha": "2026-12-26",
     "titulo": "Deco Store",
