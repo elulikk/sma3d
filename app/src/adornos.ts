@@ -200,6 +200,15 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Antena de radio: mástil reticulado de tres patas con su varilla roja arriba. */
+  antena: { radio: 0.2, modelo: ({ color = '#9a9da0', alto = 5.2 }: Datos = {}) => {
+    const p = new Piezas(), pata = (k: number, h: number): P3[] => [[-0.16 * k, h, -0.1 * k], [0.16 * k, h, -0.1 * k], [0, h, 0.18 * k]];
+    pata(1, 0).forEach((q, i) => viga(p, q, pata(0.4, alto)[i], 0.045, 0.045, color));
+    for (let h = 0.45, i = 0; h < alto; h += 0.45, i++) { const k = 1 - (h / alto) * 0.6, a = pata(k, h), b = pata(k, h - 0.45); viga(p, b[i % 2], a[(i + 1) % 2], 0.025, 0.025, color); viga(p, a[0], a[2], 0.025, 0.025, color); viga(p, a[1], a[2], 0.025, 0.025, color); }
+    viga(p, [0, alto, 0], [0.001, alto + 1.1, 0], 0.03, 0.03, '#c7433a');
+    return p;
+  } },
+
   /** Cartel tallado de jardín, entre dos postes y con remate en punta. */
   'cartel-tallado': { radio: 0.1, bultos: ({ ancho = 2.8 }) => enFila(ancho + 0.3, 0.1), modelo: ({ texto, color = '#a5622f', letra = '#f3dfb0', ancho = 2.8, alto = 0.8, base = 0.7 }: Datos = {}) => {
     const p = new Piezas(), techo = base + alto, sube = ancho * 0.24;

@@ -92,6 +92,7 @@ AIRE = {"cartel-poste": 1.8, "cartel-madera": 2.2, "cartel-parque": 2.5, "panel"
 VEDA += [(Point(q[0] + ox, q[1] + oy), AIRE.get(t, .9)) for t, l in muebles["puestos"].items() if AIRE.get(t, .9) for q in l]
 VEDA += [(LineString(aro(t)), centro["rampas"]["fondo"]) for l in centro["rampas"]["lineas"].values() for t in l if len(t) >= 4]     # las rampas quedan libres
 VEDA += [(Point(31.4 + ox, 64.8 + oy), 3.6), (Point(-65 + ox, -30.5 + oy), 4.5)]        # entradas de la municipalidad y de Parques
+VEDA += [(LineString([(297.1 + ox, 217.3 + oy), (290.6 + ox, 219.9 + oy)]), 2.2)]        # la puerta de Gendarmería, en la ochava de Roca y Belgrano
 # Las puertas y pórticos de las fichas (frentes): por delante se entra, así que ahí no va nada
 for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edificios"]:
     f = e.get("detalle", {}); lados = [l for r in e["anillos"] for q in [np.array(r).reshape(-1, 2) + (ox, oy)] for l in zip(q, np.roll(q, -1, 0))]

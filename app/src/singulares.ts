@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
 import type { MaterialesEdificios } from './edificios';
+import { GENDARMERIA, cartelesGendarmeria, gendarmeria } from './gendarmeria';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
@@ -371,6 +372,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(SPIRIT, altura(SPIRIT.en[0], -SPIRIT.en[1])), o = spirit(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesSpirit(o.y));
+  }
+  {
+    const { g, suelo } = lugar(GENDARMERIA, altura(GENDARMERIA.en[0], -GENDARMERIA.en[1])), o = gendarmeria(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesGendarmeria(o.y));
   }
   {
     const { g, suelo } = lugar(PAMPERO, altura(PAMPERO.en[0], -PAMPERO.en[1])), o = pampero(suelo);

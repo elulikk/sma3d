@@ -35,6 +35,7 @@ FILAS = [
     ("adolfo-drury-entre-san-martin-y-villegas-este", 1, .12),
     ("adolfo-drury-entre-roca-y-san-martin-", .8, .4),                   # supuesto
     ("roca-entre-adolfo-drury-y-belgrano-", .5, .14),
+    ("roca-entre-belgrano-y-eduardo-elordi-sur", .5, .7),               # Gendarmería: árboles sobre la vereda, se ven en la foto
     ("belgrano-entre-san-martin-y-villegas-", 0, .25),
     ("eduardo-elordi-entre-perito-moreno-y-roca-este", 0, 0),            # MAG, Paimún y Tienda Elordi: sin árboles, visto en dos capturas
     ("roca-entre-eduardo-elordi-y-sarmiento-norte", 0, 0),               # arbustos, no árboles
