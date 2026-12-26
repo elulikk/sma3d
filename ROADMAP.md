@@ -458,6 +458,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Comisaría 23 (v0.96, hecho: `app/src/comisaria.ts`)
 - Supuestos (no se ven en las capturas): el costado de Perito Moreno, el fondo, el patio y las medidas.
 
+### BPN (v0.97, hecho: `app/src/bpn.ts`)
+- Belgrano y Gabriel Obeid, con jardín, vereda y playa; la puerta da a Obeid. Props nuevos: camioneta y camión blindado.
+- Medidas estimadas y fondos supuestos. La torre blanca de las fotos viejas se tomó como reemplazada. Los vehículos no frenan al caminar.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
