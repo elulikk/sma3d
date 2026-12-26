@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.85.1",
+    "fecha": "2026-12-26",
+    "titulo": "Jumbo Express",
+    "cambios": [
+      "La librería y juguetería Jumbo Express, en Roca y Elordi, está hecha de nuevo: la puerta en la ochava bajo el frente de ladrillo en punta, dinteles y zócalo de piedra, vidrieras con vidrios de colores y las dos ventanas del techo sobre Elordi",
+      "De noche se prenden sus vidrieras, el cartel y los apliques que iluminan la pared",
+      "La vereda de esa esquina es de baldosones grises, con el metegol y el arenero en la puerta"
+    ]
+  },
+  {
     "version": "0.85.0",
     "fecha": "2026-12-25",
     "titulo": "Los poderes de la parca y los riscos",

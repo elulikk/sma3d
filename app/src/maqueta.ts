@@ -17,7 +17,7 @@ export class Fotos {
   suma(que: string, g: T.BufferGeometry, color: string) {
     const p = g.index ? g.toNonIndexed() : g, n = p.getAttribute('position').count, c = new T.Color(color), m = new T.Color(MEDIO[que]), q = [c.r / m.r, c.g / m.g, c.b / m.b]; p.computeVertexNormals();
     const a = p.getAttribute('position'), h = p.getAttribute('normal'), uv = new Float32Array(n * 2);
-    for (let i = 0; i < n; i++) { uv[2 * i] = (Math.abs(h.getX(i)) > 0.5 ? a.getZ(i) : a.getX(i)) / 3; uv[2 * i + 1] = (Math.abs(h.getY(i)) > 0.9 ? a.getZ(i) : a.getY(i)) / 3; }
+    for (let i = 0; i < n; i++) { const x = h.getX(i), z = h.getZ(i); uv[2 * i] = (Math.abs(h.getY(i)) < 0.1 && Math.abs(x * z) > 0.3 ? a.getX(i) * z - a.getZ(i) * x /* pared en diagonal: a lo largo */ : Math.abs(x) > 0.5 ? a.getZ(i) : a.getX(i)) / 3; uv[2 * i + 1] = (Math.abs(h.getY(i)) > 0.9 ? a.getZ(i) : a.getY(i)) / 3; }
     p.setAttribute('uv', new T.BufferAttribute(uv, 2)); p.setAttribute('color', new T.Float32BufferAttribute(Array.from({ length: n }, () => q).flat(), 3));
     this.lotes.set(que, [...(this.lotes.get(que) ?? []), p]);
   }
