@@ -618,3 +618,8 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - El terreno bajo el agua sigue parejo: la hondura es estimada en el sombreador a partir de la distancia a la orilla que se ve. Verde claro en la orilla, verde azulado y azul casi negro en lo hondo; el Lácar real llega a 277 m (IGN). De la bahía no hay batimetría.
 - Algas en la bahía del pueblo (la playa de arena no), la pared del Abanico bajo el agua, orilla con espuma y paños de calma y rizado. Sin mallas ni texturas descargadas.
 - [ ] Al pie del Abanico queda una franja de tierra y pasto entre la pared y el agua: es del terreno, no del agua.
+
+### El mapa en 3D (v0.115.0, hecho: `mapa3d.ts`, `mapaSombras.ts`, `mapaLugares.ts`)
+- La tecla M abre el pueblo en ángulo, en dos estilos (Skyrim y dibujado). Se baja y se arma al abrirlo, con lienzo propio; mientras está abierto el juego no dibuja. En el celular se libera al cerrarlo.
+- Cada lugar nuevo que se modele se suma a mano en `mapaLugares.ts`.
+- Las casas son los volúmenes de lejos, no los modelos detallados.

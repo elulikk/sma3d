@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.115.0",
+    "fecha": "2026-12-26",
+    "titulo": "El mapa, en 3D",
+    "cambios": [
+      "La tecla M abre el pueblo en 3D, visto en ángulo: se arrastra, se acerca y se gira.",
+      "Dos estilos para elegir: «Skyrim», frío y con nubes en los bordes, y «Dibujado», a tinta sobre papel viejo.",
+      "Marcadores en más de cuarenta lugares. Tocá uno y viajás hasta ahí; también se puede ir a cualquier otro punto.",
+      "Una flecha muestra dónde estás y para dónde mirás."
+    ]
+  },
+  {
     "version": "0.114.0",
     "fecha": "2026-12-26",
     "titulo": "A manejar",

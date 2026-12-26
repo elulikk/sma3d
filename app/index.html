@@ -89,9 +89,14 @@
   <div id="controlesAjustes"></div>
 </dialog>
 
-<dialog id="dMapa"><header><h2>¿A dónde vamos?</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
-  <div id="marco"><div id="visor"><div id="mapa"><img alt="Mapa satelital de la zona" draggable="false"><div id="marcas"></div><i id="yo"></i></div></div><button id="bAcercar" type="button">Acercar</button></div>
-  <form id="ir"><label for="irA">Coordenadas o enlace de Street View</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form>
+<dialog id="dMapa" data-mapa="skyrim" aria-label="Mapa">
+  <canvas id="mLienzo" tabindex="-1" aria-label="San Martín de los Andes en 3D"></canvas><div id="mNombres" aria-hidden="true"></div><div id="mMarcas"></div><i id="mYo"></i><i id="mPunto" hidden></i>
+  <h2>¿A dónde vamos?</h2>
+  <div id="mArriba"><div id="mEstilos" role="group" aria-label="Estilo del mapa"><button data-e="skyrim">Skyrim</button><button data-e="tinta">Dibujado</button></div><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></div>
+  <div id="mAbajo"><button id="mAca">Dónde estoy</button><button id="mTodo">Ver todo</button>
+    <details><summary>Ir a coordenadas</summary><form id="ir"><label for="irA">Coordenadas o enlace de Street View</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form></details></div>
+  <section id="mFicha" hidden><p id="fTipo"></p><h3 id="fNombre"></h3><div><button id="fIr">Ir a este lugar</button><button id="fCerrar">Cerrar</button></div></section>
+  <p id="mCargando">Dibujando el mapa…</p>
 </dialog>
 
 <dialog id="dAyuda"><header><h2>Controles</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
@@ -110,7 +115,7 @@
     <dt>En el auto</dt><dd><kbd>W</kbd> acelera, <kbd>S</kbd> frena y da marcha atrás, <kbd>A</kbd><kbd>D</kbd> doblan y <kbd>Espacio</kbd> es el freno de mano, para derrapar. <kbd>E</kbd> cambia la cámara y <kbd>R</kbd> lo vuelve a poner en la calle. Con <kbd>1</kbd> te bajás y queda estacionado</dd>
     <dt>Joystick</dt><dd>En el auto: gatillos para acelerar y frenar, palanca izquierda para doblar, A freno de mano, Y cámara</dd>
     <dt>En la parca</dt><dd>Arranca en «Nada», sin ningún poder. Con la rueda elegís uno y con clic lo tirás donde estás mirando. <kbd>T</kbd> cambia el tamaño y <kbd>R</kbd> reconstruye todo</dd>
-    <dt><kbd>M</kbd></dt><dd>Mapa, para ir a cualquier lado</dd>
+    <dt><kbd>M</kbd></dt><dd>Mapa en 3D, para ir a cualquier lado. Se arrastra; la ruedita acerca, y el botón derecho, Q y E lo giran</dd>
     <dt><kbd>G</kbd></dt><dd>Ajustes gráficos</dd>
     <dt><kbd>C</kbd></dt><dd>Copiar el punto de vista: coordenadas, rumbo, inclinación, vereda y edificio. Se puede pegar en el mapa para volver</dd>
     <dt><kbd>N</kbd></dt><dd>Mostrar u ocultar los nombres</dd>
@@ -123,7 +128,7 @@
     <dt>Flechas</dt><dd>Caminando, saltar. Volando, subir y bajar</dd>
     <dt>Caminar</dt><dd>Si tocás ese botón mientras volás, aterriza de un golpe</dd>
     <dt>Manejar</dt><dd>La palanca dobla y las flechas aceleran y frenan. Palanca hacia abajo: freno de mano</dd>
-    <dt>Mapa</dt><dd>Tocá un punto para ir. «Acercar» lo agranda, y se corre con el dedo</dd>
+    <dt>Mapa</dt><dd>Tocá un lugar o cualquier punto para ir. Se corre con un dedo; con dos se acerca y se gira</dd>
     <dt>Coordenadas</dt><dd>Tocalas, abajo, para copiar el punto de vista. Se puede pegar en el mapa para volver</dd>
     <dt>Parca</dt><dd>Tocá un poder de la barra y cae donde estás mirando</dd>
     <dt>Modo dios</dt><dd>Elegí un desastre y tocá dónde. «Reconstruir todo» deja el pueblo como estaba</dd>

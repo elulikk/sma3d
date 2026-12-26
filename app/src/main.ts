@@ -32,7 +32,9 @@ import { Sendas } from './sendas';
 import { Rutas } from './rutas';
 import type { DatosRutas } from './rutasDatos';
 import { Pegados, buscador } from './pegados';
-import { capaDelMapa, manchas } from './mapa';
+import { manchas } from './mapa';
+import './mapa3d.css';
+import type { Destino, Mapa3d } from './mapa3d';
 import { Mudados, planosDe } from './mudados';
 import { Propias, aMundo, contorno } from './propias';
 import { alcancePatio } from './patio';
@@ -109,7 +111,7 @@ async function bajar(alAvanzar: (p: number) => void) {
   usarCatalogo(extra.pop() as Catalogo);
   const alturas = abrirAlturas(new Uint8Array(await new Response(t.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()), mundo.n);
   const foto = new Blob([s], { type: CHICA ? 'image/webp' : 'image/jpeg' });
-  return { mundo, extra, alturas, foto, imagen: await createImageBitmap(foto) };
+  return { mundo, extra, alturas, imagen: await createImageBitmap(foto) };
 }
 
 /** Lo cambiado con el editor (ediciones.ts). Si falta o está roto, el mapa va como vino. Pregunta siempre si hay algo nuevo: cambia sin que cambie la versión. */
@@ -127,7 +129,7 @@ async function iniciar() {
   const traerCaminos = (): Promise<DatosCaminos | null> => traer(dato('caminos.json')).then(async (b) => JSON.parse(await b.text())).catch((e) => { console.warn(e); return null; });
   const caminos = ajustes.valores.caminos ? traerCaminos() : null; // apagados, ni se bajan; si falla, quedan pintados sobre la ladera
   const ediciones = traerEdiciones();
-  const { mundo: crudo, extra, alturas, foto, imagen } = await carga.insistir(() => bajar((p) => carga.etapa('bajar', p)));
+  const { mundo: crudo, extra, alturas, imagen } = await carga.insistir(() => bajar((p) => carga.etapa('bajar', p)));
   const hechas = await ediciones, { calles } = hechas, mundo = conRios(conCalles(crudo, calles), hechas); // las calles del mapa que cambió el editor
   const [indiceCrudo, catalogo, catalogoEdificios, datosCarteles, arroyosCrudos, rutasCrudas] = extra, indice = conIndice(indiceCrudo, calles), datosRutas = rutasPartidas(crudo, rutasCrudas, calles);
   carga.etapa('armar', 0); await respirar();
@@ -359,26 +361,27 @@ async function iniciar() {
   const brujula = crearBrujula($('brujula'));
   crearPanel($('controlesAjustes'));
   const abrir = (id: string) => { document.exitPointerLock?.(); control.soltar(); $<HTMLDialogElement>(id).showModal(); };
-  const abrirMapa = () => {
-    Object.assign($('yo').style, {
-      left: `${((j.x - relieve.x0) / relieve.lado) * 100}%`, top: `${((j.z - relieve.z0) / relieve.lado) * 100}%`, transform: `rotate(${-j.giro}rad)`,
-    });
-    const i = mapa.querySelector('img')!; if (!i.src) { // la misma foto del terreno, sin bajarla de nuevo
-      i.src = URL.createObjectURL(foto); const l = manchas(capa.ed); if (l.length || nuevos.length) try { i.after(capaDelMapa(l, nuevos, imagen, relieve)); } catch (e) { console.warn('mapa', e); }
-    }
-    abrir('dMapa'); acercarMapa(false);
+  // ---------- mapa (mapa3d.ts): se arma la primera vez que se abre
+  let mapa: Mapa3d | undefined, armando = false; const dMapa = $<HTMLDialogElement>('dMapa');
+  const abrirMapa = async () => {
+    manejo.callar(); abrir('dMapa'); if (mapa) return mapa.abrir(j.x, j.z, j.giro); if (armando) return;
+    armando = true; const espera = $('mCargando'); espera.textContent = 'Dibujando el mapa…'; espera.hidden = false;
+    try {
+      const inflar = async (b: Blob) => new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+      const [{ crearMapa3d }, lejos, simples] = await Promise.all([import('./mapa3d'), cargarLejos(__VERSION__), traer(dato('casas.bin')).then(inflar)]);
+      mapa = await crearMapa3d({ mundo, relieve, indice, imagen, lejos, casas: simples, manchas: manchas(capa.ed), caminos: nuevos, chica: CHICA, ir: irA });
+      espera.hidden = true; if (dMapa.open) mapa.abrir(j.x, j.z, j.giro);
+    } catch (e) { console.warn('mapa', e); espera.textContent = 'No se pudo armar el mapa. Cerralo y abrilo de nuevo para probar otra vez.'; }
+    armando = false;
   };
-  const mapa = $('mapa'), visor = $('visor');
-  const acercarMapa = (si: boolean) => {
-    mapa.classList.toggle('cerca', si); $('bAcercar').textContent = si ? 'Alejar' : 'Acercar';
-    const yo = $('yo'); visor.scrollTo(yo.offsetLeft - visor.clientWidth / 2, yo.offsetTop - visor.clientHeight / 2);
-    // Sin encimar nombres: primero el pueblo, después cerros y barrios mientras haya lugar
-    const puestos: DOMRect[] = [], borde = mapa.getBoundingClientRect();
-    for (const m of [...$('marcas').children].sort((a, b) => +a.classList.contains('menor') - +b.classList.contains('menor')) as HTMLElement[]) {
-      m.style.visibility = ''; const a = m.getBoundingClientRect();
-      if (a.left < borde.left || a.right > borde.right || puestos.some((b) => a.left < b.right + 3 && b.left < a.right + 3 && a.top < b.bottom && b.top < a.bottom)) m.style.visibility = 'hidden';
-      else puestos.push(a);
-    }
+  dMapa.addEventListener('close', () => { mapa?.cerrar(); if (CHICA) { mapa?.soltar(); mapa = undefined; } }); // en el celular no quedan dos lienzos ocupando memoria
+  /** Ir a lo elegido en el mapa. A un lugar con frente se llega mirándolo: a pie, desde la calle; volando, por arriba de los techos. */
+  const irA = ({ x, z, frente, lugar }: Destino) => {
+    if (!lugar) return void viajar(x, z);
+    const f = frente ?? 180, r = T.MathUtils.degToRad(f), vuela = j.modo === 'volar', d = vuela ? 40 : frente === undefined ? 25 : 14;
+    if (!viajar(x + Math.sin(r) * d, z - Math.cos(r) * d)) return;
+    if (j.modo === 'auto') return; // queda en la calle más cercana, como lo deja viajar
+    j.giro = aGiro((f + 180) % 360); j.cabeceo = vuela ? -0.4 : 0; if (vuela) j.y = j.suelo() + 21;
   };
   const viajar = (x: number, z: number) => {
     if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; } if (j.modo === 'auto') manejo.traer(x, z, manejo.auto.giro);
@@ -410,11 +413,6 @@ async function iniciar() {
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
     if (e.target === d || (e.target as HTMLElement).closest('[data-cerrar]')) d.close();
   }));
-  $('bAcercar').onclick = () => acercarMapa(!mapa.classList.contains('cerca'));
-  mapa.onclick = (e) => {
-    const b = mapa.getBoundingClientRect();
-    viajar(relieve.x0 + ((e.clientX - b.left) / b.width) * relieve.lado, relieve.z0 + ((e.clientY - b.top) / b.height) * relieve.lado);
-  };
   $('ir').onsubmit = (e) => {
     e.preventDefault();
     const c = leerVista($<HTMLInputElement>('irA').value);
@@ -429,10 +427,6 @@ async function iniciar() {
   // ---------- nombres
   const carteles = [...mundo.lugares, ['barrio', 'La Islita', -3866, 350, 0] as Mundo['lugares'][number]].map(([clase, nombre, x, y, mayor]) => {
     const e = document.createElement('span'); e.textContent = nombre; e.className = clase; $('carteles').append(e);
-    if (clase === 'cerro' || mayor) {
-      const m = document.createElement('span'); m.textContent = nombre; m.className = nombre.includes('San Martín') ? '' : 'menor';
-      m.style.left = `${((x - relieve.x0) / relieve.lado) * 100}%`; m.style.top = `${((-y - relieve.z0) / relieve.lado) * 100}%`; $('marcas').append(m);
-    }
     return { e, alcance: clase === 'cerro' ? 14000 : mayor ? 7000 : 2200, p: new T.Vector3(x, relieve.altura(x, -y) + (clase === 'cerro' ? 25 : 30), -y), w: 0, tapa: true, visto: -99 };
   });
   {
@@ -468,6 +462,7 @@ async function iniciar() {
   addEventListener('resize', ajustar); ajustar();
   let antes = performance.now(), t = 0, cuadro = 0, contados = 0, desde = antes;
   const dibujar = (ahora: number) => {
+    if (dMapa.open && mapa) { antes = ahora; return; } // el mapa tapa todo
     const dt = Math.min(0.05, Math.max(0.001, (ahora - antes) / 1000)), ms = ahora - antes; antes = ahora; t += dt; cuadro++;
     portero.empezar(motor.sello); cola.empezar(cola.cargando ? 30 : jugando ? 4 : 8);
     if (jugando) {
