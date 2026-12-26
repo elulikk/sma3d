@@ -1,5 +1,62 @@
 [
   {
+    "version": "0.94.0",
+    "fecha": "2026-12-26",
+    "titulo": "Parques Nacionales",
+    "cambios": [
+      "La Administración de Parques Nacionales, en Elordi y Perito Moreno, modelada a mano: la entrada vidriada en la ochava, los pilares de piedra y la franja de madera rojiza.",
+      "Los dos pisos de vidrio oscuro, el techo a cuatro aguas de alero ancho y las banderas.",
+      "Las dos alas, la explanada de cemento, el césped y el farol del poste de la esquina."
+    ]
+  },
+  {
+    "version": "0.93.0",
+    "fecha": "2026-12-26",
+    "titulo": "Gendarmería Nacional",
+    "cambios": [
+      "La esquina de Gendarmería, en Roca y Belgrano: planta baja blanca, troncos barnizados, el cartel tallado y las banderas.",
+      "La puerta en arco en la ochava, con su alero, el escudo y los faroles.",
+      "El ala blanca sobre Roca, la vereda con el cartel en su poste y tres árboles.",
+      "Una antena de radio nueva entre los objetos del editor."
+    ]
+  },
+  {
+    "version": "0.92.0",
+    "fecha": "2026-12-26",
+    "titulo": "El Regional",
+    "cambios": [
+      "El Regional, ahumados y dulces, en la esquina de San Martín y Belgrano: puerta en la ochava entre troncos barnizados, laja gris, alero con luces y techo de chapa azul.",
+      "El cartel grande con sus remates de hierro, los carteles tallados de «Ahumados artesanales», las vidrieras, las macetas y la vereda hasta el cordón.",
+      "Prop nuevo para el editor: maceta negra con arbusto en punta."
+    ]
+  },
+  {
+    "version": "0.91.0",
+    "fecha": "2026-12-26",
+    "titulo": "Hotel Caupolicán",
+    "cambios": [
+      "El Hotel Caupolicán, en la avenida San Martín: revoque blanco y madera oscura, ventanales con malvones, balcón y tres buhardillas con ventana en arco.",
+      "El porche de la entrada con su cartel y, al lado, Caso Comercial Hogar, con la vereda hasta el cordón."
+    ]
+  },
+  {
+    "version": "0.90.0",
+    "fecha": "2026-12-26",
+    "titulo": "La galería del Paseo de Compras",
+    "cambios": [
+      "La galería de San Martín 970 ahora entra en la manzana: un patio con camino de baldosas, pasto a los dos lados, arbustos, bancos y faroles, y se camina hasta el fondo",
+      "Alrededor están Ohana, movistar y DirecTV, Adelina Sur, Scandinavian, Vitale y Óptica Cervi, con su vereda, la cartelera y el contenedor verde"
+    ]
+  },
+  {
+    "version": "0.89.1",
+    "fecha": "2026-12-26",
+    "titulo": "Los árboles de la cuadra de Cardón",
+    "cambios": [
+      "Frente a Cardón, sobre Elordi, ahora están los árboles contra el cordón."
+    ]
+  },
+  {
     "version": "0.89.0",
     "fecha": "2026-12-26",
     "titulo": "Cardón, en Elordi y San Martín",
