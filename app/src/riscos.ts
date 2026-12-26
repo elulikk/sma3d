@@ -82,7 +82,7 @@ export class Riscos {
     const o = camara.position, d = camara.getWorldDirection(new T.Vector3()); if (o.distanceTo(this.antes) < 25 && d.dot(this.miraba) > 0.99) return false; this.antes.copy(o); this.miraba.copy(d);
     const t = Math.tan(T.MathUtils.degToRad(camara.fov / 2)), medio = Math.min(1.5, Math.atan(t * Math.hypot(1, camara.aspect)) + 0.2), cos = Math.cos(medio), sen = Math.sin(medio); for (const f of this.mallas) for (const m of f) m.count = 0; let sello = 0;
     for (let i = 0; i < this.riscos.length; i++) {
-      const q = this.riscos[i], x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.sqrt(x * x + y * y + z * z), k = q.r / 46; // sqrt y no hypot: son decenas de miles if (l > LEJOS * k) continue;
+      const q = this.riscos[i], x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.sqrt(x * x + y * y + z * z), k = q.r / 46; /* sqrt y no hypot: son decenas de miles */ if (l > LEJOS * k) continue;
       if (l > 500) { const eje = x * d.x + y * d.y + z * d.z, lado = Math.sqrt(Math.max(0, l * l - eje * eje)); if (lado * cos - eje * sen > q.r * 1.4) continue; } // fuera del cono de lo que se ve
       const nivel = l < NIVEL[0] * k ? 0 : l < NIVEL[1] * k ? 1 : 2, m = this.mallas[q.forma][nivel]; if (l < 500) sello = (sello * 31 + i * 3 + nivel) % 1e9;
       (m.instanceMatrix.array as Float32Array).set(this.matrices.subarray(i * 16, i * 16 + 16), m.count++ * 16);
