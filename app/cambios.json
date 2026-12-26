@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.106.0",
+    "fecha": "2026-12-26",
+    "titulo": "Paredones y piedras en la montaña",
+    "cambios": [
+      "Las laderas más paradas tienen paredones de roca.",
+      "Piedras grandes al pie de los paredones y sueltas por las laderas. Se puede caminar por encima.",
+      "La piedra de la montaña se ve más oscura, con las vetas más marcadas.",
+      "En el editor, dos objetos nuevos: peñasco y paredón de roca.",
+      "Rocas escaneadas de Poly Haven (CC0)."
+    ]
+  },
+  {
     "version": "0.105.0",
     "fecha": "2026-12-26",
     "titulo": "La playa del lago, solo arena",
