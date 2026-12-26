@@ -5,6 +5,7 @@ import type { MaterialesEdificios } from './edificios';
 import { CARDON, cardon, cartelesCardon } from './cardon';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
+import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { conFotos } from './maqueta';
 import { PAMPERO, cartelesPampero, pampero } from './pampero';
@@ -15,6 +16,7 @@ import { CALBUCO, calbuco, pisosCalbuco } from './calbuco';
 import { PLAYAS } from './isla';
 import { PARROQUIA, cartelesParroquia, parroquia } from './parroquia';
 import { PLAYON, TRASTIENDA, cartelGomeria, gomeria } from './gomeria';
+import { ROJO, cartelesRojo, rojo } from './rojo';
 import { TIENDA, cartelesTienda, tienda } from './tienda';
 import { PLAYA, YPF, cartelesYpf, ypf } from './ypf';
 
@@ -368,6 +370,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesMamuschka(o.y));
   }
   {
+    const { g, suelo } = lugar(SPIRIT, altura(SPIRIT.en[0], -SPIRIT.en[1])), o = spirit(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesSpirit(o.y));
+  }
+  {
     const { g, suelo } = lugar(PAMPERO, altura(PAMPERO.en[0], -PAMPERO.en[1])), o = pampero(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesPampero(o.y));
   }
@@ -382,6 +388,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(JUMBO, altura(JUMBO.en[0], -JUMBO.en[1])), o = jumbo(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesJumbo(o.y));
+  }
+  {
+    const { g, suelo } = lugar(ROJO, altura(ROJO.en[0], -ROJO.en[1])), o = rojo(suelo);
+    sumar(g, o, 3000); g.add(conFotos(o, materiales, granito), cartelesRojo(o.y));
   }
   {
     const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);
