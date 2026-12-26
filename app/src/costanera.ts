@@ -42,11 +42,11 @@ export const COSAS: Cosa[] = [
   pone('cartel-redondo', [-566.5, -259.5], 60, { texto: 'E', fondo: '#f4f2ec', letra: '#1d1d1f', color: '#c02a24', ancho: 0.6, base: 1.7 }),
   pone('casilla-madera', [-590, -300], 62, { color: '#7a3f28', ancho: 2.8 }, 0.9),
   // el paseo: bolardos de los dos lados, faroles, bancos mirando al lago, tachos y la estación solar
-  ...fila('bolardo-madera', PASEO, 4.5, 4.7, 14, -12), ...fila('bolardo-madera', PASEO, 4.5, -4.7, 8, -12),
+  ...fila('bolardo-madera', PASEO, 4.5, 4.7, 14, -12), ...fila('bolardo-madera', PASEO, 4.5, -4.7, 8, 98),
   ...fila('farol-madera', PASEO, 16, 5.9, 8, -16), ...fila('banco-costanera', PASEO, 15, 7.2, 30, -14), ...fila('tacho', PASEO, 30, 6, 21, -10),
   pone('estacion-solar', en(PASEO, 14, 7).p, en(PASEO, 14).rumbo - 90),
   // el cerco verde de las casas, del lado de la tierra
-  ...[[20, 3], [62, 4], [96, 3]].flatMap(([de, n]) => fila('cerco-estacas', PASEO, 3, -8.3, de, de + 3 * (n - 1), 90, { largo: 3, color: '#2f6440', alto: 1.1 })),
+  ...[[20, 3], [62, 4]].flatMap(([de, n]) => fila('cerco-estacas', PASEO, 3, -8.3, de, de + 3 * (n - 1), 90, { largo: 3, color: '#2f6440', alto: 1.1 })),
 ];
 
 /** Banco de tablas anaranjadas, el de la costanera. Frente hacia -z. */
@@ -105,7 +105,7 @@ export const CAPAS: Capa[] = [
   { paños: EJES.flatMap(([l, m]) => franjas(l, m, 9)), color: FRANJA, alza: 0.095, dibujo: true },
   { paños: [...faja(LAGO, -3.2, -2.9, 14, largoDe(LAGO) - 24), ...faja(TIERRA, 2.9, 3.2, 14, largoDe(TIERRA) - 20), ...faja(PASEO, -4.7, -4.4), ...faja(PASEO, 4.4, 4.7)], color: BORDE, alza: 0.1, dibujo: true },
   // vereda de lajas del lado de las casas y la rambla del lado del lago
-  { paños: faja(PASEO, -8, -5, 4, largoDe(PASEO) - 4), color: LAJA, alza: 0.09, dibujo: true },
+  { paños: faja(PASEO, -8, -5, 4, 98) /* desde Villegas, el lado de tierra es de la Vieja Deli */, color: LAJA, alza: 0.09, dibujo: true },
   { paños: faja(PASEO, 6.6, 10.6, 8, largoDe(PASEO) - 6), color: 0xf2e6dd, alza: 0.075, dibujo: true },
   { paños: [...faja(PASEO, 4.7, 6.6, 14, largoDe(PASEO) - 14), ...ISLETA, ...cuadro([-562.8, -269], [-557, -267.5], [-557.5, -276], [-561.5, -278]), ...disco(MONUMENTO, 0, 3.4)], color: PASTO, alza: 0.13, dibujo: false },
 ];
