@@ -177,6 +177,16 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Macetón cuadrado de hormigón con pasto seco alto. */
+  'maceta-pastos': { radio: 0.4, modelo: ({ color = '#bdb9b0', alto = 1.4 }: Datos = {}) => {
+    const p = new Piezas(), k = alto / 1.4; p.caja('pintado', 0.62 * k, 0.52 * k, 0.62 * k, 0, 0, 0, color); p.caja('pintado', 0.66 * k, 0.05 * k, 0.66 * k, 0, 0.5 * k, 0, tono(color, 1.1));
+    for (let i = 0; i < 110; i++) {
+      const a = i * 2.4, r = 0.24 * Math.sqrt(azarDe(i, 3)) * k, abre = (0.12 + 0.3 * azarDe(i, 5)) * k, h = (0.5 + 0.38 * azarDe(i, 7)) * k;
+      viga(p, [Math.cos(a) * r, 0.52 * k, Math.sin(a) * r], [Math.cos(a) * (r + abre), 0.52 * k + h, Math.sin(a) * (r + abre)], 0.012, 0.012, i % 3 ? '#c2a06a' : '#9a7a48');
+    }
+    return p;
+  } },
+
   /** Jardinera angosta para colgar de una baranda o debajo de una ventana. */
   'jardinera-pared': { radio: 0, bultos: enPared, modelo: ({ color = '#4f8a4a', fondo = '#c8463a', con = 'flores', largo = 1, base = 1 }: Datos = {}) => {
     const p = new Piezas(), n = Math.max(3, Math.round(largo / 0.2)); p.caja('pintado', largo, 0.2, 0.2, 0, base, -0.12, color); p.caja('pintado', largo + 0.04, 0.04, 0.22, 0, base + 0.18, -0.12, tono(color, 0.8));

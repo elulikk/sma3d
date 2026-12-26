@@ -102,7 +102,7 @@ export function caso(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: numb
 }
 
 /** El árbol pelado de la foto: tronco y ramas que se abren. */
-function arbol(g: Piezas, f: Piezas, x: number, y: number, z: number, escala: number, semilla: number) {
+export function arbol(g: Piezas, f: Piezas, x: number, y: number, z: number, escala: number, semilla: number) {
   const v = (i: number, k: number) => azarDe(semilla + i, k);
   const palo = (p: Piezas, a: T.Vector3, b: T.Vector3, r0: number, r1: number) => {
     const d = b.clone().sub(a), l = d.length(); p.suma('pintado', new T.CylinderGeometry(r1, r0, l, r0 > 0.08 ? 9 : 4, 1, true).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())).translate(...a.clone().addScaledVector(d, l / 2).toArray()), r0 > 0.08 ? 0x5c4a3a : 0x4a3a2e);
