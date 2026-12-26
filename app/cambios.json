@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.120.1",
+    "fecha": "2026-12-26",
+    "titulo": "La terminal, ahora sí",
+    "cambios": [
+      "La 0.119.0 anunciaba la terminal de ómnibus pero salió sin ella. Ya está en el pueblo."
+    ]
+  },
+  {
     "version": "0.120.0",
     "fecha": "2026-12-26",
     "titulo": "El monte, más real, y calidad Ultra",
