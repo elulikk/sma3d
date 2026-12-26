@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.99.0",
+    "fecha": "2026-12-26",
+    "titulo": "Teatro San José",
+    "cambios": [
+      "El Teatro San José, sobre Capitán Drury, rehecho a mano: galpón de tablas con el techo desparejo, la puerta de dos hojas con banderola, la ventana del altillo y su cartel de madera.",
+      "La casita de informes de ocho lados, con sus ventanas de paños y la linterna arriba.",
+      "El jardín con el camino a la puerta, los dos faroles, los arbustos, el banco de tronco, la talla y la vereda de lajas."
+    ]
+  },
+  {
     "version": "0.98.0",
     "fecha": "2026-12-26",
     "titulo": "Costanera del Lácar",
