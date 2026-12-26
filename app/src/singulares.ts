@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
 import type { MaterialesEdificios } from './edificios';
+import { CARDON, cardon, cartelesCardon } from './cardon';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { conFotos } from './maqueta';
@@ -375,6 +376,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesElordi(o.y));
+  }
+  {
+    const { g, suelo } = lugar(CARDON, altura(CARDON.en[0], -CARDON.en[1])), o = cardon(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesCardon(o.y));
   }
   {
     const { g, suelo } = lugar(CALBUCO, altura(CALBUCO.en[0], -CALBUCO.en[1]));
