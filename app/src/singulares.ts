@@ -19,6 +19,7 @@ import { ANONIMA, MANZANA, PLAYA as PLAYA_ANONIMA, anonima, cartelesAnonima } fr
 import { CANCHAS, LACAR, cartelesLacar, lacar } from './lacar';
 import { REGIONAL, cartelesRegional, regional } from './regional';
 import { BPN, bpn, cartelesBpn } from './bpn';
+import { ESCUELA, cartelesEscuela, escuela } from './escuela';
 import { PARQUES, VEREDA, parques } from './parques';
 import { SUELO_PROPIO, VIEJA_DELI, cartelesViejaDeli, viejaDeli } from './viejadeli';
 import { BUNKER, bunker, cartelesBunker } from './bunker';
@@ -396,6 +397,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(BPN, altura(BPN.en[0], -BPN.en[1])), o = bpn(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesBpn(o.y));
+  }
+  {
+    const { g, suelo } = lugar(ESCUELA, altura(ESCUELA.en[0], -ESCUELA.en[1])), o = escuela(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesEscuela(o.y));
   }
   {
     const { g, suelo } = lugar(CAUPOLICAN, altura(CAUPOLICAN.en[0], -CAUPOLICAN.en[1])), o = caupolican(suelo);
