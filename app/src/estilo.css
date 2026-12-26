@@ -35,9 +35,9 @@ kbd{font:inherit;font-size:.75rem;opacity:.65}
 .modos button[data-modo][aria-pressed=true]{background:var(--lenga);color:#fff;box-shadow:inset 0 0 0 4px var(--lenga),inset 0 0 0 5.5px rgba(255,255,255,.6)}.modos button[aria-pressed=true] .ic{color:inherit}
 .modos button:hover .ic{color:inherit}
 .modos b{font-size:1.25rem;line-height:1.2}.modos button[data-modo] span{font-size:.86rem}
-#bAjustes0{display:flex;align-items:center;gap:.5rem;padding:.8rem}
-#bAjustes0 .ic{width:1.35rem;height:1.35rem;color:inherit}
-#igual,#reintentar{padding:.8rem 1.1rem;box-shadow:inset 0 0 0 1.5px var(--linea)}#igual:hover,#reintentar:hover,#bAjustes0:hover{background:rgba(242,239,230,.12)}
+#bAjustes0,#bPantalla0{display:flex;align-items:center;gap:.5rem;padding:.8rem}
+#bAjustes0 .ic,#bPantalla0 .ic{width:1.35rem;height:1.35rem;color:inherit}
+#igual,#reintentar{padding:.8rem 1.1rem;box-shadow:inset 0 0 0 1.5px var(--linea)}#igual:hover,#reintentar:hover,#bAjustes0:hover,#bPantalla0:hover{background:rgba(242,239,230,.12)}
 .inicio #hud,.inicio #carteles{display:none}
 body:not(.inicio) #portada{display:none}
 
@@ -173,7 +173,7 @@ input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border:0;border
   .modos{gap:.55rem}
   .modos button[data-modo]{min-width:0;width:100%;padding:.6rem 1rem}
   .modos .ic{width:2rem;height:2rem}
-  #bAjustes0{width:100%;justify-content:center;padding:.6rem}
+  #bAjustes0,#bPantalla0{width:100%;justify-content:center;padding:.6rem}
   #actualizar{bottom:auto;top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.4rem);left:var(--borde);right:4.8rem;max-width:none}
   .inicio #actualizar{top:max(var(--borde),env(safe-area-inset-top));right:var(--borde)}
   dialog{padding:0 1.1rem 1.2rem}
@@ -181,7 +181,7 @@ input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border:0;border
   #mapa{--menores:none}
 }
 @media (max-height:480px) and (orientation:landscape){ /* celular acostado */
-  #portada{--alto:3.2rem}#portada h1{font-size:1.9rem}#portada h1 span{display:inline}.modos{flex-wrap:nowrap}#bAjustes0{white-space:nowrap}.modos button[data-modo]{min-width:0;padding:.7rem 1.1rem .7rem .9rem;column-gap:.6rem}.modos button[data-modo] span{display:none}.modos .ic{grid-row:auto}#estado{margin:.3rem 0 .6rem}
+  #portada{--alto:3.2rem}#portada h1{font-size:1.9rem}#portada h1 span{display:inline}.modos{flex-wrap:nowrap}#bAjustes0,#bPantalla0{white-space:nowrap}.modos button[data-modo]{min-width:0;padding:.7rem 1.1rem .7rem .9rem;column-gap:.6rem}.modos button[data-modo] span{display:none}.modos .ic{grid-row:auto}#estado{margin:.3rem 0 .6rem}
   #palanca,#subebaja{bottom:5.9rem}
   #actualizar{bottom:auto;top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.4rem)}
   #palanca{width:6.5rem;height:6.5rem}
@@ -218,3 +218,23 @@ input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border:0;border
 #poderesParca .ic{width:1.6rem;height:1.6rem}#poderesParca kbd{position:absolute;left:.3rem;top:.2rem}
 @media(min-width:1750px){[data-estilo=parca]:not(.dios) #poderesParca{bottom:max(var(--borde),env(safe-area-inset-bottom))}}
 @media (pointer:coarse),(max-width:820px){[data-estilo=parca]:not(.dios) #poderesParca{top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.4rem);bottom:auto;overflow-x:auto;scrollbar-width:none;touch-action:pan-x}#poderesParca button{flex:none;width:4rem;height:3.4rem}}
+
+/* Celular (parado o acostado): todo mucho más chico, para ver el pueblo. Los tamaños van en rem, así que alcanza con achicar la letra base;
+   lo que está en marcha, además, va sin rótulos. */
+@media (pointer:coarse) and (max-width:640px),(pointer:coarse) and (max-height:520px){
+  :root{font-size:11px}
+  #barraModos,#menu{padding:5px;gap:0}
+  #barraModos button,#menu button{min-height:2.9rem;min-width:2.9rem;padding:.2rem .35rem}
+  #barraModos span,#menu span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #datos{grid-template-columns:8rem auto;column-gap:.6rem;padding:.35rem .7rem .35rem .5rem;right:auto}
+  #brujula{grid-row:span 2;height:2.6rem}#brujula::after{height:1.5rem}
+  #datos .renglon{font-size:.82rem;column-gap:.5rem}#dVel{font-size:1rem;min-width:3.6rem}
+  #bCopiar{min-height:2.4rem;margin:-.55rem 0}
+  #palanca{width:8rem;height:8rem;bottom:5.6rem;left:max(1rem,env(safe-area-inset-left))}
+  #subebaja{bottom:5.6rem;right:max(1rem,env(safe-area-inset-right));gap:.5rem}
+  #subebaja button{width:4rem;height:4rem}
+}
+/* Parado, el modo y el menú no entran uno al lado del otro: el menú va en columna */
+@media (pointer:coarse) and (max-width:420px) and (orientation:portrait){
+  #menu{flex-direction:column}
+}

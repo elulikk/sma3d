@@ -8,6 +8,10 @@
 <meta name="theme-color" content="#12262b">
 <link rel="icon" href="./icono-192.png">
 <link rel="apple-touch-icon" href="./icono-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
 <body class="inicio cargando">
 <!-- Íconos propios, en una grilla de 24. El de volar es un cóndor -->
@@ -19,6 +23,7 @@
   <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></symbol>
   <symbol id="i-controles" viewBox="0 0 24 24"><rect x="9" y="4.5" width="6" height="6" rx="1.2"/><rect x="1.5" y="13" width="6" height="6" rx="1.2"/><rect x="9" y="13" width="6" height="6" rx="1.2"/><rect x="16.5" y="13" width="6" height="6" rx="1.2"/></symbol>
   <symbol id="i-acerca" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5v.1"/></symbol>
+  <symbol id="i-pantalla" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
   <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
   <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M4 15V6a2 2 0 0 1 2-2h9"/></symbol>
   <symbol id="i-subir" viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></symbol>
@@ -48,6 +53,7 @@
       <button data-modo="caminar"><svg class="ic" aria-hidden="true"><use href="#i-caminar"/></svg><b>Caminar</b><span>Desde la entrada al centro</span></button>
       <button data-modo="volar"><svg class="ic" aria-hidden="true"><use href="#i-volar"/></svg><b>Volar</b><span>Traje de vuelo, desde el mismo lugar</span></button>
       <button id="bAjustes0" hidden><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes gráficos</button>
+      <button id="bPantalla0" hidden><svg class="ic" aria-hidden="true"><use href="#i-pantalla"/></svg>Pantalla completa</button>
       <button id="igual" hidden>Tarda más de lo normal: entrar igual</button>
     </div>
     <button id="reintentar" hidden>Probar de nuevo</button>
@@ -61,7 +67,7 @@
   <span id="dCuadros" hidden></span>
   <div id="mach" aria-hidden="true"><b>Mach 1</b></div>
   <div id="menu" class="tabla">
-    <button id="bDios" title="Modo dios (P)" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-dios"/></svg><span>Modo dios</span><kbd>P</kbd></button><button id="bMapa" title="Mapa (M)"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Mapa</span><kbd>M</kbd></button><button id="bAjustes" title="Ajustes gráficos (G)"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span><kbd>G</kbd></button><button id="bAyuda" title="Controles (H)"><svg class="ic" aria-hidden="true"><use href="#i-controles"/></svg><span>Controles</span><kbd>H</kbd></button><button id="bAcerca" title="Acerca de"><svg class="ic" aria-hidden="true"><use href="#i-acerca"/></svg><span>Acerca de</span></button>
+    <button id="bDios" title="Modo dios (P)" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-dios"/></svg><span>Modo dios</span><kbd>P</kbd></button><button id="bMapa" title="Mapa (M)"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Mapa</span><kbd>M</kbd></button><button id="bAjustes" title="Ajustes gráficos (G)"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span><kbd>G</kbd></button><button id="bAyuda" title="Controles (H)"><svg class="ic" aria-hidden="true"><use href="#i-controles"/></svg><span>Controles</span><kbd>H</kbd></button><button id="bPantalla" title="Pantalla completa" aria-pressed="false" hidden><svg class="ic" aria-hidden="true"><use href="#i-pantalla"/></svg><span>Pantalla completa</span></button><button id="bAcerca" title="Acerca de"><svg class="ic" aria-hidden="true"><use href="#i-acerca"/></svg><span>Acerca de</span></button>
   </div>
   <div id="dios" class="tabla" role="group" aria-label="Modo dios" hidden></div>
   <div id="poderesParca" class="tabla" role="group" aria-label="Poderes de la parca"></div><i id="punto" aria-hidden="true"></i>
@@ -115,7 +121,8 @@
     <dt>Coordenadas</dt><dd>Tocalas, abajo, para copiar el punto de vista. Se puede pegar en el mapa para volver</dd>
     <dt>Parca</dt><dd>Tocá un poder de la barra y cae donde estás mirando</dd>
     <dt>Modo dios</dt><dd>Elegí un desastre y tocá dónde. «Reconstruir todo» deja el pueblo como estaba</dd>
-    <dt>Ajustes</dt><dd>Si anda lento o se calienta, probá «Baja» o «Potato»</dd>
+    <dt>Pantalla completa</dt><dd>El botón de las cuatro esquinas, arriba. En iPhone: Compartir → «Agregar a inicio» y abrirla desde ahí</dd>
+    <dt>Ajustes</dt><dd>En el celular arranca en «Baja». Si va sobrado, probá «Media»; si va lento, «Potato»</dd>
   </dl>
 </dialog>
 

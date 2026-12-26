@@ -162,14 +162,16 @@ export class Ajustes {
 
   /** `almacen` puede faltar o fallar (navegación privada, cuota): se sigue igual, sin guardar. */
   constructor(private almacen: Almacen | undefined, private tactil: boolean, private calma = false) {
-    this.v = { ...calidadDe('automatica', tactil, calma), ...PERSONALES, campoVelocidad: !calma };
+    if (tactil) this.preajuste = 'baja'; // el celular arranca liviano: va más fluido y no se calienta
+    this.v = { ...calidadDe(tactil ? 'baja' : 'automatica', tactil, calma), ...PERSONALES, campoVelocidad: !calma };
     try {
       const g = JSON.parse(almacen?.getItem(GUARDADO) ?? 'null');
       if (!g || typeof g !== 'object') return;
       for (const c of CONTROLES) { const v = limpio(c, g.valores?.[c.clave]); if (v !== undefined) Object.assign(this.v, { [c.clave]: v }); }
       if (g.preajuste === 'propia') this.preajuste = 'propia';
       else { // un preajuste vale por su nombre: si en otra versión cambian sus números, se toman los nuevos
-        const p = (['papa', 'baja', 'media', 'alta'] as const).find((n) => n === g.preajuste) ?? 'automatica';
+        let p: Exclude<Preajuste, 'propia'> = (['papa', 'baja', 'media', 'alta'] as const).find((n) => n === g.preajuste) ?? 'automatica';
+        if (tactil && p === 'automatica' && g.v !== 2) p = 'baja'; // guardados de antes: era el de fábrica, no una elección
         this.preajuste = p; Object.assign(this.v, calidadDe(p, tactil, calma));
       }
     } catch { /* guardado roto o sin permiso: quedan los de fábrica */ }
@@ -200,7 +202,7 @@ export class Ajustes {
   visibles(): Control[] { return CONTROLES.filter((c) => this.registradas.has(c.clave)); }
 
   private avisar(cambiadas: Clave[]) {
-    try { this.almacen?.setItem(GUARDADO, JSON.stringify({ preajuste: this.preajuste, valores: this.v })); } catch { /* no se pudo guardar: vale por esta vez */ }
+    try { this.almacen?.setItem(GUARDADO, JSON.stringify({ v: 2, preajuste: this.preajuste, valores: this.v })); } catch { /* no se pudo guardar: vale por esta vez */ }
     for (const fn of [...this.oyentes]) fn(this.v, cambiadas);
   }
 }

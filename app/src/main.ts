@@ -70,6 +70,7 @@ import { Barrera, SONIDO } from './velocidad';
 import { Sonido } from './dios/sonido';
 import type { Estilo } from './jugador';
 import { Motor, calidadRender, efectosRender } from './render';
+import { conectarPantalla } from './pantalla';
 import { vigilarVersiones } from './actualizar';
 import { ajustes } from './ajustes';
 import { usarManto } from './manto';
@@ -391,6 +392,7 @@ async function iniciar() {
     b.blur();
   }));
   $('bMapa').onclick = abrirMapa; $('bAjustes').onclick = $('bAjustes0').onclick = () => abrir('dAjustes'); $('bAyuda').onclick = () => abrir('dAyuda'); $('bAcerca').onclick = () => abrir('dAcerca'); $('bCopiar').onclick = copiar;
+  conectarPantalla([$('bPantalla'), $('bPantalla0')], avisar);
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
     if (e.target === d || (e.target as HTMLElement).closest('[data-cerrar]')) d.close();
   }));
