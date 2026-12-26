@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.90.0",
+    "fecha": "2026-12-26",
+    "titulo": "La galería del Paseo de Compras",
+    "cambios": [
+      "La galería de San Martín 970 ahora entra en la manzana: un patio con camino de baldosas, pasto a los dos lados, arbustos, bancos y faroles, y se camina hasta el fondo",
+      "Alrededor están Ohana, movistar y DirecTV, Adelina Sur, Scandinavian, Vitale y Óptica Cervi, con su vereda, la cartelera y el contenedor verde"
+    ]
+  },
+  {
     "version": "0.89.1",
     "fecha": "2026-12-26",
     "titulo": "Los árboles de la cuadra de Cardón",
