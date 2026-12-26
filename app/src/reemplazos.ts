@@ -1,5 +1,5 @@
-/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
-export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
+/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, viejadeli.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
+export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '664749589', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
 /** El techo de la punta del muelle: se camina por abajo, así que tampoco se choca. */
 export const ABIERTOS = new Set(['664958376']);
 export const dibujado = (id: string) => !MODELADOS.has(id) && !ABIERTOS.has(id);
@@ -28,4 +28,5 @@ export const HUELLAS = [
   [480.73, 89.52, 489.68, 93.26, 484.32, 106.08, 475.37, 102.34],
   [329.58, 132.43, 332.63, 125.25, 337.74, 122.81, 345.66, 126.17, 340.95, 137.26],
   [351.15, 407.54, 358.46, 404.87, 386.67, 417.96, 381.53, 429.03, 360.12, 419.09, 359.79, 419.82, 357.52, 418.76, 350.68, 433.5, 341.15, 429.08],
+  [-438.7, -366.9, -445.08, -366.4, -445.51, -371.99, -449.4, -371.69, -450.39, -384.6, -442.52, -385.21, -442.11, -379.87, -439.71, -380.06, -439.41, -376.17, -436.02, -376.43, -435.63, -371.24, -439.02, -370.98],
 ];

@@ -277,6 +277,23 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Vallita baja de hierro que rodea los céspedes de la costanera. */
+  'vallita-hierro': { radio: 0.1, bultos: ({ largo = 3 }) => enFila(largo, 0.06), modelo: ({ color = '#26282a', largo = 3, alto = 0.38 }: Datos = {}) => {
+    const p = new Piezas(), n = Math.max(1, Math.round(largo / 1.5));
+    for (const h of [alto - 0.04, alto * 0.45]) p.caja('pintado', largo, 0.035, 0.035, 0, h, 0, color);
+    for (let i = 0; i <= n; i++) p.caja('pintado', 0.05, alto, 0.05, (i / n - 0.5) * largo, 0, 0, color);
+    return p;
+  } },
+
+  /** Poste rústico de madera con dos reflectores, los de la costanera. */
+  'poste-reflector': { radio: 0.15, modelo: ({ color = '#8a5a34', alto = 5.6 }: Datos = {}) => {
+    const p = new Piezas();
+    p.caja('pintado', 0.22, alto, 0.22, 0, 0, 0, color); p.caja('pintado', 0.04, alto - 1.2, 0.02, 0.05, 0.4, -0.115, tono(color, 0.6));
+    for (const [s, h] of [[-1, alto - 0.95], [1, alto - 0.7]]) { p.caja('pintado', 0.5, 0.05, 0.05, s * 0.3, h + 0.08, 0, '#303336'); p.caja('pintado', 0.34, 0.16, 0.24, s * 0.56, h, -0.02, '#3a3d40'); p.caja('pintado', 0.3, 0.02, 0.2, s * 0.56, h - 0.02, -0.02, '#e8e6d8'); }
+    p.caja('pintado', 0.14, 0.3, 0.06, 0, 1.3, -0.14, '#202224');
+    return p;
+  } },
+
   /** Cerco vivo de matas mezcladas, verdes con alguna roja o amarilla. */
   'seto-variado': { radio: 0.5, bultos: ({ largo = 4, ancho = 1 }) => enFila(largo, ancho / 2), modelo: ({ color = '#4a6430', fondo = '#643a2c', largo = 4, ancho = 1, alto = 1.9 }: Datos = {}) => {
     const p = new Piezas(), n = Math.max(2, Math.round(largo / 0.7));

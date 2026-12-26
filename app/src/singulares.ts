@@ -14,6 +14,7 @@ import { DECO, cartelesDeco, deco } from './deco';
 import { conFotos } from './maqueta';
 import { REGIONAL, cartelesRegional, regional } from './regional';
 import { PARQUES, VEREDA, parques } from './parques';
+import { SUELO_PROPIO, VIEJA_DELI, cartelesViejaDeli, viejaDeli } from './viejadeli';
 import { PAMPERO, cartelesPampero, pampero } from './pampero';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
@@ -330,6 +331,7 @@ export function contornos(estaciones: Estacion[]): number[][] {
     ...PATIOS_ENFRENTE.map((q) => q.flatMap(([x, z]) => aMundo(ENFRENTE, x, z))),
     ...EXPLANADA.map((q) => q.flatMap(([x, z]) => aMundo(MUELLE, x, z))),
     ...VEREDA.map((q) => q.flatMap(([x, z]) => aMundo(PARQUES, x, z))),
+    ...SUELO_PROPIO.map((q) => q.flatMap(([x, z]) => aMundo(VIEJA_DELI, x, z))),
     ...Object.values(PISOS).map((q) => q.flatMap(([x, z]) => aMundo(HOSPITAL, x, z))),
     caja_(YPF, PLAYA.x0 - 0.5, PLAYA.z0 - 1, PLAYA.x1 + 0.5, PLAYA.z1 + 0.5),
     caja_(YPF, PLAYON.x0, PLAYON.z0, PLAYON.x1, PLAYON.z1), caja_(YPF, TRASTIENDA.x0, TRASTIENDA.z0, TRASTIENDA.x1, TRASTIENDA.z1),
@@ -427,6 +429,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(CARDON, altura(CARDON.en[0], -CARDON.en[1])), o = cardon(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesCardon(o.y));
+  }
+  {
+    const { g, suelo } = lugar(VIEJA_DELI, altura(VIEJA_DELI.en[0], -VIEJA_DELI.en[1])), o = viejaDeli(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesViejaDeli(suelo, o.y));
   }
   {
     const { g, suelo } = lugar(PARQUES, altura(PARQUES.en[0], -PARQUES.en[1])), o = parques(suelo);
