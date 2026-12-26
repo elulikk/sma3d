@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.100.0",
+    "fecha": "2026-12-26",
+    "titulo": "La Vieja Deli",
+    "cambios": [
+      "La Vieja Deli, el resto bar de Villegas y la costanera: casa de madera oscura con su entrada y el óvalo del nombre, galería vidriada sobre piedra, hastiales con cabriadas y paneles solares.",
+      "Su terreno: pérgola con enredaderas, cantero, césped con vallita, tótem tallado, vereda de lajas y postes con reflectores.",
+      "De noche se prenden las guirnaldas y se ve el salón iluminado.",
+      "Dos piezas nuevas para el editor: vallita baja de hierro y poste de madera con reflectores."
+    ]
+  },
+  {
     "version": "0.99.0",
     "fecha": "2026-12-26",
     "titulo": "Teatro San José",
