@@ -41,6 +41,7 @@ import { Salpicadura } from './salpicadura';
 import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
+import { chocaCostanera } from './costanera';
 import { chocaMuelle, tablas } from './muelle';
 import { atrio } from './parroquia';
 import { contornos, crearSingulares } from './singulares';
@@ -226,7 +227,7 @@ async function iniciar() {
   ajustes.registrar('arbolesRealistas', (si) => maleza && pedidos.seguir(maleza.realistas(si)).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
   let dios: ModoDios | undefined;
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => { const y = tablas(x, z) ?? atrio(x, z, (a, b) => relieve.altura(a, b)); return y === null ? chunks.escalon(x, z) : Math.max(0, y - relieve.altura(x, z)); }, (x, z, abajo) => arroyos.choca(x, z, j.x, j.z, abajo) || !dios?.arrasado(x, z) && (chunks.choca(x, z) || !!riscos?.encima.choca(x, z, j.x, j.z) || chocaMuelle(x, z, j.x, j.z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z)), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => { const y = tablas(x, z) ?? atrio(x, z, (a, b) => relieve.altura(a, b)); return y === null ? chunks.escalon(x, z) : Math.max(0, y - relieve.altura(x, z)); }, (x, z, abajo) => arroyos.choca(x, z, j.x, j.z, abajo) || !dios?.arrasado(x, z) && (chunks.choca(x, z) || !!riscos?.encima.choca(x, z, j.x, j.z) || chocaMuelle(x, z, j.x, j.z) || chocaCostanera(x, z, j.x, j.z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z)), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
   let riscos: Riscos | undefined, pidiendoRiscos = false; // las moles de la montaña llegan después
   const enRisco = (x: number, z: number) => (riscos && ajustes.valores.riscos ? riscos.encima.altura(x, z) : 0); j.risco = enRisco;
   ajustes.registrar('riscos', (si) => {
