@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.110.0",
+    "fecha": "2026-12-26",
+    "titulo": "Más cómoda en el celular",
+    "cambios": [
+      "Botón de pantalla completa (en iPhone, «Agregar a inicio»).",
+      "En el celular los botones, la brújula y los datos son mucho más chicos y se ve más pueblo.",
+      "En el celular los gráficos arrancan en «Baja», para que ande más fluido y no se caliente."
+    ]
+  },
+  {
     "version": "0.109.0",
     "fecha": "2026-12-26",
     "titulo": "Algo nada en el Lácar",
