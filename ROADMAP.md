@@ -427,7 +427,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `tienda.ts`: Tienda Elordi, Paimún y MAG, de dos capturas. Supuestos: los tachos, el contrafrente y el fondo de los locales.
 
 ### Barra de la parca, riscos y orilla transparente (v0.85, hecho)
-- Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez.
+- Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez. Arranca sin ningún poder: la rueda elige, el clic tira, T cambia el tamaño y R reconstruye; 1, 2 y 3 siempre cambian de modo.
 - Riscos (`19_riscos.py`, `riscos.ts`): 24.076, puestos por regla donde no hay árboles y hay ladera; lejos de calles, casas, agua, pistas de esquí y campos. La forma sale de una piedra escaneada de Poly Haven (CC0). Hay que volver a correrlo si cambian los árboles.
 - Costo medido de los riscos: cerca de 0,9 ms por cuadro con unos 5.000 a la vista.
 - Lago (`ambiente.ts`): `CLARA` es cuánto tapa cada metro de agua y `ORILLA` cuánto se ve en el borde.

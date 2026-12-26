@@ -14,7 +14,7 @@ const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...de
 const icono = (id: string) => { const s = crear('span'); s.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`; return s.firstElementChild!; };
 
 interface Afuera extends Omit<Lugar, 'dano' | 'sonido' | 'edificios' | 'destello'> {
-  render: T.WebGLRenderer; camara: T.PerspectiveCamera; lienzo: HTMLElement; boton: HTMLElement; lugar: HTMLElement; /** La barra de la parca. */ barra: HTMLElement; /** Metros de risco sobre el terreno. */ enRisco(x: number, z: number): number; /** Dejar la parca. */ soltar(): void; huellas: string; jugando(): boolean; rumbo(): number;
+  render: T.WebGLRenderer; camara: T.PerspectiveCamera; lienzo: HTMLElement; boton: HTMLElement; lugar: HTMLElement; /** La barra de la parca. */ barra: HTMLElement; /** Metros de risco sobre el terreno. */ enRisco(x: number, z: number): number; huellas: string; jugando(): boolean; rumbo(): number;
   /** Las casas de afuera del casco y los edificios especiales: llegan después. */ otras(): number[][];
   /** Congela la imagen mientras se preparan los sombreadores nuevos. */ tapar(): void;
 }
@@ -23,7 +23,7 @@ interface Afuera extends Omit<Lugar, 'dano' | 'sonido' | 'edificios' | 'destello
 export class ModoDios {
   abierto = false; readonly grupo = new T.Group(); readonly dano: Dano; private d?: Desastres; private sonido = new Sonido(); private poder: Poder = 'volcan'; private fuerza: Fuerza = 1; private mira?: T.Mesh; private donde: { x: number; y: number; z: number } | null = null;
   private huellas?: Huella[]; private pidiendo?: Promise<void>; private raton = new T.Vector2(); private hayRaton = false; private muestra?: T.Object3D; private destello = crear('div'); private quieto = matchMedia('(prefers-reduced-motion: reduce)').matches; private miro = 0;
-  private parca = false; /** El poder que lleva la parca: ninguno hasta que se elige uno, aparte del que está marcado en el panel. */ private mano: Poder | null = null; private poner = () => {}; private piso = (x: number, z: number) => this.d!.piso(x, z) + this.a.enRisco(x, z);
+  private parca = false; /** El poder que lleva la parca: ninguno hasta que se elige uno, aparte del que está marcado en el panel. */ private mano: Poder | null = null; private giro = 0; private poner = () => {}; private piso = (x: number, z: number) => this.d!.piso(x, z) + this.a.enRisco(x, z);
   private rehacer = crear('button', 'rehacer', 'Reconstruir todo');
 
   constructor(private a: Afuera) {
@@ -47,22 +47,25 @@ export class ModoDios {
   }
   private reconstruir() { this.d?.reconstruir(); this.a.avisar('Todo como estaba'); }
 
-  /** Los poderes a mano para la parca: del 1 al 7 se tiran, con el 8 cambia el tamaño y con el 9 vuelve todo a como estaba. */
+  /** Los poderes a mano para la parca. Los números quedan para cambiar de modo: se eligen con la rueda y se tiran con clic. */
   private armarBarra() {
-    const boton = (n: number, id: string, nombre: string, que: string, hacer: () => void) => { const letra = crear('span', '', nombre), b = crear('button', '', icono(id), letra, crear('kbd', '', String(n))); b.title = `${que} (${n})`; b.onclick = () => { hacer(); b.blur(); }; this.a.barra.append(b); return { b, letra }; };
-    const l = PODERES.map(([p, nombre, que], i) => boton(i + 1, p, p === 'lluvia' ? 'Lluvia' : nombre, que, () => this.usar(i + 1))), t = boton(8, 'tamano', '', 'Tamaño del poder', () => this.usar(8)); boton(9, 'rehacer', 'Rehacer', 'Reconstruir todo', () => this.usar(9)); boton(0, 'volar', 'Traje', 'Dejar la parca y volver al traje', () => this.a.soltar());
+    const boton = (id: string, nombre: string, que: string, tecla: string, hacer: () => void) => { const letra = crear('span', '', nombre), b = crear('button', '', icono(id), letra, ...(tecla ? [crear('kbd', '', tecla)] : [])); b.title = tecla ? `${que} (${tecla})` : que; b.onclick = () => { if (this.a.jugando()) hacer(); b.blur(); }; this.a.barra.append(b); return { b, letra }; };
+    const l = PODERES.map(([p, nombre, que]) => boton(p, p === 'lluvia' ? 'Lluvia' : nombre, que, '', () => { this.mano = p; this.poner(); this.tirar(); })), t = boton('tamano', '', 'Tamaño del poder', 'T', () => this.agrandar()); boton('rehacer', 'Rehacer', 'Reconstruir todo', 'R', () => this.reconstruir());
+    this.a.barra.addEventListener('wheel', (e) => { if (this.rueda(e)) e.preventDefault(); }, { passive: false });
     const antes = this.poner; this.poner = () => { antes(); l.forEach(({ b }, i) => b.setAttribute('aria-pressed', String(PODERES[i][0] === this.mano))); t.letra.textContent = ['Chico', 'Grande', 'Máximo'][this.fuerza]; }; this.poner();
   }
-  /** Una tecla de la barra. */
-  usar(n: number) {
-    if (!this.a.jugando()) return; if (n === 9) return this.reconstruir();
-    if (n === 8) { this.fuerza = ((this.fuerza + 1) % 3) as Fuerza; this.poner(); return this.a.avisar(`Tamaño: ${TAMANOS[this.fuerza].toLowerCase()}`); }
-    const p = PODERES[n - 1]; if (!p) return; this.mano = p[0]; this.poner(); this.tirar();
+  private agrandar() { this.fuerza = ((this.fuerza + 1) % 3) as Fuerza; this.poner(); this.a.avisar(`Tamaño: ${TAMANOS[this.fuerza].toLowerCase()}`); }
+  /** Una tecla de la parca. Falso si no es de ella. */
+  tecla(k: string) { if (!this.parca || this.abierto || !this.a.jugando() || (k !== 'KeyT' && k !== 'KeyR')) return false; if (k === 'KeyT') this.agrandar(); else this.reconstruir(); return true; }
+  /** La rueda pasa al poder que sigue, sin tirarlo; después del último queda ninguno. Falso si no es de la parca. */
+  rueda(e: Pick<WheelEvent, 'deltaY' | 'deltaMode'>) {
+    if (!this.parca || this.abierto || !this.a.jugando()) return false; const d = e.deltaY * (e.deltaMode ? 40 : 1); if (d * this.giro < 0) this.giro = 0; this.giro += d; if (Math.abs(this.giro) < 60) return true; // un panel táctil manda muchos pasos chiquitos
+    const n = PODERES.length + 1, i = PODERES.findIndex(([p]) => p === this.mano) + 1, s = (i + (this.giro > 0 ? 1 : n - 1)) % n; this.giro = 0; this.mano = s ? PODERES[s - 1][0] : null; this.poner(); return true;
   }
   /** Tira el poder que lleva la parca al medio de la pantalla. Sin ninguno, nada. */
   private tirar() { if (!this.mano) return; this.alistar(); const b = this.a.lienzo.getBoundingClientRect(); this.tocar(b.left + b.width / 2, b.top + b.height / 2, this.mano); }
   /** Al tomar o dejar la parca. */
-  empuniar(si: boolean) { if (si === this.parca) return; this.parca = si; this.mano = null; this.poner(); if (si) { this.alistar(); this.a.avisar('Del 1 al 7 tirás un poder donde mirás; con clic, lo repetís'); } else this.guardar(); }
+  empuniar(si: boolean) { if (si === this.parca) return; this.parca = si; this.mano = null; this.poner(); if (si) { this.alistar(); this.a.avisar('Con la rueda elegís un poder y con clic lo tirás donde mirás'); } else this.guardar(); }
 
   /** Baja lo que falta y prepara los sombreadores, una sola vez mientras se usa. */
   private alistar() {
