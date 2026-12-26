@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { COSAS, COSTANERA_PASEO, MONUMENTO, PORTON, chocaCostanera, costanera, miradorLetras } from '../app/src/costanera';
+import { CONTORNOS_PASEO, COSAS, COSTANERA_PASEO, MONUMENTO, PORTON, chocaCostanera, costanera, miradorLetras } from '../app/src/costanera';
+import { adentro } from '../app/src/isla';
 import { ARBOLES, LAGO, PASEO, TIERRA, en, largoDe, type P } from '../app/src/costaneraTraza';
 import { Relieve, type Mundo } from '../app/src/relieve';
 import { LETRAS, aMundo, type Lugar, type Obra } from '../app/src/singulares';
@@ -27,5 +28,9 @@ describe('costanera del Lácar', () => {
   });
   it('ningún árbol nace en la calzada', () => {
     for (const a of ARBOLES) for (const l of [LAGO, TIERRA, PASEO]) for (let s = 0; s < largoDe(l); s += 1) { const [e, n] = en(l, s).p; expect(Math.hypot(e - a.en[0], n - a.en[1]), `${a.en}`).toBeGreaterThan(3); }
+  });
+  it('la playa del lago es solo arena: ahí no se siembra nada', () => {
+    const pelado = CONTORNOS_PASEO.map((l) => Array.from({ length: l.length / 2 }, (_, i): P => [l[2 * i], l[2 * i + 1]]));
+    for (const p of [[-586, -330], [-620, -300], [-680, -340], [-540, -340]] as P[]) expect(pelado.some((l) => adentro(l, ...p) > 0), `${p}`).toBe(true);
   });
 });

@@ -9,6 +9,7 @@ import { CAUPOLICAN, cartelesCaupolican, caupolican } from './caupolican';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
+import { CASO, caso, cartelesCaso } from './caso';
 import { GALERIA, cartelesGaleria, galeria } from './galeria';
 import { DECO, cartelesDeco, deco } from './deco';
 import { COMISARIA, cartelesComisaria, comisaria } from './comisaria';
@@ -434,6 +435,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(JUMBO, altura(JUMBO.en[0], -JUMBO.en[1])), o = jumbo(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesJumbo(o.y));
+  }
+  {
+    const { g, suelo } = lugar(CASO, altura(CASO.en[0], -CASO.en[1])), o = caso(suelo);
+    sumar(g, o, 3000); g.add(conFotos(o, materiales, granito), cartelesCaso(o.y, Math.max(suelo(0, 0), suelo(9, 0), suelo(0, -6), suelo(9, -6)) + 0.06));
   }
   {
     const { g, suelo } = lugar(DECO, altura(DECO.en[0], -DECO.en[1])), o = deco(suelo);
