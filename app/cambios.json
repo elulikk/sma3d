@@ -1,5 +1,46 @@
 [
   {
+    "version": "0.96.0",
+    "fecha": "2026-12-26",
+    "titulo": "Comisaría 23",
+    "cambios": [
+      "La Comisaría 23, en Belgrano y Perito Moreno, modelada a mano: casa baja blanca con chapa y marcos azules, la puerta de madera con el escudo, el pilar de piedra y sus carteles.",
+      "El galpón con su portón de chapa, el paso techado al patio, el paredón azul y la camioneta policial.",
+      "El jardín de la esquina con canteros azules, la ermita, los faroles, el mástil con la bandera, un abeto y la vereda ancha."
+    ]
+  },
+  {
+    "version": "0.95.0",
+    "fecha": "2026-12-26",
+    "titulo": "Deco Store",
+    "cambios": [
+      "Deco Store, colchones y muebles, en la esquina de Elordi y Perito Moreno, modelado a mano: tablas azules, marcos rojizos y la esquina cortada con un \"DECO\" a cada lado.",
+      "Las gigantografías, la entrada con su techito sobre Perito Moreno, el ala de chapa verde grisácea con la puerta roja doble y las vidrieras en liquidación.",
+      "La vereda ancha, con el cartel en poste sobre su cantero y los conos."
+    ]
+  },
+  {
+    "version": "0.94.0",
+    "fecha": "2026-12-26",
+    "titulo": "Parques Nacionales",
+    "cambios": [
+      "La Administración de Parques Nacionales, en Elordi y Perito Moreno, modelada a mano: la entrada vidriada en la ochava, los pilares de piedra y la franja de madera rojiza.",
+      "Los dos pisos de vidrio oscuro, el techo a cuatro aguas de alero ancho y las banderas.",
+      "Las dos alas, la explanada de cemento, el césped y el farol del poste de la esquina."
+    ]
+  },
+  {
+    "version": "0.93.0",
+    "fecha": "2026-12-26",
+    "titulo": "Gendarmería Nacional",
+    "cambios": [
+      "La esquina de Gendarmería, en Roca y Belgrano: planta baja blanca, troncos barnizados, el cartel tallado y las banderas.",
+      "La puerta en arco en la ochava, con su alero, el escudo y los faroles.",
+      "El ala blanca sobre Roca, la vereda con el cartel en su poste y tres árboles.",
+      "Una antena de radio nueva entre los objetos del editor."
+    ]
+  },
+  {
     "version": "0.92.0",
     "fecha": "2026-12-26",
     "titulo": "El Regional",

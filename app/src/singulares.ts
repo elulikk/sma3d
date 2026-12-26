@@ -2,6 +2,7 @@ import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
 import type { MaterialesEdificios } from './edificios';
+import { GENDARMERIA, cartelesGendarmeria, gendarmeria } from './gendarmeria';
 import { CARDON, cardon, cartelesCardon } from './cardon';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { CAUPOLICAN, cartelesCaupolican, caupolican } from './caupolican';
@@ -9,9 +10,12 @@ import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { GALERIA, cartelesGaleria, galeria } from './galeria';
+import { DECO, cartelesDeco, deco } from './deco';
+import { COMISARIA, cartelesComisaria, comisaria } from './comisaria';
 import { conFotos } from './maqueta';
 import { REGIONAL, cartelesRegional, regional } from './regional';
 import { BPN, bpn, cartelesBpn } from './bpn';
+import { PARQUES, VEREDA, parques } from './parques';
 import { PAMPERO, cartelesPampero, pampero } from './pampero';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
@@ -327,6 +331,7 @@ export function contornos(estaciones: Estacion[]): number[][] {
     ...PATIOS_DE_LOSAS, ...pisosCalbuco(), ...PLAYAS.map((p) => p.flat()),
     ...PATIOS_ENFRENTE.map((q) => q.flatMap(([x, z]) => aMundo(ENFRENTE, x, z))),
     ...EXPLANADA.map((q) => q.flatMap(([x, z]) => aMundo(MUELLE, x, z))),
+    ...VEREDA.map((q) => q.flatMap(([x, z]) => aMundo(PARQUES, x, z))),
     ...Object.values(PISOS).map((q) => q.flatMap(([x, z]) => aMundo(HOSPITAL, x, z))),
     caja_(YPF, PLAYA.x0 - 0.5, PLAYA.z0 - 1, PLAYA.x1 + 0.5, PLAYA.z1 + 0.5),
     caja_(YPF, PLAYON.x0, PLAYON.z0, PLAYON.x1, PLAYON.z1), caja_(YPF, TRASTIENDA.x0, TRASTIENDA.z0, TRASTIENDA.x1, TRASTIENDA.z1),
@@ -390,6 +395,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesSpirit(o.y));
   }
   {
+    const { g, suelo } = lugar(GENDARMERIA, altura(GENDARMERIA.en[0], -GENDARMERIA.en[1])), o = gendarmeria(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesGendarmeria(o.y));
+  }
+  {
     const { g, suelo } = lugar(PAMPERO, altura(PAMPERO.en[0], -PAMPERO.en[1])), o = pampero(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesPampero(o.y));
   }
@@ -406,8 +415,16 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesGaleria(o.y));
   }
   {
+    const { g, suelo } = lugar(COMISARIA, altura(COMISARIA.en[0], -COMISARIA.en[1])), o = comisaria(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesComisaria(o.y));
+  }
+  {
     const { g, suelo } = lugar(JUMBO, altura(JUMBO.en[0], -JUMBO.en[1])), o = jumbo(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesJumbo(o.y));
+  }
+  {
+    const { g, suelo } = lugar(DECO, altura(DECO.en[0], -DECO.en[1])), o = deco(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesDeco(o.y));
   }
   {
     const { g, suelo } = lugar(ROJO, altura(ROJO.en[0], -ROJO.en[1])), o = rojo(suelo);
@@ -420,6 +437,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(CARDON, altura(CARDON.en[0], -CARDON.en[1])), o = cardon(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesCardon(o.y));
+  }
+  {
+    const { g, suelo } = lugar(PARQUES, altura(PARQUES.en[0], -PARQUES.en[1])), o = parques(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito));
   }
   {
     const { g, suelo } = lugar(CALBUCO, altura(CALBUCO.en[0], -CALBUCO.en[1]));
