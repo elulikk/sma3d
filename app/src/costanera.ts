@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { ADORNOS } from './adornos';
-import { BAJADA, LAGO, PASEO, TIERRA, cada, en, largoDe, type P } from './costaneraTraza';
+import { BAJADA, LAGO, PASEO, PLAYA_LAGO, TIERRA, cada, en, largoDe, type P } from './costaneraTraza';
 import { Piezas } from './piezas';
 import { type Lugar, type Obra, type Suelo } from './singulares';
 import { SUELTOS } from './sueltos';
@@ -112,7 +112,7 @@ export const CAPAS: Capa[] = [
 /** Contornos (este, norte, seguidos) donde no crece pasto suelto: todo lo pisado y los canteros, que traen el suyo. */
 export const CONTORNOS_PASEO: number[][] = [
   ...[[LAGO, -3.2, 18], [TIERRA, -3, 3.2], [BAJADA, -3.5, 3.5], [PASEO, -8, 10.6]].map(([l, a, b]) => { const eje = l as P[], s = cada(eje, 4, 0).map((_, i) => i * 4).concat(largoDe(eje)); return [...s.map((q) => en(eje, q, a as number).p), ...s.reverse().map((q) => en(eje, q, b as number).p)].flat(); }),
-  [-612, -170, -598.5, -163.5, -591, -176, -608, -183], [-568, -262, -549, -254, -546, -290, -559, -281], disco(MONUMENTO, 0, 7.5, 12).flatMap((q) => q[1]),
+  [-612, -170, -598.5, -163.5, -591, -176, -608, -183], [-568, -262, -549, -254, -546, -290, -559, -281], disco(MONUMENTO, 0, 7.5, 12).flatMap((q) => q[1]), PLAYA_LAGO.flat(),
 ];
 
 /** Adoquines en abanico, dibujados acá: cubre 3,2 m y se repite sin costura. */

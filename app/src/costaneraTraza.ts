@@ -11,6 +11,8 @@ export const BAJADA: P[] = [[-550, -259], [-552, -263], [-554, -274], [-551, -28
 /** El paseo hasta la explanada del muelle. */
 export const PASEO: P[] = [[-546, -289], [-494, -362], [-468, -389]];
 
+/** La playa del Lácar, de la calle hasta adentro del agua: solo arena, sin matas, pasto ni piedras. Contorno estimado del satélite. */
+export const PLAYA_LAGO: P[] = [[-594, -204], [-571, -266], [-561, -279], [-546, -289], [-494, -362], [-468, -389], [-450, -420], [-480, -460], [-550, -410], [-640, -385], [-750, -375], [-735, -300], [-715, -260], [-690, -215], [-640, -200]];
 export const largoDe = (l: P[]) => l.slice(1).reduce((n, b, i) => n + Math.hypot(b[0] - l[i][0], b[1] - l[i][1]), 0);
 /** El punto a `s` metros del arranque, corrido `lado` metros a la derecha del que avanza, y el rumbo (grados) de la marcha ahí. */
 export function en(l: P[], s: number, lado = 0): { p: P; rumbo: number } {
