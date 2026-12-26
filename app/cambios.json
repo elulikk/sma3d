@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.94.0",
+    "fecha": "2026-12-26",
+    "titulo": "Parques Nacionales",
+    "cambios": [
+      "La Administración de Parques Nacionales, en Elordi y Perito Moreno, modelada a mano: la entrada vidriada en la ochava, los pilares de piedra y la franja de madera rojiza.",
+      "Los dos pisos de vidrio oscuro, el techo a cuatro aguas de alero ancho y las banderas.",
+      "Las dos alas, la explanada de cemento, el césped y el farol del poste de la esquina."
+    ]
+  },
+  {
     "version": "0.93.0",
     "fecha": "2026-12-26",
     "titulo": "Gendarmería Nacional",

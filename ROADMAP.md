@@ -449,6 +449,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Gendarmería Nacional (v0.93, hecho)
 - Esquina de Roca y Belgrano con su ala sobre Roca y la vereda. Alturas, ventanas lejos de la esquina y fondos: estimados, faltan fotos.
 
+### Parques Nacionales de Elordi (v0.94, hecho: `app/src/parques.ts`)
+- Esquina de Elordi y Perito Moreno con su explanada. Medidas estimadas; faltan fotos de las dos alas y del fondo para corregirlas.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
