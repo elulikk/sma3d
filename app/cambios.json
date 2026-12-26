@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.118.0",
+    "fecha": "2026-12-26",
+    "titulo": "La terminal de ómnibus",
+    "cambios": [
+      "La manzana de la terminal entre Villegas, Coronel Díaz, Obeid y la ruta 40: la playa de hormigón, los dos cuerpos de techo verde, el alero de los andenes, micros y autos estacionados y la plaza redonda."
+    ]
+  },
+  {
     "version": "0.117.0",
     "fecha": "2026-12-26",
     "titulo": "La Escuela 274",

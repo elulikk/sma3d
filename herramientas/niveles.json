@@ -1,0 +1,342 @@
+[
+ {
+  "nombre": "Dublin (Torres del Parque)",
+  "nivel": 10,
+  "ids": [
+   "816348645"
+  ],
+  "nota": "la vara"
+ },
+ {
+  "nombre": "Vieja Deli",
+  "nivel": 9,
+  "ids": [
+   "664749589"
+  ],
+  "nota": "aprobada por el usuario"
+ },
+ {
+  "nombre": "Complejo Elordi y Villegas",
+  "nivel": 9,
+  "ids": [
+   "elordi-893-*"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Mamuschka",
+  "nivel": 9,
+  "ids": [
+   "836631019"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "El Regional",
+  "nivel": 9,
+  "ids": [
+   "836631020"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Spirit Patagonia",
+  "nivel": 8,
+  "ids": [
+   "836634351"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Jumbo Express",
+  "nivel": 8,
+  "ids": [
+   "836638796"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Tienda Elordi",
+  "nivel": 8,
+  "ids": [
+   "836638795"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Gendarmería Nacional",
+  "nivel": 8,
+  "ids": [
+   "836815424",
+   "836815425"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Municipalidad",
+  "nivel": 7,
+  "ids": [
+   "815953968"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Parroquia San José y sus vecinos",
+  "nivel": 7,
+  "ids": [
+   "836815437",
+   "836815438",
+   "1377030909"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Parques Nacionales, Eduardo Elordi y Perito Moreno",
+  "nivel": 7,
+  "ids": [
+   "385490929"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Intendencia del Parque Lanín, frente a la plaza",
+  "nivel": 7,
+  "ids": [
+   "451972974"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Comisaría 23",
+  "nivel": 7,
+  "ids": [
+   "1271290609"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Banco Provincia (BPN)",
+  "nivel": 7,
+  "ids": [
+   "836905449"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Deco Store",
+  "nivel": 7,
+  "ids": [
+   "4000013311"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Bunker Resto Bar y sus vecinos",
+  "nivel": 7,
+  "ids": [
+   "815761706",
+   "815761704",
+   "836847008"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Vía Bon y sus vecinos",
+  "nivel": 7,
+  "ids": [
+   "836638793",
+   "836638794",
+   "836638792"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Cardón",
+  "nivel": 7,
+  "ids": [
+   "815761710"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Hotel Caupolicán",
+  "nivel": 7,
+  "ids": [
+   "815953934"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "MAG Tecnología",
+  "nivel": 7,
+  "ids": [
+   "mag-elordi-670"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Hospital Ramón Carrillo",
+  "nivel": 6,
+  "ids": [
+   "18570574",
+   "1352269407"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Muelle y naviera",
+  "nivel": 6,
+  "ids": [
+   "664958372",
+   "664958373",
+   "664958374"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Teatro San José",
+  "nivel": 6,
+  "ids": [
+   "815953971"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "La Anónima",
+  "nivel": 6,
+  "ids": [
+   "55728769"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Club Lácar",
+  "nivel": 5,
+  "ids": [
+   "945580182",
+   "952143590",
+   "952143585",
+   "952143584",
+   "club-lacar-gimnasio"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Escuela N.º 274",
+  "nivel": 6,
+  "ids": [
+   "947824186",
+   "947824185"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Caso Comercial y vecinos",
+  "nivel": 6,
+  "ids": [
+   "caso-comercial-660",
+   "local-elordi-664",
+   "porton-elordi-662",
+   "madera-elordi-650"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Pampero",
+  "nivel": 6,
+  "ids": [
+   "836815444"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Local rojo de Roca",
+  "nivel": 6,
+  "ids": [
+   "836638797"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Paseo de Compras",
+  "nivel": 6,
+  "ids": [
+   "836634347"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Mamusia",
+  "nivel": 6,
+  "ids": [
+   "815953962"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Banco Nación",
+  "nivel": 6,
+  "ids": [
+   "815953964"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Cooperativa Telefónica",
+  "nivel": 5,
+  "ids": [
+   "815953970"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Artesanías Neuquinas",
+  "nivel": 5,
+  "ids": [
+   "451965883"
+  ],
+  "nota": ""
+ },
+ {
+  "nombre": "Terminal de Ómnibus",
+  "nivel": 4,
+  "ids": [
+   "816348664"
+  ],
+  "nota": "sin detalle, sobre satélite"
+ },
+ {
+  "nombre": "La Vieja Aldea",
+  "nivel": 3,
+  "ids": [
+   "815953946"
+  ],
+  "nota": "falta pórtico y cartel"
+ },
+ {
+  "nombre": "Secretaría de Turismo",
+  "nivel": 3,
+  "ids": [
+   "451965885"
+  ],
+  "nota": "faltan letras, toldo y canteros"
+ },
+ {
+  "nombre": "Plaza San Martín",
+  "nivel": 7,
+  "ids": [],
+  "nota": ""
+ },
+ {
+  "nombre": "Costanera del Lácar y letras",
+  "nivel": 6,
+  "ids": [],
+  "nota": ""
+ },
+ {
+  "nombre": "YPF de la entrada",
+  "nivel": 6,
+  "ids": [],
+  "nota": ""
+ }
+]
