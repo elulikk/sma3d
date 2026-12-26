@@ -42,7 +42,8 @@ LUGARES = {                                                         # (tipo, (E,
     "General Roca y Elordi": [
         ("cartel-poste", (404.9, 286.0), 225, AZUL),
         ("cartel-poste", (392.3, 291.8), 180, BLANCO_AZUL),
-        ("gabinete", (400.3, 287.35), 202, None),
+        ("farola", (412.5, 288.4), 157, None),     # el farol verde de Roca
+        ("tacho", (383.9, 308.6), 0, dict(color="#1b1d1f")),     # frente a MAG: lugar supuesto, en la captura no se ve
     ],
     "San Martín y Mariano Moreno": [
         ("cartel-poste", (1.6, -20.6), 236, INFORMATIVO),

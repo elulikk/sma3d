@@ -12,6 +12,7 @@ import { CALBUCO, calbuco, pisosCalbuco } from './calbuco';
 import { PLAYAS } from './isla';
 import { PARROQUIA, cartelesParroquia, parroquia } from './parroquia';
 import { PLAYON, TRASTIENDA, cartelGomeria, gomeria } from './gomeria';
+import { TIENDA, cartelesTienda, tienda } from './tienda';
 import { PLAYA, YPF, cartelesYpf, ypf } from './ypf';
 
 // Cosas sueltas que el catálogo de edificios no puede representar: las letras del muelle, las torres de escalada y los techos de surtidores.
@@ -366,6 +367,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(PARROQUIA, altura(PARROQUIA.en[0], -PARROQUIA.en[1])), o = parroquia(suelo);
     sumar(g, o, 6000); g.add(conFotos(o, materiales, granito), cartelesParroquia(o.y));
+  }
+  {
+    const { g, suelo } = lugar(TIENDA, altura(TIENDA.en[0], -TIENDA.en[1])), o = tienda(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesTienda(o.y, o.ym));
   }
   {
     const { g, suelo } = lugar(ELORDI, altura(ELORDI.en[0], -ELORDI.en[1])), o = elordi(suelo);
