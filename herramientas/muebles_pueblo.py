@@ -70,6 +70,7 @@ AMARILLOS = [
     ((99.7, 4.9), 7.0),                                             # Coronel Pérez
     ((882.5, 358.5), 9.0), ((893, 342.5), 9.0),                     # San Martín y Curruhuinca, las dos esquinas de Koessler
     ((507.4, 637.0), 7.0), ((496.0, 642.0), 7.2),                   # Mascardi, las dos veredas del puente del Pocahullo
+    ((422.03, -104.47), 9.0),                                          # la esquina del BPN, Belgrano y Obeid
     ((-99.9, -65.5), 8.0),                                          # el hotel de Rivadavia
 ]
 

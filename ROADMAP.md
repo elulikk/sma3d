@@ -452,6 +452,16 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Parques Nacionales de Elordi (v0.94, hecho: `app/src/parques.ts`)
 - Esquina de Elordi y Perito Moreno con su explanada. Medidas estimadas; faltan fotos de las dos alas y del fondo para corregirlas.
 
+### Deco Store (v0.95, hecho: `app/src/deco.ts`)
+- Esquina noroeste de Elordi y Perito Moreno con su vereda. Alturas y fondos estimados (±1 m); faltan fotos del contrafrente.
+
+### Comisaría 23 (v0.96, hecho: `app/src/comisaria.ts`)
+- Supuestos (no se ven en las capturas): el costado de Perito Moreno, el fondo, el patio y las medidas.
+
+### BPN (v0.97, hecho: `app/src/bpn.ts`)
+- Belgrano y Gabriel Obeid, con jardín, vereda y playa; la puerta da a Obeid. Props nuevos: camioneta y camión blindado.
+- Medidas estimadas y fondos supuestos. La torre blanca de las fotos viejas se tomó como reemplazada. Los vehículos no frenan al caminar.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

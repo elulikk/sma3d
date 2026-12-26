@@ -17,6 +17,15 @@ function viga(p: Piezas, de: P3, a: P3, ancho: number, alto: number, color: stri
   p.suma('pintado', g.applyMatrix4(new T.Matrix4().lookAt(v, u, new T.Vector3(0, 1, 0))).translate((u.x + v.x) / 2, (u.y + v.y) / 2, (u.z + v.z) / 2), color);
 }
 const CELESTE = '#75aadb', BLANCO = '#f4f4f4', enPared = () => [];
+/** Las cuatro ruedas de un vehículo: ejes en `xs`, radio `r` y ancho total `w`. */
+function ruedas(p: Piezas, xs: number[], r: number, w: number) {
+  for (const x of xs) for (const s of [-1, 1]) for (const [rr, a, c] of [[r, 0.28, 0x17181a], [r * 0.55, 0.3, 0x9aa0a4]]) p.suma('pintado', new T.CylinderGeometry(rr, rr, a, 16).rotateX(Math.PI / 2).translate(x, r, s * (w / 2 - 0.12)), c);
+}
+/** Letras sobre un costado (z = cte), legibles desde afuera. */
+function costados(p: Piezas, texto: unknown, ancho: number, alto: number, x: number, y: number, z: number, color: string) {
+  const q = new Piezas(); letrero(q, String(texto), ancho * 2, alto, 0, 0, color);
+  for (const [m, g] of q.juntas()) p.suma(m, g.rotateY(z > 0 ? 0 : Math.PI).translate(x, y, z), color);
+}
 
 export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: (d: Datos) => number[][] }> = {
   /** Cordilina (la "palmera" de las veredas): tronco fino y un penacho de hojas en punta. */
@@ -226,6 +235,41 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Farol de jardín: poste fino de hierro y farolito de cuatro caras. */
+  'farol-jardin': { radio: 0.1, modelo: ({ color = '#1f2224', alto = 2.2 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.035, 0.055, alto, 8).translate(0, alto / 2, 0), color); p.suma('pintado', new T.CylinderGeometry(0.11, 0.12, 0.12, 8).translate(0, 0.06, 0), color);
+    p.suma('pintado', new T.CylinderGeometry(0.17, 0.12, 0.3, 4).rotateY(Math.PI / 4).translate(0, alto + 0.16, 0), '#efe4bd'); p.suma('pintado', new T.ConeGeometry(0.24, 0.17, 4).rotateY(Math.PI / 4).translate(0, alto + 0.395, 0), color);
+    for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a); viga(p, [x * 0.085, alto, z * 0.085], [x * 0.125, alto + 0.32, z * 0.125], 0.022, 0.022, color); }
+    return p;
+  } },
+
+  /** Mástil con la bandera argentina al viento. */
+  mastil: { radio: 0.12, modelo: ({ color = '#5b6670', alto = 9 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.045, 0.08, alto, 8).translate(0, alto / 2, 0), color); p.suma('pintado', new T.SphereGeometry(0.09, 8, 6).translate(0, alto + 0.05, 0), '#d9b23a');
+    for (let q = 0; q < 3; q++) for (let i = 0; i < 6; i++) { const h = alto - 0.2 - q * 0.33 - i * i * 0.022; p.caja('pintado', 0.27, 0.33, 0.012, 0.18 + i * 0.265, h - 0.33, Math.sin(i * 1.3) * 0.07, [CELESTE, BLANCO, CELESTE][q]); }
+    return p;
+  } },
+
+  /** Ermita de jardín: pie de ladrillo y la casita de madera a dos aguas. */
+  ermita: { radio: 0.35, modelo: ({ color = '#5a3a22', fondo = '#8f5540' }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', 0.55, 0.75, 0.5, 0, 0, 0, fondo); for (const y of [0.18, 0.37, 0.56]) p.caja('pintado', 0.57, 0.02, 0.52, 0, y, 0, '#c8bcae');
+    p.caja('pintado', 0.7, 0.07, 0.6, 0, 0.75, 0, color); for (const x of [-0.26, 0.26]) for (const z of [-0.2, 0.2]) p.caja('pintado', 0.06, 0.55, 0.06, x, 0.82, z, color);
+    p.caja('pintado', 0.52, 0.55, 0.05, 0, 0.82, 0.2, tono(color, 0.8)); p.caja('pintado', 0.14, 0.34, 0.1, 0, 0.82, 0.05, '#e6e0d2');
+    for (const s of [-1, 1]) p.suma('pintado', new T.BoxGeometry(0.52, 0.06, 0.72).rotateZ(-s * 0.55).translate(s * 0.21, 1.47, 0), '#2b2320');
+    return p;
+  } },
+
+  /** Abeto: tronco y pisos de ramas que se afinan hasta la punta. */
+  abeto: { radio: 0.35, modelo: ({ color = '#2e4a30', alto = 8 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.07, alto * 0.026, alto * 0.75, 9).translate(0, alto * 0.375, 0), '#6a5443');
+    const n = 11; for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), y = alto * (0.3 + 0.62 * k), r = alto * 0.22 * (1 - 0.82 * k);
+      for (let j = 0; j < 9; j++) { const a = j * 0.698 + i * 0.41, largo = r * (0.75 + 0.45 * azarDe(i, j + 3)); p.suma('pintado', new T.ConeGeometry(largo * 0.3, largo, 5).scale(1, 1, 0.45).rotateX(Math.PI / 2 + 0.35).translate(0, -largo * 0.16, largo * 0.48).rotateY(a).translate(0, y, 0), tono(color, 0.8 + 0.45 * azarDe(i * 9, j))); }
+    }
+    p.suma('pintado', new T.ConeGeometry(alto * 0.045, alto * 0.14, 7).translate(0, alto * 0.95, 0), color);
+    return p;
+  } },
+
   /** Surtidor de nafta de dos caras. */
   surtidor: { radio: 0.45, modelo: ({ color = '#1c4fa3', fondo = '#f1f0ea' }: Datos = {}) => { const p = new Piezas(); surtidor(p, p, 0, 0, 0, color, fondo); return p; } },
 
@@ -398,6 +442,28 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     for (const [s, c] of [[-1, '#c9cdd0'], [1, '#27364f']] as const) { p.suma('pintado', new T.BoxGeometry(1.15, 0.06, 1.35).rotateX(-0.6).translate(s * 0.66, 2.9, -0.1), c); p.caja('pintado', 0.06, 0.75, 0.06, s * 1.1, 2.4, 0.3, '#9aa0a3'); for (const u of [-0.29, 0, 0.29]) p.suma('pintado', new T.BoxGeometry(0.015, 0.07, 1.35).rotateX(-0.6).translate(s * 0.66 + u, 2.904, -0.103), '#e6e8ea'); }
     p.suma('pintado', new T.CylinderGeometry(0.21, 0.21, 1.3, 12).rotateZ(Math.PI / 2).translate(-0.66, 3.4, 0.35), '#d8dcdd');
     p.caja('pintado', 1.9, 0.34, 0.05, 0.85, 2.08, -0.3, '#eef0ec'); letrero(p, 'ESTACION SOLAR', 1.65, 0.2, 2.25, -0.33, '#1d4f43');
+    return p;
+  } },
+
+  /** Camioneta doble cabina estacionada, con la trompa hacia +x. `texto`: letras comunes en las puertas. */
+  camioneta: { radio: 0.9, bultos: () => enFila(5, 0.95), modelo: ({ color = '#eceeed', texto }: Datos = {}) => {
+    const p = new Piezas(), pon = (c: T.ColorRepresentation, w: number, h: number, d: number, x: number, y: number) => p.caja('pintado', w, h, d, x, y, 0, c);
+    ruedas(p, [-1.65, 1.6], 0.38, 1.86);
+    pon(color, 5.1, 0.55, 1.86, 0, 0.45); pon(color, 2.1, 0.75, 1.82, 0.15, 1); pon(0x2b3d47, 1.9, 0.48, 1.85, 0.15, 1.18); pon(color, 0.08, 0.48, 1.86, 0.1, 1.18);
+    pon(color, 1.25, 0.15, 1.84, 1.9, 1); pon(tono(color, 0.9), 1.65, 0.35, 1.86, -1.7, 1); pon(0x33373c, 1.45, 0.03, 1.66, -1.7, 1.35);
+    pon(0x2d3033, 0.14, 0.25, 1.9, 2.58, 0.45); pon(0x2d3033, 0.14, 0.2, 1.9, -2.58, 0.45);
+    for (const s of [-1, 1]) { p.caja('pintado', 0.06, 0.16, 0.3, -2.56, 0.8, s * 0.72, 0xa8231f); p.caja('pintado', 0.06, 0.16, 0.34, 2.56, 0.78, s * 0.66, 0xf4f1dc); if (texto) costados(p, texto, 0.34, 0.2, 0.5, 0.78, s * 0.945, '#1b62ad'); }
+    return p;
+  } },
+
+  /** Camión blindado de caudales: caja alta y cabina corta, con la trompa hacia +x. */
+  'camion-blindado': { radio: 1.2, bultos: () => enFila(5.6, 1.15), modelo: ({ color = '#eceeed', texto }: Datos = {}) => {
+    const p = new Piezas(), pon = (c: T.ColorRepresentation, w: number, h: number, d: number, x: number, y: number, z = 0) => p.caja('pintado', w, h, d, x, y, z, c);
+    ruedas(p, [-1.6, 1.85], 0.46, 2.2);
+    pon(0x2d3033, 5.5, 0.25, 1.8, 0, 0.5); pon(color, 3.9, 2.05, 2.3, -0.85, 0.72); pon(color, 1.55, 1.55, 2.2, 1.95, 0.72); pon(0x2b3d47, 0.05, 0.55, 1.9, 2.72, 1.6); pon(tono(color, 0.92), 3.5, 0.14, 2, -0.85, 2.77);
+    for (const s of [-1, 1]) { pon(0x2b3d47, 0.7, 0.5, 0.03, 1.95, 1.65, s * 1.11); pon(0x2b3d47, 0.45, 0.3, 0.03, -0.1, 2.05, s * 1.16); pon(tono(color, 0.8), 0.04, 1.7, 0.04, -1.35, 0.85, s * 1.16); if (texto) costados(p, texto, 0.55, 0.36, -1.9, 1.75, s * 1.17, '#1b62ad'); }
+    pon(tono(color, 0.8), 0.03, 1.8, 0.05, -2.82, 0.85); pon(0x2b3d47, 0.03, 0.28, 0.4, -2.82, 1.95, 0.55); for (const s of [-1, 1]) pon(0xa8231f, 0.05, 0.18, 0.28, -2.81, 0.8, s * 0.92);
+    if (texto) { const q = new Piezas(); letrero(q, texto, 1.1, 0.42, 0, 0, '#1b62ad'); for (const [m, g] of q.juntas()) p.suma(m, g.rotateY(-Math.PI / 2).translate(-2.84, 2.45, 0), '#1b62ad'); }
     return p;
   } },
 };

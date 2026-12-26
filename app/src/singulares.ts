@@ -10,8 +10,11 @@ import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { GALERIA, cartelesGaleria, galeria } from './galeria';
+import { DECO, cartelesDeco, deco } from './deco';
+import { COMISARIA, cartelesComisaria, comisaria } from './comisaria';
 import { conFotos } from './maqueta';
 import { REGIONAL, cartelesRegional, regional } from './regional';
+import { BPN, bpn, cartelesBpn } from './bpn';
 import { PARQUES, VEREDA, parques } from './parques';
 import { PAMPERO, cartelesPampero, pampero } from './pampero';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
@@ -380,6 +383,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesRegional(o.y));
   }
   {
+    const { g, suelo } = lugar(BPN, altura(BPN.en[0], -BPN.en[1])), o = bpn(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesBpn(o.y));
+  }
+  {
     const { g, suelo } = lugar(CAUPOLICAN, altura(CAUPOLICAN.en[0], -CAUPOLICAN.en[1])), o = caupolican(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesCaupolican(o.y));
   }
@@ -408,8 +415,16 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesGaleria(o.y));
   }
   {
+    const { g, suelo } = lugar(COMISARIA, altura(COMISARIA.en[0], -COMISARIA.en[1])), o = comisaria(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesComisaria(o.y));
+  }
+  {
     const { g, suelo } = lugar(JUMBO, altura(JUMBO.en[0], -JUMBO.en[1])), o = jumbo(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesJumbo(o.y));
+  }
+  {
+    const { g, suelo } = lugar(DECO, altura(DECO.en[0], -DECO.en[1])), o = deco(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesDeco(o.y));
   }
   {
     const { g, suelo } = lugar(ROJO, altura(ROJO.en[0], -ROJO.en[1])), o = rojo(suelo);

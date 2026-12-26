@@ -1,5 +1,35 @@
 [
   {
+    "version": "0.97.0",
+    "fecha": "2026-12-26",
+    "titulo": "Banco Provincia (BPN)",
+    "cambios": [
+      "El BPN de Belgrano y Gabriel Obeid, modelado a mano: tablas rojizas, zócalo de piedra, techo de chapa azul, la torre con sus carteles y la casa blanca del ventanal de madera.",
+      "El jardín de la esquina con el cartel de madera, las matas, las piedras y el bicicletero; las casillas de entrada, la vereda y dos árboles.",
+      "La playa con el camión blindado, una camioneta y el muro de piedra. Los dos vehículos quedan para usar en el editor."
+    ]
+  },
+  {
+    "version": "0.96.0",
+    "fecha": "2026-12-26",
+    "titulo": "Comisaría 23",
+    "cambios": [
+      "La Comisaría 23, en Belgrano y Perito Moreno, modelada a mano: casa baja blanca con chapa y marcos azules, la puerta de madera con el escudo, el pilar de piedra y sus carteles.",
+      "El galpón con su portón de chapa, el paso techado al patio, el paredón azul y la camioneta policial.",
+      "El jardín de la esquina con canteros azules, la ermita, los faroles, el mástil con la bandera, un abeto y la vereda ancha."
+    ]
+  },
+  {
+    "version": "0.95.0",
+    "fecha": "2026-12-26",
+    "titulo": "Deco Store",
+    "cambios": [
+      "Deco Store, colchones y muebles, en la esquina de Elordi y Perito Moreno, modelado a mano: tablas azules, marcos rojizos y la esquina cortada con un \"DECO\" a cada lado.",
+      "Las gigantografías, la entrada con su techito sobre Perito Moreno, el ala de chapa verde grisácea con la puerta roja doble y las vidrieras en liquidación.",
+      "La vereda ancha, con el cartel en poste sobre su cantero y los conos."
+    ]
+  },
+  {
     "version": "0.94.0",
     "fecha": "2026-12-26",
     "titulo": "Parques Nacionales",
