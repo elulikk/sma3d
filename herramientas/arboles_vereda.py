@@ -36,6 +36,7 @@ FILAS = [
     ("adolfo-drury-entre-roca-y-san-martin-", .8, .4),                   # supuesto
     ("roca-entre-adolfo-drury-y-belgrano-", .5, .14),
     ("belgrano-entre-san-martin-y-villegas-", 0, .25),
+    ("eduardo-elordi-entre-san-martin-y-villegas-este", 0, 1),           # frente a Cardón: árboles grandes contra el cordón, visto en tres fotos
     ("eduardo-elordi-entre-perito-moreno-y-roca-este", 0, 0),            # MAG, Paimún y Tienda Elordi: sin árboles, visto en dos capturas
     ("roca-entre-eduardo-elordi-y-sarmiento-norte", 0, 0),               # arbustos, no árboles
     ("villegas-entre-", .3, .22),                                        # supuesto: sin ver

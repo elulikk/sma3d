@@ -19,6 +19,15 @@ function viga(p: Piezas, de: P3, a: P3, ancho: number, alto: number, color: stri
 const CELESTE = '#75aadb', BLANCO = '#f4f4f4', enPared = () => [];
 
 export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: (d: Datos) => number[][] }> = {
+  /** Cordilina (la "palmera" de las veredas): tronco fino y un penacho de hojas en punta. */
+  cordilina: { radio: 0.3, modelo: ({ color = '#6f8a3e', alto = 3.2 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.07, 0.12, alto - 0.5, 7).translate(0, (alto - 0.5) / 2, 0), '#6d5a44');
+    for (let i = 0; i < 90; i++) {
+      const largo = 0.65 + 0.4 * azarDe(i, 2), cae = 0.25 + 2.1 * azarDe(i, 5), hoja = new T.ConeGeometry(0.065, largo, 4).scale(1, 1, 0.35).translate(0, largo / 2, 0).rotateZ(cae).rotateY(i * 2.4);
+      p.suma('pintado', hoja.translate(0, alto - 0.5 + 0.15 * azarDe(i, 7), 0), tono(color, 0.8 + 0.45 * azarDe(i, 9)));
+    }
+    return p;
+  } },
   /** Sombrilla sola, con su pie. De cerca la reemplaza la de patio.ts. */
   sombrilla: { radio: 0.3, modelo: ({ banda = '#234a80' }: Datos = {}) => {
     const p = new Piezas(); p.suma('pintado', barra(0.023, 0, 2.8, 5), '#b98a52'); p.suma('pintado', new T.CylinderGeometry(0.27, 0.27, 0.07, 10).translate(0, 0.03, 0), '#3a3d40');

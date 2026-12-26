@@ -142,7 +142,7 @@ PATIOS = {
         *[("seto-variado", s, -1.3, 0, dict(largo=2, ancho=.8, alto=.7)) for s in (1.4, 4)],
     ]),
     "815761710, San Martín": dict(centro=(473.7, 162.5), mira=337, cosas=[
-        ("cantero-arbustos", -12, 1.4, 0, None), ("cantero-arbustos", -3, 1.4, 0, None), ("cantero-arbustos", 6, 1.4, 0, None), ("banco", 1.5, 1.3, 0, None),
+        ("cantero-arbustos", -10.5, 1.4, 0, None), ("cantero-arbustos", -3, 1.4, 0, None), ("cantero-arbustos", 6, 1.4, 0, None), ("banco", 1.5, 1.3, 0, None),
     ]),
     "836846970, San Martín": dict(centro=(504.0, 175.05), mira=337, cosas=[
         ("bandera-colgante", -2.2, 0.05, 0, dict(con="lisa", color="#2f5f9e", base=3.2, alto=2)), ("piedra", 4.3, 2.4, 30, None), ("cantero-pasto", 0, 2.5, 0, dict(largo=3)),
