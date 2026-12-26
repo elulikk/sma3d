@@ -118,7 +118,7 @@ export const CONTROLES: Control[] = [
   { clave: 'detalleCasas', grupo: 'Paisaje', nombre: 'Ventanas y texturas en los barrios', ayuda: 'En las casas simples', tipo: 'si' },
   { clave: 'arboles', grupo: 'Paisaje', nombre: 'Árboles', ayuda: 'En cero no se baja ninguno', tipo: 'rango', min: 0, max: 1.6, paso: 0.1, decir: (v) => metros(v * 260) },
   { clave: 'arbolesRealistas', grupo: 'Paisaje', nombre: 'Árboles y arbustos realistas', ayuda: 'Con ramas y hojas; si no, de formas simples', tipo: 'si' },
-  { clave: 'riscos', grupo: 'Paisaje', nombre: 'Riscos', ayuda: 'Moles de piedra en los claros de la montaña', tipo: 'si' },
+  { clave: 'riscos', grupo: 'Paisaje', nombre: 'Riscos', ayuda: 'Paredones, moles y piedras grandes en la montaña', tipo: 'si' },
   { clave: 'orillas', grupo: 'Paisaje', nombre: 'Orillas frondosas', ayuda: 'Árboles, matas y pasto alto junto a los arroyos', tipo: 'si' },
   { clave: 'bosqueLejano', grupo: 'Paisaje', nombre: 'Bosque lejano', ayuda: 'El monte tupido de los cerros', tipo: 'si' },
   { clave: 'arbustos', grupo: 'Paisaje', nombre: 'Arbustos, yuyos y piedras', tipo: 'rango', min: 0, max: 1, paso: 0.1, decir: porciento },

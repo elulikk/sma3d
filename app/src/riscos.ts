@@ -22,7 +22,8 @@ export function leerRiscos(b: ArrayBuffer, suelo: Suelo) {
   const d = new Int16Array(b.slice(o, o + cab.n * 12)), riscos: Risco[] = [];
   for (let i = 0; i < d.length; i += 6) {
     const x = d[i], z = -d[i + 1], r = d[i + 2], g = d[i + 4] / 100, q = r * 0.8, gx = (suelo(x + q, z) - suelo(x - q, z)) / (2 * q), gz = (suelo(x, z + q) - suelo(x, z - q)) / (2 * q); let y = suelo(x, z);
-    for (let k = 0; k < 8; k++) { const a = k * 0.7854, dx = Math.cos(a) * q, dz = Math.sin(a) * q; y = Math.min(y, suelo(x + dx, z + dz) - gx * dx - gz * dz); } // que ningún borde quede en el aire
+    const pared = d[i + 3] >= 6 && d[i + 3] <= 8; // un paredón es largo y angosto: se apoya a lo largo, no en redondo (así no queda enterrado)
+    for (let k = 0; k < 8; k++) { const a = k * 0.7854, t = (k / 7 - 0.5) * 1.4 * r, dx = pared ? Math.cos(g) * t : Math.cos(a) * q, dz = pared ? -Math.sin(g) * t : Math.sin(a) * q; y = Math.min(y, suelo(x + dx, z + dz) - gx * dx - gz * dz); } // que ningún borde quede en el aire
     riscos.push({ x, z, r, forma: d[i + 3], y, alto: (r * d[i + 5] * ALTO) / 100, c: Math.cos(g), s: Math.sin(g), gx, gz });
   }
   return { formas, riscos };

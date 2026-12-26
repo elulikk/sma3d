@@ -11,7 +11,7 @@ const b = new Uint8Array(inflateSync(dato('riscos.z'))).buffer as ArrayBuffer, {
 describe('riscos', () => {
   it('van de un cuarto de manzana a dos, adentro del mapa y con una forma que existe', () => {
     expect(riscos.length).toBeGreaterThan(3000); expect(formas.every((f) => f.length === 3)).toBe(true);
-    for (const q of riscos) { expect(q.r).toBeGreaterThanOrEqual(20); expect(q.r).toBeLessThanOrEqual(90); expect(formas[q.forma]).toBeDefined(); expect(r.adentro(q.x, q.z, q.r)).toBe(true); }
+    for (const q of riscos) { expect(q.r).toBeGreaterThanOrEqual(q.forma < 6 ? 20 : 1.5); /* 0 a 5 las moles, 6 a 8 paredones, 9 y 10 piedras */ expect(q.r).toBeLessThanOrEqual(90); expect(formas[q.forma]).toBeDefined(); expect(r.adentro(q.x, q.z, q.r)).toBe(true); }
   });
   it('no hay ninguno en el agua, ni en el centro, ni sobre una calle', () => {
     for (const q of riscos) { expect(cotaAgua(m.lagos, q.x, q.z)).toBe(-Infinity); expect(Math.hypot(q.x, q.z)).toBeGreaterThan(600); }
@@ -19,7 +19,8 @@ describe('riscos', () => {
     let pisa = 0; for (const [, , , p] of m.vias) for (let i = 0; i < p.length; i += 2) if (en.has(`${Math.round(p[i] / 10)}_${Math.round(-p[i + 1] / 10)}`)) pisa++; expect(pisa).toBe(0);
   });
   it('se camina por encima, la pared frena y arrasado no queda nada', () => {
-    const e = new Encima(formas, riscos, suelo), q = riscos[0]; let alto = 0, frena = false, antes = q.x - q.r - 5;
+    const e = new Encima(formas, riscos, suelo), q = riscos[0];
+    expect(new Set(riscos.map((p) => p.forma)).size).toBe(formas.length); let alto = 0, frena = false, antes = q.x - q.r - 5;
     for (let x = antes; x < q.x; x += 0.5) { alto = Math.max(alto, e.altura(x, q.z)); frena ||= e.choca(x, q.z, antes, q.z); antes = x; }
     expect(alto).toBeGreaterThan(q.alto * 0.3); expect(frena).toBe(true); expect(e.altura(0, 0)).toBe(0);
     expect(new Encima(formas, [q], suelo, () => true).altura(q.x, q.z)).toBe(0);

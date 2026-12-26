@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Piezas } from './piezas';
 import { azarDe } from './suelos';
+import { roca } from './arroyo';
 import { barra, enFila, letrero, rayas, tono, type Datos } from './sueltos';
 import { defensa, surtidor } from './ypf';
 
@@ -16,6 +17,11 @@ function viga(p: Piezas, de: P3, a: P3, ancho: number, alto: number, color: stri
   const u = new T.Vector3(...de), v = new T.Vector3(...a), d = v.clone().sub(u), g = new T.BoxGeometry(ancho, alto, d.length());
   p.suma('pintado', g.applyMatrix4(new T.Matrix4().lookAt(v, u, new T.Vector3(0, 1, 0))).translate((u.x + v.x) / 2, (u.y + v.y) / 2, (u.z + v.z) / 2), color);
 }
+/** Una roca de caras gastadas, apoyada: medio ancho en x y en z, y alto, sobre el piso. */
+function piedraSuelta(p: Piezas, semilla: number, [rx, alto, rz]: P3, [x, z]: number[], color: string) {
+  const g = roca(semilla); g.computeBoundingBox(); const c = g.boundingBox!, h = c.max.y - c.min.y;
+  p.suma('pintado', g.translate(-(c.min.x + c.max.x) / 2, -c.min.y, -(c.min.z + c.max.z) / 2).scale(rx / ((c.max.x - c.min.x) / 2), alto / (h * 0.9), rz / ((c.max.z - c.min.z) / 2)).translate(x, -alto * 0.11, z), color);
+}
 const CELESTE = '#75aadb', BLANCO = '#f4f4f4', enPared = () => [];
 /** Las cuatro ruedas de un vehículo: ejes en `xs`, radio `r` y ancho total `w`. */
 function ruedas(p: Piezas, xs: number[], r: number, w: number) {
@@ -28,6 +34,19 @@ function costados(p: Piezas, texto: unknown, ancho: number, alto: number, x: num
 }
 
 export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: (d: Datos) => number[][] }> = {
+  /** Peñasco: una piedra grande con dos chicas al lado. Los de la montaña son otros, escaneados (riscos.ts). */
+  penasco: { radio: 1.1, modelo: ({ color = '#8a8378', ancho = 2.4, alto = 1.5 }: Datos = {}) => {
+    const p = new Piezas(); piedraSuelta(p, 3, [ancho * 0.4, alto, ancho * 0.36], [-ancho * 0.08, 0], color);
+    piedraSuelta(p, 1, [ancho * 0.17, alto * 0.45, ancho * 0.19], [ancho * 0.36, -ancho * 0.12], tono(color, 0.9)); piedraSuelta(p, 2, [ancho * 0.13, alto * 0.3, ancho * 0.14], [ancho * 0.24, ancho * 0.24], tono(color, 1.08));
+    return p;
+  }, bultos: ({ ancho = 2.4 }: Datos) => [[-ancho * 0.08, 0, ancho * 0.34]] },
+  /** Tramo de paredón de roca, para una ladera o un corte: bloques parados, el frente hacia -z. */
+  paredon: { radio: 1.5, modelo: ({ color = '#7f786d', largo = 8, alto = 4 }: Datos = {}) => {
+    const p = new Piezas(), n = Math.max(2, Math.min(7, Math.round(largo / 2))), paso = largo / n;
+    for (let i = 0; i < n; i++) piedraSuelta(p, i % 5, [paso * 0.72, alto * (0.7 + 0.3 * azarDe(i, 4)), paso * (0.45 + 0.2 * azarDe(i, 8))], [-largo / 2 + paso * (i + 0.5), paso * 0.25 * (azarDe(i, 6) - 0.5)], tono(color, 0.88 + 0.24 * azarDe(i, 2)));
+    return p;
+  }, bultos: ({ largo = 8 }: Datos) => Array.from({ length: Math.ceil(largo / 2) }, (_, i) => [-largo / 2 + (largo / Math.ceil(largo / 2)) * (i + 0.5), 0, 0.9]) },
+
   /** Cordilina (la "palmera" de las veredas): tronco fino y un penacho de hojas en punta. */
   cordilina: { radio: 0.3, modelo: ({ color = '#6f8a3e', alto = 3.2 }: Datos = {}) => {
     const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.07, 0.12, alto - 0.5, 7).translate(0, (alto - 0.5) / 2, 0), '#6d5a44');
