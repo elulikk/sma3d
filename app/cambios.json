@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.87.0",
+    "fecha": "2026-12-26",
+    "titulo": "El local rojo de Roca",
+    "cambios": [
+      "El local rojo pegado a Jumbo, sobre Roca, está hecho de nuevo: vidrieras, puerta, la columna de piedra con su cartel ovalado y las tres lámparas de brazo, que de noche alumbran el frente",
+      "Al lado están el cuerpo gris más bajo y el cerco de tablas con pasto al pie, y la vereda es de losas oscuras"
+    ]
+  },
+  {
     "version": "0.86.0",
     "fecha": "2026-12-26",
     "titulo": "Pampero",
