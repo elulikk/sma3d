@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.91.0",
+    "fecha": "2026-12-26",
+    "titulo": "Hotel Caupolicán",
+    "cambios": [
+      "El Hotel Caupolicán, en la avenida San Martín: revoque blanco y madera oscura, ventanales con malvones, balcón y tres buhardillas con ventana en arco.",
+      "El porche de la entrada con su cartel y, al lado, Caso Comercial Hogar, con la vereda hasta el cordón."
+    ]
+  },
+  {
     "version": "0.90.0",
     "fecha": "2026-12-26",
     "titulo": "La galería del Paseo de Compras",
