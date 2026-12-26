@@ -1,10 +1,11 @@
-/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
-export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
+/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, galeria.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
+export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836634347', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
 /** El techo de la punta del muelle: se camina por abajo, así que tampoco se choca. */
 export const ABIERTOS = new Set(['664958376']);
 export const dibujado = (id: string) => !MODELADOS.has(id) && !ABIERTOS.has(id);
 /** Contornos (este, norte) de los que están en cuadrados con detalle, para sacarlos también del volumen que se ve de lejos. */
 export const HUELLAS = [
+  [370.18, 140.53, 378.09, 143.89, 374.03, 153.47, 371.64, 152.45, 369.68, 157.05, 385.33, 163.69, 386.31, 161.39, 394.59, 164.91, 399.4, 153.59, 405.84, 156.32, 406.47, 154.85, 412.63, 157.47, 402.71, 180.85, 370.03, 166.98, 361.05, 188.15, 351.66, 184.16],
   [417.77, 187.93, 408.9, 208.83, 408.53, 208.67, 409.9, 205.45, 401.06, 201.7, 402.08, 199.31, 391.03, 194.62, 397.52, 179.34],
   [371.98, 298.05, 363.11, 294.27, 372.48, 272.53, 377.79, 274.88, 379.01, 281.15],
   [388.37, 309.44, 396.81, 289.55, 397.79, 288.53, 402.91, 286.58, 404.34, 286.67, 410.69, 289.36, 400.06, 314.4],

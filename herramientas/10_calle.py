@@ -99,6 +99,7 @@ for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edi
         if q and (q.get("puerta") or q.get("portico")):
             a, b = lados[q["lado"]]; L = np.linalg.norm(b - a); t = (b - a) / L; c = a + t * q.get("en", L / 2); n = np.array([t[1], -t[0]])
             VEDA.append((LineString([c, c + n * 7]), max((q.get("puerta") or {}).get("ancho", 1), (q.get("portico") or {}).get("ancho", 1)) / 2 + .2))
+VEDA.append((Polygon([[364.16, 154.71], [406.23, 172.56], [415.06, 151.76], [372.99, 133.9]]), 0))      # la galería del 970 de San Martín trae lo suyo (galeria.ts)
 arbol_veda = STRtree([g for g, _ in VEDA])
 
 # ---------- árboles cercanos: tronco para no chocar, copa para los cables
