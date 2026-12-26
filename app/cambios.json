@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.104.0",
+    "fecha": "2026-12-26",
+    "titulo": "Caso Comercial",
+    "cambios": [
+      "Caso Comercial, en Eduardo Elordi 660: el galpón blanco a dos aguas con su alero de madera, el cartel, la vidriera, los portones pintados y la reja de hierro.",
+      "Los vecinos: el local de ladrillo con marco rojo y la casa blanca de arriba, y la construcción de madera.",
+      "La vereda con su pasto, las dársenas y la bicicleta apoyada, que queda para usar en el editor."
+    ]
+  },
+  {
     "version": "0.103.0",
     "fecha": "2026-12-26",
     "titulo": "La barra de la parca, con la ruedita",
