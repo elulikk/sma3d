@@ -413,6 +413,12 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Volar sin límite (v0.84, hecho)
 - Tecla V y ajuste `velocidadLibre`. Se sacaron el wingsuit y la bici: no convencieron. No volver a proponerlos
 
+### Barra de la parca, riscos y orilla transparente (v0.85, hecho)
+- Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez.
+- Riscos (`19_riscos.py`, `riscos.ts`): 24.076, puestos por regla donde no hay árboles y hay ladera; lejos de calles, casas, agua, pistas de esquí y campos. La forma sale de una piedra escaneada de Poly Haven (CC0). Hay que volver a correrlo si cambian los árboles.
+- Costo medido de los riscos: cerca de 0,9 ms por cuadro con unos 5.000 a la vista.
+- Lago (`ambiente.ts`): `CLARA` es cuánto tapa cada metro de agua y `ORILLA` cuánto se ve en el borde.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
@@ -528,6 +534,9 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - Volumen lejano al día sin correr `11_chunks.py`.
 - Límites: los cables no siguen al poste que se mueve, y los edificios hechos a mano
   (`app/src/hitos.ts`) no se editan.
+
+## Pedidos del usuario (25/12/2026)
+- Idea, sin empezar: pinceles en el editor para subir, bajar y alisar el terreno, y para pintarle texturas (hoy solo se pintan calles, veredas, casas y cercos, de a una pieza).
 
 ## Pendientes sueltos
 - Relieve más fino: buscar si el IGN tiene el modelo de 5 m para la zona.
