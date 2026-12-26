@@ -156,9 +156,9 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         float tapa = 1. - exp(-hondo * ${CLARA} / camino); // cuánto tapa el agua lo de abajo
         // La pared del Abanico: se la mira donde la ve el ojo, un poco corrida, con sus vetas y repisas, y el agua la va apagando
         if (l.y > .01 && l.x < 40.) {
-          vec2 q = w.xz - v.xz / camino * min(hondo, 9.) * .45 + o * .7; vec3 m = lecho(q); float h = honduraEn(m);
+          vec2 q = w.xz - v.xz / camino * min(honduraEn(l), 6.) * .3 + o * .35; vec3 m = lecho(q); float h = honduraEn(m);
           float veta = ruidito(vec2(q.x / 43., q.y / 150.)) * .55 + ruidito(vec2(q.x / 13., q.y / 37.)) * .45, repisa = ruidito(vec2((h + veta * 5.) / 22., q.x / 260.)), grano = ruidito(q / 7.); // el ruido trae 8 manchas por vuelta
-          vec3 piedra = mix(vec3(.028, .027, .024), vec3(.19, .162, .122), smoothstep(.3, .72, veta)) * (.35 + 1.3 * smoothstep(.36, .64, repisa)) * (.45 + 1.1 * smoothstep(.25, .75, grano));
+          vec3 piedra = mix(vec3(.028, .027, .024), vec3(.19, .162, .122), smoothstep(.3, .72, veta)) * mix(1., .5 + smoothstep(.36, .64, repisa), smoothstep(.5, 4., h)) * (.45 + 1.1 * smoothstep(.25, .75, grano));
           float luz = exp(-h / 9.);
           cuerpo = mix(cuerpo, mix(piedra * vec3(.7, 1.05, .95), cuerpo, 1. - luz), l.y * smoothstep(0., .6, piso));
           tapa = max(tapa, l.y * smoothstep(.1, 1.2, piso));
