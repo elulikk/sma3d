@@ -484,6 +484,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Bunker (v0.113, hecho: `app/src/bunker.ts`)
 - La esquina de San Martín y Sarmiento con sus dos vecinos y la vereda. Medidas estimadas de tres capturas; faltan fotos de los contrafrentes.
 
+### Terminal de ómnibus (v0.119, hecho: `app/src/terminal.ts`)
+- Posiciones y plantas sobre un satélite y OpenStreetMap, sin detalle. Alturas, paredes y vehículos supuestos; faltan fotos del frente y los andenes. A los micros y autos no se les choca.
+- Nivel de detalle de cada edificio: `docs/niveles.md` (se rearma con `herramientas/niveles.py`; Dublin es 10).
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
