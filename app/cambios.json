@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.103.0",
+    "fecha": "2026-12-26",
+    "titulo": "La barra de la parca, con la ruedita",
+    "cambios": [
+      "La parca arranca sin ningún poder: el primer botón de la barra es «Nada», y con él el clic no tira nada",
+      "La ruedita del mouse pasa de un poder al otro y el clic lo tira donde estás mirando",
+      "Las teclas 1, 2 y 3 vuelven a cambiar entre caminar, volar y parca, también estando en la parca",
+      "Con la parca, T cambia el tamaño del poder y R reconstruye todo"
+    ]
+  },
+  {
+    "version": "0.102.0",
+    "fecha": "2026-12-26",
+    "titulo": "La parroquia, por el lado de Drury",
+    "cambios": [
+      "El costado de la Parroquia San José sobre Capitán Drury: piedra laja, paños blancos, contrafuertes verdosos, los cuerpos curvos con ojo de buey y la cabecera con ventanas en hilera.",
+      "El jardín con la araucaria, los cipreses, la ermita con su banco y el farol.",
+      "Las casas vecinas: la crema de las cocheras, con su portón y reja, y la rosada; la vereda y las dársenas pintadas.",
+      "Tres props nuevos para el editor: ermita en triángulo, araucaria y ciprés."
+    ]
+  },
+  {
     "version": "0.101.0",
     "fecha": "2026-12-26",
     "titulo": "La Anónima y el Club Lácar",

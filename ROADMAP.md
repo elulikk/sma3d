@@ -427,7 +427,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `tienda.ts`: Tienda Elordi, Paimún y MAG, de dos capturas. Supuestos: los tachos, el contrafrente y el fondo de los locales.
 
 ### Barra de la parca, riscos y orilla transparente (v0.85, hecho)
-- Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez.
+- Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez. Arranca en «Nada», el primer botón, sin ningún poder: la rueda elige, el clic tira, T cambia el tamaño y R reconstruye; 1, 2 y 3 siempre cambian de modo.
 - Riscos (`19_riscos.py`, `riscos.ts`): 24.076, puestos por regla donde no hay árboles y hay ladera; lejos de calles, casas, agua, pistas de esquí y campos. La forma sale de una piedra escaneada de Poly Haven (CC0). Hay que volver a correrlo si cambian los árboles.
 - Costo medido de los riscos: cerca de 0,9 ms por cuadro con unos 5.000 a la vista.
 - Paredones y piedras (`20_paredones.py`, después del 19): unos 5.800 paredones donde la ladera pasa los 32 grados y 31.700 piedras grandes, con rocas de Poly Haven (CC0). Props nuevos: peñasco y paredón de roca. Falta mirar el costo por cuadro con tantas y afinar cuáles quedan tapadas por el bosque.
@@ -473,6 +473,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Alturas, fondos y el lado este son estimados; faltan fotos de atrás.
 
 - [ ] La Anónima y el Club Lácar: faltan fotos para corregir alturas, aberturas y el frente del club.
+
+### Parroquia San José, costado de Drury (v0.102, hecho)
+- Costado de piedra, jardín y las casas vecinas, a ojo sobre capturas de calle. Falta el edificio moderno de atrás de la casa crema; con fotos propias se corrigen medidas.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

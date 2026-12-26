@@ -1,5 +1,5 @@
-/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, comisaria.ts, bpn.ts, teatro.ts, viejadeli.ts, anonima.ts, lacar.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
-export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '1271290609', '836905449', '815953971', '664749589', '55728769', '945580182', '952143590', '952143585', '952143584', 'club-lacar-gimnasio', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
+/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, comisaria.ts, bpn.ts, teatro.ts, viejadeli.ts, anonima.ts, lacar.ts, drury.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
+export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '1271290609', '836905449', '815953971', '664749589', '55728769', '945580182', '952143590', '952143585', '952143584', 'club-lacar-gimnasio', '836815438', '1377030909', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
 /** El techo de la punta del muelle: se camina por abajo, así que tampoco se choca. */
 export const ABIERTOS = new Set(['664958376']);
 export const dibujado = (id: string) => !MODELADOS.has(id) && !ABIERTOS.has(id);
@@ -38,4 +38,6 @@ export const HUELLAS = [
   [-239.46, 114.27, -235.43, 116.05, -227.13, 97.31, -231.15, 95.53],
   [-232.8, 110.11, -228.78, 111.89, -223.1, 99.09, -227.13, 97.31],
   [-307.56, 121.83, -294.94, 127.42, -281.17, 96.33, -293.78, 90.74],
+  [205.16, 98.03, 209.58, 89.2, 219.39, 94.08, 214.97, 102.91],
+  [209.66, 124.79, 215.82, 109.66, 219.45, 111.12, 220.49, 108.58, 248.0, 119.69, 244.69, 127.84, 228.84, 121.45, 224.97, 130.98],
 ];
