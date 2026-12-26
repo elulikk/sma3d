@@ -121,6 +121,8 @@ export class Pintor {
     c.globalAlpha = 1; c.fillStyle = COLOR[0]; c.fill(calzada, 'evenodd');
     if (fina) this.uso(c, aca.filter((v) => v.tipo === 0 && v.ancho >= 5));
     this.losas(c, ox, oz, lado, fina);
+    // Contra el cordón, el rojo baja apenas: ahí se junta el agua (terreno.ts). El borde de la calzada va 30 cm por debajo de la vereda (5_centro.py)
+    if (fina) { c.save(); c.clip(calzada, 'evenodd'); c.globalCompositeOperation = 'darken'; c.strokeStyle = '#e6ffff'; c.lineWidth = 2.2; c.stroke(calzada); c.restore(); }
     for (const { rampa: { eje, hormigon } } of this.tableros) if (hormigon) { // la rampa también en paños
       const m = Math.floor(eje.length / 6) * 3, [lado, giro] = panos([eje[m - 3], eje[m - 2], eje[m + 3], eje[m + 4]]); c.lineCap = 'butt'; c.lineWidth = hormigon;
       c.strokeStyle = calle(HORMIGON.verde[lado], fina ? 0.25 + Math.max(-40, Math.min(40, giro)) / 180 : 0); c.beginPath();

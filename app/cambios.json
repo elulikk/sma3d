@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.118.0",
+    "fecha": "2026-12-26",
+    "titulo": "El agua, al cordón",
+    "cambios": [
+      "Cuando llueve, el agua escurre hacia los costados de la calle y se junta contra el cordón de la vereda.",
+      "En el medio de la calzada quedan muchos menos charcos."
+    ]
+  },
+  {
     "version": "0.117.0",
     "fecha": "2026-12-26",
     "titulo": "La Escuela 274",

@@ -139,7 +139,7 @@ const VIDRIO = `
 const HOJAS = '( defined( HOJAS ) || defined( FINO ) || ! defined( OPAQUE ) )';
 const MOJADO = `
   ${GOTAS_GLSL}
-  float climHondo = 0.; // cuánto se junta el agua acá: lo pone el terreno (la calle sí, el pasto no)
+  float climHondo = -.1; // cuánto se junta el agua acá: lo pone el terreno (sobre todo contra el cordón; el pasto no)
   float climEspejo = 0.; // lo que le toca reflejar de verdad en el posproceso (posproceso.ts)
   float climMoja = 0., climCharco = 0.; vec3 climN = vec3(0., 1., 0.); // para el reflejo, que va al final
   float climRuido(vec2 p){ vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec4 h = fract(sin(vec4(0., 1., 57., 58.) + dot(i, vec2(1., 57.))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }

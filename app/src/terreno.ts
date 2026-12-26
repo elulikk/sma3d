@@ -263,6 +263,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         vec2 u1 = (vMundo.xz - v1.xy) / v1.z, u2 = (vMundo.xz - v2.xy) / v2.z;
         via = mix(via, texture2D(tV1, u1).rgb, peso(u1));
         via = mix(via, texture2D(tV2, u2).rgb, peso(u2));
+        float cordon = smoothstep(.8, .84, via.r) * (1. - smoothstep(.93, .99, via.r)); via.r = mix(via.r, 1., cordon); // la marca del cordón (calles.ts)
         float hueco = min(via.g, via.b);
         if (hueco > .5) { // cauce hundido; en rojo, el tablero de un puente: el terreno común se saca igual, y el levantado va en paños de hormigón
           if (!rampa || via.r < .5) discard;
@@ -302,8 +303,10 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         suelo = mix(suelo, liso * rugoso, via.r * .95 * visible);
         nMundo = torcer(nMundo, vMundo.xz, dist, 3., tierra * (1. - huella * .5) * (1. - via.r));
         asfalto(suelo, nMundo, vMundo.xz, dist, calle, g1, g2);
-        climHondo = mix(-1., .1 * step(.3, 1. - huella), tierra * step(.5, tierra)); // charcos: en la tierra pocos, en el asfalto más, y sobre todo en los parches y contra el cordón (ver vias.ts)
-        climHondo = mix(climHondo, mix(.02 + .12 * smoothstep(.12, .28, calle.b) + .06 * smoothstep(.6, .66, calle.b) - .05 * smoothstep(.2, .42, calle.g), .04, hormigon), step(.6, calle.r));
+        climHondo = mix(-1., .1 * step(.3, 1. - huella), tierra * step(.5, tierra)); // charcos: en la tierra pocos
+        climHondo = mix(climHondo, mix(-.13 + .08 * smoothstep(.6, .66, calle.b) - .03 * smoothstep(.2, .42, calle.g), -.12, hormigon), step(.6, calle.r));
+        // El agua escurre hacia los costados de la calle y se junta contra el cordón
+        climHondo = mix(climHondo, .24, cordon);
         diffuseColor.rgb = suelo;`)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(nMundo, 0.)).xyz);');
   };
