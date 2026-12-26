@@ -207,7 +207,7 @@
     "836847000": {"pisos": 2, "forma": "faldones", "muro": "madera", "color": "#988e96", "techo": "chapa", "color_techo": "#3f4349"},
     "836905448": {"pisos": 2, "forma": "dos-aguas", "muro": "revoque", "color": "#f4f1ea", "techo": "tejuela", "color_techo": "#8a7a70", "vidriera": true, "galeria": "#4a4540", "hastiales": [{"en": 0.4, "ancho": 4, "desde": 2}]},
     "815953970": {"hito": true, "pisos": 1, "alto": 3.2, "forma": "plano", "muro": "revoque", "planta_baja": "revoque", "color": "#86bf9c", "color_bajo": "#86bf9c", "techo": "chapa", "color_techo": "#3b4148", "liso": true},
-    "815953971": {"hito": true, "pisos": 1, "alto": 3.2, "forma": "dos-aguas", "muro": "madera", "planta_baja": "madera", "color": "#a67a53", "techo": "chapa", "color_techo": "#5b5f63", "pendiente": 0.5, "alero": 0.5, "liso": true},
+    "815953971": {"nombre": "Teatro San José", "mira": 69, "contorno": [[151.13, 95.49], [174.43, 104.57], [169.52, 117.15], [146.23, 108.07]], "pisos": 1, "liso": true, "forma": "plano", "muro": "madera", "color": "#8d5b3b", "planta_baja": "madera", "cartel": ""},
     "451965883": {"hito": true, "pisos": 1, "alto": 3, "forma": "plano", "muro": "piedra", "planta_baja": "piedra", "color": "#fff4e8", "techo": "chapa", "color_techo": "#3f4349", "pendiente": 0.3, "alero": 1.1, "color_bajo": "#f4ece0"},
     "1375887406": {"pisos": 2, "forma": "faldones", "muro": "revoque", "color": "#eeeae0", "techo": "chapa", "color_techo": "#55585c", "planta_baja": "revoque", "pendiente": 0.35},
     "1359871268": {"pisos": 1, "forma": "dos-aguas", "muro": "revoque", "color": "#f0eee6", "techo": "chapa", "color_techo": "#8f9296", "planta_baja": "revoque"},
