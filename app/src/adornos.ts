@@ -387,4 +387,18 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     if (texto) { const q = new Piezas(); letrero(q, texto, 1.1, 0.42, 0, 0, '#1b62ad'); for (const [m, g] of q.juntas()) p.suma(m, g.rotateY(-Math.PI / 2).translate(-2.84, 2.45, 0), '#1b62ad'); }
     return p;
   } },
+
+  /** Bicicleta de montaña parada, con la rueda de adelante hacia -x. */
+  bicicleta: { radio: 0.25, bultos: () => enFila(1.7, 0.2), modelo: ({ color = '#eceeed', fondo = '#e2a21f' }: Datos = {}) => {
+    const p = new Piezas(), R = 0.33, atras: P3 = [0.54, R, 0], adel: P3 = [-0.56, R, 0], caja: P3 = [0.1, 0.3, 0], asiento: P3 = [0.26, 0.82, 0], tubo: P3 = [-0.34, 0.8, 0];
+    for (const [x] of [atras, adel]) {
+      p.suma('pintado', new T.TorusGeometry(R, 0.028, 6, 24).translate(x, R, 0), 0x17181a); p.suma('pintado', new T.TorusGeometry(R - 0.045, 0.01, 4, 24).translate(x, R, 0), 0x9aa0a4);
+      for (let i = 0; i < 6; i++) p.suma('pintado', new T.BoxGeometry(0.006, 2 * (R - 0.05), 0.006).rotateZ((i * Math.PI) / 6).translate(x, R, 0), 0xb9bdc0);
+    }
+    for (const [a, b] of [[caja, asiento], [caja, tubo], [asiento, tubo]]) viga(p, a, b, 0.04, 0.045, color);
+    viga(p, caja, atras, 0.03, 0.03, color); viga(p, asiento, atras, 0.03, 0.03, color); viga(p, tubo, adel, 0.035, 0.04, fondo); viga(p, tubo, [-0.3, 0.98, 0], 0.03, 0.03, '#26282a');
+    viga(p, [-0.3, 0.98, -0.3], [-0.3, 0.98, 0.3], 0.025, 0.025, '#26282a'); viga(p, asiento, [0.3, 0.93, 0], 0.025, 0.025, '#9aa0a4'); p.caja('pintado', 0.26, 0.05, 0.12, 0.3, 0.92, 0, 0x1d1e20);
+    p.suma('pintado', new T.TorusGeometry(0.09, 0.012, 4, 16).translate(caja[0], caja[1], 0.04), 0x2b2d2f);
+    return p;
+  } },
 };
