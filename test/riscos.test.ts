@@ -26,3 +26,12 @@ describe('riscos', () => {
     expect(new Encima(formas, [q], suelo, () => true).altura(q.x, q.z)).toBe(0);
   });
 });
+
+describe('la piedra del suelo', () => {
+  const d = inflateSync(readFileSync(new URL('../app/public/datos/pedregal.z', import.meta.url)));
+  it('es una celda de 10 m en todo el mapa, con piedra y paredes, y el centro limpio', () => {
+    expect(d.length).toBe(2400 * 2400);
+    expect(new Set(d)).toEqual(new Set([0, 170, 255]));
+    for (let j = 880; j < 920; j++) for (let i = 1080; i < 1120; i++) expect(d[j * 2400 + i]).toBe(0);
+  });
+});

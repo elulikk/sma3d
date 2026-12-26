@@ -3,6 +3,7 @@ import { cola } from './cola';
 import { VIENTO_GLSL } from './viento';
 import { LOTE, MANCHONES, PASTO, UMBRIA, type Terna } from './centro';
 import type { DatosChunk } from './chunks';
+import { esPiedra } from './pedregal';
 import { CLASE, azarDe, manchon, resto, suave, type Suelos } from './suelos';
 
 /**
@@ -33,7 +34,7 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
     const x = x0 + resto(h1 + k * 0.7548776662466927 + a1 * 0.012) * L, z = z0 + resto(h2 + k * 0.5698402909980532 + a2 * 0.012) * L;
     if (!sitio.en(x, z)) continue;
     const { clase, piso } = sitio, vigor = clase === CLASE.terreno ? sitio.vigor * (1 - suave(1500, 1750, piso)) : sitio.vigor; // arriba de los últimos árboles es piedra y nieve
-    if (vigor < 0.02 + a3 * 0.6) continue;
+    if (vigor < 0.02 + a3 * 0.6 || (clase === CLASE.terreno && esPiedra(x, z))) continue;
     const [px, pz] = r.pendiente(x, z, 0.5), cuesta = Math.hypot(px, pz);
     if (cuesta > 0.55 + a2 * 0.25) continue; // de ahí para arriba asoma la roca
 

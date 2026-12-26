@@ -8,6 +8,7 @@ import { GLSL_RECORTE, GLSL_RUIDO, bordeDeHojas, luzDeFollaje } from './arboles'
 import { ROCA_N, suave as suavizar } from './arroyo';
 import type { DatosChunk } from './chunks';
 import { shaderConRelieve } from './normales';
+import { esPiedra } from './pedregal';
 import { CLASE, ORILLA, azarDe, manchon, resto, suave, type Suelos } from './suelos';
 
 /**
@@ -57,7 +58,8 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
     const [px, pz] = r.pendiente(x, z, 2), cuesta = Math.hypot(px, pz); if (cuesta > 0.85) continue;
     const alta = 1 - suave(1450, 1700, sitio.piso), banquina = clase === CLASE.borde || vigor < 1 ? 1 : 0;
     const pArbusto = (0.02 + 0.2 * m * m + 0.1 * orilla + 0.34 * verde) * abierto * alta * (banquina ? 0.35 : 1), pYuyo = (0.08 + 0.26 * m + 0.2 * orilla + 0.26 * verde + 0.12 * banquina) * abierto * alta, pPiedra = (0.09 + 0.2 * (1 - m) * suave(0.1, 0.5, cuesta) + 0.24 * orilla + 0.08 * banquina + 0.1 * (1 - alta)) * abierto;
-    const que: Clase | null = a3 < pArbusto ? 'arbusto' : a3 < pArbusto + pYuyo ? 'yuyo' : a3 < pArbusto + pYuyo + pPiedra ? 'piedra' : null; if (!que) continue;
+    const pelada = clase === CLASE.terreno && esPiedra(x, z); // sobre la piedra no crece nada: solo cascotes
+    const que: Clase | null = pelada ? (a3 < 0.3 ? 'piedra' : null) : a3 < pArbusto ? 'arbusto' : a3 < pArbusto + pYuyo ? 'yuyo' : a3 < pArbusto + pYuyo + pPiedra ? 'piedra' : null; if (!que) continue;
     const modelo = DE[que][Math.floor(a4 * DE[que].length)], { ancho, alto: [de, a, raro] } = MODELOS[NOMBRES[modelo]];
     const alto = (de + (a - de) * a1 ** (que === 'piedra' ? raro : raro * (1 - 0.6 * verde))) * (que === 'piedra' ? 1 : 0.7 + 0.3 * m) * (banquina && que === 'piedra' ? 0.5 : 1), gordo = 0.85 + 0.4 * a2, radio = alto * ancho * gordo;
     // Tiene que entrar entero: ni una rama sobre la vereda, la calle, el agua o adentro de una casa

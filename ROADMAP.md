@@ -477,6 +477,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Parroquia San José, costado de Drury (v0.102, hecho)
 - Costado de piedra, jardín y las casas vecinas, a ojo sobre capturas de calle. Falta el edificio moderno de atrás de la casa crema; con fotos propias se corrigen medidas.
 
+- La montaña sin árboles es piedra (`pedregal.z`, `20_paredones.py`); el Abanico, una pared sin árboles. No se midió en el celular.
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
