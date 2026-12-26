@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.101.0",
+    "fecha": "2026-12-26",
+    "titulo": "La Anónima y el Club Lácar",
+    "cambios": [
+      "La Anónima, sobre Coronel Rhode y Roca: el súper con sus entradas de troncos, la faja de madera y el techo oscuro.",
+      "Su playa de estacionamiento, con dársenas, autos, motos, carritos, faroles, la barrera de cobro y el tótem.",
+      "El Club Lácar: las dos naves de techo rojo, la cancha azul, las canchas de tenis con alambrado y el césped del fondo.",
+      "Tres props nuevos para el editor: auto, moto y carrito de supermercado."
+    ]
+  },
+  {
     "version": "0.100.0",
     "fecha": "2026-12-26",
     "titulo": "La Vieja Deli",
