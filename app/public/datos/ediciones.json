@@ -1,7 +1,10 @@
 {
-  "formato": 11,
+  "formato": 13,
   "edificios": {
-    "815953953": {"en":[235.81,54.35],"nombre":"Riche Patagonia","cambios":{"lugar":{"era":[238.41,63.1,229.04,59.16,228.07,54.36,231.85,45.6,243.55,50.64],"crece":[0,-0.18,0.12,0],"piso":650.33,"fondo":649.44}}}
+    "815761683": {"en":[848.19,367.9],"nombre":"Loretta II","cambios":{"lugar":{"era":[827.79,385.6,835.25,367.83,832.53,366.7,844.09,339.88,866,349.01,864.37,352.92,868.59,354.68,864.37,364.73,858.52,362.29,850.36,381.69,856.06,384.06,851.07,395.91],"crece":[0,0,0,-1.4],"piso":654.59,"fondo":653.69}}},
+    "815953953": {"en":[235.81,54.35],"nombre":"Riche Patagonia","cambios":{"lugar":{"era":[238.41,63.1,229.04,59.16,228.07,54.36,231.85,45.6,243.55,50.64],"crece":[0,-0.18,0.12,0],"piso":650.33,"fondo":649.44}}},
+    "815953956": {"en":[208.01,40.03],"nombre":"Tío Paco","cambios":{"lugar":{"era":[198.06,46.13,204.87,29.93,217.95,35.16,212.24,48.96,207.59,50.14],"crece":[0,0,-2.8,0],"piso":649.85,"fondo":648.93}}},
+    "4000010111": {"en":[78.13,23.1],"cambios":{"lugar":{"era":[73.6,23.96,74.74,19.97,82.66,22.23,81.51,26.23],"corre":[-0.06,-0.17],"giro":0.124,"crece":[0,-3.2,0.12,0],"piso":648.56,"fondo":647.77}}}
   },
   "cosas": [
     {"id":"2138d60b","clase":"arbol","tipo":"ornamental","de":[102.5,-2.5],"a":{"en":[103.75,-1.01],"giro":1.821,"alto":11,"copa":4.5,"azar":0.289879,"podado":true}},
@@ -38,15 +41,85 @@
     {"id":"69e297b7","clase":"objeto","tipo":"maceton","capa":"calle","de":[366.31,118.09],"a":{"en":[365.56,118.47],"giro":0.401,"escala":1}},
     {"id":"879f332e","clase":"objeto","tipo":"maceton","capa":"calle","de":[372.57,120.75],"a":{"en":[373.94,121.87],"giro":0.401,"escala":1}},
     {"id":"3080cc91","clase":"objeto","tipo":"cantero-calle","capa":"calle","de":[371.29,134.72],"a":{"en":[369.39,133.05],"giro":-2.74,"escala":1,"datos":{"con":"arbustos"}}},
-    {"id":"c1f161a4","clase":"objeto","tipo":"pizarra","capa":"calle","de":[364.62,132.54],"a":{"en":[367.02,132.14],"giro":2.012,"escala":1,"datos":{"fondo":"#dad7cb","letra":"#3c434b"}}}
+    {"id":"c1f161a4","clase":"objeto","tipo":"pizarra","capa":"calle","de":[364.62,132.54],"a":{"en":[367.02,132.14],"giro":2.012,"escala":1,"datos":{"fondo":"#dad7cb","letra":"#3c434b"}}},
+    {"id":"645be324","clase":"objeto","tipo":"bolardo","capa":"calle","de":[208.76,51.17],"a":{"en":[209.25,51.35],"giro":-0.244,"escala":1}},
+    {"id":"4c47c97e","clase":"objeto","tipo":"poste-galeria","capa":"calle","de":[208.1,51.03],"a":{"en":[205.83,49.85],"giro":-0.244,"escala":1}},
+    {"id":"606cdc8d","clase":"objeto","tipo":"poste-galeria","capa":"calle","de":[206.69,50.82],"a":{"en":[209.22,49.12],"giro":-0.208,"escala":1}},
+    {"id":"ca95f6e8","clase":"objeto","tipo":"mesa-bar","capa":"calle","de":[205.22,50.46],"a":{"en":[211.22,46.92],"giro":0.401,"escala":1}},
+    {"id":"92bd137d","clase":"objeto","tipo":"astas","capa":"calle","de":[210.04,50.09],"a":{"en":[207.57,49.16],"giro":-0.244,"escala":1,"datos":{"base":5.75}}},
+    {"id":"266b432d","clase":"objeto","tipo":"ligustro","capa":"calle","de":[891.26,360.32],"a":{"en":[891.71,360.86],"giro":-2.955,"escala":1,"datos":{"largo":2.4,"ancho":1.3,"alto":1.2}}},
+    {"id":"975b730f","clase":"objeto","tipo":"cantero-calle","capa":"calle","de":[758.21,312.86],"a":null},
+    {"id":"23fa7141","clase":"objeto","tipo":"cantero-calle","capa":"calle","de":[755.48,319.3],"a":{"en":[755.97,319.51],"giro":-1.169,"escala":1,"datos":{"con":"arbustos"}}},
+    {"id":"067b64a3","clase":"arbol","tipo":"ornamental","de":[753.5,282.5],"a":{"en":[753.2,283.2],"giro":1.348,"alto":11,"copa":2.75,"azar":0.21448,"podado":true}},
+    {"id":"c3f496df","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[753.5,282.5],"sigue":"067b64a3","a":{"en":[753.2,283.2],"giro":-2.745,"escala":1.05,"datos":{"con":"yuyo"}}},
+    {"id":"faabce40","clase":"arbol","tipo":"ciruelo","de":[746.5,279.5],"a":{"en":[746.29,280],"giro":2.199,"alto":9,"copa":2.5,"azar":0.350042,"podado":true}},
+    {"id":"c130338d","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[746.5,279.5],"sigue":"faabce40","a":{"en":[746.29,280],"giro":-2.745,"escala":1.05,"datos":{"con":"yuyo"}}},
+    {"id":"d84ddbf7","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[742.5,292.5],"sigue":"7c7c16fc","a":{"en":[742.76,291.9],"giro":0.406,"escala":1.05,"datos":{"con":"yuyo"}}},
+    {"id":"7c7c16fc","clase":"arbol","tipo":"ornamental","de":[742.5,292.5],"a":{"en":[742.76,291.9],"giro":0.285,"alto":6,"copa":1.75,"azar":0.045422,"podado":true}},
+    {"id":"7aec36e3","clase":"objeto","tipo":"reja-cantero","capa":"calle","de":[742.5,292.5],"a":{"en":[742.75,291.91],"giro":-2.758,"escala":1}},
+    {"id":"4576f10f","clase":"arbol","tipo":"conifera","de":[614.5,244.5],"a":{"en":[614.5,244.5],"giro":0.991,"alto":16.81,"copa":10.7,"azar":0.157697,"podado":true}},
+    {"id":"ea853933","clase":"arbol","tipo":"ornamental","de":[489.5,218.5],"a":{"en":[489.5,218.5],"giro":1.964,"alto":22.43,"copa":13.35,"azar":0.312584,"podado":true}},
+    {"id":"3edc6fce","clase":"objeto","tipo":"cantero","capa":"puestos","a":{"en":[489.76,218.34],"giro":0.401,"escala":5.27}},
+    {"id":"972fd6a5","clase":"arbol","tipo":"ornamental","a":{"en":[382.06,283.62],"giro":-2.725,"alto":8.91,"copa":3.06,"azar":0.168752,"podado":true}},
+    {"id":"972fd6a5-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"972fd6a5","a":{"en":[382.06,283.62],"giro":1.987,"escala":1.3}},
+    {"id":"c85b099d","clase":"objeto","tipo":"poste","capa":"calle","de":[383.06,282.3],"a":{"en":[382.69,282.21],"giro":-1.175,"escala":1}},
+    {"id":"3a138735","clase":"arbol","tipo":"maiten","de":[428.5,270.5],"a":{"en":[409.62,273.99],"giro":-0.141,"alto":12,"copa":7,"azar":0.977635,"podado":true}},
+    {"id":"3a138735-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"3a138735","a":{"en":[409.62,273.99],"giro":-2.745,"escala":1.3}},
+    {"id":"8e066e30","clase":"arbol","tipo":"maiten","de":[438.5,279.5],"a":{"en":[432.99,284.82],"giro":0.282,"alto":11,"copa":7,"azar":0.044804,"podado":true}},
+    {"id":"8e066e30-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"8e066e30","a":{"en":[432.99,284.82],"giro":-2.745,"escala":1.3}},
+    {"id":"ca23ab24","clase":"arbol","tipo":"maiten","a":{"en":[421.23,279.61],"giro":0.282,"alto":11,"copa":7,"azar":0.044804,"podado":true}},
+    {"id":"ca23ab24-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"ca23ab24","a":{"en":[421.23,279.61],"giro":-2.745,"escala":1.3}},
+    {"id":"12cc75e2","clase":"arbol","tipo":"maiten","a":{"en":[474.37,302.9],"giro":0.814,"alto":10,"copa":6.5,"azar":0.129558,"podado":true}},
+    {"id":"12cc75e2-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"12cc75e2","a":{"en":[474.37,302.9],"giro":-2.745,"escala":1.3}},
+    {"id":"0159998e","clase":"arbol","tipo":"maiten","a":{"en":[480.84,306.16],"giro":0.814,"alto":10,"copa":6.5,"azar":0.129558,"podado":true}},
+    {"id":"0159998e-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"0159998e","a":{"en":[480.84,306.16],"giro":-2.745,"escala":1.3}},
+    {"id":"6b555e72","clase":"arbol","tipo":"maiten","a":{"en":[487.71,309.05],"giro":0.814,"alto":10,"copa":6.5,"azar":0.129558,"podado":true}},
+    {"id":"6b555e72-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"6b555e72","a":{"en":[487.71,309.05],"giro":-2.745,"escala":1.3}},
+    {"id":"e326e06c","clase":"arbol","tipo":"maiten","a":{"en":[465.64,299.36],"giro":0.814,"alto":10,"copa":6.5,"azar":0.129558,"podado":true}},
+    {"id":"e326e06c-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"e326e06c","a":{"en":[465.64,299.36],"giro":-2.745,"escala":1.3}},
+    {"id":"0349f301","clase":"arbol","tipo":"maiten","a":{"en":[460.24,297.2],"giro":0.814,"alto":10,"copa":6.5,"azar":0.129558,"podado":true}},
+    {"id":"0349f301-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"0349f301","a":{"en":[460.24,297.2],"giro":-2.745,"escala":1.3}},
+    {"id":"9ed99abc","clase":"arbol","tipo":"maiten","a":{"en":[451.28,292.93],"giro":0.814,"alto":10,"copa":6.5,"azar":0.129558,"podado":true}},
+    {"id":"9ed99abc-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"9ed99abc","a":{"en":[451.28,292.93],"giro":-2.745,"escala":1.3}},
+    {"id":"cc4b3978","clase":"arbol","tipo":"maiten","a":{"en":[440.24,288.44],"giro":0.814,"alto":10,"copa":6.5,"azar":0.129558,"podado":true}},
+    {"id":"cc4b3978-pie","clase":"objeto","tipo":"alcorque","capa":"arbolado","sigue":"cc4b3978","a":{"en":[440.24,288.44],"giro":-2.745,"escala":1.3}},
+    {"id":"9abfbd3c","clase":"arbol","tipo":"conifera","de":[123.5,52.5],"a":{"en":[123.5,52.5],"giro":-2.91,"alto":35.86,"copa":16.3,"azar":0.536821,"podado":true}},
+    {"id":"6a49de1d","clase":"arbol","tipo":"pino","de":[94.5,103.5],"a":{"en":[94.5,103.5],"giro":-1.786,"alto":31.42,"copa":17.39,"azar":0.715748,"podado":true}},
+    {"id":"bb0fa8c7","clase":"objeto","tipo":"monumento","capa":"puestos","de":[80.53,69.78],"a":{"en":[80.53,69.78],"giro":0.405,"escala":1.73}},
+    {"id":"10d6ff45","clase":"arbol","tipo":"ciruelo","de":[76.5,-4.5],"a":{"en":[75.83,-3.75],"giro":0.135,"alto":9.5,"copa":2.5,"azar":0.021465,"podado":true}},
+    {"id":"13e830be","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[76.5,-4.5],"sigue":"10d6ff45","a":{"en":[75.83,-3.75],"giro":-2.746,"escala":1.05,"datos":{"con":"yuyo"}}},
+    {"id":"7591ea29","clase":"arbol","tipo":"ciruelo","de":[83.5,-1.5],"a":{"en":[82.65,-0.95],"giro":-2.592,"alto":9,"copa":2.25,"azar":0.587547,"podado":true}},
+    {"id":"bcfa01e7","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[83.5,-1.5],"sigue":"7591ea29","a":{"en":[82.65,-0.95],"giro":-2.746,"escala":1.05}},
+    {"id":"ef4020e0","clase":"arbol","tipo":"ciruelo","de":[69.5,-7.5],"a":{"en":[69.3,-6.64],"giro":1.909,"alto":9,"copa":2.5,"azar":0.303833,"podado":true}},
+    {"id":"f58f12eb","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[69.5,-7.5],"sigue":"ef4020e0","a":{"en":[69.3,-6.64],"giro":-2.746,"escala":1.05,"datos":{"con":"yuyo"}}},
+    {"id":"4db9fc91","clase":"arbol","tipo":"ciruelo","de":[57.5,-12.5],"a":{"en":[57.23,-11.56],"giro":1.554,"alto":9,"copa":2.5,"azar":0.24734,"podado":true}},
+    {"id":"b1161d5e","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[57.5,-12.5],"sigue":"4db9fc91","a":{"en":[57.23,-11.56],"giro":-2.746,"escala":1.05,"datos":{"con":"yuyo"}}},
+    {"id":"e5ba63e9","clase":"arbol","tipo":"ciruelo","de":[45.5,-17.5],"a":{"en":[45.29,-17],"giro":-1.539,"alto":9,"copa":2.5,"azar":0.755056,"podado":true}},
+    {"id":"419f78d7","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[45.5,-17.5],"sigue":"e5ba63e9","a":{"en":[45.29,-17],"giro":-2.746,"escala":1.05}},
+    {"id":"67195304","clase":"arbol","tipo":"ciruelo","de":[38.5,-20.5],"a":{"en":[37.32,-20.15],"giro":-0.115,"alto":9.5,"copa":2.5,"azar":0.981721,"podado":true}},
+    {"id":"f9ecd24d","clase":"objeto","tipo":"alcorque","capa":"arbolado","de":[38.5,-20.5],"sigue":"67195304","a":{"en":[37.32,-20.15],"giro":-2.746,"escala":1.05}},
+    {"id":"631a653b","clase":"objeto","tipo":"banco","capa":"calle","de":[9.34,-19.47],"a":null},
+    {"id":"ffcfab03","clase":"objeto","tipo":"tacho","capa":"calle","de":[7.59,-20.48],"a":{"en":[7.23,-20.66],"giro":-2.741,"escala":1,"datos":{"color":"#1b1d1f"}}},
+    {"id":"93fec0d1","clase":"objeto","tipo":"tacho","capa":"puestos","de":[9.55,-17.85],"a":null},
+    {"id":"d8d0803f","clase":"objeto","tipo":"cartel-poste","capa":"puestos","de":[1.6,-20.6],"a":{"en":[2.81,-22.4],"giro":2.164,"escala":1,"datos":{"color":"#2f5d8f","marco":"#c57f36","fondo":"#eef0ec","banda":"#2f5d8f"}}}
   ],
   "cercos": [
     {"id":"9f681ff5","puntos":[[173.09,57.61],[186.73,63.22]],"tipo":"reja","alto":1.55,"color":"#23272a","huecos":[[0,14.35,14.75]]},
     {"id":"c10002e1","puntos":[[173.01,57.52],[171.66,56.87],[172.17,55.73]],"tipo":"reja","alto":1.55,"color":"#23272a"},
     {"id":"f773c66d","puntos":[[172.94,59.13],[185.42,64.4]],"tipo":"ligustro","alto":1.85,"color":"#7ba84a"}
   ],
+  "veredas": {
+    "cacique-curruhuinca-entre-roca-y-san-martin-oeste": {"en":[875,375],"baldosa":"comun"},
+    "san-martin-entre-cacique-curruhuinca-y-teniente-ramayon-norte": {"en":[875,375],"baldosa":"comun"},
+    "caminos-roca-entre-eduardo-elordi-y-sarmiento-sur": {"en":[375,125],"baldosa":"laja"}
+  },
   "calles": {
     "214_61_326_109": {"nombre":"Avenida San Martín","puntos":[[213.58,60.87],[326.32,108.66]],"bocas":[6,5.85],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":9.84,"tipo":"hormigon","nodos":[{"s":6,"ancho":10},{"s":33.65,"ancho":9.22},{"s":61.3,"ancho":10},{"s":88.95,"ancho":10},{"s":116.6,"ancho":10}]},
-    "278_223_326_109": {"nombre":"Manuel Belgrano","puntos":[[277.92,222.7],[326.3,108.7],[326.32,108.66]],"bocas":[5.95,6],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":9.76,"tipo":"hormigon","nodos":[{"s":5.95,"ancho":10},{"s":33.93,"ancho":10},{"s":61.92,"ancho":10},{"s":89.9,"ancho":10},{"s":117.89,"ancho":8.79}]}
-  }
+    "278_223_326_109": {"nombre":"Manuel Belgrano","puntos":[[277.92,222.7],[326.3,108.7],[326.32,108.66]],"bocas":[5.95,6],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":9.76,"tipo":"hormigon","nodos":[{"s":5.95,"ancho":10},{"s":33.93,"ancho":10},{"s":61.92,"ancho":10},{"s":89.9,"ancho":10},{"s":117.89,"ancho":8.79}]},
+    "772_298_863_336": {"nombre":"Avenida San Martín","puntos":[[772.41,297.8],[863.2,336.3]],"bocas":[6,6],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":12.72,"tipo":"hormigon","nodos":[{"s":6,"ancho":12.43},{"s":34.87,"ancho":12.19},{"s":63.74,"ancho":12.54},{"s":92.62,"ancho":13.71}]}
+  },
+  "marcas": [
+    {"id":"3350fe44","tipo":"senda","de":{"en":[107.5,28.4],"giro":1.086,"largo":3.02,"ancho":4.16},"a":{"en":[107.5,28.4],"giro":0.403,"barras":[[-1.83,-1.49,1.51,0.5],[-0.83,-1.51,1.49,0.51],[0.83,-1.51,1.49,0.5],[1.82,-1.51,0.54,0.51]]}},
+    {"id":"0768ff36","tipo":"senda","de":{"en":[137.52,49.71],"giro":1.477,"largo":3.02,"ancho":3.64},"a":{"en":[137.52,49.71],"giro":1.973,"barras":[[-1.57,-1.51,1.29,0.5],[-0.56,-1.5,1.5,0.5],[0.57,-1.5,1.51,0.5],[1.57,-0.99,1.51,0.5]]}}
+  ]
 }
