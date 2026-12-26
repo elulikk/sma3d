@@ -82,7 +82,7 @@ export class Riscos {
     const o = camara.position, d = camara.getWorldDirection(new T.Vector3()); if (o.distanceTo(this.antes) < 25 && d.dot(this.miraba) > 0.99) return false; this.antes.copy(o); this.miraba.copy(d);
     const t = Math.tan(T.MathUtils.degToRad(camara.fov / 2)), medio = Math.min(1.5, Math.atan(t * Math.hypot(1, camara.aspect)) + 0.2), cos = Math.cos(medio), sen = Math.sin(medio); for (const f of this.mallas) for (const m of f) m.count = 0; let sello = 0;
     for (let i = 0; i < this.riscos.length; i++) {
-      const q = this.riscos[i], x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.hypot(x, y, z), k = q.r / 46; if (l > LEJOS * k) continue;
+      const q = this.riscos[i], x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.sqrt(x * x + y * y + z * z), k = q.r / 46; // sqrt y no hypot: son decenas de miles if (l > LEJOS * k) continue;
       if (l > 500) { const eje = x * d.x + y * d.y + z * d.z, lado = Math.sqrt(Math.max(0, l * l - eje * eje)); if (lado * cos - eje * sen > q.r * 1.4) continue; } // fuera del cono de lo que se ve
       const nivel = l < NIVEL[0] * k ? 0 : l < NIVEL[1] * k ? 1 : 2, m = this.mallas[q.forma][nivel]; if (l < 500) sello = (sello * 31 + i * 3 + nivel) % 1e9;
       (m.instanceMatrix.array as Float32Array).set(this.matrices.subarray(i * 16, i * 16 + 16), m.count++ * 16);
@@ -107,8 +107,8 @@ function material(version: string) {
       .replace('#include <map_fragment>', `
         vec3 n = normalize(vNor), w = pow(abs(n), vec3(4.)); w /= w.x + w.y + w.z; float dist = distance(vMundo, cameraPosition);
         vec3 fina = trRoca(vMundo / 2.6, w), gruesa = trRoca(vMundo.zyx / 23. + .3, w), enorme = trRoca(vMundo / 97. + .7, w); float g = dot(gruesa, vec3(.33)), e = dot(enorme, vec3(.33));
-        vec3 piedra = mix(vec3(.3, .285, .26), vec3(.37, .335, .28), vRis.y) * (.45 + 1.9 * g) * (.65 + 1.2 * e) * mix(vec3(1.), .4 + fina * 2.1, 1. - smoothstep(60., 400., dist));
-        piedra *= 1. - .22 * (1. - w.y) * smoothstep(.35, .9, sin(vMundo.y * .37 + dot(vMundo.xz, vec2(.05, .034)) + g * 13. + e * 21.)) * (1. - smoothstep(300., 1200., dist)); // vetas torcidas
+        vec3 piedra = mix(vec3(.235, .222, .205), vec3(.305, .272, .225), vRis.y) * (.45 + 1.9 * g) * (.65 + 1.2 * e) * mix(vec3(1.), .4 + fina * 2.1, 1. - smoothstep(60., 400., dist));
+        piedra *= 1. - .34 * (1. - w.y) * smoothstep(.35, .9, sin(vMundo.y * .37 + dot(vMundo.xz, vec2(.05, .034)) + g * 13. + e * 21.)) * (1. - smoothstep(300., 1200., dist)); // vetas torcidas
         float pasto = smoothstep(.72, .93, n.y + (g - .3) * .5) * smoothstep(.2, .42, e + (1. - vRis.x) * .12);
         piedra = mix(piedra, vec3(.1, .105, .045) * (.5 + 1.6 * dot(fina, vec3(.33))), pasto * .8);
         diffuseColor.rgb = piedra * (.55 + .45 * smoothstep(-.02, .2, vRis.x)); // al pie, más oscura`)

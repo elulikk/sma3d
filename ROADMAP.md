@@ -430,7 +430,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez. Arranca en «Nada», el primer botón, sin ningún poder: la rueda elige, el clic tira, T cambia el tamaño y R reconstruye; 1, 2 y 3 siempre cambian de modo.
 - Riscos (`19_riscos.py`, `riscos.ts`): 24.076, puestos por regla donde no hay árboles y hay ladera; lejos de calles, casas, agua, pistas de esquí y campos. La forma sale de una piedra escaneada de Poly Haven (CC0). Hay que volver a correrlo si cambian los árboles.
 - Costo medido de los riscos: cerca de 0,9 ms por cuadro con unos 5.000 a la vista.
-- Paredones y piedras (`20_paredones.py`, después del 19): unos 5.800 paredones donde la ladera pasa los 32 grados y 31.700 piedras grandes, con rocas de Poly Haven (CC0). Props nuevos: peñasco y paredón de roca. Falta mirar el costo por cuadro con tantas y afinar cuáles quedan tapadas por el bosque.
+- Paredones y piedras (`20_paredones.py`, después del 19): unos 5.800 paredones donde la ladera pasa los 32 grados y 31.700 piedras grandes, con rocas de Poly Haven (CC0). Props nuevos: peñasco y paredón de roca. Medido desde una ladera: repartir los niveles lleva unos 3 ms (solo al moverse o girar) y los paredones y piedras suman cerca de 3 % de triángulos sobre las moles. Sin medir en el celular.
 - Lago (`ambiente.ts`): `CLARA` es cuánto tapa cada metro de agua y `ORILLA` cuánto se ve en el borde.
 
 ### Jumbo Express (v0.85.1, hecho)
