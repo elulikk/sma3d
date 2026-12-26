@@ -6,6 +6,7 @@ import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { conFotos } from './maqueta';
+import { PAMPERO, cartelesPampero, pampero } from './pampero';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
 import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
 import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './muelle';
@@ -365,6 +366,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(MAMUSCHKA, altura(MAMUSCHKA.en[0], -MAMUSCHKA.en[1])), o = mamuschka(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesMamuschka(o.y));
+  }
+  {
+    const { g, suelo } = lugar(PAMPERO, altura(PAMPERO.en[0], -PAMPERO.en[1])), o = pampero(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesPampero(o.y));
   }
   {
     const { g, suelo } = lugar(PARROQUIA, altura(PARROQUIA.en[0], -PARROQUIA.en[1])), o = parroquia(suelo);
