@@ -2,7 +2,8 @@
 
 Se corre después de 19_riscos.py (y de nuevo cada vez que se corre ese o cambian los árboles): 20_paredones.py carpeta [carpeta datos/crudo, si no es la de siempre]
 La carpeta trae, en glTF, de https://polyhaven.com (CC0): namaqualand_cliff_02, rock_face_02 y boulder_01.
-- Formas 0 a 5: las moles de 19_riscos.py, que no se tocan. 6 a 8: paredones (miran a +z). 9 y 10: piedras.
+- Casi toda la piedra va a ras: la pinta el terreno. Sobresalen solo algunas moles, paredones y piedras.
+- Formas 0 a 5: las moles de 19_riscos.py; quedan una de cada cinco, más bajas (una sola vez: la cabecera lo anota). 6 a 8: paredones (miran a +z). 9 y 10: piedras.
 - datos/pedregal.z (app/src/pedregal.ts): en la montaña, todo lo que no tiene árboles es piedra; las paredes grandes (el Abanico) además quedan sin árboles.
 - Un paredón va donde la ladera es muy parada, cruzado a la pendiente y mirando para abajo. La parte de atrás baja hasta el suelo: desde arriba no se ve hueco.
 """
@@ -73,6 +74,8 @@ for m in cab["mallas"]:
     if m["forma"] < BASE: mallas.append(m); datos += b[o:o + n]
     o += n
 viejos = np.frombuffer(b[o:], "<i2", cab["n"] * 6).reshape(-1, 6); viejos = viejos[viejos[:, 3] < BASE]
+if not cab.get("ralas"):
+    viejos = viejos[np.random.default_rng(22).random(len(viejos)) < .2].copy(); viejos[:, 5] = (viejos[:, 5] * .65).round()
 
 for f, (v, t), niveles in ([(BASE + k, paredon(cara, losa), (4200, 900, 120)) for k in range(3)] + [(BASE + 3 + k, monton(piedra_), (700, 180, 36)) for k in range(2)]):
     for q in niveles:
@@ -113,24 +116,24 @@ hueco = nd.zoom(azar.random((N // 30, N // 30)), 30, order=1)
 fj, ci = np.nonzero(piedra == 255)
 for k in azar.permutation(len(fj)):
     f, c = fj[k], ci[k]; R = 24 + 40 * azar.random() ** 1.5; X, Y = X0 + (c + .5) * G, Y1 - (f + .5) * G
-    if libre[f, c] < R * .5 or not entra(X, Y, R, .62): continue
-    giro = np.arctan2(baja_x[f, c], baja_z[f, c]) + np.pi / 2 + azar.uniform(.15, .45); paredones.append((X, Y, R, BASE + azar.integers(3), giro * 100, azar.uniform(20, 38)))   # acostados cuesta abajo, algo torcidos: las canaletas de la piedra
+    if libre[f, c] < R * .5 or not entra(X, Y, R, 1.5): continue
+    giro = np.arctan2(baja_x[f, c], baja_z[f, c]) + np.pi / 2 + azar.uniform(.15, .45); paredones.append((X, Y, R, BASE + azar.integers(3), giro * 100, azar.uniform(14, 28)))   # acostados cuesta abajo, algo torcidos: las canaletas de la piedra
 en_pared = len(paredones)
 fj, ci = np.nonzero((cuesta > PARADA) & (libres > 25) & (claro > 12)); orden = np.argsort(-cuesta[fj, ci] - azar.random(len(fj)) * .35)   # entre árboles no se verían
 for k in orden:
     f, c = fj[k], ci[k]; R = min(18 + 46 * azar.random() ** 2, libres[f, c] - 5); X, Y = X0 + (c + .5) * G, Y1 - (f + .5) * G
-    if not entra(X, Y, R, .9 + 1.1 * hueco[f, c]): continue
-    giro = np.arctan2(baja_x[f, c], baja_z[f, c]); paredones.append((X, Y, R, BASE + azar.integers(3), giro * 100, azar.uniform(55, 95) * min(1, .55 + (cuesta[f, c] - PARADA))))
+    if not entra(X, Y, R, 2.2 + 2.2 * hueco[f, c]): continue
+    giro = np.arctan2(baja_x[f, c], baja_z[f, c]); paredones.append((X, Y, R, BASE + azar.integers(3), giro * 100, azar.uniform(32, 75) * min(1, .55 + (cuesta[f, c] - PARADA))))
     n = np.hypot(baja_x[f, c], baja_z[f, c]); dx, dn = baja_x[f, c] / n, -baja_z[f, c] / n        # derrumbe: piedras al pie
-    for _ in range(int(azar.integers(2, 7))):
+    for _ in range(int(azar.integers(1, 5))):
         d, l = R * azar.uniform(.55, 1.8), R * azar.uniform(-.8, .8); piedra_en(X + dx * d - dn * l, Y + dn * d + dx * l, 2 + 6 * azar.random() ** 2)
 de_pie = len(piedras)
 # sueltas, en manchones, por las laderas
 fj, ci = np.nonzero((cuesta > .3) & (libres > 14) & (hueco > .52) & (piedra > 0))
-for k in azar.choice(len(fj), min(len(fj), 15000), replace=False):
+for k in azar.choice(len(fj), min(len(fj), 6000), replace=False):
     f, c = fj[k], ci[k]; piedra_en(X0 + (c + azar.random()) * G, Y1 - (f + azar.random()) * G, 1.8 + 5 * azar.random() ** 3)
 
 nuevos = np.array(paredones + piedras).round().astype("<i2"); p = np.vstack([viejos, nuevos])
-cab = json.dumps(dict(mallas=mallas, n=len(p)), separators=(",", ":")).encode(); cab += b" " * (-len(cab) % 4)
+cab = json.dumps(dict(mallas=mallas, n=len(p), ralas=True), separators=(",", ":")).encode(); cab += b" " * (-len(cab) % 4)
 z = zlib.compress(struct.pack("<I", len(cab)) + cab + datos + p.tobytes(), 9); (SALIDA / "riscos.z").write_bytes(z)
 print(f"{len(viejos)} moles + {len(paredones)} paredones ({en_pared} en las paredes grandes) + {len(piedras)} piedras ({de_pie} al pie) | {len(z) / 1e3:.0f} kB")

@@ -239,7 +239,12 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         float nieve = smoothstep(.34, .55, dot(lejano, vec3(.3, .5, .2))) * smoothstep(1350., 1650., vMundo.y);
         pedregal *= 1. - nieve;
         suelo = mix(suelo, roqueda, pedregal * .95);
-        nMundo = normalize(mix(nMundo, nPelada + vec3(r3.r - .5, 0., r2.b - .5) * (.3 + .7 * parado), pedregal));
+        // A ras pero con relieve: lomos, escalones y grietas que solo cambian la luz
+        vec3 b1 = texture2D(tRui, vMundo.xz / 67. + .21).rgb, b2 = texture2D(tRui, vMundo.xz / 19. + .63).rgb;
+        vec2 lomo = (b1.rg - .5) * .9 + (b2.rg - .5) * .8 * (1. - smoothstep(250., 1100., dist)) + (g1.rg - .5) * .7 * (1. - smoothstep(40., 220., dist));
+        float grieta = (1. - smoothstep(.0, .05, abs(b1.b - .5))) * (1. - smoothstep(150., 900., dist));
+        suelo *= 1. - .3 * grieta * pedregal;
+        nMundo = normalize(mix(nMundo, nPelada + vec3(r3.r - .5, 0., r2.b - .5) * (.3 + .7 * parado) + vec3(lomo.x, 0., lomo.y), pedregal));
         // Talud de un camino: arriba tierra cavada, con piedra donde quedó más parado; abajo relleno suelto, que el pasto va tapando
         float pelado = abs(vCorte.y);
         if (pelado > .01) {
