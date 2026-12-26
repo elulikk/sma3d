@@ -1,5 +1,5 @@
-/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, comisaria.ts, bpn.ts, teatro.ts, viejadeli.ts, anonima.ts, lacar.ts, drury.ts, caso.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
-export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '1271290609', '836905449', '815953971', '664749589', '55728769', '945580182', '952143590', '952143585', '952143584', 'club-lacar-gimnasio', '836815438', '1377030909', 'local-elordi-664', 'porton-elordi-662', 'caso-comercial-660', 'madera-elordi-650', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
+/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, comisaria.ts, bpn.ts, teatro.ts, viejadeli.ts, anonima.ts, lacar.ts, drury.ts, caso.ts, viabon.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
+export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '1271290609', '836905449', '815953971', '664749589', '55728769', '945580182', '952143590', '952143585', '952143584', 'club-lacar-gimnasio', '836815438', '1377030909', 'local-elordi-664', 'porton-elordi-662', 'caso-comercial-660', 'madera-elordi-650', '836638792', '836638793', '836638794', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
 /** El techo de la punta del muelle: se camina por abajo, así que tampoco se choca. */
 export const ABIERTOS = new Set(['664958376']);
 export const dibujado = (id: string) => !MODELADOS.has(id) && !ABIERTOS.has(id);
@@ -44,4 +44,7 @@ export const HUELLAS = [
   [368.44, 306.27, 364.46, 315.66, 364.09, 315.51, 368.08, 306.12],
   [364.46, 315.66, 360.43, 325.14, 348.47, 320.07, 352.49, 310.58],
   [360.43, 325.14, 357.97, 330.94, 350.61, 327.82, 353.07, 322.02],
+  [398.42, 318.0, 410.49, 289.56, 422.55, 294.68, 410.48, 323.12],
+  [410.48, 323.12, 422.55, 294.68, 434.89, 299.91, 422.81, 328.36],
+  [422.81, 328.36, 434.89, 299.91, 445.84, 304.56, 433.77, 333.01],
 ];
