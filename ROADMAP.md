@@ -436,6 +436,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `jumbo.ts`, de tres fotos; medidas ±10 %. La ochava del mapa (6,4 m) se corrigió a 3,9 m. Supuestos: contrafrente, medianera y qué dice cada vidriera.
 - Falta: el local rojo de al lado, sobre Roca, sigue en versión simple.
 
+### Pampero (v0.86, hecho)
+- `pampero.ts`, con la planta corregida de OpenStreetMap 836815444. Medidas sacadas de una foto de frente: el fondo, los costados y el cuerpo de atrás son supuestos.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
