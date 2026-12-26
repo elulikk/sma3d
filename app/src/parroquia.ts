@@ -12,7 +12,7 @@ import { azarDe } from './suelos';
 // de calle, solo mirada (±10 %). El contrafrente es estimado. Desde la esquina: x crece hacia Drury (la iglesia va hacia -x) y z hacia Roca.
 export const PARROQUIA: Lugar = { en: [181.01, 168.18], frente: 336.6 };
 type P = [x: number, z: number];
-export const FRENTE = -4.6, NAVE: Caja = [-16.9, -0.3, -47.9, FRENTE], TORRE: Caja = [-12.45, -7.8, -9.15, FRENTE + 0.1];
+export const FRENTE = -4.6, NAVE: Caja = [-16.9, -0.3, -47.9, FRENTE], TORRE: Caja = [-12.45, -7.8, -9.15, FRENTE + 0.02];
 /** Los tres cuerpos que asoman a los costados. */
 const BRAZOS: Caja[] = [[-18.1, 0.9, -18.9, -12.7], [-18.1, 0.9, -28.1, -22.7], [-18.1, 0.9, -37.7, -32.3]];
 const ANEXO: P[] = [[-18, FRENTE], [-18, -1.2], [-17.1, -0.2], [-14.2, -0.2], [-15.2, FRENTE]], ABSIDE: P[] = [[-16.9, -47.9], [-12.6, -51.1], [-5.8, -51.1], [-0.3, -47.9]];
@@ -65,9 +65,9 @@ export function parroquia(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
   pega(g, OSCURO, 's', s, -14.05, y + 3.55, 0.2, 1.3, 0.05); pega(g, OSCURO, 's', s, -14.05, y + 4.2, 0.8, 0.2, 0.05);
 
   // ---------- portal: dos hojas de tablero, una abierta, con la faja de madera arriba
-  const c = -8.95, at = TORRE[3]; pega(g, MADERA, 's', at, c, y, 2.55, 2.85, 0.1); pega(g, 0x17120f, 's', at, c + 0.72, y + 0.02, 0.6, 2.1, 0.02, 0.1);
-  for (const [u, w] of [[-0.62, 1.05], [0.23, 0.34]]) { pega(g, 0xa35c31, 's', at, c + u, y + 0.04, w, 2.3, 0.06, 0.1); for (let i = 0; i < 4; i++) pega(f, 0x7a4122, 's', at, c + u, y + 0.18 + i * 0.53, w - 0.2, 0.4, 0.03, 0.16); }
-  pega(f, 0x6b3a1f, 's', at, c, y + 2.38, 2.4, 0.08, 0.12, 0.06); for (const u of [-1.3, 1.3]) pega(g, 0x7a4122, 's', at, c + u, y, 0.16, 2.95, 0.2);
+  const c = -8.95, at = TORRE[3]; pega(g, MADERA, 's', at, c, y, 2.55, 2.85, 0.03); pega(g, 0x17120f, 's', at, c + 0.72, y + 0.02, 0.6, 2.1, 0.01, 0.03);
+  for (const [u, w] of [[-0.62, 1.05], [0.23, 0.34]]) { pega(g, 0xa35c31, 's', at, c + u, y + 0.04, w, 2.3, 0.04, 0.03); for (let i = 0; i < 4; i++) pega(f, 0x7a4122, 's', at, c + u, y + 0.18 + i * 0.53, w - 0.2, 0.4, 0.015, 0.07); }
+  pega(f, 0x6b3a1f, 's', at, c, y + 2.38, 2.4, 0.08, 0.08, 0.02); for (const u of [-1.3, 1.3]) pega(g, 0x7a4122, 's', at, c + u, y, 0.16, 2.95, 0.12);
   pega(g, PINTURA, 's', at, c - 0.25, y + 2.95, 3.9, 0.12, 0.7); pega(g, 0x8a3f26, 's', at, c - 0.25, y + 3.07, 3.9, 0.52, 0.6); for (let i = 0; i < 9; i++) pega(f, 0x6d2f1c, 's', at, c - 2.1 + i * 0.46, y + 3.13, 0.05, 0.4, 0.03, 0.6);
 
   // ---------- alero de chapa con puntales largos

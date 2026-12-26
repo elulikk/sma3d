@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.84.3",
+    "fecha": "2026-12-25",
+    "titulo": "La Parroquia San José",
+    "cambios": [
+      "La Parroquia San José, en Roca y Drury, está hecha de nuevo: torre más alta con el campanario abierto, alero con puntales, portal de madera, la secretaría al lado y el cedro grande de la esquina",
+      "Se puede subir los escalones del atrio y llegar caminando hasta la puerta"
+    ]
+  },
+  {
     "version": "0.84.2",
     "fecha": "2026-12-25",
     "titulo": "La vereda de Mascardi",

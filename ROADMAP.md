@@ -419,6 +419,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Tachos: `repetido` en `10_calle.py` no pone uno a menos de 4 m de otro (las fotos, `LUGARES` y la regla de la avenida anotaban el mismo).
 - Editor 0.21: carteles de esquina editables (`app/src/esquinas.ts`, `ediciones.json` formato 14).
 
+### Parroquia San José (v0.84.3, hecho)
+- `parroquia.ts`; medidas tomadas de una captura (±10 %). Supuestos: contrafrente, costado de Drury y lo que tapa el cedro.
+- Falta: foto del costado de Drury y del frente sin el cedro adelante.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
