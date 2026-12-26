@@ -156,9 +156,14 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         float tapa = 1. - exp(-hondo * ${CLARA} / camino); // cuánto tapa el agua lo de abajo
         // La pared del Abanico: se la mira donde la ve el ojo, un poco corrida, con sus vetas y repisas, y el agua la va apagando
         if (l.y > .01 && l.x < 40.) {
-          vec2 q = w.xz - v.xz / camino * min(honduraEn(l), 6.) * .3 + o * .35; vec3 m = lecho(q); float h = honduraEn(m);
-          float veta = ruidito(vec2(q.x / 43., q.y / 150.)) * .55 + ruidito(vec2(q.x / 13., q.y / 37.)) * .45, repisa = ruidito(vec2((h + veta * 5.) / 22., q.x / 260.)), grano = ruidito(q / 7.); // el ruido trae 8 manchas por vuelta
-          vec3 piedra = mix(vec3(.028, .027, .024), vec3(.19, .162, .122), smoothstep(.3, .72, veta)) * mix(1., .5 + smoothstep(.36, .64, repisa), smoothstep(.5, 4., h)) * (.45 + 1.1 * smoothstep(.25, .75, grano));
+          float h = honduraEn(l), cerca = 1. - smoothstep(150., 350., d); // las vetas y repisas, solo de cerca: de lejos, su color
+          vec3 piedra = vec3(.1, .088, .068);
+          if (cerca > 0.) {
+            vec2 q = w.xz - v.xz / camino * min(h, 6.) * .3 + o * .35; vec3 m = lecho(q); h = mix(h, honduraEn(m), cerca);
+            float veta = ruidito(vec2(q.x / 43., q.y / 150.)) * .55 + ruidito(vec2(q.x / 13., q.y / 37.)) * .45, repisa = ruidito(vec2((h + veta * 5.) / 22., q.x / 260.)), grano = ruidito(q / 7.); // el ruido trae 8 manchas por vuelta
+            vec3 fina = mix(vec3(.028, .027, .024), vec3(.19, .162, .122), smoothstep(.3, .72, veta)) * mix(1., .5 + smoothstep(.36, .64, repisa), smoothstep(.5, 4., h)) * (.45 + 1.1 * smoothstep(.25, .75, grano));
+            piedra = mix(piedra, fina, cerca);
+          }
           float luz = exp(-h / 9.);
           cuerpo = mix(cuerpo, mix(piedra * vec3(.7, 1.05, .95), cuerpo, 1. - luz), l.y * smoothstep(0., .6, piso));
           tapa = max(tapa, l.y * smoothstep(.1, 1.2, piso));
@@ -166,16 +171,21 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         // Algas en los primeros metros: manchones que de cerca son hebras que se mecen
         float alga = 0.;
         #ifndef SIMPLE
-        if (l.z > .01 && l.x > 1. && l.x < 90.) {
+        if (l.z > .01 && l.x > 1. && l.x < 90. && d < 900.) {
           vec2 q = w.xz - v.xz / camino * min(hondo, 2.6) * .6 + o * .5;
-          float mancha = smoothstep(.47, .6, ruidito(q / 190.) * .55 + ruidito(q.yx / 67. + .37) * .45) * smoothstep(2., 9., l.x) * (1. - smoothstep(38., 85., l.x)) * l.z;
+          float mancha = smoothstep(.47, .6, ruidito(q / 190.) * .55 + ruidito(q.yx / 67. + .37) * .45) * smoothstep(2., 9., l.x) * (1. - smoothstep(38., 85., l.x)) * l.z * (1. - smoothstep(500., 900., d));
           if (mancha > .005) {
-            float cerca = 1. - smoothstep(25., 130., d);
-            vec2 mece = vec2(sin(t * .9 + q.x * .7 + q.y * .3), cos(t * .7 + q.y * .6 - q.x * .2)) * .22 + (vienA.z - 1.) * vec2(.05, .03);
-            vec2 a = q + mece, b = w.xz - v.xz / camino * min(hondo, 2.6) * .25 + mece * 2.1 + o * .3; // abajo las matas, más arriba las puntas
-            float mata = ruidito(a / 9.), hebra = smoothstep(.5, .66, ruidito(vec2(a.x * .8 + a.y * .6, (a.y * .8 - a.x * .6) / 4.5) / 6.)), punta = smoothstep(.56, .7, ruidito(vec2(b.x * .6 - b.y * .8, (b.x * .8 + b.y * .6) / 4.) / 4.5));
-            alga = mancha * mix(.85, clamp(.35 + smoothstep(.35, .65, mata) * .5 + hebra * .35 + punta * .4, 0., 1.), cerca) * exp(-max(0., hondo - 3.) / 4.);
-            vec3 verde = mix(vec3(.006, .02, .006), vec3(.035, .07, .012), (hebra * .5 + punta) * cerca + .2 * mata);
+            // De lejos, el manchón parejo; las matas, las hebras y las puntas aparecen de a poco al acercarse
+            float cerca = 1. - smoothstep(40., 150., d), forma = .85, luz = .1;
+            if (cerca > 0.) {
+              vec2 mece = vec2(sin(t * .9 + q.x * .7 + q.y * .3), cos(t * .7 + q.y * .6 - q.x * .2)) * .22 + (vienA.z - 1.) * vec2(.05, .03);
+              vec2 a = q + mece, b = w.xz - v.xz / camino * min(hondo, 2.6) * .25 + mece * 2.1 + o * .3; // abajo las matas, más arriba las puntas
+              float mata = ruidito(a / 9.), hebra = smoothstep(.5, .66, ruidito(vec2(a.x * .8 + a.y * .6, (a.y * .8 - a.x * .6) / 4.5) / 6.)), punta = smoothstep(.56, .7, ruidito(vec2(b.x * .6 - b.y * .8, (b.x * .8 + b.y * .6) / 4.) / 4.5));
+              forma = mix(forma, clamp(.35 + smoothstep(.35, .65, mata) * .5 + hebra * .35 + punta * .4, 0., 1.), cerca);
+              luz = (hebra * .5 + punta) * cerca + .2 * mix(.5, mata, cerca);
+            }
+            alga = mancha * forma * exp(-max(0., hondo - 3.) / 4.);
+            vec3 verde = mix(vec3(.006, .02, .006), vec3(.035, .07, .012), luz);
             cuerpo = mix(cuerpo, verde, alga); tapa = max(tapa, alga * .9);
           }
         }
@@ -202,9 +212,9 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         // La orilla: una lengua de agua que va y viene, con su hilo de espuma
         float lava = 0.;
         #ifndef SIMPLE
-        if (piso < .7 && d < 500.) {
+        if (piso < .7 && d < 250.) {
           float va = sin(t * .9 + ruidito(w.xz / 23.) * 9.) * .5 + .5, borde = .05 + va * .16 * min(vienA.z, 1.8), roto = smoothstep(.34, .68, ruidito(w.xz / 1.9 + t * .012) * .6 + ruidito(w.zx / 6. - t * .02) * .4);
-          lava = (1. - smoothstep(0., .09, abs(piso - borde))) * roto * (1. - l.y * .5) * (1. - smoothstep(150., 500., d));
+          lava = (1. - smoothstep(0., .09, abs(piso - borde))) * roto * (1. - l.y * .5) * (1. - smoothstep(90., 250., d));
           cubre *= smoothstep(0., .06, piso);
         }
         #endif
