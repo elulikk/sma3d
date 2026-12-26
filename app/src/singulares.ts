@@ -4,6 +4,7 @@ import { azarDe } from './suelos';
 import type { MaterialesEdificios } from './edificios';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
+import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { conFotos } from './maqueta';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
@@ -364,6 +365,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(MAMUSCHKA, altura(MAMUSCHKA.en[0], -MAMUSCHKA.en[1])), o = mamuschka(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesMamuschka(o.y));
+  }
+  {
+    const { g, suelo } = lugar(SPIRIT, altura(SPIRIT.en[0], -SPIRIT.en[1])), o = spirit(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesSpirit(o.y));
   }
   {
     const { g, suelo } = lugar(PARROQUIA, altura(PARROQUIA.en[0], -PARROQUIA.en[1])), o = parroquia(suelo);
