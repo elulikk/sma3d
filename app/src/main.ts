@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { CERCOS_SUBIDA } from './subida';
 import { cola, pedidos, respirar, traer } from './cola';
 import { abrirAparte, imagenes, ponerPortero } from './portero';
 import { Carga } from './carga';
@@ -183,7 +184,7 @@ async function iniciar() {
   const pegados = new Pegados(buscador({ ed: () => capa.ed, propias, mudados, traer: traerEdificio, casas: () => casas }), granito); pegados.editar(capa.ed); pegados.alArmar = () => motor.sombrasViejas();
   const sendas = new Sendas((x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); sendas.editar(nuevos); if (nuevos.length) alCortar.push(() => sendas.apoyar());
   const rutas = new Rutas(datosRutas, relieve, (x, z) => pisado(nuevos, x, -z)); alCortar.push(() => rutas.apoyar());
-  const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
+  const cercos = new Cercos([...CERCOS_SUBIDA, ...(capa.ed.cercos ?? [])], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
   const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__, capa.ed.carteles);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, LUZ, __VERSION__);

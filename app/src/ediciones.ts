@@ -43,7 +43,7 @@ export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; cap
  * `sin`: lados apagados. `huecos`: [lado, desde, hasta], lo que se corta solo para no pisar algo. `porton`: a cuántos metros del comienzo de su lado; con `hoja`, cerrado.
  */
 export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
-const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1 };
+const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1, horizontales: 1, tapial: 1 };
 /** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`; 6: trae `caminos`; 7: trae `pegados`; 8: trae `veredas`; 9: trae `calles`; 10: trae `cauces` o `arroyos`; 11: alguna calle con `nodos`; 12: trae `inicio`; 13: trae `marcas`; 14: trae `carteles`; 15: alguna calle con `vereda`. Sin ninguno se guarda como 1, igual que antes. */
 /** `en`: dónde estaba al venir. `copia`: es uno nuevo, igual a ese edificio; su clave empieza con la del original. */
 export interface Cambiado { en: Lugar; nombre?: string; copia?: string; cambios: CambioEdificio }

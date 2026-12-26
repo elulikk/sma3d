@@ -22,6 +22,7 @@ import { BPN, bpn, cartelesBpn } from './bpn';
 import { ESCUELA, cartelesEscuela, escuela } from './escuela';
 import { PARQUES, VEREDA, parques } from './parques';
 import { SUELO_PROPIO, VIEJA_DELI, cartelesViejaDeli, viejaDeli } from './viejadeli';
+import { SUBIDA, subida } from './subida';
 import { SUELO_TERMINAL, TERMINAL, terminal } from './terminal';
 import { BUNKER, bunker, cartelesBunker } from './bunker';
 import { VIABON, cartelesViabon, viabon } from './viabon';
@@ -479,6 +480,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   }
   {
     const { g, suelo } = lugar(TERMINAL, altura(TERMINAL.en[0], -TERMINAL.en[1])), o = terminal(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito));
+  }
+  {
+    const { g, suelo } = lugar(SUBIDA, altura(SUBIDA.en[0], -SUBIDA.en[1])), o = subida(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito));
   }
   {

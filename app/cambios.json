@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.121.0",
+    "fecha": "2026-12-26",
+    "titulo": "La subida al cementerio",
+    "cambios": [
+      "Por Perito Moreno, del puente a Los Pañiles: el cerco de tablas y el paredón con tapa verde del cementerio, los muros de piedra y los cercos de la otra vereda.",
+      "Veredas, cordones, ripio donde estacionan y dos sendas peatonales.",
+      "Dos cercos nuevos en el editor: tablas acostadas y paredón con tapa verde."
+    ]
+  },
+  {
     "version": "0.120.1",
     "fecha": "2026-12-26",
     "titulo": "La terminal, ahora sí",

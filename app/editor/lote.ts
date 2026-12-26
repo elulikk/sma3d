@@ -123,6 +123,7 @@ export function repasarVecinos(antes: readonly Cerco[] = [], ahora: readonly Cer
 }
 
 const PARIENTES: Record<TipoCerco, TipoCerco[]> = {
+  horizontales: ['tablas', 'testeros', 'horizontales'], tapial: ['revoque', 'piedra', 'tapial'],
   tablas: ['testeros', 'revoque', 'ligustro'], testeros: ['tablas', 'chapa', 'ligustro'], bajas: ['alambre', 'reja', 'ligustro'], alambre: ['bajas', 'tela', 'ligustro'], ligustro: ['tablas', 'reja', 'testeros'],
   reja: ['piedra', 'revoque', 'ligustro'], piedra: ['reja', 'ligustro', 'revoque'], revoque: ['reja', 'tablas', 'piedra'], chapa: ['tablas', 'testeros', 'tela'], tela: ['ligustro', 'alambre', 'chapa'],
 };

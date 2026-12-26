@@ -8,10 +8,12 @@ import type { Cerco, Lugar } from './ediciones';
  * Los cercos puestos con el editor (`cercos` en datos/ediciones.json). Van aparte de los cuadrados porque también rodean casas simples, que están
  * fuera de todos. De cerca, armados con las texturas de los edificios; de lejos y con la calidad baja, unos pocos paños de color.
  */
-export type TipoCerco = 'tablas' | 'bajas' | 'testeros' | 'alambre' | 'tela' | 'ligustro' | 'reja' | 'piedra' | 'revoque' | 'chapa';
+export type TipoCerco = 'tablas' | 'bajas' | 'testeros' | 'alambre' | 'tela' | 'ligustro' | 'reja' | 'piedra' | 'revoque' | 'chapa' | 'horizontales' | 'tapial';
 export interface Clase { nombre: string; alto: number; min: number; max: number; colores: string[] }
 const MADERAS = ['#8a6a4a', '#6e5138', '#a08060', '#5b4636', '#9a9184', '#3f5a48', '#e8e2d4'], METALES = ['#23272a', '#5a5c60', '#3f5a48', '#6b3d2c', '#e6e4dc'];
 export const CLASES: Record<TipoCerco, Clase> = {
+  horizontales: { nombre: 'Tablas acostadas', alto: 2, min: 1, max: 2.6, colores: MADERAS },
+  tapial: { nombre: 'Paredón con tapa verde', alto: 2.4, min: 1.4, max: 3, colores: ['#e9e3cf', '#f1eee6'] },
   tablas: { nombre: 'Tablas altas', alto: 1.8, min: 1.2, max: 2.6, colores: MADERAS },
   testeros: { nombre: 'Testeros', alto: 1.9, min: 1, max: 2.6, colores: MADERAS },
   ligustro: { nombre: 'Ligustro', alto: 1.6, min: 0.6, max: 3, colores: ['#7ba84a', '#94cc66', '#5f8f42', '#a9b84e', '#4c7a45'] },
@@ -96,7 +98,7 @@ export function armar(c: Cerco, suelo: (e: number, n: number) => number, cara: C
       }
     };
     if (t.hoja) { // dos hojas: marco y tablas, o barras si el cerco es de metal
-      const metal = ['reja', 'tela', 'chapa'].includes(tipo), k = ['ligustro', 'piedra', 'revoque'].includes(tipo) ? '#6e5138' : color, m = metal ? 'chapa' : 'madera';
+      const metal = ['reja', 'tela', 'chapa'].includes(tipo), k = ['ligustro', 'piedra', 'revoque', 'tapial'].includes(tipo) ? '#6e5138' : color, m = metal ? 'chapa' : 'madera';
       for (const [p, q] of [[0.07, largo / 2 - 0.02], [largo / 2 + 0.02, largo - 0.07]]) {
         if (simple) { panio(m, k, p, q, 0.08, h, 0, h / 1.8, (q - p) / 1.8, !metal); continue; }
         if (metal) { const j = Math.max(1, Math.round((q - p) / 0.12)); for (let i = 1; i < j; i++) { const s = p + (q - p) * i / j; panio(m, k, s - 0.011, s + 0.011, 0.1, h - 0.05, 0, 0.1, 0.5); } for (const s of [p + 0.025, q - 0.025]) poste(s, h, m, k, 0.025, 0, 0.08); } else tablas(p, q, 0.13, 0.008, 0.08, h, k, 'parejas');
@@ -106,6 +108,8 @@ export function armar(c: Cerco, suelo: (e: number, n: number) => number, cara: C
     }
     switch (tipo) {
       case 'tablas': if (simple) corrido('madera', color, 0.04, h, 0, 1.8); else { tablas(0, largo, 0.14, 0.008, 0.05, h - 0.03, color, 'parejas'); for (const z of [0.3, h - 0.42]) corrido('madera', tono(color, 0.7), z, z + 0.09, -0.025, 1.8); viga('madera', tono(color, 0.82), h - 0.04, 0.04, -0.02, 0.06); } break;
+      case 'horizontales': { const paso = (h - 0.08) / (simple ? 1 : 8); for (let i = 0; i < (simple ? 1 : 8); i++) corrido('madera', tono(color, i % 2 ? 0.86 : 1.06), 0.08 + i * paso, 0.08 + i * paso + paso - (simple ? 0 : 0.035), 0, 1.8); break; }
+      case 'tapial': muro('revoque', color, h, 0.2, color); corrido('chapa', '#4f7a63', h + 0.02, h + 0.2, 0.2); corrido('chapa', '#4f7a63', h + 0.02, h + 0.2, -0.2); tira('chapa', '#5f8a72', -0.22, h + 0.2, 0.22, h + 0.2); break;
       case 'chapa': corrido('chapa', color, 0.04, h - (simple ? 0 : 0.03)); if (!simple) { viga('chapa', tono(color, 0.75), h - 0.04, 0.04, -0.01, 0.035); corrido('chapa', tono(color, 0.7), 0.35, 0.4, -0.03); } break;
       case 'testeros': if (simple) corrido('madera', color, 0.04, h * 0.95); else { tablas(0, largo, 0.19, 0.004, 0.04, h, color, 'rusticas'); for (const z of [h * 0.25, h * 0.72]) corrido('madera', tono(color, 0.7), z, z + 0.08, -0.02); } break;
       case 'bajas': if (simple) corrido('madera', color, 0.3, h * 0.97); else { tablas(0, largo, 0.09, 0.07, 0.06, h, color, 'punta', 0.03); for (const z of [h * 0.24, h * 0.68]) viga('madera', tono(color, 0.85), z, 0.07, 0, 0.02); } break;
@@ -125,7 +129,7 @@ export function armar(c: Cerco, suelo: (e: number, n: number) => number, cara: C
       case 'tela': if (!simple) corrido('tela', color, 0.04, h, 0, 1); viga('chapa', METAL, h - 0.04, 0.04, 0, 0.02); if (!simple) corrido('chapa', METAL, 0.05, 0.065); break;
       case 'alambre': for (const z of simple ? [0.8] : [0.25, 0.48, 0.71, 0.93]) corrido('chapa', '#5a5c60', z * h, z * h + 0.018); break;
     }
-    if (['ligustro', 'piedra', 'revoque'].includes(tipo)) continue;
+    if (['ligustro', 'piedra', 'revoque', 'tapial'].includes(tipo)) continue;
     const metal = ['chapa', 'tela', 'reja'].includes(tipo), m = metal ? 'chapa' : 'madera', k = tipo === 'alambre' ? color : tipo === 'tela' ? METAL : tono(color, 0.7), g = { tela: 0.028, reja: 0.03, chapa: 0.04, alambre: 0.055, bajas: 0.045 }[tipo as string] ?? 0.05;
     const atras = { tablas: -0.08, testeros: -0.075, chapa: -0.055, bajas: -0.02 }[tipo as string] ?? 0, z0 = tipo === 'reja' ? Math.min(0.5, h * 0.3) - 0.05 : -0.15; // los postes van del lado de adentro
     const pilar = tipo !== 'reja' || simple ? [false, false] : [!!antes || t.desde < 0.01 || enVano(t, t.desde) && !c.porton!.hoja, !luego && (punta(t) || enVano(t, t.hasta) && !c.porton!.hoja)]; // de piedra, en las puntas y en la entrada
