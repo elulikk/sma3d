@@ -28,7 +28,7 @@ export const VANOS: Vano[] = [
   { p: FRENTE, a: 0.45, b: 2.35, h0: 0.6, h1: 2.62, que: 'frascos' }, { p: FRENTE, a: 4.3, b: 8.2, h0: 0.75, h1: 2.62, que: 'grande' },
 ];
 const APLIQUES: [Pared, number][] = [[CHAFLAN, 0.55], [CHAFLAN, CHAFLAN.largo - 0.55], [LADO, 4.15], [LADO, 2.2], [FRENTE, 3.2]];
-const LAJA = '#96958f', MADERA = 0xa8743e, OSCURA = 0x6b4426, MARCO = 0x8a5c32, CLARO = 0xddd5c3, CHAPA = '#35465c', NERVIO = 0x2b3a4d, HIERRO = 0x6e3f2c, NEGRO = 0x1c1e20;
+const LAJA = '#96958f', OSCURA = 0x6b4426, MARCO = 0x8a5c32, CLARO = 0xddd5c3, CHAPA = '#35465c', NERVIO = 0x2b3a4d, HIERRO = 0x6e3f2c, NEGRO = 0x1c1e20;
 
 /** El alero: cuánto vuela, a qué altura tiene el cielorraso y el canto, y hasta dónde sube el faldón de chapa (metido respecto de la pared). */
 const VUELO = 1.1, CIELO = 3.2, CANTO = 3.5, METE = 1, ARRIBA = 4.4;
