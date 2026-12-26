@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { CERCOS_SUBIDA } from './subida';
+import { ARBOLES_SUBIDA, CERCOS_SUBIDA } from './subida';
 import { cola, pedidos, respirar, traer } from './cola';
 import { abrirAparte, imagenes, ponerPortero } from './portero';
 import { Carga } from './carga';
@@ -122,6 +122,7 @@ const traerEdiciones = (): Promise<Ediciones> => traer(dato('ediciones.json'), {
   return validar(JSON.parse(await b.text()));
 }).catch((e) => { console.warn(e); return VACIAS; });
 
+const conArboles = <E extends { cosas: unknown[] }>(e: E): E => ({ ...e, cosas: [...ARBOLES_SUBIDA, ...e.cosas] });
 async function iniciar() {
   abrirAparte();
   const carga = new Carga();
@@ -170,7 +171,7 @@ async function iniciar() {
   ajustes.registrar('caminos', verCaminos);
   carga.etapa('armar', 0.4); await respirar();
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
-  const capa = new Capa(await ediciones, indice, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.base(x, z));
+  const capa = new Capa(conArboles(await ediciones), indice, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.base(x, z));
   const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
   const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => {
     const d = await bajarChunk(k, h); try { return relieve.piso(capa.chunk(k, d)); } catch (e) { console.warn('ediciones', k, e); return relieve.piso(d); } // un cambio que no se puede armar no deja el cuadrado pelado

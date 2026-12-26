@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { Cerco } from './ediciones';
+import type { Cerco, Cosa } from './ediciones';
 import { Piezas } from './piezas';
 import type { Fotos } from './maqueta';
 import { maqueta } from './maqueta';
@@ -25,11 +25,14 @@ const TRAMOS: Tramo[] = [
   [100, 118, 8.6, 'alambre', 1.1, '#5a4230'], [122, 245, 7.8, 'piedra', 1.15, PIEDRAS], [256, 278, 8.2, 'piedra', 1.4, '#b9b9bd'], [280, 297, 8.2, 'revoque', 1.3, '#b56f4c'],
   [308, 345, 8.4, 'alambre', 1.2, '#7b6a55'], [348, 396, 8, 'piedra', 0.9, PIEDRAS], [416, 450, 8.2, 'testeros', 1.1, '#9a9184'], [453, 500, 8.4, 'piedra', 0.8, PIEDRAS],
 ];
+/** Portones, por el `desde` de su tramo. */
+const PORTONES: Record<number, { en: number; ancho: number; hoja: boolean }> = { 58: { en: 30, ancho: 3, hoja: true }, 119: { en: 8, ancho: 3, hoja: true }, 136: { en: 12, ancho: 3.2, hoja: true }, 280: { en: 8, ancho: 2.6, hoja: true } };
 export const CERCOS_SUBIDA: Cerco[] = TRAMOS.map(([a, b, o, tipo, alto, color], i) => {
   const puntos = [punto(a, o)]; let s = 0;
   for (let k = 0; k < EJE.length - 1; k++) { if (s > a + 1 && s < b - 1) puntos.push(punto(s, o)); s += Math.hypot(EJE[k + 1][0] - EJE[k][0], EJE[k + 1][1] - EJE[k][1]); }
   puntos.push(punto(b, o));
-  return { id: `subida-${i}`, puntos, tipo, alto, color };
+  const porton = PORTONES[a];
+  return { id: `subida-${i}`, puntos, tipo, alto, color, ...(porton ? { porton: { lado: 0, ...porton } } : {}) };
 });
 
 export const SUBIDA: Lugar = { en: [1010, 670], frente: 180 };
@@ -66,3 +69,9 @@ export function subida(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
   for (const s of [236, 294]) for (let o = -5.4; o < 5.2; o += 1.1) faja(s, s + 2.6, o, o + 0.55, 0.035, PINTURA);
   return { gruesa: g, fina: f, fotos: m, piso, y: 0 };
 }
+
+/** Los abedules amarillos contra el cementerio (no hay abedul: van álamos bajos) y unos verdes en lo alto del paredón. */
+export const ARBOLES_SUBIDA: Cosa[] = Array.from({ length: 22 }, (_, i): Cosa => {
+  const s = i < 13 ? 142 + i * 9 : 266 + (i - 13) * 15, verde = i >= 13 && i % 3 === 0;
+  return { id: `subida-arbol-${i}`, clase: 'arbol', tipo: verde ? 'conifera' : 'alamo', a: { en: punto(s, i < 13 ? -9.3 : -9.6), giro: 0, alto: verde ? 10 : 8 + ((i * 7) % 5) * 0.7, copa: verde ? 4 : 3.2, azar: ((i * 37) % 100) / 100 } };
+});

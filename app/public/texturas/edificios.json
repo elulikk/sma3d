@@ -40,6 +40,16 @@
     "vidriera": {"archivo": "fotos/vidriera.webp", "relieve": "vidriera-n.jpg"}
   },
   "edificios": {
+  "1432741605": {"muro": "chapa", "color": "#2a2d31", "planta_baja": "chapa", "color_bajo": "#2a2d31", "techo": "chapa", "color_techo": "#33373d", "cartel": "CARNICERÍA Y AUTOSERVICIO"},
+  "1432741342": {"muro": "madera", "color": "#a87c4e", "techo": "tejuela", "color_techo": "#4a4a46"},
+  "1432741594": {"pisos": 3, "muro": "revoque", "color": "#f1eee6", "techo": "chapa", "color_techo": "#6d7378"},
+  "1432741596": {"muro": "revoque", "color": "#ece8de", "techo": "chapa", "color_techo": "#6d7378"},
+  "1432744540": {"muro": "revoque", "color": "#f1eee6", "techo": "chapa", "color_techo": "#7a746a"},
+  "1432744538": {"muro": "madera", "color": "#a87c4e", "techo": "chapa", "color_techo": "#7f868c"},
+  "1432744539": {"muro": "revoque", "color": "#d9d2c2", "techo": "chapa", "color_techo": "#8a9298"},
+  "1432744523": {"muro": "madera", "color": "#6e4a34", "techo": "tejuela", "color_techo": "#3f4650"},
+  "1432744522": {"muro": "revoque", "color": "#b9b2a0", "techo": "chapa", "color_techo": "#3a4a68"},
+  "4000006974": {"muro": "madera", "color": "#7a4c32", "techo": "chapa", "color_techo": "#35485f"},
     "55728769": {"nombre": "La Anónima", "cartel": "", "contorno": [[-260.82, 33.38], [-224.71, 49.16], [-249.76, 107.41], [-291.18, 89.82], [-285.47, 76.93], [-280.35, 79.19]], "alto": 5, "pisos": 1, "forma": "plano", "liso": true},
     "945580182": {"nombre": "Club Lácar", "cartel": "", "contorno": [[-292.25, 121.83], [-242.6, 143.83], [-232.51, 121.07], [-282.16, 99.07]], "alto": 5.6, "pisos": 1, "forma": "plano", "liso": true},
     "952143590": {"contorno": [[-234.52, 93.27], [-225.56, 97.24], [-213.69, 70.45], [-222.65, 66.48]], "alto": 4.6, "pisos": 1, "forma": "plano", "liso": true},
