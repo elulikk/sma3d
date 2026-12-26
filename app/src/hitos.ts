@@ -5,44 +5,11 @@ import { Piezas, type Material } from './piezas';
 // Agregados modelados a mano sobre edificios conocidos. Se suman en HITOS por identificador de OpenStreetMap.
 
 /** Pared con una abertura en arco, centrada en x, apoyada en y = 0 y con espesor hacia -z. */
-function paredConArco(ancho: number, alto: number, vano: number, desde: number, arranque: number, espesor: number) {
+export function paredConArco(ancho: number, alto: number, vano: number, desde: number, arranque: number, espesor: number) {
   const s = new T.Shape([[-ancho / 2, 0], [ancho / 2, 0], [ancho / 2, alto], [-ancho / 2, alto]].map(([x, y]) => new T.Vector2(x, y))), h = new T.Path();
   h.moveTo(-vano / 2, desde); h.lineTo(vano / 2, desde); h.lineTo(vano / 2, arranque); h.absarc(0, arranque, vano / 2, 0, Math.PI, false); h.lineTo(-vano / 2, desde);
   s.holes.push(h);
   return new T.ExtrudeGeometry(s, { depth: espesor, bevelEnabled: false, curveSegments: 6 }).translate(0, 0, -espesor);
-}
-
-/** Parroquia San José: torre cuadrada, campanario de ocho lados y aguja. x corre por el frente, -z sale a la calle Roca. */
-function parroquia(): Piezas {
-  const p = new Piezas(), lado = 3.8, m = lado / 2, cx = 1.6, cz = 1.6, cuerpo = 11.6, cuadrado = 15.8, campanario = 18.9, punta = 22.6;
-  p.caja('piedra', lado + 0.14, 1.2, lado + 0.14, cx, -0.8, cz);
-  p.caja('blanco', lado, cuerpo, lado, cx, 0, cz);
-  p.caja('vidrio', lado - 0.7, cuadrado - cuerpo, lado - 0.7, cx, cuerpo, cz);
-  for (let i = 0; i < 4; i++) { // ventanas en arco con la cruz
-    const giro = (g: T.BufferGeometry) => g.rotateY(i * Math.PI / 2).translate(cx, cuerpo, cz);
-    p.suma('blanco', giro(paredConArco(lado, cuadrado - cuerpo, 1.9, 0.5, 2.5, 0.3).translate(0, 0, m)));
-    p.suma('blanco', giro(new T.BoxGeometry(0.22, 3, 0.18).translate(0, 2, m - 0.15)));
-    p.suma('blanco', giro(new T.BoxGeometry(1.9, 0.22, 0.18).translate(0, 2.3, m - 0.15)));
-  }
-  p.caja('blanco', lado + 0.7, 0.28, lado + 0.7, cx, cuadrado, cz);
-  p.suma('techo', new T.CylinderGeometry(1.5 * Math.SQRT2, (m + 0.35) * Math.SQRT2, 0.5, 4).rotateY(Math.PI / 4).translate(cx, cuadrado + 0.53, cz));
-  const r = 1.55, base = cuadrado + 0.6, cara = 2 * r * Math.tan(Math.PI / 8);
-  p.suma('blanco', new T.CylinderGeometry(r, r, 0.3, 8).rotateY(Math.PI / 8).translate(cx, base + 0.15, cz));
-  for (let i = 0; i < 8; i++)
-    p.suma('blanco', paredConArco(cara, campanario - base, cara * 0.66, 0.6, 1.65, 0.22).translate(0, 0, r).rotateY(i * Math.PI / 4).translate(cx, base, cz));
-  p.suma('madera', new T.CylinderGeometry(0.22, 0.48, 0.7, 8).translate(cx, base + 1.3, cz)); // campana
-  p.suma('techo', new T.CylinderGeometry(1.25, 2.25, 0.8, 8).rotateY(Math.PI / 8).translate(cx, campanario + 0.4, cz));
-  p.suma('techo', new T.ConeGeometry(1.25, punta - campanario - 0.8, 8).rotateY(Math.PI / 8).translate(cx, (punta + campanario + 0.8) / 2, cz));
-  p.caja('techo', 0.09, 1.5, 0.09, cx, punta - 0.15, cz); p.caja('techo', 0.8, 0.09, 0.09, cx, punta + 0.8, cz);
-
-  // Frente: portal de madera, zócalo de piedra y ventanas altas entre pilares
-  p.caja('piedra', 1.7, 1, 0.16, 4.35, 0, -0.05); p.caja('piedra', 8.8, 1, 0.16, 12.3, 0, -0.05);
-  p.caja('madera', 2.7, 3.3, 0.2, 6.55, 0, -0.06); p.caja('vidrio', 0.06, 3, 0.22, 6.55, 0, -0.07);
-  p.caja('techo', 3.5, 0.14, 1.5, 6.55, 3.45, -0.7);
-  for (let x = 9; x < 16; x += 1.5) { p.caja('vidrio', 0.75, 3.6, 0.08, x, 1.3, -0.02); p.caja('blanco', 0.3, 5.5, 0.3, x + 0.75, 0, -0.08); }
-  for (let z = 4.8; z < 12; z += 1.5) { p.caja('vidrio', 0.08, 3.6, 0.75, -0.02, 1.3, z); p.caja('blanco', 0.3, 5.5, 0.3, -0.08, 0, z + 0.75); }
-  p.caja('piedra', 0.16, 1, 8.7, -0.05, 0, 8.1);
-  return p;
 }
 
 /** Municipalidad: torre de granito con reloj en la esquina, balcón, pérgola de entrada y puntales del alero. -z sale a la calle Roca. */
@@ -249,58 +216,6 @@ function rotulo(x: number, y: number, z: number, ancho: number, alto: number, di
   m.position.set(x, y, z); return m;
 }
 
-const MAG = 10; // ancho del local; en el modelo x = 0 es la derecha del que mira desde la calle
-
-/** MAG Tecnología (Elordi 670): cartel de chapa con ondas, faja con los rubros y frente de vidrio. -z sale a Elordi. */
-function mag(): Piezas {
-  const p = new Piezas(), W = MAG;
-  const chapa = (x0: number, x1: number, y0: number, y1: number) => {
-    p.caja('gris', x1 - x0, y1 - y0, 0.36, (x0 + x1) / 2, y0, -0.18);
-    for (let y = y0 + 0.04; y < y1 - 0.07; y += 0.14) p.caja('grisoscuro', x1 - x0 + 0.02, 0.06, 0.4, (x0 + x1) / 2, y, -0.19);
-  };
-  chapa(0, W, 3, 4.35); chapa(0, 0.7, 0, 3); // y baja como columna a la derecha
-  // letras con volumen: u corre de izquierda a derecha visto desde la calle
-  const trazo = (u0: number, y0: number, u1: number, y1: number) => barra(p, 'blanco', W - u0, y0, W - u1, y1, -0.46, 0.17);
-  trazo(0.7, 3.3, 0.7, 4.05); trazo(0.7, 4, 1.35, 3.5); trazo(1.35, 3.5, 2, 4); trazo(2, 4.05, 2, 3.3);
-  trazo(2.45, 3.3, 3.1, 4.02); trazo(3.1, 4.02, 3.75, 3.3); trazo(2.8, 3.52, 3.4, 3.52);
-  trazo(5.3, 3.97, 4.3, 3.97); trazo(4.35, 4.02, 4.35, 3.31); trazo(4.3, 3.37, 5.3, 3.37); trazo(5.24, 3.32, 5.24, 3.7); trazo(5.28, 3.66, 4.8, 3.66);
-  p.caja('grisoscuro', W - 0.7, 0.36, 0.2, (W + 0.7) / 2, 2.64, -0.1); // faja de los rubros
-  // frente: seis paños, puertas en los dos del medio
-  const paño = (W - 0.7) / 6;
-  p.caja('vidrio', W - 0.7, 2.64, 0.04, (W + 0.7) / 2, 0, -0.02);
-  for (const y of [1, 1.65]) p.caja('metal', W - 0.9, 0.05, 0.05, (W + 0.7) / 2, y, -0.055);
-  const cosas: Material[] = ['blanco', 'azul', 'metal', 'amarillo', 'gris'];
-  for (let i = 0; i < 46; i++) p.caja(cosas[(i * 7) % 5], 0.1 + (i % 3) * 0.05, 0.14 + (i % 4) * 0.05, 0.03, 0.9 + ((i * 0.83) % 8.9), i % 2 ? 1.05 : 1.7, -0.06);
-  for (let i = 0; i <= 6; i++) p.caja('grisoscuro', 0.16, 2.64, 0.2, 0.7 + i * paño - (i === 6 ? 0.08 : 0), 0, -0.1);
-  for (let i = 0; i < 6; i++) {
-    const c = 0.7 + (i + 0.5) * paño;
-    if (i === 2 || i === 3) { // puerta con zócalo del mismo color
-      for (const s of [-1, 1]) p.caja('gris', 0.09, 2.3, 0.1, c + s * (paño / 2 - 0.14), 0, -0.09);
-      p.caja('gris', paño - 0.2, 0.55, 0.1, c, 0, -0.09); p.caja('gris', paño - 0.2, 0.12, 0.1, c, 2.24, -0.09); p.caja('metal', 0.04, 0.4, 0.14, c + (i === 2 ? -1 : 1) * (paño / 2 - 0.28), 0.95, -0.1);
-    } else { p.caja('grisoscuro', paño - 0.1, 0.45, 0.18, c, 0, -0.1); p.caja('gris', paño - 0.1, 0.07, 0.14, c, 2.3, -0.09); }
-  }
-  p.caja('piedra', W, 0.5, 0.3, W / 2, -0.5, -0.1);
-  // dos ventanas chicas en la medianera lisa de la esquina, por encima del techo
-  for (const z of [3, 6.5]) { p.caja('blanco', 0.1, 0.86, 0.76, 0.02, 4.7, z); p.caja('vidrio', 0.14, 0.7, 0.6, 0.02, 4.78, z); }
-  return p;
-}
-
-/** Lo escrito en la fachada de MAG. */
-function magRotulos(): T.Object3D[] {
-  const W = MAG, rubros = ['Insumos accesorios', 'Servicio técnico PC - Notebook', 'Elordi 670', 'Impresoras audio - video', 'Video vigilancia alarmas'];
-  return [
-    rotulo(W - 7.4, 3.58, -0.47, 3.2, 0.42, (c, w, h) => {
-      c.fillStyle = '#f3f2ec'; c.font = `bold ${h * 0.6}px Arial, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center';
-      [...'TECNOLOGIA'].forEach((l, i) => c.fillText(l, w * (i + 0.5) / 10, h * 0.42)); c.fillRect(w * 0.01, h * 0.84, w * 0.98, h * 0.08);
-    }),
-    rotulo((W + 0.7) / 2, 2.82, -0.22, W - 0.8, 0.3, (c, w, h) => {
-      c.fillStyle = '#f3f2ec'; c.font = `${h * 0.42}px Arial, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'center';
-      rubros.forEach((t, i) => c.fillText(t, w * (i + 0.5) / 5, h / 2, w / 5 - 14));
-      for (let i = 1; i < 5; i++) c.fillRect(w * i / 5 - 1, h * 0.2, 2, h * 0.6);
-    }),
-  ];
-}
-
 /** Banco Nación: volumen alto de doble altura, losa blanca que sube y vuela sobre la avenida, pilares finos y piedra;
  *  anexo de ladrillo retirado a la derecha. x = 0 es la derecha del que mira desde la calle; -z sale a San Martín. */
 function banco(): Piezas {
@@ -416,7 +331,6 @@ function mamusiaRotulos(): T.Object3D[] {
 
 /** Para cada hito, el modelo y las dos puntas de su frente dentro del contorno (la primera es el origen). */
 export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Object3D[]; desde: number; hasta: number }> = {
-  '836815437': { modelo: parroquia, desde: 1, hasta: 0 },
   '451972974': { modelo: parques, desde: 1, hasta: 0 },
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
   '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
@@ -424,7 +338,6 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
   '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 3, hasta: 2 },
   '815953964': { modelo: banco, desde: 4, hasta: 3 },
-  'mag-elordi-670': { modelo: mag, rotulos: magRotulos, desde: 0, hasta: 3 },
 };
 
 /** Son pocos y se ven de lejos: van siempre. Los ids también llevan `"hito": true` en texturas/edificios.json. */

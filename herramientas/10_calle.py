@@ -128,6 +128,11 @@ def libre(p, radio):
     return all(math.dist(p, q) > radio + r for u in (-1, 0, 1) for v in (-1, 0, 1) for q, r in ocupado[i + u, j + v])
 
 
+def repetido(que, p):
+    """Si ya hay un tacho al lado: el mismo puede venir de una foto (muebles_pueblo.py), de LUGARES, de la regla de la calle y de OSM."""
+    return que == "tacho" and any(math.dist((q[0] + ox, q[1] + oy), p) < 4 for l in (muebles["puestos"].get(que, []), puestos[que]) for q in l)
+
+
 def poner(tipo, p, frente, radio, datos=None, escala=1.0):
     """`frente`: hacia dónde mira (este, norte)."""
     puestos[tipo].append([round(float(p[0] - ox), 2), round(float(p[1] - oy), 2), round(math.atan2(-frente[0], frente[1]), 3), escala] + ([datos] if datos else []))
@@ -301,7 +306,9 @@ for lugar, ((e, n), rumbo, cosas) in LUGARES.items():
                 n_ = -n_                                             # n_: hacia la calle
             p = (a + b) / 2 - n_ * adentro
             if all(libre(p + t * u, .3 if largo else radio) for u in ((-.75, 0, .75) if largo else (0,))):
-                poner(que, p, n_, radio, datos); break
+                if not repetido(que, p):
+                    poner(que, p, n_, radio, datos)
+                break
         else:
             sin_lugar.append(f"{que} en {lugar}")
 print("anotados sin lugar:", sin_lugar)
@@ -321,7 +328,9 @@ for nombre in (AVENIDA,):
                         if not all(libre(p + t * u, .3 if radio > .5 else radio) for u in ((-.75, 0, .75) if radio > .5 else (0,))):
                             continue
                         datos = {"color": "#1b1d1f"} if que == "tacho" else ({"con": ("arbustos", "pasto", "arbustos")[int(azar(float(p[0]), float(p[1]), 4) * 3)]} if que == "cantero-calle" else None)
-                        poner(que, p, calle, radio, datos); break
+                        if not repetido(que, p):
+                            poner(que, p, calle, radio, datos)
+                        break
                     s += cada
 # Bancos de espaldas a la calle, macetas y más tachos en la avenida; tachos sueltos en las otras calles de comercios (cantidades a ojo de las fotos).
 # Siempre en la franja del cordón, donde ya están los árboles: el paso de la gente queda como estaba
@@ -338,7 +347,9 @@ for nombre, cosas in {AVENIDA: (("banco", 30, 58, .75, .8), ("maceton", 8, 44, .
                             continue
                         p, calle = q; t = np.array([calle[1], -calle[0]])
                         if all(libre(p + t * u, .35 if radio > .5 else radio) for u in ((-.7, 0, .7) if radio > .5 else (0,))):
-                            poner(que, p, -calle if que == "banco" else calle, radio, {"color": "#1b1d1f"} if que == "tacho" else None); break
+                            if not repetido(que, p):
+                                poner(que, p, -calle if que == "banco" else calle, radio, {"color": "#1b1d1f"} if que == "tacho" else None)
+                            break
 # cestos que sí están en el mapa: a la vereda más cercana, si está a pocos metros
 cestos = 0
 for e in osm:
@@ -351,7 +362,9 @@ for e in osm:
         for dx, dy in ((i * .7, j * .7) for i in range(-3, 4) for j in range(-3, 4)):
             p = np.array([c.x + dx, c.y + dy])
             if bordes[k[0]].distance(Point(p)) < 1.1 and libre(p, .3):
-                poner("tacho", p, np.array([0, 1]), .3); cestos += 1; break
+                if not repetido("tacho", p):
+                    poner("tacho", p, np.array([0, 1]), .3); cestos += 1
+                break
 
 # ---------- guardar
 fila = lambda a, b, t: [round(float(v), 2) for v in (a[0] - ox, a[1] - oy, b[0] - ox, b[1] - oy)] + [t]

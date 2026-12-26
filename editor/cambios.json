@@ -1,5 +1,33 @@
 [
   {
+    "version": "0.22.0", "fecha": "2026-12-25", "titulo": "Cercos que hacen caso",
+    "cambios": [
+      "Arreglado: a mano, el doble clic volvía a sumar un tramito torcido en la punta en vez de terminar.",
+      "Las bolitas del cerco responden también con A mano prendido. Antes se veían, pero no hacían nada.",
+      "Bolitas blancas para correr cada punto y alargar una punta, y una verde que lleva entero un cerco hecho a mano. Esc, mientras arrastrás, lo deja como estaba.",
+      "Al cerrar una vuelta, la última esquina se acomoda sola a la par de la primera.",
+      "La casa que no da a la calle lleva una puerta, no un portón de auto que daba al vecino.",
+      "Si sacás o corrés un cerco, el del vecino completa la medianera en lugar de quedar abierto.",
+      "Al mover, girar o agrandar una casa, su cerco no queda agujereado donde estaba antes, y el portón la acompaña.",
+      "El portón no se corre solo al mover un lado, no cae sobre un hueco y el vecino no lo tapa. Un lado ya no se da vuelta si lo empujás de más.",
+      "Menos cercos de vecinos cruzados en X.",
+      "Con la herramienta Cercos, un clic en un cerco lo elige, y un clic en una casa ya cercada le cambia el tipo sin perder el recorrido."
+    ]
+  },
+  {
+    "version": "0.21.0", "fecha": "2026-12-25", "titulo": "Veredas a medida, elegir varios y carteles",
+    "cambios": [
+      "Ancho de la cuadra entera: antes, una sola pared cerca de la calle trababa toda la cuadra. Ahora se ensancha igual, y solo donde no entra se angosta.",
+      "Arreglado: al cambiar el ancho en una parte de la cuadra, a veces el mapa no mostraba el cambio.",
+      "Tamaño de vereda de toda la cuadra: angosta, media, ancha, muy ancha o a medida. El lugar sale de la calle o del terreno.",
+      "Con Mayúsculas + clic se eligen varias cosas a la vez: se mueven, se duplican y se borran juntas, y Ctrl+Z las deshace de una.",
+      "Doble clic en un edificio lo acerca y abre su edición, aunque tenga un árbol adelante.",
+      "Los carteles de madera con el nombre de las calles se eligen con un clic: se mueven, se giran, se duplican y se borran.",
+      "A cada calle del cartel se le cambia el nombre, la altura, la flecha y para dónde apunta. Sin nombre, esa tabla no va.",
+      "Arreglado: al mover algo, a veces quedaba pegado al cursor después de soltarlo. Pasaba si se apretaba otro botón del mouse o se cambiaba de ventana en el medio."
+    ]
+  },
+  {
     "version": "0.20.0", "fecha": "2026-12-25", "titulo": "Como un juego de ciudades",
     "cambios": [
       "Interfaz nueva: el mapa ocupa toda la pantalla y los controles flotan encima.",

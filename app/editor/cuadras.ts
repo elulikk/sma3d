@@ -71,39 +71,62 @@ export class Cuadras {
 function lejos(p: readonly Lugar[], x: number, y: number) { let d = Infinity; for (let i = 0; i + 1 < p.length; i++) { const [a, b] = p[i], u = p[i + 1][0] - a, v = p[i + 1][1] - b, f = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))); d = Math.min(d, Math.hypot(a + u * f - x, b + v * f - y)); } return d; }
 
 /** Lo que hay alrededor, tal como vino del mapa. */
-export interface Entorno { manzana(x: number, z: number): boolean; edificio(x: number, z: number): boolean; puente(p: Lugar): boolean; /** Si pasa el eje de una ruta de afuera del pueblo. */ ruta?(p: Lugar): boolean; hormigon: number[][] }
+export interface Entorno { manzana(x: number, z: number): boolean; edificio(x: number, z: number): boolean; puente(p: Lugar): boolean; /** Si pasa el eje de una ruta de afuera del pueblo. */ ruta?(p: Lugar): boolean; /** Si hay baldosa. */ baldosa?(x: number, z: number): boolean; hormigon: number[][] }
 /** Cómo es hoy una cuadra del mapa, y hasta dónde llega. `tope`: el ancho máximo; `porque`: qué lo limita. */
-export interface Medida { /** El ancho máximo en cada lugar, cada pocos metros, y si lo limita una casa. */ topes: { s: number; tope: number; casa: boolean }[]; era: CalleCambiada['era']; tope: number; porque: string; puente: boolean; /** Es una ruta: ni el ancho ni el piso se cambian. */ ruta: boolean }
+export interface Medida { /** El ancho máximo en cada lugar, cada pocos metros, y si lo limita una casa. */ topes: { s: number; tope: number; casa: boolean }[]; era: CalleCambiada['era']; tope: number; porque: string; puente: boolean; /** Es una ruta: ni el ancho ni el piso se cambian. */ ruta: boolean; /** Lo que mide la vereda donde nada la corta, si tiene. */ vereda?: number; /** Del eje a la pared más cercana. */ muro: number }
 export function medir(c: Cuadra, e: Entorno): Medida {
-  const L = largo(c.puntos), a0 = Math.min(c.bocas[0] + 6, L * 0.3), a1 = L - Math.min(c.bocas[1] + 6, L * 0.3), n = Math.max(2, Math.ceil((a1 - a0) / 3)), anchos: number[] = [], casas: { s: number; m: number }[] = []; let lados = 0, casa = Infinity, puente = false, hormigon = 0, ruta = 0;
+  const L = largo(c.puntos), a0 = Math.min(c.bocas[0] + 6, L * 0.3), a1 = L - Math.min(c.bocas[1] + 6, L * 0.3), n = Math.max(2, Math.ceil((a1 - a0) / 3)), anchos: number[] = [], casas: { s: number; m: number }[] = [], baldosas: number[] = []; let lados = 0, casa = Infinity, puente = false, hormigon = 0, ruta = 0;
   for (let i = 0; i <= n; i++) {
     const s = a0 + ((a1 - a0) * i) / n, [q, r] = [tramo(c.puntos, Math.max(0, s - 0.5), s), tramo(c.puntos, s, Math.min(L, s + 0.5))], p = r[0] ?? q[q.length - 1], de = q[0] ?? p, a = r[r.length - 1] ?? p, d = Math.hypot(a[0] - de[0], a[1] - de[1]) || 1, u = (a[0] - de[0]) / d, v = (a[1] - de[1]) / d;
     if (e.puente(p)) puente = true; if (e.ruta?.(p)) ruta++; const al = [1, -1].map((k) => { for (let m = 1; m < c.ancho / 2 + 2; m += 0.1) if (e.manzana(p[0] - v * k * m, -(p[1] + u * k * m))) return m; return NaN; }), hay = al.filter((m) => !Number.isNaN(m));
     if (hay.length) { lados++; anchos.push(hay.length === 2 ? hay[0] + hay[1] : hay[0] * 2); }
+    if (e.baldosa) al.forEach((m, i) => { if (Number.isNaN(m)) return; const k = i ? -1 : 1, hay = (x: number) => e.baldosa!(p[0] - v * k * (m + x), -(p[1] + u * k * (m + x))); let w = 0.4; if (!hay(w)) return; while (w < 14 && (hay(w + 0.2) || hay(w + 0.4))) w += 0.2; baldosas.push(w); });
     let suya = Infinity; for (const k of [1, -1]) for (let m = 2; m < Math.min(suya, ANCHOS[1] / 2 + 1.5); m += 0.25) if (e.edificio(p[0] - v * k * m, -(p[1] + u * k * m))) { suya = m; break; } casa = Math.min(casa, suya); casas.push({ s, m: suya });
     if (e.hormigon.some(([x, y, z, w]) => lejos([[x, y], [z, w]], ...p) < 1.5 && Math.abs((z - x) * u + (w - y) * v) > 0.9 * Math.hypot(z - x, w - y))) hormigon++;
   }
-  const cordon = lados > n / 2; anchos.sort((a, b) => a - b); const ancho = cordon ? Math.round(anchos[anchos.length >> 1] * 5) / 5 : c.ancho, tipo: TipoCalle = c.tierra ? 'ripio' : hormigon > n / 2 ? 'hormigon' : 'asfalto';
+  const cordon = lados > n / 2; anchos.sort((a, b) => a - b); baldosas.sort((a, b) => a - b); const suVereda = { muro: casa, ...(cordon && baldosas.length > n / 2 ? { vereda: Math.round(baldosas[Math.floor(baldosas.length * 0.8)] * 5) / 5 } : {}) }, ancho = cordon ? Math.round(anchos[anchos.length >> 1] * 5) / 5 : c.ancho, tipo: TipoCalle = c.tierra ? 'ripio' : hormigon > n / 2 ? 'hormigon' : 'asfalto';
   const porVereda = cordon ? ancho + 2 * (CEDE - 1.5) : ANCHOS[1], porCasa = casa === Infinity ? ANCHOS[1] : 2 * (casa - 1.2), tope = Math.max(ancho, Math.floor(Math.min(porVereda, porCasa, ANCHOS[1]) * 5) / 5);
   const topes = casas.map(({ s, m }) => { const c = m === Infinity ? ANCHOS[1] : 2 * (m - 1.2); return { s, tope: Math.max(ancho, Math.floor(Math.min(porVereda, c, ANCHOS[1]) * 5) / 5), casa: c <= porVereda }; });
-  if (ruta > n * 0.2) return { topes, era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: ancho, porque: 'Es una ruta: sale de otro trazado y desde acá no se cambia.', puente, ruta: true };
-  return { topes, era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: puente ? ancho : tope, porque: puente ? 'Por acá pasa un puente: el ancho queda como está.' : porCasa <= porVereda ? 'Más ancha pisaría un edificio.' : cordon ? 'Más ancha dejaría la vereda en menos de un metro y medio.' : '', puente, ruta: false };
+  if (ruta > n * 0.2) return { topes, era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: ancho, porque: 'Es una ruta: sale de otro trazado y desde acá no se cambia.', puente, ruta: true, ...suVereda };
+  return { topes, era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: puente ? ancho : tope, porque: puente ? 'Por acá pasa un puente: el ancho queda como está.' : porCasa <= porVereda ? 'Más ancha pisaría un edificio.' : cordon ? 'Más ancha dejaría la vereda en menos de un metro y medio.' : '', puente, ruta: false, ...suVereda };
 }
 
-/** Le pone ancho y piso a varias cuadras a la vez. Lo que queda como era sale de la lista. Lo que se agregó sobre la vereda la acompaña. */
-export function conCuadras(ed: Ediciones, l: readonly { c: Cuadra; m: Medida }[], cambio: { ancho?: number; tipo?: TipoCalle }): Ediciones {
+/** Lo más ancho que se le puede pedir a una cuadra: donde una pared no deja, se angosta sola. */
+export const topeEntero = (m: Medida) => (m.puente || m.ruta ? m.tope : Math.max(m.tope, ...m.topes.map((t) => t.tope)));
+const BAJA = 0.5; // metros de ancho que se pierden por metro de calle al acercarse a algo que frena
+/** Una cuadra entera con un ancho. Si en algún lugar no entra, ahí queda lo más ancha posible y se vuelve a abrir de a poco. */
+export function anchoEntero(m: Medida, v: number): { ancho: number; nodos?: NodoAncho[] } {
+  v = r2(Math.max(ANCHOS[0], Math.min(topeEntero(m), v))); if (v <= m.tope + 0.001) return { ancho: v }; const t = m.topes, cabe = t.map((q, i) => Math.min(v, q.tope, t[i - 1]?.tope ?? Infinity, t[i + 1]?.tope ?? Infinity)), w = t.map((q, i) => Math.min(...cabe.map((c, j) => c + Math.abs(t[j].s - q.s) * BAJA), cabe[i]));
+  const nodos = t.map((q, i) => ({ s: r2(q.s), ancho: Math.floor(w[i] * 100 + 1e-6) / 100 })).filter((n, i, l) => !i || i === l.length - 1 || Math.abs(n.ancho - l[i - 1].ancho) > 0.01 || Math.abs(n.ancho - l[i + 1].ancho) > 0.01); return { ancho: r2(w.reduce((a, b) => a + b, 0) / w.length), nodos };
+}
+/** Lo que mide hoy la vereda de una cuadra. */
+export const veredaDe = (m: Medida, c?: CalleCambiada): number | undefined => (m.vereda === undefined ? undefined : c?.vereda ?? r2(m.vereda - ((c?.ancho ?? m.era.ancho) - m.era.ancho) / 2));
+/** Hasta dónde puede ir la vereda. `calle`: el lugar sale de la calzada; `terreno`: de los lotes, sin tocar la calzada ni pasar la pared más cercana. */
+export function limitesVereda(m: Medida, de: 'calle' | 'terreno', c?: CalleCambiada): [number, number] {
+  const { vereda: v = 0, era } = m, h1 = (c?.nodos ? Math.max(...c.nodos.map((n) => n.ancho)) : c?.ancho ?? era.ancho) / 2; if (de === 'terreno') return [MINIMA, r2(Math.max(MINIMA, Math.min(12, m.muro - h1), v - (h1 - era.ancho / 2)))];
+  return [r2(Math.max(MINIMA, v - (topeEntero(m) - era.ancho) / 2)), r2(v + (era.ancho - Math.min(4, era.ancho)) / 2)];
+}
+const MINIMA = 1.5;
+/** Le pone un tamaño a la vereda de cuadras enteras, a los dos lados. Las que no tienen, quedan como están. */
+export function conVereda(ed: Ediciones, l: readonly { c: Cuadra; m: Medida }[], v: number, de: 'calle' | 'terreno'): Ediciones {
+  for (const q of l) { const { m, c } = q; if (m.vereda === undefined || m.ruta || m.puente) continue; const [a, b] = limitesVereda(m, de, ed.calles?.[c.clave]), n = Math.min(b, Math.max(a, v)); ed = conCuadras(ed, [q], de === 'calle' ? { ancho: r2(m.era.ancho + 2 * (m.vereda - n)), vereda: null } : { vereda: r2(n) }); } return ed;
+}
+
+/** Le pone ancho, piso y vereda a varias cuadras a la vez. Lo que queda como era sale de la lista. Lo que se agregó sobre la vereda la acompaña. */
+export function conCuadras(ed: Ediciones, l: readonly { c: Cuadra; m: Medida }[], cambio: { ancho?: number; tipo?: TipoCalle; vereda?: number | null }): Ediciones {
   const calles: Calles = { ...ed.calles };
   for (const { c, m } of l) {
     if (m.ruta) continue;
-    const ya = calles[c.clave], era = ya?.era ?? m.era, ancho = r2(cambio.ancho === undefined ? ya?.ancho ?? era.ancho : Math.max(ANCHOS[0], Math.min(m.tope, cambio.ancho))), nodos = cambio.ancho === undefined ? ya?.nodos : undefined, tipo = cambio.tipo ?? ya?.tipo ?? era.tipo;
-    if (!nodos && Math.abs(ancho - era.ancho) < 0.05 && tipo === era.tipo) delete calles[c.clave]; else calles[c.clave] = { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era, ancho, tipo, ...(nodos ? { nodos } : {}) };
+    const ya = calles[c.clave], { vereda: suya, ...era } = ya?.era ?? m.era, { ancho, nodos } = cambio.ancho === undefined ? { ancho: r2(ya?.ancho ?? era.ancho), nodos: ya?.nodos } : anchoEntero(m, cambio.ancho), tipo = cambio.tipo ?? ya?.tipo ?? era.tipo, igual = !nodos && Math.abs(ancho - era.ancho) < 0.05, base = suya ?? m.vereda;
+    let vereda = cambio.vereda === null || base === undefined ? undefined : cambio.vereda ?? ya?.vereda; if (vereda !== undefined) vereda = Math.min(vereda, limitesVereda({ ...m, vereda: base }, 'terreno', { ...c, era, ancho, nodos, tipo })[1]); if (igual && vereda !== undefined && Math.abs(vereda - base!) < 0.05) vereda = undefined;
+    if (igual && tipo === era.tipo && vereda === undefined) delete calles[c.clave]; else calles[c.clave] = { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era: vereda === undefined ? era : { ...era, vereda: base }, ancho, tipo, ...(nodos ? { nodos } : {}), ...(vereda === undefined ? {} : { vereda }) };
   }
   return conLista(ed, calles);
 }
 /** Le pone a una cuadra un ancho en cada nodo. Si quedan todos iguales, es una cuadra pareja, como siempre. */
 export function conAnchos(ed: Ediciones, q: { c: Cuadra; m: Medida }, nodos: readonly NodoAncho[]): Ediciones {
   const { c, m } = q; if (m.ruta || m.puente) return ed; const w = nodos.map((n) => n.ancho); if (Math.max(...w) - Math.min(...w) < 0.05) return conCuadras(ed, [{ c, m: { ...m, tope: Math.max(m.tope, w[0]) } }], { ancho: w[0] });
-  const ya = ed.calles?.[c.clave], era = ya?.era ?? m.era; return conLista(ed, { ...ed.calles, [c.clave]: { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era, ancho: r2(w.reduce((a, b) => a + b, 0) / w.length), tipo: ya?.tipo ?? era.tipo, nodos: nodos.map((n) => ({ s: r2(n.s), ancho: r2(n.ancho) })) } });
+  const ya = ed.calles?.[c.clave], era = ya?.era ?? m.era; return conLista(ed, { ...ed.calles, [c.clave]: { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era, ancho: r2(w.reduce((a, b) => a + b, 0) / w.length), tipo: ya?.tipo ?? era.tipo, ...(ya?.vereda === undefined ? {} : { vereda: ya.vereda }), nodos: nodos.map((n) => ({ s: r2(n.s), ancho: r2(n.ancho) })) } });
 }
 export function sinCuadras(ed: Ediciones, claves: readonly string[]): Ediciones { const calles = { ...ed.calles }; for (const k of claves) delete calles[k]; return conLista(ed, calles); }
 function conLista(ed: Ediciones, calles: Calles): Ediciones { const { calles: _, ...resto } = ed; return acompanar(ed, { ...resto, ...(Object.keys(calles).length ? { calles } : {}) }); }

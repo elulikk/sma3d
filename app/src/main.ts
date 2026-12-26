@@ -42,6 +42,7 @@ import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
 import { chocaMuelle, tablas } from './muelle';
+import { atrio } from './parroquia';
 import { contornos, crearSingulares } from './singulares';
 import { crearIslita } from './islita';
 import { Arroyos, conRampa, type DatosArroyos } from './arroyo';
@@ -160,7 +161,9 @@ async function iniciar() {
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const capa = new Capa(await ediciones, indice, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.base(x, z));
   const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
-  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => relieve.piso(capa.chunk(k, await bajarChunk(k, h)))); chunks.rampas = relieve.rampas;
+  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => {
+    const d = await bajarChunk(k, h); try { return relieve.piso(capa.chunk(k, d)); } catch (e) { console.warn('ediciones', k, e); return relieve.piso(d); } // un cambio que no se puede armar no deja el cuadrado pelado
+  }); chunks.rampas = relieve.rampas;
   chunks.alistar = (g) => portero.preparar(g);
   const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z), terreno.material); propias.editar(capa.ed.casas ?? []);
   const traerEdificio = async (id: string, en: [number, number]) => { const k = capa.cuadradoDe(en), d = await bajarChunk(k, indice.chunks[k].huella), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen } : null; };
@@ -172,7 +175,7 @@ async function iniciar() {
   const rutas = new Rutas(datosRutas, relieve, (x, z) => pisado(nuevos, x, -z)); alCortar.push(() => rutas.apoyar());
   const cercos = new Cercos(capa.ed.cercos ?? [], materialesCasas, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z)); cercos.alistar = chunks.alistar;
   carga.etapa('armar', 0.6); await respirar();
-  const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__);
+  const carteles3D = new Carteles(datosCarteles, (x, z) => relieve.altura(x, z) + chunks.escalon(x, z), __VERSION__, capa.ed.carteles);
   const arroyos = new Arroyos(datosArroyos).armar((x, z) => relieve.altura(x, z), (x, z) => chunks.escalon(x, z), ruido, BRUMA, LUZ, __VERSION__);
   const islita = crearIslita((x, z) => relieve.altura(x, z), __VERSION__, granito); alCortar.push(() => islita.apoyar()); terreno.caminos.rehacer();
   const cielo = crearCielo(ruido), agua = crearAgua(mundo.lagos, ruido, relieve, satelite), trajes = { traje: crearTrajeVuelo(), parca: crearParca() }, estampido = crearEstampido(), hitos = crearHitos(indice.hitos, granito), singulares = crearSingulares(indice.estaciones, (x, z) => relieve.altura(x, z), granito, materialesCasas), tapas = new Tapas(relieve, ubicarTapas(mundo, indice));
@@ -223,7 +226,7 @@ async function iniciar() {
   ajustes.registrar('arbolesRealistas', (si) => maleza && pedidos.seguir(maleza.realistas(si)).catch((e) => console.warn('maleza', e)));
   ajustes.registrar('agua', (v) => { definir(agua.material, 'SIMPLE', v === 'baja'); arroyos.simple(v === 'baja'); });
   let dios: ModoDios | undefined;
-  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => { const y = tablas(x, z); return y === null ? chunks.escalon(x, z) : Math.max(0, y - relieve.altura(x, z)); }, (x, z, abajo) => arroyos.choca(x, z, j.x, j.z, abajo) || !dios?.arrasado(x, z) && (chunks.choca(x, z) || !!riscos?.encima.choca(x, z, j.x, j.z) || chocaMuelle(x, z, j.x, j.z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z)), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
+  const j: Jugador = new Jugador(relieve, mundo.lagos, (x, z) => { const y = tablas(x, z) ?? atrio(x, z, (a, b) => relieve.altura(a, b)); return y === null ? chunks.escalon(x, z) : Math.max(0, y - relieve.altura(x, z)); }, (x, z, abajo) => arroyos.choca(x, z, j.x, j.z, abajo) || !dios?.arrasado(x, z) && (chunks.choca(x, z) || !!riscos?.encima.choca(x, z, j.x, j.z) || chocaMuelle(x, z, j.x, j.z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z)), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
   let riscos: Riscos | undefined, pidiendoRiscos = false; // las moles de la montaña llegan después
   const enRisco = (x: number, z: number) => (riscos && ajustes.valores.riscos ? riscos.encima.altura(x, z) : 0); j.risco = enRisco;
   ajustes.registrar('riscos', (si) => {

@@ -5,7 +5,7 @@ import { aplicarCasa, type CambioEdificio, type Cerco, type Ediciones, type Luga
 import { acompanar, contornoMudado, limitar, llevar, marco, type Mudanza, type Traslado } from '../src/mudanza';
 import { huella } from '../src/mudados';
 import { alturaPareja } from '../src/planos';
-import { conEdificio } from './historia';
+import { conEdificio, conPuntos } from './historia';
 import type { Pisa } from './lote';
 import type { Mundo } from './mundo';
 
@@ -48,12 +48,12 @@ export function iman({ en: [x, y], sale: [u, v] }: { en: Lugar; sale: Lugar }, p
 }
 
 /** Guarda dónde quedó un edificio, y lleva con él su cerco. `t` quieto: vuelve a como vino. */
-export function conLugar(ed: Ediciones, id: string, en: Lugar, nombre: string, t: Traslado, repasa: (c: Cerco) => Cerco = (c) => c): Ediciones {
+export function conLugar(ed: Ediciones, id: string, en: Lugar, nombre: string, t: Traslado, repasa: (c: Cerco, contorno: number[]) => Cerco = (c) => c): Ediciones {
   const de = ed.edificios[id]?.cambios.lugar ?? { era: t.era }, n = conEdificio(ed, id, en, nombre, { lugar: quieto(t) && !ed.edificios[id]?.copia ? undefined : t, fuera: undefined }); if (!ed.cercos?.some((c) => c.casa === id && c.puntos.length)) return n;
-  const va = acompanar(marco(t.era), de, t); return { ...n, cercos: ed.cercos.map((c) => (c.casa === id && c.puntos.length ? repasa({ ...c, puntos: c.puntos.map(va) }) : c)) };
+  const va = acompanar(marco(t.era), de, t); return { ...n, cercos: ed.cercos.map((c) => (c.casa === id && c.puntos.length ? repasa(conPuntos(c, c.puntos.map(va)), contornoMudado(t)) : c)) };
 }
 
-interface Con { mundo: Mundo; ed: () => Ediciones; cambiar(n: Ediciones): void; dibujar(): void; repasar(c: Cerco): Cerco }
+interface Con { mundo: Mundo; ed: () => Ediciones; cambiar(n: Ediciones): void; dibujar(): void; repasar(c: Cerco, contorno: number[]): Cerco }
 interface Quien { id: string; en: Lugar; nombre: string; era: number[]; piso: number; fondo: number; e?: Edificio; origen?: Lugar; casa?: Casa }
 const BIEN = 0x6fe08a, MAL = 0xff4d3d;
 
@@ -67,9 +67,14 @@ export class Mudador {
 
   /** Trae el edificio como vino. Devuelve si se puede mover. */
   async usar(id: string, en: Lugar, nombre: string): Promise<boolean> {
-    if (this.quien?.id === id) return true; const { mundo } = this.con; if (mundo.indice.hitos.edificios.some((h) => h.id === id)) { this.dejar(); return false; }
-    const ficha = this.con.ed().edificios[id], de = ficha?.copia ?? id; en = ficha?.en ?? en; const casa = mundo.casas?.cruda(de); if (casa) { this.quien = { id, en, nombre, era: casa.anillo.map(r2), piso: casa.piso, fondo: casa.fondo, casa }; return true; }
-    const q = await mundo.crudoDe(de, en); if (!q) return false; const [ox, oy] = q.origen; this.quien = { id, en, nombre, era: q.e.anillos[0].map((v, i) => r2(v + (i % 2 ? oy : ox))), piso: q.e.piso, fondo: q.e.fondo, e: q.e, origen: q.origen }; return true;
+    if (this.quien?.id === id) return true; if (this.con.mundo.indice.hitos.edificios.some((h) => h.id === id)) { this.dejar(); return false; }
+    const q = await this.buscar(id, en, nombre); if (q) this.quien = q; return !!q;
+  }
+  /** Un edificio como vino del mapa. Null si es un modelo hecho a mano, que no se mueve. */
+  async buscar(id: string, en: Lugar, nombre: string): Promise<Quien | null> {
+    const { mundo } = this.con; if (mundo.indice.hitos.edificios.some((h) => h.id === id)) return null;
+    const ficha = this.con.ed().edificios[id], de = ficha?.copia ?? id; en = ficha?.en ?? en; const casa = mundo.casas?.cruda(de); if (casa) return { id, en, nombre, era: casa.anillo.map(r2), piso: casa.piso, fondo: casa.fondo, casa };
+    const q = await mundo.crudoDe(de, en); if (!q) return null; const [ox, oy] = q.origen; return { id, en, nombre, era: q.e.anillos[0].map((v, i) => r2(v + (i % 2 ? oy : ox))), piso: q.e.piso, fondo: q.e.fondo, e: q.e, origen: q.origen };
   }
   dejar() { this.quien = null; this.marcar(false); this.esconder(); }
   get lugar(): Traslado | null { const q = this.quien; return q && (this.con.ed().edificios[q.id]?.cambios.lugar ?? { era: q.era }); }

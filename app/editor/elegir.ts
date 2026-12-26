@@ -5,11 +5,12 @@ import { tramos } from '../src/cercos';
 import type { CaminoPropio } from '../src/caminoPropio';
 import type { CasaPropia } from '../src/casaPropia';
 import type { Pegado } from '../src/pegado';
+import { ALTO_POSTE, ALTURAS, FLECHA, TABLA, type CartelEsquina, type Esquina } from '../src/esquinas';
 import type { Marca } from '../src/marcas';
 import type { ArbolPuesto, Cerco, Objeto } from '../src/ediciones';
 
 /* Qué hay debajo del cursor, con cuentas sobre los datos: los edificios se dibujan juntos por textura y no se pueden preguntar de a uno a three. */
-export type Blanco = { que: 'pegado'; p: Pegado } | { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa } | { que: 'cerco'; c: Cerco } | { que: 'propia'; c: CasaPropia } | { que: 'camino'; c: CaminoPropio } | { que: 'marca'; m: Marca };
+export type Blanco = { que: 'pegado'; p: Pegado } | { que: 'edificio'; k: string; e: Edificio } | { que: 'objeto'; k: string; o: Objeto } | { que: 'arbol'; p: ArbolPuesto } | { que: 'casa'; c: Casa } | { que: 'cerco'; c: Cerco } | { que: 'propia'; c: CasaPropia } | { que: 'camino'; c: CaminoPropio } | { que: 'marca'; m: Marca } | { que: 'esquina'; c: CartelEsquina };
 const A = new Vector3(), B = new Vector3(), C = new Vector3(), P = new Vector3();
 
 /** Distancia hasta un edificio (paredes y techo), o null. */
@@ -40,6 +41,12 @@ export function tocaCaja(r: Ray, caja: Box3, en: Vector3, giro: number, escala: 
   M.compose(en, Q.setFromAxisAngle(ARRIBA, giro), A.setScalar(escala)); R.copy(r).applyMatrix4(M.clone().invert());
   const c = caja.clone().expandByScalar(holgura / escala); if (c.containsPoint(R.origin) || !R.intersectBox(c, P)) return null;
   return P.applyMatrix4(M).distanceTo(r.origin);
+}
+/** Las cajas de un cartel de esquina, cada una con su giro: el poste y las calles que tiene. */
+export const cajasDeEsquina = (e: Esquina): { caja: Box3; giro: number }[] => [{ caja: new Box3(new Vector3(-0.12, 0, -0.12), new Vector3(0.12, ALTO_POSTE, 0.12)), giro: e.tablas[0].giro },
+  ...e.tablas.flatMap((t, i) => (t.nombre ? [{ caja: new Box3(new Vector3(-0.1 - FLECHA, ALTURAS[i] - TABLA.alto / 2, -0.03), new Vector3(0.1 + TABLA.ancho, ALTURAS[i] + TABLA.alto / 2, 0.03)), giro: t.giro }] : []))];
+export function tocaEsquina(r: Ray, e: Esquina, y: number, holgura: number): number | null {
+  const l = cajasDeEsquina(e).flatMap(({ caja, giro }) => tocaCaja(r, caja, new Vector3(e.en[0], y, -e.en[1]), giro, 1, holgura) ?? []); return l.length ? Math.min(...l) : null;
 }
 const forma = new Mesh(undefined, new MeshBasicMaterial({ side: DoubleSide })), rayos = new Raycaster();
 /** Distancia hasta la forma de verdad de un objeto. Prueba también a `holgura` metros a cada lado, para acertarle a un caño. */

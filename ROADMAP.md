@@ -413,6 +413,19 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### Volar sin límite (v0.84, hecho)
 - Tecla V y ajuste `velocidadLibre`. Se sacaron el wingsuit y la bici: no convencieron. No volver a proponerlos
 
+### Obeid y Sarmiento a nivel (v0.84.1, hecho)
+
+- `AL_PIE` en `herramientas/llanos.py`: calles al pie del cerro que el relieve de origen (30 m) trepa. Se agrega el eje con su altura y se corre la cadena de datos.
+- Tachos: `repetido` en `10_calle.py` no pone uno a menos de 4 m de otro (las fotos, `LUGARES` y la regla de la avenida anotaban el mismo).
+- Editor 0.21: carteles de esquina editables (`app/src/esquinas.ts`, `ediciones.json` formato 14).
+
+### Parroquia San José (v0.84.3, hecho)
+- `parroquia.ts`; medidas tomadas de una captura (±10 %). Supuestos: contrafrente, costado de Drury y lo que tapa el cedro.
+- Falta: foto del costado de Drury y del frente sin el cedro adelante.
+
+### Roca y Elordi (v0.84.4, hecho)
+- `tienda.ts`: Tienda Elordi, Paimún y MAG, de dos capturas. Supuestos: los tachos, el contrafrente y el fondo de los locales.
+
 ### Barra de la parca, riscos y orilla transparente (v0.85, hecho)
 - Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez.
 - Riscos (`19_riscos.py`, `riscos.ts`): 24.076, puestos por regla donde no hay árboles y hay ladera; lejos de calles, casas, agua, pistas de esquí y campos. La forma sale de una piedra escaneada de Poly Haven (CC0). Hay que volver a correrlo si cambian los árboles.

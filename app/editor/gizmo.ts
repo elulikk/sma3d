@@ -40,10 +40,12 @@ export class Gizmo extends T.EventDispatcher<{ change: object; mouseDown: { copi
     pone('giro', AMBAR, 0.9, [new T.TorusGeometry(1.3, 0.02, 8, 80).rotateX(Math.PI / 2)], [new T.TorusGeometry(1.3, 0.1, 6, 40).rotateX(Math.PI / 2)]);
     pone('tamanio', CLARO, 1, [new T.BoxGeometry(0.16, 0.16, 0.16)], [new T.BoxGeometry(0.26, 0.26, 0.26)]);
     const { raiz } = this, orden = raiz.updateMatrixWorld.bind(raiz); raiz.updateMatrixWorld = (f) => { this.acomodar(); orden(f); }; raiz.visible = false;
-    lienzo.addEventListener('pointerdown', (e) => { if (e.button || !this.enabled || !this.object) return; this.buscar(e); if (this.axis && this.agarrar(e)) lienzo.setPointerCapture(e.pointerId); });
-    lienzo.addEventListener('pointermove', (e) => { if (!this.enabled || !this.object) return; if (this.tirando) this.tirar(e); else if (!e.buttons) this.buscar(e); });
-    const suelta = (e: PointerEvent) => { if (!this.tirando || e.button > 0) return; this.dispatchEvent({ type: 'mouseUp' }); this.tirando = false; this.axis = null; this.pintar(); }; lienzo.addEventListener('pointerup', suelta); lienzo.addEventListener('pointercancel', suelta);
+    lienzo.addEventListener('pointerdown', (e) => { if (e.button || e.shiftKey || !this.enabled || !this.object) return; this.buscar(e); if (this.axis && this.agarrar(e)) lienzo.setPointerCapture(e.pointerId); });
+    lienzo.addEventListener('pointermove', (e) => { if (this.tirando && !(e.buttons & 1)) return this.soltar(); if (!this.enabled || !this.object) return; if (this.tirando) this.tirar(e); else if (!e.buttons) this.buscar(e); });
+    for (const q of ['pointerup', 'pointercancel'] as const) lienzo.addEventListener(q, () => this.soltar());
   }
+  /** Deja lo agarrado donde está. Con otro botón apretado, soltar el izquierdo llega como un movimiento y no como `pointerup`; y si la ventana pierde el foco, no llega nada. */
+  soltar() { if (!this.tirando) return; try { this.dispatchEvent({ type: 'mouseUp' }); } finally { this.tirando = false; this.axis = null; this.pintar(); } }
   getHelper() { return this.raiz; }
   /** Qué se está haciendo con lo que se agarró. */
   getMode(): Modo { return this.tirando ? this.de.modo : 'translate'; }

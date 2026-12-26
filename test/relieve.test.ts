@@ -76,3 +76,14 @@ describe('caminos.json', () => {
 it('con todos los caminos de hoy, una casa nueva se apoya igual', () => {
   const q = new Relieve(entero.h, mundo.n, mundo.paso, mundo.x0, mundo.y1); q.cortar(json('caminos.json')); const y = q.base(-256, -318) + 1; q.aplanar([{ y, giro: 0.3, rect: [[-256, -318, 5, 4]] }]); expect(q.llano(-256, -318)).toBeCloseTo(y, 1);
 });
+
+describe('calles al pie del cerro', () => {
+  it('Obeid y Sarmiento no suben: la calzada y la vereda quedan a nivel, de Villegas a Elordi', () => {
+    const eje = [[598, 93], [631, 11], [627, 5], [546, -58], [534, -65]];
+    for (let i = 1; i < eje.length; i++) {
+      const [[ax, ay], [bx, by]] = [eje[i - 1], eje[i]], l = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / l, uy = (by - ay) / l;
+      for (let s = 0; s <= l; s += 4) for (const d of [-8, 0, 8]) { const x = ax + ux * s - uy * d, y = ay + uy * s + ux * d, h = entero.altura(x, -y); expect(h, `${x} ${y}`).toBeGreaterThan(651); expect(h, `${x} ${y}`).toBeLessThan(652.8); }
+    }
+    expect(entero.altura(690, 20)).toBeGreaterThan(665); // el cerro sigue atrás
+  });
+});

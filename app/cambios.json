@@ -10,6 +10,44 @@
     ]
   },
   {
+    "version": "0.84.4",
+    "fecha": "2026-12-25",
+    "titulo": "Roca y Elordi",
+    "cambios": [
+      "La esquina de Roca y Elordi está hecha de nuevo: Tienda Elordi con su vidriera en la ochava, la veterinaria Paimún y MAG Tecnología, con sus carteles, vidrieras y planta alta de entramado",
+      "Esa vereda es ahora de canto rodado sobre Elordi y de adoquincito en la esquina, con sus gabinetes, arbustos y farol"
+    ]
+  },
+  {
+    "version": "0.84.3",
+    "fecha": "2026-12-25",
+    "titulo": "La Parroquia San José",
+    "cambios": [
+      "La Parroquia San José, en Roca y Drury, está hecha de nuevo: torre más alta con el campanario abierto, alero con puntales, portal de madera, la secretaría al lado y el cedro grande de la esquina",
+      "Se puede subir los escalones del atrio y llegar caminando hasta la puerta"
+    ]
+  },
+  {
+    "version": "0.84.2",
+    "fecha": "2026-12-25",
+    "titulo": "La vereda de Mascardi",
+    "cambios": [
+      "Misionero Mascardi tiene vereda y cordón también del lado este, desde Roca hasta el puente del Pocahullo, y dobla hacia Héroes de Malvinas",
+      "Al salir del puente, las esquinas del callejón Altos de Curruhuinca también llevan vereda, y los cordones del puente son amarillos"
+    ]
+  },
+  {
+    "version": "0.84.1",
+    "fecha": "2026-12-25",
+    "titulo": "Obeid y Sarmiento, a nivel",
+    "cambios": [
+      "La esquina de Obeid y Sarmiento ya no es en subida: quedó plana, igual que Obeid hasta Elordi. El cerro arranca detrás de la calle",
+      "La zona de San Martín, Koessler y Curruhuinca vuelve a verse completa, con sus vidrieras, veredas y canteros: quedaba con las casas lisas de lejos",
+      "San Martín y Mariano Moreno: se fueron los tachos repetidos",
+      "Los carteles de las esquinas muestran lo que se les cambie con el editor"
+    ]
+  },
+  {
     "version": "0.84.0",
     "fecha": "2026-12-25",
     "titulo": "Volar sin límite",

@@ -30,6 +30,7 @@ import { Relieve, abrirAlturas, type Mundo as DatosMundo } from '../src/relieve'
 import { Motor, calidadRender, efectosRender } from '../src/render';
 import { cargarRipio } from '../src/ripio';
 import { Mudados, planosDe } from '../src/mudados';
+import { nombreDeEsquina, originales, type CartelEsquina } from '../src/esquinas';
 import { esLaMisma, huellaDeSenda, sendasDe, sobreMarca, type Marca, type Pintada } from '../src/marcas';
 import { Pegados, buscador, type Buscar } from '../src/pegados';
 import { panoDe } from '../src/pegado';
@@ -84,7 +85,7 @@ export class Mundo {
     this.chunks.alistar = (g) => this.portero.preparar(g);
     this.cercos = new Cercos(ed.cercos ?? [], casas, (x, z) => this.suelo(x, z)); this.cercos.alistar = this.chunks.alistar;
     this.arroyos = new Arroyos(puestos).armar(altura, escalon, ruido, BRUMA, LUZ, __VERSION__); this.nuevosSuelos();
-    this.carteles = new Carteles(carteles, (x, z) => altura(x, z) + escalon(x, z), __VERSION__);
+    this.carteles = new Carteles(carteles, (x, z) => altura(x, z) + escalon(x, z), __VERSION__, ed.carteles);
     this.hitos = crearHitos(indice.hitos, granito); this.singulares = crearSingulares(indice.estaciones, altura, granito, casas);
     this.escena.add(this.terreno.grupo, this.chunks.grupo, this.cercos.grupo, this.propias.grupo, this.mudados.grupo, this.pegados.grupo, this.sendas.grupo, this.rutas.grupo, this.hitos, this.singulares.grupo, this.arroyos.grupo, this.carteles.grupo, crearCielo(ruido), crearAgua(mundo.lagos, ruido, relieve, satelite).grupo, this.camara);
     this.motor.entorno.relieve = relieve; this.motor.entorno.techos = () => [this.terreno.grupo, this.chunks.grupo, this.propias.grupo, this.mudados.grupo, this.hitos, this.singulares.grupo];
@@ -102,6 +103,11 @@ export class Mundo {
   private nuevosSuelos() { this.suelos = new Suelos(this.datos, this.enManzana, (x, z) => this.arroyos.enHueco(x, z), (x, z) => (this.propias.en(x, z, 0.15) ?? this.mudados.en(x, z, 0.15) ?? this.chunks.edificioEn(x, z, 0.15) ?? this.casas?.en(x, z, 0.15))?.id ?? null); }
   /** Baja lo que hay alrededor de una cuadra, para poder medirla. */
   async traerCuadra(c: Pick<Cuadra, 'puntos'>) { const { lado, esquina: [ex, ey] } = this.indice; await Promise.all([...new Set(c.puntos.flatMap(([x, y]) => [-25, 25].flatMap((u) => [-25, 25].map((v) => `${Math.floor((x + u - ex) / lado)}_${Math.floor((ey - y - v) / lado)}`))))].filter((k) => k in this.indice.chunks).map(async (k) => { const d = await this.crudo(k); this.crudosYa.set(k, d); })); await this.conCasas; }
+  /** Si en un lugar (x, z) hay baldosa como vino del mapa, de la que está en ese rectángulo. */
+  private baldosasCerca(x0: number, x1: number, y0: number, y1: number): (x: number, z: number) => boolean {
+    const l: number[][] = []; for (const { origen: [ox, oy], veredas } of this.crudosYa.values()) for (const s of veredas) for (const v of [s.v, s.tapa ?? []]) for (let i = 0; i < v.length; i += 9) { const t = [v[i] + ox, v[i + 1] + oy, v[i + 3] + ox, v[i + 4] + oy, v[i + 6] + ox, v[i + 7] + oy]; if (Math.min(t[0], t[2], t[4]) < x1 && Math.max(t[0], t[2], t[4]) > x0 && Math.min(t[1], t[3], t[5]) < y1 && Math.max(t[1], t[3], t[5]) > y0) l.push(t); }
+    return (x, z) => l.some((t) => dentroDe([t], x, -z));
+  }
   /** Si en un lugar (x, z) hay un edificio, de los que están en ese rectángulo. */
   private edificiosCerca(x0: number, x1: number, y0: number, y1: number): (x: number, z: number) => boolean {
     const cerca: { o: Lugar; a: number[][] }[] = [];
@@ -113,7 +119,7 @@ export class Mundo {
   medirCuadra(c: Cuadra): Medida {
     const xs = c.puntos.map((p) => p[0]), ys = c.puntos.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs) - 16, Math.max(...xs) + 16, Math.min(...ys) - 16, Math.max(...ys) + 16];
     return medir(c, { ruta: ([x, y]) => (this.ejes ??= this.datosRutas.tramos.map(({ p }) => { const r = recorrer(p), l: Lugar[] = []; for (let s = 0; s < r.largo; s += 2) { const [a, b] = r.en(s); l.push([a, b]); } return l; })).some((l) => l.some(([a, b]) => Math.hypot(a - x, b - y) < 3)), manzana: (x, z) => this.manzanas.escalon(x, z) > 0, hormigon: this.indice.hormigon, puente: (p) => this.enPuente(p) || this.arroyos.enHueco(p[0], -p[1]),
-      edificio: this.edificiosCerca(x0, x1, y0, y1) });
+      edificio: this.edificiosCerca(x0, x1, y0, y1), baldosa: this.baldosasCerca(x0, x1, y0, y1) });
   }
 
   /** Pone las casas propias y nivela el suelo. Hay que hacerlo antes de rearmar lo que se apoya en él. */
@@ -195,6 +201,12 @@ export class Mundo {
     const l = this.ed.marcas ?? [], ya = l.find((m) => m.a && sobreMarca(m.a, p)); if (ya) return ya; if (this.sendasVinieron.n !== this.crudosYa.size) this.sendasVinieron = { n: this.crudosYa.size, l: sendasDe([...this.crudosYa.values()]) };
     const q = this.capa.correr.vuelta(p), s = this.sendasVinieron.l.find((s) => sobreMarca(s, q) && !l.some((m) => m.de && esLaMisma(s, m.de))); if (!s) return null; const [x, y] = this.capa.correr.ir(s.en); return { id: crypto.randomUUID().slice(0, 8), tipo: 'senda', de: huellaDeSenda(s), a: { ...s, en: [Math.round(x * 100) / 100, Math.round(y * 100) / 100] } };
   }
+  /** Los carteles de esquina que se ven desde un lugar, como quedaron. Uno del mapa sale con un `id` nuevo. */
+  esquinasCerca(x: number, z: number): CartelEsquina[] { return this.carteles.todos.filter(({ e }) => Math.hypot(e.en[0] - x, -e.en[1] - z) < 170).map(({ e, cambio }) => cambio ?? { id: crypto.randomUUID().slice(0, 8), de: e.en, a: e }); }
+  /** Cómo se llamaba el cartel del mapa que cambió o se borró. */
+  cartelDe(c: CartelEsquina): string { return nombreDeEsquina(c.a ?? this.carteles?.vienen.find((e) => originales([e], [c]).size)); }
+  /** Los nombres de calle que usan los carteles. */
+  get nombresDeCalle(): string[] { return [...new Set(this.carteles.vienen.flatMap((e) => e.tablas.map((t) => t.nombre)))].sort((a, b) => a.localeCompare(b, 'es')); }
   /** Por dónde pasa una vereda, o null si su cuadrado no está cargado. */
   lugarDeVereda(id: string): Lugar | null { for (const { origen, veredas } of this.crudosYa.values()) { const s = veredas.find((q) => q.id === id), i = s && Math.floor(s.v.length / 18) * 9; if (s && s.v.length) return [s.v[i!] + origen[0], s.v[i! + 1] + origen[1]]; } return null; }
   /** Un edificio con los cambios de `ed`, aunque en el mapa se esté viendo otra cosa. Null si su cuadrado no está cargado. */
@@ -239,7 +251,7 @@ export class Mundo {
   /** Muestra otro estado de las ediciones: rearma solo lo que cambió. */
   async mostrar(ed: Ediciones) {
     const { cuadrados, arboles } = diferencias(this.ed, ed, this.capa); this.ed = ed; const capa = this.capa = this.nuevaCapa(ed);
-    const { riosDe: rioAntes } = this, cortado = this.ponerCaminos(ed), movido = this.ponerCasas(ed) || cortado, mudan = this.mudar(ed); this.casas?.editar(ed); this.cercos.editar(ed.cercos ?? []); if (movido) { this.sendas.apoyar(); this.rutas.apoyar(); } this.sendas.editar(ed.caminos ?? []); if (cortado) this.cercos.apoyar(); if (this.riosDe !== rioAntes) { this.arboles?.ponerRibera(this.ribera()); arboles.push(...cambiados(rioAntes, ed)); } if (arboles.length) this.arboles?.editar(capa, arboles);
+    const { riosDe: rioAntes } = this, cortado = this.ponerCaminos(ed), movido = this.ponerCasas(ed) || cortado, mudan = this.mudar(ed); this.carteles.editar(ed.carteles); this.casas?.editar(ed); this.cercos.editar(ed.cercos ?? []); if (movido) { this.sendas.apoyar(); this.rutas.apoyar(); } this.sendas.editar(ed.caminos ?? []); if (cortado) this.cercos.apoyar(); if (this.riosDe !== rioAntes) { this.arboles?.ponerRibera(this.ribera()); arboles.push(...cambiados(rioAntes, ed)); } if (arboles.length) this.arboles?.editar(capa, arboles);
     await Promise.all([...cuadrados].map(async (k) => {
       const d = this.crudosYa.get(k) ?? await this.crudo(k); this.crudosYa.set(k, d);
       if (this.capa === capa) this.chunks.renovar(k, this.relieve.piso(capa.chunk(k, d)), movido); // si mientras tanto hubo otro cambio, ese ya se ocupa
@@ -262,6 +274,7 @@ export class Mundo {
       if (!esta) { await this.conCasas; if (this.casas && !this.casas.cruda(c.casa)) falta.add(c.id); }
     }
     for (const m of ed.marcas ?? []) if (m.de && !sendasDe(await Promise.all([...new Set(alrededor(m.de.en))].map((k) => this.crudo(k)))).some((s) => esLaMisma(s, m.de!))) falta.add(m.id);
+    const cartelesDe = new Set([...originales(this.carteles.vienen, ed.carteles ?? []).values()]); for (const c of ed.carteles ?? []) if (c.de && !cartelesDe.has(c)) falta.add(c.id);
     for (const [id, { en }] of Object.entries(ed.veredas ?? {})) if (!(await this.crudo(capa.cuadradoDe(en))).veredas.some((v) => v.id === id)) falta.add(id);
     for (const [id, c] of Object.entries(ed.cauces ?? {})) if (!this.tramos.sigue(c)) falta.add(id);
     for (const [id, c] of Object.entries(ed.calles ?? {})) { const n = c.puntos.length >> 1, [a, b] = [c.puntos[n - 1], c.puntos[n]]; if (this.cuadras.en([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])?.clave !== id) falta.add(id); } // el mapa cambió la calle

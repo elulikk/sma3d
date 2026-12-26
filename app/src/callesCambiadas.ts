@@ -15,7 +15,7 @@ export const TIPOS_CALLE: Record<TipoCalle, string> = { asfalto: 'Asfalto', horm
 /** `bocas`: medio ancho de la calle que cruza en cada punta, o 0 si ahí no cruza ninguna. `cordon`: cómo era, con el ancho medido entre cordones. */
 export interface NodoAncho { /** Metros desde el principio de la cuadra. */ s: number; ancho: number }
 /** `nodos`: el ancho en cada lugar, si cambia a lo largo; entonces `ancho` es el promedio. */
-export interface CalleCambiada { nodos?: NodoAncho[]; nombre: string; puntos: Lugar[]; bocas: [number, number]; era: { ancho: number; tipo: TipoCalle; cordon?: true }; ancho: number; tipo: TipoCalle }
+export interface CalleCambiada { nodos?: NodoAncho[]; nombre: string; puntos: Lugar[]; bocas: [number, number]; era: { ancho: number; tipo: TipoCalle; cordon?: true; /** Lo que medía la vereda, si se la cambió. */ vereda?: number }; ancho: number; tipo: TipoCalle; /** Lo que mide la vereda, del cordón para adentro, a los dos lados. Sin esto, cede o gana lo que cambia la calzada. */ vereda?: number }
 export type Calles = Record<string, CalleCambiada>;
 export const ANCHOS: [number, number] = [2.5, 26];
 /** Los nodos que entran en una cuadra. */
@@ -29,7 +29,16 @@ const PASA = 3;
 export function anchoEn(c: Pick<CalleCambiada, 'ancho' | 'nodos'>, s: number): number {
   const l = c.nodos; if (!l?.length) return c.ancho; if (s <= l[0].s) return l[0].ancho; const i = l.findIndex((n) => n.s >= s); if (i < 0) return l[l.length - 1].ancho; const a = l[i - 1], b = l[i], f = (s - a.s) / (b.s - a.s || 1); return a.ancho + (b.ancho - a.ancho) * f * f * (3 - 2 * f);
 }
-const otroAncho = (c: CalleCambiada) => (c.nodos ?? [c]).some((n) => Math.abs(n.ancho - c.era.ancho) > 0.01);
+const otroAncho = (c: CalleCambiada) => c.vereda !== undefined || (c.nodos ?? [c]).some((n) => Math.abs(n.ancho - c.era.ancho) > 0.01);
+/** Metros de terreno, pasando la vereda, en que se reparte lo que esta gana o cede. */
+const LOTE = 3;
+/** A qué distancia del eje ya no se mueve nada. */
+function hasta(c: CalleCambiada): number { const h0 = c.era.ancho / 2; return c.vereda === undefined ? h0 + CEDE : Math.max(h0 + c.era.vereda!, Math.max(...(c.nodos ?? [c]).map((n) => n.ancho)) / 2 + c.vereda) + LOTE; }
+/** A qué distancia del eje queda lo que estaba a `d`: la calzada, la vereda y el terreno se estiran cada uno por su lado. */
+function costado(c: CalleCambiada, d: number, h1: number, R: number): number {
+  const h0 = c.era.ancho / 2; if (d <= h0) return (d * h1) / h0; if (c.vereda === undefined) return R - ((R - d) * (R - h1)) / (R - h0);
+  const b0 = h0 + c.era.vereda!, b1 = h1 + c.vereda; return d <= b0 ? h1 + ((d - h0) * c.vereda) / c.era.vereda! : R - ((R - d) * (R - b1)) / (R - b0);
+}
 /** Metros a lo largo, metros de costado y el punto más cercano del recorrido. Las puntas siguen derecho. */
 export function sobre(p: readonly Lugar[], x: number, y: number): { t: number; d: number; en: Lugar } {
   let mejor = { t: 0, d: Infinity, en: p[0] as Lugar }, va = 0;
@@ -54,11 +63,12 @@ export function tramo(p: readonly Lugar[], a: number, b: number): Lugar[] {
 
 /** Hacia dónde se corre lo que está al costado de las calles que cambiaron de ancho y de los arroyos que se movieron. */
 export class Correr {
-  private l: { c: CalleCambiada; L: number; x0: number; y0: number; x1: number; y1: number }[];
+  private l: { c: CalleCambiada; L: number; R: number; x0: number; y0: number; x1: number; y1: number }[];
+  /** Cuánto se acerca `vuelta` en cada intento: menos, si algo se estira mucho. */ private paso = 0.8;
   constructor(calles: Calles = {}, private campos: readonly CampoCauce[] = []) {
     this.l = Object.values(calles).filter(otroAncho).map((c) => {
-      const m = c.era.ancho / 2 + CEDE + Math.max(...c.bocas, PASA), xs = c.puntos.map((p) => p[0]), ys = c.puntos.map((p) => p[1]);
-      return { c, L: largo(c.puntos), x0: Math.min(...xs) - m, y0: Math.min(...ys) - m, x1: Math.max(...xs) + m, y1: Math.max(...ys) + m };
+      const R = hasta(c), m = R + Math.max(...c.bocas, PASA), xs = c.puntos.map((p) => p[0]), ys = c.puntos.map((p) => p[1]);
+      if (c.vereda !== undefined) this.paso = Math.min(this.paso, (1.4 * c.era.vereda!) / c.vereda); return { c, R, L: largo(c.puntos), x0: Math.min(...xs) - m, y0: Math.min(...ys) - m, x1: Math.max(...xs) + m, y1: Math.max(...ys) + m };
     });
   }
   /** Si en ese rectángulo se corre algo. */
@@ -68,16 +78,16 @@ export class Correr {
   /** Dónde queda un punto del mapa. El mismo si no se corre. */
   ir(p: Lugar): Lugar {
     let [x, y] = p, movio = false;
-    for (const { c, L, x0, y0, x1, y1 } of this.l) {
-      if (x < x0 || x > x1 || y < y0 || y > y1) continue; const h0 = c.era.ancho / 2, R = h0 + CEDE, { t, d, en } = sobre(c.puntos, x, y); if (d >= R || d < 1e-6) continue; const h1 = anchoEn(c, t) / 2;
+    for (const { c, L, R, x0, y0, x1, y1 } of this.l) {
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue; const { t, d, en } = sobre(c.puntos, x, y); if (d >= R || d < 1e-6) continue; const h1 = anchoEn(c, t) / 2;
       const a = c.bocas[0] || PASA, b = c.bocas[1] || PASA, f = Math.max(0, Math.min(1, (t + a) / (2 * a), (L + b - t) / (2 * b))); if (!f) continue; // en el cruce se reparte con la cuadra que sigue
-      const n = d <= h0 ? (d * h1) / h0 : R - ((R - d) * (R - h1)) / (R - h0), k = 1 + ((n - d) * f) / d; x = en[0] + (x - en[0]) * k; y = en[1] + (y - en[1]) * k; movio = true;
+      const n = costado(c, d, h1, R), k = 1 + ((n - d) * f) / d; x = en[0] + (x - en[0]) * k; y = en[1] + (y - en[1]) * k; movio = true;
     }
     let sale: Lugar = movio ? [x, y] : p; for (const c of this.campos) sale = c.ir(sale); return sale;
   }
   /** Al revés: qué punto del mapa quedó acá. */
   vuelta(q: Lugar): Lugar {
-    let p = q; for (let i = 0; i < 40; i++) { const r = this.ir(p); if (r === p && !i) return q; const n: Lugar = [p[0] + (q[0] - r[0]) * 0.8, p[1] + (q[1] - r[1]) * 0.8]; if (Math.hypot(n[0] - p[0], n[1] - p[1]) < 1e-4) return n; p = n; }
+    let p = q; for (let i = 0; i < 80; i++) { const r = this.ir(p); if (r === p && !i) return q; const n: Lugar = [p[0] + (q[0] - r[0]) * this.paso, p[1] + (q[1] - r[1]) * this.paso]; if (Math.hypot(n[0] - p[0], n[1] - p[1]) < 1e-4) return n; p = n; }
     return p;
   }
 }
@@ -164,7 +174,9 @@ export function afinar(l: number[], paso: number, k: Correr, ox: number, oy: num
     const u = b[0] - a[0], v = b[1] - a[1], L = Math.hypot(u, v); if (L < 1.5) return false; const A = k.ir([a[0] + ox, a[1] + oy]), B = k.ir([b[0] + ox, b[1] + oy]), n = Math.max(2, Math.ceil(L / 3));
     for (let i = 1; i < n; i++) { const f = i / n, q = k.ir([a[0] + u * f + ox, a[1] + v * f + oy]); if (Math.hypot(q[0] - A[0] - (B[0] - A[0]) * f, q[1] - A[1] - (B[1] - A[1]) * f) > 0.03) return true; } return false;
   }, medio = (a: P, b: P) => a.map((q, i) => (q + b[i]) / 2), junto = (a: P, b: P) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) < 1e-6;
-  const tri = (a: P, b: P, c: P) => { const L = [[a, b], [b, c], [c, a]].map(([p, q]) => (flojo(p, q) ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0)), m = Math.max(...L); if (!m) return void sale.push(...a, ...b, ...c); partio = true; const [p, q, r] = m === L[0] ? [a, b, c] : m === L[1] ? [b, c, a] : [c, a, b], x = medio(p, q); tri(p, x, r); tri(x, q, r); };
+  /** Una astilla de menos de 2 cm: no se parte más. Un pedazo de un lado parejo puede dar flojo aunque el lado entero no, y partirla no terminaba nunca. */
+  const chata = (a: P, b: P, c: P) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) < 0.02 * Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1]), Math.hypot(a[0] - c[0], a[1] - c[1]));
+  const tri = (a: P, b: P, c: P) => { const L = [[a, b], [b, c], [c, a]].map(([p, q]) => (flojo(p, q) ? Math.hypot(p[0] - q[0], p[1] - q[1]) : 0)), m = Math.max(...L); if (!m || chata(a, b, c)) return void sale.push(...a, ...b, ...c); partio = true; const [p, q, r] = m === L[0] ? [a, b, c] : m === L[1] ? [b, c, a] : [c, a, b], x = medio(p, q); tri(p, x, r); tri(x, q, r); };
   /** La cara del cordón, de abajo a arriba: se parte entera, para que cada pedazo siga teniendo su filo. */
   const cara = (a: P, b: P, B: P, A: P) => { if (!flojo(a, b)) return void sale.push(...a, ...b, ...B, ...a, ...B, ...A); partio = true; const x = medio(a, b), X = medio(A, B); cara(a, x, X, A); cara(x, b, B, X); };
   const en = (i: number) => l.slice(i, i + paso), T = 3 * paso;
