@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.112.0",
+    "fecha": "2026-12-26",
+    "titulo": "El Lácar tiene fondo",
+    "cambios": [
+      "El color del agua cambia con la hondura: verde claro en la orilla, verde azulado y azul casi negro en lo hondo.",
+      "En la costa de San Martín hay algas que se mecen bajo el agua; la playa de arena sigue siendo solo arena.",
+      "En el Cerro Abanico la pared de piedra sigue bajo el agua y se pierde en lo oscuro, casi pegada a la costa.",
+      "El agua tiene paños de calma y de rizado, y una espuma que va y viene en la orilla.",
+      "Los detalles bajo el agua se dibujan solo de cerca."
+    ]
+  },
+  {
     "version": "0.111.0",
     "fecha": "2026-12-26",
     "titulo": "Árboles gigantes en los cerros",
