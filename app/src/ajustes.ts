@@ -48,13 +48,14 @@ export interface Valores {
   /** Volando rápido, el campo visual se abre. */ campoVelocidad: boolean;
   /** Volar sin velocidad máxima (tecla V). */ velocidadLibre: boolean;
   /** Estampido al romper la barrera del sonido. */ sonidoVuelo: boolean;
+  /** Motor, gomas y golpes. */ sonidoAuto: boolean;
   /** Cerros y volcanes de más allá del mapa. */ cordillera: boolean;
   /** Nombres de cerros y barrios. */ nombres: boolean;
   /** Contador de cuadros por segundo. */ cuadros: boolean;
 }
 export type Clave = keyof Valores;
 export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'automatica' | 'propia';
-type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'velocidadLibre' | 'sonidoVuelo' | 'cordillera' | 'nombres' | 'cuadros'>;
+type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'velocidadLibre' | 'sonidoVuelo' | 'sonidoAuto' | 'cordillera' | 'nombres' | 'cuadros'>;
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
@@ -74,7 +75,7 @@ const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta', Calidad> = {
     edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
-const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, velocidadLibre: false, sonidoVuelo: true, cordillera: true, nombres: true, cuadros: false };
+const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, velocidadLibre: false, sonidoVuelo: true, sonidoAuto: true, cordillera: true, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
 export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
@@ -105,6 +106,7 @@ export const CONTROLES: Control[] = [
   { clave: 'propulsores', grupo: 'Vuelo', nombre: 'Propulsores con halo y estela', ayuda: 'Si no, una llama simple', tipo: 'si' },
   { clave: 'campoVelocidad', grupo: 'Vuelo', nombre: 'Abrir el campo visual al ir rápido', ayuda: 'Apagalo si te marea', tipo: 'si' },
   { clave: 'velocidadLibre', grupo: 'Vuelo', nombre: 'Sin velocidad máxima', ayuda: 'Ni por la altura ni por los edificios. Tecla V', tipo: 'si' },
+  { clave: 'sonidoAuto', grupo: 'Auto', nombre: 'Sonido del auto', ayuda: 'Motor, gomas y golpes', tipo: 'si' },
   { clave: 'sonidoVuelo', grupo: 'Vuelo', nombre: 'Estampido', ayuda: 'El trueno al romper la barrera del sonido', tipo: 'si' },
   { clave: 'cordillera', grupo: 'Paisaje', nombre: 'Cordillera a lo lejos', ayuda: 'El Lanín y los cerros de más allá del mapa', tipo: 'si' },
   { clave: 'reflejos', grupo: 'Efectos', nombre: 'Reflejos', tipo: 'si' },

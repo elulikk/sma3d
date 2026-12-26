@@ -12,7 +12,7 @@ import { CERCA, acercar } from './normales';
 import type { Rampas as Alzadas } from './rampas';
 import { marco } from './mudanza';
 import { dentroDe } from './relieve';
-import { Muebles, type DatosMuebles } from './muebles';
+import { Muebles, type DatosMuebles, type Pieza } from './muebles';
 
 /** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
 export interface IndiceChunks {
@@ -223,6 +223,11 @@ export class Chunks {
     }
     return null;
   }
+  /** Muebles en pie cerca de un punto, y cómo sacar uno de su lugar cuando lo llevan por delante. */
+  mueblesCerca(x: number, z: number, d: number): Pieza[] { const l: Pieza[] = [], { lado } = this.d; for (const c of this.cuadrados) if (c.estado === 'completo' && x > c.x - 12 && x < c.x + lado + 12 && z > c.z - 12 && z < c.z + lado + 12) l.push(...c.partes.muebles!.cerca(x, z, d)); return l; }
+  romperMueble(p: Pieza) { p.rota = true; for (const f of p.sacar) f(); }
+  /** Corta los cables que llegan a un poste, también los del cuadrado de al lado. */
+  cortarCables(x: number, z: number) { let algo = false; for (const c of this.completos()) if (c.muebles.cortar(x, z)) algo = true; return algo; }
   /** Si un punto choca contra una pared o un mueble. */
   choca(x: number, z: number) {
     if (this.edificioEn(x, z, 0.35)) return true;

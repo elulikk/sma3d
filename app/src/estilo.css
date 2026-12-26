@@ -56,6 +56,12 @@ body:not(.inicio) #portada{display:none}
   display:grid;grid-template-columns:13rem auto;column-gap:1rem;align-items:center;padding:.65rem 1.2rem .65rem .9rem;font-variant-numeric:tabular-nums}
 .renglon{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:1rem;min-width:0}
 .fino{font-size:.82rem}
+/* Tablero del auto: velocidad, cambio y vueltas del motor */
+#tablero{display:none;position:absolute;right:max(var(--borde),env(safe-area-inset-right));bottom:max(var(--borde),env(safe-area-inset-bottom));padding:.7rem 1.3rem 1.1rem;grid-template-columns:auto auto auto;align-items:baseline;column-gap:.5rem;font-variant-numeric:tabular-nums;pointer-events:none}
+body[data-modo=auto] #tablero{display:grid}body[data-modo=auto] #dVel{display:none}
+body[data-modo=auto] #datos{max-width:calc(100% - 2*var(--borde) - 14rem)}
+#tVel{font-size:2.9rem;line-height:1;min-width:5.4rem;text-align:right}#tablero span{opacity:.75}#tMarcha{font-style:normal;font-weight:700;font-size:1.5rem;color:var(--lenga-clara);min-width:1.2rem;text-align:center}
+#tablero u{grid-column:1/-1;height:5px;margin-top:.35rem;border-radius:3px;background:linear-gradient(90deg,var(--papel) 78%,var(--lenga) 90%);clip-path:inset(0 calc(100% - var(--vueltas,0)*100%) 0 0 round 3px)}
 #dVel{font-size:1.4rem;line-height:1.3;min-width:5.6rem}
 #dVereda{color:var(--lenga-clara)}
 #bCopiar{display:flex;align-items:center;gap:.35rem;padding:0;border-radius:4px}#bCopiar:hover{color:var(--lenga-clara)}
@@ -157,9 +163,11 @@ input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border:0;border
   #subebaja{position:absolute;right:max(1.4rem,env(safe-area-inset-right));bottom:7.5rem;display:grid;gap:.6rem}
   #subebaja button{display:grid;place-items:center;width:3.6rem;height:3.6rem;padding:0;touch-action:none;background:var(--vidrio);border-radius:13px;outline:1.5px solid var(--linea);outline-offset:-5px}
   #subebaja button:active{background:var(--lenga)}
-  body:not([data-modo=volar]) #tBaja{display:none}
+  body:not([data-modo=volar]):not([data-modo=auto]) #tBaja{display:none}
+  body[data-modo=auto] #datos{max-width:calc(100% - 2*var(--borde))}
+  #tablero{bottom:auto;right:50%;top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.4rem);transform:translateX(50%);padding:.45rem 1rem .7rem}#tVel{font-size:1.9rem;min-width:3.6rem}
 }
-@media (max-width:900px){
+@media (max-width:1240px){
   #menu span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   #menu kbd{display:none}
 }
@@ -181,7 +189,7 @@ input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border:0;border
   #mapa{--menores:none}
 }
 @media (max-height:480px) and (orientation:landscape){ /* celular acostado */
-  #portada{--alto:3.2rem}#portada h1{font-size:1.9rem}#portada h1 span{display:inline}.modos{flex-wrap:nowrap}#bAjustes0,#bPantalla0{white-space:nowrap}.modos button[data-modo]{min-width:0;padding:.7rem 1.1rem .7rem .9rem;column-gap:.6rem}.modos button[data-modo] span{display:none}.modos .ic{grid-row:auto}#estado{margin:.3rem 0 .6rem}
+  #portada{--alto:3.2rem}#portada h1{font-size:1.9rem}#portada h1 span{display:inline}.modos{flex-wrap:nowrap;gap:.5rem}#bAjustes0,#bPantalla0{white-space:nowrap;padding-left:.5rem;padding-right:.5rem}.modos button[data-modo]{flex:none;min-width:0;padding:.7rem .9rem .7rem .8rem;column-gap:.5rem}.modos button[data-modo] span{display:none}.modos .ic{grid-row:auto}#estado{margin:.3rem 0 .6rem}
   #palanca,#subebaja{bottom:5.9rem}
   #actualizar{bottom:auto;top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.4rem)}
   #palanca{width:6.5rem;height:6.5rem}

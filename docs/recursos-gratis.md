@@ -125,3 +125,11 @@ Los originales (glTF de 1K) quedan en `datos/crudo/modelos-patio`, fuera del rep
 | [Planter Box 02](https://polyhaven.com/a/planter_box_02) | Poly Haven | CC0 | 10.944 / 2.353 | Madera a miel; el seto recortado es por código |
 
 No se usó "Parasol" de Zsky (poly.pizza, CC-BY 3.0): 160 vértices, sin faldón ni varillas. La sombrilla está hecha por código en `app/src/patio.ts`.
+
+## Auto (bajado el 26/12/2026)
+
+| Modelo | Sitio | Licencia | Publicado | Cambios |
+|---|---|---|---|---|
+| [Rally Car](https://grab3d.com/models/vehicles/rally-car/) | Grab3D | CC0 | 591 KB | Pintado de rojo, una sola rueda repetida cuatro veces |
+
+El original queda en `datos/crudo/auto`, fuera del repo. `herramientas/auto.py` arma `app/public/texturas/auto/rally.glb`.

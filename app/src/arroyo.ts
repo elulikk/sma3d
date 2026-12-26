@@ -149,7 +149,7 @@ export class Arroyos {
   }
   /** Si un paso desde (deX, deZ) choca contra una baranda o contra una piedra grande del cauce. Por arriba de un puente no frenan las piedras; por abajo, no frena la baranda. */
   choca(x: number, z: number, deX = x, deZ = z, abajo = false) { return (!abajo && this.enBaranda(x, z, deX, deZ)) || this.enPiedra(x, z, abajo); }
-  private enPiedra(x: number, z: number, abajo: boolean) { return this.piedras.some((l) => l.some((p) => p.r > 0.45 && Math.abs(p.x - x) < 1 && Math.hypot(p.x - x, p.z - z) < p.r * 0.8)) && this.enCauce(x, z, abajo); }
+  private enPiedra(x: number, z: number, abajo: boolean) { return this.enCauce(x, z, abajo) && this.piedras.some((l) => l.some((p) => p.r > 0.45 && Math.abs(p.x - x) < 1 && Math.hypot(p.x - x, p.z - z) < p.r * 0.8)); } // primero el cauce, que es barato: el auto pregunta por 20 puntos en cada paso
 
   /** Texturas que todavía no se pidieron: se bajan al acercarse por primera vez a un arroyo. */
   private faltan: [T.Texture, string][] = [];

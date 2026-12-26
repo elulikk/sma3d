@@ -1,13 +1,17 @@
+import type { Mando } from './auto';
 import type { Entrada, Jugador } from './jugador';
 
 /** Teclado, mouse y pantalla táctil, todo termina en una misma `Entrada`. */
 export class Controles {
   activo = false;
   /** El mouse queda suelto, para apuntar: se mira arrastrando. */ suelto = false;
+  /** Quién mueve la cámara en lugar del jugador (en radianes); si devuelve true, él no gira. */ desvio?: (dx: number, dy: number) => boolean;
+  private alTeclear: (k: string) => void; private botones: boolean[] = [];
   private teclas = new Set<string>();
   private palanca = { x: 0, y: 0, correr: false }; private vertical = 0;
   private bola = document.querySelector<HTMLElement>('#palanca i')!;
   constructor(private lienzo: HTMLCanvasElement, private j: Jugador, alTeclear: (k: string) => void, private rueda?: (e: WheelEvent) => boolean) {
+    this.alTeclear = alTeclear;
     addEventListener('keydown', (e) => {
       if (!this.activo || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
       this.teclas.add(e.code);
@@ -33,9 +37,22 @@ export class Controles {
     };
   }
 
+  /** Manejando: teclado, joystick (gatillos, palanca izquierda, A freno de mano, Y cámara) o los botones de la pantalla táctil. */
+  conducir(dt: number): Mando {
+    const t = (...k: string[]) => +k.some((c) => this.teclas.has(c)), m = { gas: Math.max(t('KeyW', 'ArrowUp'), +(this.vertical > 0)), freno: Math.max(t('KeyS', 'ArrowDown'), +(this.vertical < 0)), volante: t('KeyD', 'ArrowRight') - t('KeyA', 'ArrowLeft') + this.palanca.x, mano: !!t('Space') || this.palanca.y > 0.75 };
+    const j = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard');
+    if (j) {
+      const eje = (v: number) => (Math.abs(v) < 0.12 ? 0 : (v - Math.sign(v) * 0.12) / 0.88), b = (i: number) => j.buttons[i]?.value ?? 0; const x = eje(j.axes[0] ?? 0);
+      m.gas = Math.max(m.gas, b(7)); m.freno = Math.max(m.freno, b(6)); m.volante += Math.sign(x) * Math.abs(x) ** 1.35; m.mano ||= b(0) > 0.5; const mx = eje(j.axes[2] ?? 0), my = eje(j.axes[3] ?? 0); if (mx || my) this.desvio?.(mx * dt * 2.6, my * dt * 1.6);
+      for (const [i, k] of [[3, 'KeyE'], [8, 'KeyR']] as const) { const va = b(i) > 0.5; if (va && !this.botones[i]) this.alTeclear(k); this.botones[i] = va; }
+    }
+    m.volante = Math.max(-1, Math.min(1, m.volante)); return m;
+  }
+
   private mirar() {
     const { lienzo, j } = this;
     const girar = (dx: number, dy: number, s: number) => {
+      if (this.desvio?.(dx * s, dy * s)) return;
       j.giro -= dx * s; j.cabeceo = Math.max(-1.5, Math.min(1.5, j.cabeceo - dy * s));
     };
     let dedo = -1, x = 0, y = 0;

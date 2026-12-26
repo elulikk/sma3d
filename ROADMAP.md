@@ -402,13 +402,13 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `velocidad.ts` (tope según altura y edificios, barrera, planeo), `tela.ts` (tela simulada), `humo.ts`, `parca.ts`, `alas.ts`, `estampido.ts`, `cordillera.ts` con los datos de `18_cordillera.py` (Copernicus GLO-90, celdas de 600 m)
 - La cordillera no tiene bosque ni lagos propios: es relieve con color, para mirar de lejos
 
-### Vehículos, estilo Forza (pendiente)
-- Subirse a un auto con una tecla y manejarlo por las calles; autos de diseño propio, sin marcas
-- Que se sienta bien: peso que se traslada al frenar y doblar, agarre por rueda con derrape que se puede controlar, suspensión, cambios y motor con sonido
-- Agarre distinto en asfalto, ripio, pasto, barro y nieve; polvo, huellas y marcas de goma
-- Cámara con retraso y campo que se abre con la velocidad; vista de capot y de adentro
-- Teclado, joystick y celular, con ayudas que se prenden y apagan (frenos, tracción, línea sugerida)
-- Choques contra edificios, árboles y cercos; empezar con un auto y una camioneta
+### Vehículos, estilo Forza (v0.114, primer auto hecho)
+- `auto.ts` (física sola, sin three.js, a 120 pasos por segundo: agarre por rueda, peso, suspensión, cambios, freno de mano, choques), `calzada.ts` (qué se pisa y el carril más cercano), `restos.ts` (lo que sale volando), `polvareda.ts` (humo, polvo, astillas y marcas), `autoSonido.ts`, `autoVista.ts` (modelo y cámaras) y `manejo.ts`, que los junta. Pruebas en `test/auto.test.ts`
+- **Sumar un vehículo**: una ficha en `VEHICULOS` (`vehiculos.ts`: medidas, peso, suspensión, agarre por piso, motor, sonido, modelo y cámara) y su `.glb` en `texturas/auto` con las piezas `carroceria`, `vidrios` y `rueda`. `manejo.elegir(id)` cambia de uno a otro. `test/vehiculos.test.ts` revisa cada ficha. Con el segundo va el selector en pantalla. Para lo que no apoya en cuatro puntos (lancha, helicóptero) hace falta otra física
+- **Sumar un traje**: su grupo en `trajes` (`main.ts`), el nombre en `Estilo` y un botón con `data-estilo`. **Sumar un poder**: una línea en `PODERES` (`dios/modo.ts`) y qué hace, en `dios/desastres.ts`. Los dos ya eran listas; falta juntarlos con los vehículos en un solo selector si llegan a ser muchos
+- Qué frena cada cosa: `FRENA` en `manejo.ts`; lo que no se rompe: `FIRMES`. Lo roto vuelve al recargar
+- El modelo sale de `herramientas/auto.py`; el original (CC0) queda en `datos/crudo/auto`
+- Falta: camioneta, vista de adentro, ayudas que se prenden y apagan, barro y nieve, abolladuras. Los cercos y los árboles hoy son firmes
 
 ### Volar sin límite (v0.84, hecho)
 - Tecla V y ajuste `velocidadLibre`. Se sacaron el wingsuit y la bici: no convencieron. No volver a proponerlos

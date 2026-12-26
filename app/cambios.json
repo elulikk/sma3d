@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.114.0",
+    "fecha": "2026-12-26",
+    "titulo": "A manejar",
+    "cambios": [
+      "Con la tecla 4, o «Manejar», te subís a un auto en la calle más cercana: derrapa, salta los cordones y agarra distinto en asfalto, ripio y pasto.",
+      "Contra las casas y los árboles se choca. Postes, tachos, bancos y carteles salen volando y apenas te frenan; si es un poste de luz, se cortan los cables.",
+      "Tres cámaras, velocímetro, sonido de motor, joystick y controles en el celular."
+    ]
+  },
+  {
     "version": "0.113.0",
     "fecha": "2026-12-26",
     "titulo": "Bunker, la esquina de San Martín y Sarmiento",

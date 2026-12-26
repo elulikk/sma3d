@@ -37,6 +37,8 @@ export function mallaHilos(hilos: Hilo[]): T.Mesh {
   return m;
 }
 
+/** Cuántos vértices ocupa un tendido en la malla de `mallaCables`, que los pone uno atrás de otro. */
+export const verticesDe = ([e1, n1, e2, n2, tipo]: Tendido) => (CABLES[tipo]?.length ?? 0) * 2 * ((Math.hypot(e2 - e1, n2 - n1) > 14 ? TROZOS : TROZOS / 2) + 1);
 /** Los cables de un cuadrado en una sola malla. `piso`: altura del suelo en (x, z) del mundo. */
 export function mallaCables(tendidos: Tendido[], origen: [number, number], piso: (x: number, z: number) => number): T.Mesh {
   const [ox, oy] = origen, hilos: Hilo[] = [];

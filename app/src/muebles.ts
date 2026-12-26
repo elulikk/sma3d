@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { posteLed } from './calbuco';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { hayCalle, mallaCables, seguirCalle, type Tendido, seguirArbolado } from './calle';
+import { hayCalle, mallaCables, verticesDe, seguirCalle, type Tendido, seguirArbolado } from './calle';
 import { alumbrar, vidrioDe } from './faroles';
 import { DE_PATIO, Patio, type Lugar } from './patio';
 import { Piezas, conColor, materialDe, type Material } from './piezas';
@@ -218,6 +218,7 @@ export function juntasDe(que: string, propios?: Datos): ReturnType<Piezas['junta
 export class Muebles {
   readonly grupo = new T.Group();
   private bultos: Bulto[] = [];
+  private cables?: { malla: T.Mesh; tendidos: Tendido[]; origen: [number, number] };
   private bultosCalle: Bulto[] = [];
   private patio?: Patio;
   private olvidar = () => {};
@@ -228,8 +229,8 @@ export class Muebles {
       const g = new T.Group(); g.name = 'calle';
       const patio: Lugar[] = [], simple = new T.Group(), de = (si: boolean) => Object.fromEntries(Object.entries(d.calle!.puestos).filter(([t]) => DE_PATIO.has(resolver(t).tipo) === si));
       armar(de(false), d.origen, piso, granito, g, this.bultosCalle); armar(de(true), d.origen, piso, granito, simple, this.bultosCalle, patio);
-      if (patio.length) g.add((this.patio = new Patio(patio, simple)).grupo);
-      if (d.calle.cables.length) g.add(mallaCables(d.calle.cables, d.origen, piso));
+      if (patio.length) { const p = (this.patio = new Patio(patio, simple)); patio.forEach((l, i) => l.pieza?.sacar.push(() => p.sacar(i))); g.add(p.grupo); }
+      if (d.calle.cables.length) { const malla = mallaCables(d.calle.cables, d.origen, piso); g.add(malla); this.cables = { malla, tendidos: d.calle.cables, origen: d.origen }; }
       this.grupo.add(g); this.olvidar = seguirCalle(g);
     }
     if (d.arbolado) {
@@ -242,8 +243,21 @@ export class Muebles {
   mirar(camara: T.Vector3, alistar: (g: T.Object3D[]) => boolean) { return !!this.patio && hayCalle() && this.patio.mirar(camara, alistar); }
   /** Si un punto choca contra algún mueble. Los cables no frenan, y lo apagado tampoco. */
   choca(x: number, z: number, margen = 0.25) {
-    const da = (b: Bulto) => Math.hypot(b.x - x, b.z - z) < b.r + margen;
+    const da = (b: Bulto) => !b.pieza.rota && Math.hypot(b.x - x, b.z - z) < b.r + margen;
     return this.bultos.some(da) || (hayCalle() && this.bultosCalle.some(da));
+  }
+  /** Lo que hay en pie a menos de `d` metros, para el auto (manejo.ts). */
+  *cerca(x: number, z: number, d: number): Generator<Pieza> {
+    for (const l of hayCalle() ? [this.bultos, this.bultosCalle] : [this.bultos]) for (const b of l) if (!b.pieza.rota && b.pieza.bultos[0] === b && Math.abs(b.x - x) < d + 3 && Math.abs(b.z - z) < d + 3) yield b.pieza;
+  }
+  /** Corta los cables que llegan a un poste. */
+  cortar(x: number, z: number): boolean {
+    const c = this.cables; if (!c) return false; const [ox, oy] = c.origen, v = c.malla.geometry.getAttribute('position') as T.BufferAttribute; let o = 0, algo = false;
+    for (const t of c.tendidos) {
+      const n = verticesDe(t), toca = (e: number, m: number) => Math.hypot(e + ox - x, -m - oy - z) < 0.7;
+      if (toca(t[0], t[1]) || toca(t[2], t[3])) { algo = true; borrar(v, o, n); } o += n;
+    }
+    return algo;
   }
   /** Las figuras repetidas son compartidas y quedan; las juntadas y los cables son de este cuadrado. */
   soltar() {
@@ -252,12 +266,17 @@ export class Muebles {
   }
 }
 
-type Bulto = { x: number; z: number; r: number };
+type Bulto = { x: number; z: number; r: number; pieza: Pieza };
+/** Un mueble puesto en su lugar. `sacar`: lo que hay que hacer para que no se dibuje más. */
+export interface Pieza { tipo: string; datos?: Datos; m: T.Matrix4; bultos: Bulto[]; sacar: (() => void)[]; rota: boolean }
+const NADA = new T.Matrix4().makeScale(0, 0, 0).setPosition(0, -1e5, 0);
+/** Junta los vértices de un pedazo en un solo punto: no pinta nada. */
+function borrar(v: T.BufferAttribute, desde: number, n: number) { const a = v.array, o = desde * 3; for (let i = 3; i < n * 3; i++) a[o + i] = a[o + (i % 3)]; v.addUpdateRange(o, n * 3); v.needsUpdate = true; }
 
 /** Pone los muebles de una lista en `grupo` y anota en `bultos` lo que no se puede atravesar. `lugares`: dónde quedó cada uno. */
 function armar(puestos: Record<string, Puesto[]>, [ox, oy]: [number, number], piso: (x: number, z: number) => number, granito: T.Texture, grupo: T.Group, bultos: Bulto[], lugares?: Lugar[]) {
   const m = new T.Matrix4(), giro = new T.Quaternion(), arriba = new T.Vector3(0, 1, 0), ladeo = new T.Quaternion(), adelante = new T.Vector3(0, 0, 1), costado = new T.Vector3(1, 0, 0);
-  const juntos = new Map<Material, T.BufferGeometry[]>(), repetidos = new Map<string, { juntas: ReturnType<Piezas['juntas']>; lugares: T.Matrix4[] }>();
+  const juntos = new Map<Material, T.BufferGeometry[]>(), repetidos = new Map<string, { juntas: ReturnType<Piezas['juntas']>; lugares: T.Matrix4[]; piezas: Pieza[] }>(), duenos = new Map<Material, [Pieza, number, number][]>(), van = new Map<Material, number>();
   for (const [que, lista] of Object.entries(puestos)) {
     const { tipo } = resolver(que), def = MUEBLES[tipo]; if (!def) continue;
     for (const [x, y, g, e, propios] of lista) {
@@ -270,28 +289,29 @@ function armar(puestos: Record<string, Puesto[]>, [ox, oy]: [number, number], pi
         const ax = Math.sin(g) * 0.055, az = Math.cos(g) * 0.055, calle = piso(X - ax, Z - az), adentro = piso(X + ax, Z + az); // y también baja hacia la calle
         Y = (a + b) / 2 + asoma; giro.multiply(ladeo.setFromAxisAngle(adelante, Math.atan2(b - a, largo))).multiply(ladeo.setFromAxisAngle(costado, Math.atan2(calle - adentro, 0.11)));
       }
-      m.compose(new T.Vector3(X, Y, Z), giro, new T.Vector3(e, e, e)); lugares?.push({ tipo, m: m.clone(), datos });
+      m.compose(new T.Vector3(X, Y, Z), giro, new T.Vector3(e, e, e)); const pieza: Pieza = { tipo, datos, m: m.clone(), bultos: [], sacar: [], rota: false }; lugares?.push({ tipo, m: m.clone(), datos, pieza });
       const circulos = typeof def.bultos === 'function' ? def.bultos(datos ?? {}) : def.bultos ?? [[0, 0, def.radio]];
-      for (const [bx, bz, r] of circulos) { const q = new T.Vector3(bx, 0, bz).applyMatrix4(m); bultos.push({ x: q.x, z: q.z, r: r * e }); }
+      for (const [bx, bz, r] of circulos) { const q = new T.Vector3(bx, 0, bz).applyMatrix4(m); const b = { x: q.x, z: q.z, r: r * e, pieza }; bultos.push(b); pieza.bultos.push(b); }
       const juntas = juntasDe(tipo, datos); if (!juntas.length) continue;
       if (juntas.every(([material]) => conColor(material))) {
-        for (const [material, geometria] of juntas) { if (!juntos.has(material)) juntos.set(material, []); juntos.get(material)!.push(geometria.clone().applyMatrix4(m)); }
+        for (const [material, geometria] of juntas) { if (!juntos.has(material)) juntos.set(material, []); juntos.get(material)!.push(geometria.clone().applyMatrix4(m)); const o = van.get(material) ?? 0, n = geometria.getAttribute('position').count; van.set(material, o + n); if (pieza.bultos.length) { if (!duenos.has(material)) duenos.set(material, []); duenos.get(material)!.push([pieza, o, n]); } }
       } else {
-        if (!repetidos.has(tipo)) repetidos.set(tipo, { juntas, lugares: [] });
-        repetidos.get(tipo)!.lugares.push(m.clone());
+        if (!repetidos.has(tipo)) repetidos.set(tipo, { juntas, lugares: [], piezas: [] });
+        const q = repetidos.get(tipo)!; q.lugares.push(m.clone()); q.piezas.push(pieza);
       }
     }
   }
-  for (const [tipo, { juntas, lugares }] of repetidos) {
+  for (const [tipo, { juntas, lugares, piezas }] of repetidos) {
+    const sacable = (malla: T.InstancedMesh) => piezas.forEach((p, i) => { if (p.bultos.length) p.sacar.push(() => { malla.setMatrixAt(i, NADA); malla.instanceMatrix.needsUpdate = true; }); });
     for (const [material, geometria] of juntas) {
       const malla = new T.InstancedMesh(geometria, vidrioDe(tipo, material) ?? materialDe(material, granito), lugares.length);
-      lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.castShadow = malla.receiveShadow = true; malla.name = tipo; grupo.add(malla);
+      lugares.forEach((l, i) => malla.setMatrixAt(i, l)); malla.castShadow = malla.receiveShadow = true; malla.name = tipo; grupo.add(malla); sacable(malla);
     }
-    for (const l of alumbrar(tipo, lugares, piso)) grupo.add(l);
+    for (const l of alumbrar(tipo, lugares, piso)) { grupo.add(l); sacable(l); }
   }
   for (const [material, partes] of juntos) {
     const malla = new T.Mesh(mergeGeometries(partes), materialDe(material, granito));
     malla.receiveShadow = true; malla.castShadow = material !== 'banderin'; // los banderines son tan chicos que su sombra no se ve
-    malla.name = material; grupo.add(malla);
+    malla.name = material; grupo.add(malla); const v = malla.geometry.getAttribute('position') as T.BufferAttribute; for (const [p, o, n] of duenos.get(material) ?? []) p.sacar.push(() => borrar(v, o, n));
   }
 }

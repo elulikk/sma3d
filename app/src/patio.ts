@@ -1,3 +1,4 @@
+import type { Pieza } from './muebles';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -17,7 +18,8 @@ let alcance = 45;
 export const alcancePatio = (m: number) => { alcance = m; };
 const ANTES = 60, VUELVE = 4;
 
-export interface Lugar { tipo: string; m: T.Matrix4; datos?: Datos }
+const NADA = new T.Matrix4().makeScale(0, 0, 0).setPosition(0, -1e5, 0);
+export interface Lugar { tipo: string; m: T.Matrix4; datos?: Datos; pieza?: Pieza }
 declare const __VERSION__: string;
 
 const madera = (map: T.Texture | null) => { if (map) map.anisotropy = 4; return new T.MeshLambertMaterial({ map }); };
@@ -59,14 +61,17 @@ function tinte(color: string | undefined, era: string) {
   const a = new T.Color(color), b = new T.Color(era); return new T.Color(a.r / b.r, a.g / b.g, a.b / b.b);
 }
 const AZUL = '#234a80', deLona = (color = AZUL) => (color === AZUL ? 'sombrilla' : `sombrilla ${color}`);
+/** `de`: a qué lugar pertenece. */
+interface Puesta { m: T.Matrix4; color: T.Color; de: number }
 /** Qué modelo va en cada lugar, y dónde. Los largos se arman repitiendo tramos. */
-export function repartir(lugares: Lugar[]): Map<string, { m: T.Matrix4; color: T.Color }[]> {
-  const sale = new Map<string, { m: T.Matrix4; color: T.Color }[]>();
+export function repartir(lugares: Lugar[]): Map<string, Puesta[]> {
+  const sale = new Map<string, Puesta[]>(); let de = 0;
   const pon = (n: string, base: T.Matrix4, x = 0, y = 0, z = 0, giro = 0, escala = new T.Vector3(1, 1, 1), color = COMUN) => {
     const m = base.clone().multiply(new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), giro), escala));
-    if (!sale.has(n)) sale.set(n, []); sale.get(n)!.push({ m, color });
+    if (!sale.has(n)) sale.set(n, []); sale.get(n)!.push({ m, color, de });
   };
   lugares.forEach(({ tipo, m, datos = {} }, k) => {
+    de = k;
     if (tipo === 'barril') { pon('barril', m, 0, 0, 0, k * 2.1, undefined, tinte(datos.color, '#5f3a27')); pon(datos.con === 'flores' ? 'flor' : 'mata', m, 0, 0.886, 0, k * 1.3); }
     else if (tipo === 'pizarra') pon(datos.fondo ? 'blanca' : 'negra', m);
     else if (tipo === 'mesa-bar') {
@@ -100,6 +105,10 @@ export class Patio {
     if (si !== va) return false;
     this.simple.visible = !si; this.cerca.visible = si; return true;
   }
+  private rotos = new Set<number>(); private filas: [T.InstancedMesh, Puesta[]][] = [];
+  /** Llevaron por delante lo de ese lugar: tampoco va en la versión detallada. */
+  sacar(k: number) { this.rotos.add(k); this.esconder(); }
+  private esconder() { for (const [malla, l] of this.filas) l.forEach((q, i) => { if (this.rotos.has(q.de)) { malla.setMatrixAt(i, NADA); malla.instanceMatrix.needsUpdate = true; } }); }
   private pedir() {
     this.pidiendo = true;
     bajar().then((modelos) => {
@@ -107,8 +116,9 @@ export class Patio {
       const g = new T.Group(); g.name = 'patio-cerca';
       for (const [n, l] of repartir(this.lugares)) {
         const { g: forma, m } = (modelos[n] ??= { g: sombrilla(n.split(' ')[1]), m: modelos.sombrilla.m }), malla = new T.InstancedMesh(forma, m, l.length), tenida = l.some((q) => q.color !== COMUN);
-        l.forEach((q, i) => { malla.setMatrixAt(i, q.m); if (tenida) malla.setColorAt(i, q.color); }); malla.castShadow = malla.receiveShadow = true; malla.name = n; g.add(malla);
+        l.forEach((q, i) => { malla.setMatrixAt(i, q.m); if (tenida) malla.setColorAt(i, q.color); }); malla.castShadow = malla.receiveShadow = true; malla.name = n; g.add(malla); this.filas.push([malla, l]);
       }
+      this.esconder();
       this.cerca = g; this.grupo.add(g); g.visible = false;
     }, (e) => { console.warn('patio', e); this.pidiendo = false; this.espera = performance.now() + 15000; }); // queda la simple
   }

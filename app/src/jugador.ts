@@ -1,11 +1,11 @@
 import { cotaAgua, type Lago, type Relieve } from './relieve';
 import { ACELERA, objetivo, topeDe } from './velocidad';
 
-export type Modo = 'caminar' | 'volar';
+export type Modo = 'caminar' | 'volar' | 'auto';
 /** Con qué se vuela. */
 export type Estilo = 'traje' | 'parca';
 export interface Entrada { adelante: number; costado: number; vertical: number; rapido: boolean; saltar: boolean }
-export const OJOS = { caminar: 1.55, volar: 0 };
+export const OJOS = { caminar: 1.55, volar: 0, auto: 1.2 };
 /** Al echar a volar desde el piso: hasta qué altura sube solo y en cuántos segundos. */
 export const DESPEGUE = { alto: 3.3, dura: 0.9, /** Segundos hasta tomar toda la velocidad. */ toma: 2.8 };
 export const suave = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
@@ -104,6 +104,7 @@ export class Jugador {
   }
 
   paso(e: Entrada, dt: number) {
+    if (this.modo === 'auto') return; // lo lleva el auto (manejo.ts)
     const fx = -Math.sin(this.giro), fz = -Math.cos(this.giro);
     if (this.modo === 'volar') { this.limite(dt); this.volar(e, dt, fx, fz); }
     else { this.andar(e, dt, fx, fz); this.apoyar(e, dt); }
