@@ -270,6 +270,40 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Ermita en triángulo: dos vigas claras en A, fondo oscuro, la imagen y un banco adelante. */
+  'ermita-a': { radio: 0.7, modelo: ({ color = '#eceae2', fondo = '#4a3a2e' }: Datos = {}) => {
+    const p = new Piezas(); for (const s of [-1, 1]) viga(p, [s * 0.8, 0, 0], [s * 0.02, 2.45, 0], 0.17, 0.22, color);
+    for (let i = 0; i < 6; i++) p.caja('pintado', 1.2 - i * 0.2, 0.32, 0.06, 0, 0.1 + i * 0.32, 0.08, fondo);
+    p.caja('pintado', 0.2, 0.55, 0.12, 0, 0.75, -0.02, '#d9d3c4'); p.suma('pintado', new T.SphereGeometry(0.09, 7, 5).translate(0, 1.38, -0.02), '#d9d3c4');
+    p.caja('pintado', 1.3, 0.08, 0.34, 0, 0.42, -0.45, '#6b4a30'); for (const x of [-0.55, 0.55]) p.caja('pintado', 0.09, 0.42, 0.3, x, 0, -0.45, '#4a3424');
+    return p;
+  } },
+
+  /** Araucaria: tronco derecho y pisos de ramas gruesas que se levantan en la punta. */
+  araucaria: { radio: 0.35, modelo: ({ color = '#2c4630', alto = 9 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.06, alto * 0.025, alto * 0.95, 8).translate(0, alto * 0.475, 0), '#5d4a3a');
+    const n = 10; for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), y = alto * (0.2 + 0.73 * k), r = alto * 0.24 * (1 - 0.75 * k);
+      for (let j = 0; j < 7; j++) {
+        const a = j * 0.898 + i * 0.52, l = r * (0.85 + 0.3 * azarDe(i, j + 7)), c = tono(color, 0.8 + 0.4 * azarDe(i * 5, j));
+        const rama = (z0: number, y0: number, largo: number, cae: number, grueso: number) => p.suma('pintado', new T.CylinderGeometry(grueso * 0.6, grueso, largo, 4, 1, true).translate(0, largo / 2, 0).rotateX(cae).translate(0, y + y0, z0).rotateY(a), c);
+        rama(0, 0, l * 0.75, 1.75, alto * 0.015); rama(l * 0.73, -l * 0.13, l * 0.4, 0.75, alto * 0.014);
+      }
+    }
+    p.suma('pintado', new T.SphereGeometry(alto * 0.04, 7, 5).translate(0, alto * 0.96, 0), color);
+    return p;
+  } },
+
+  /** Ciprés: una llama angosta y tupida desde casi el suelo. */
+  cipres: { radio: 0.35, modelo: ({ color = '#2b4128', alto = 11 }: Datos = {}) => {
+    const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.1, 0.17, alto * 0.2, 7).translate(0, alto * 0.1, 0), '#5d4a3a');
+    const n = 46; for (let i = 0; i < n; i++) {
+      const k = i / (n - 1), ancho = alto * 0.085 * Math.sin(Math.PI * (0.18 + 0.82 * k)) + 0.12, a = i * 2.4;
+      p.suma('pintado', new T.IcosahedronGeometry(ancho * 0.75, 0).scale(1, 1.9, 1).translate(Math.cos(a) * ancho * 0.45, alto * (0.14 + 0.78 * k), Math.sin(a) * ancho * 0.45), tono(color, 0.75 + 0.5 * azarDe(i, 11)));
+    }
+    return p;
+  } },
+
   /** Surtidor de nafta de dos caras. */
   surtidor: { radio: 0.45, modelo: ({ color = '#1c4fa3', fondo = '#f1f0ea' }: Datos = {}) => { const p = new Piezas(); surtidor(p, p, 0, 0, 0, color, fondo); return p; } },
 
@@ -321,6 +355,23 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Vallita baja de hierro que rodea los céspedes de la costanera. */
+  'vallita-hierro': { radio: 0.1, bultos: ({ largo = 3 }) => enFila(largo, 0.06), modelo: ({ color = '#26282a', largo = 3, alto = 0.38 }: Datos = {}) => {
+    const p = new Piezas(), n = Math.max(1, Math.round(largo / 1.5));
+    for (const h of [alto - 0.04, alto * 0.45]) p.caja('pintado', largo, 0.035, 0.035, 0, h, 0, color);
+    for (let i = 0; i <= n; i++) p.caja('pintado', 0.05, alto, 0.05, (i / n - 0.5) * largo, 0, 0, color);
+    return p;
+  } },
+
+  /** Poste rústico de madera con dos reflectores, los de la costanera. */
+  'poste-reflector': { radio: 0.15, modelo: ({ color = '#8a5a34', alto = 5.6 }: Datos = {}) => {
+    const p = new Piezas();
+    p.caja('pintado', 0.22, alto, 0.22, 0, 0, 0, color); p.caja('pintado', 0.04, alto - 1.2, 0.02, 0.05, 0.4, -0.115, tono(color, 0.6));
+    for (const [s, h] of [[-1, alto - 0.95], [1, alto - 0.7]]) { p.caja('pintado', 0.5, 0.05, 0.05, s * 0.3, h + 0.08, 0, '#303336'); p.caja('pintado', 0.34, 0.16, 0.24, s * 0.56, h, -0.02, '#3a3d40'); p.caja('pintado', 0.3, 0.02, 0.2, s * 0.56, h - 0.02, -0.02, '#e8e6d8'); }
+    p.caja('pintado', 0.14, 0.3, 0.06, 0, 1.3, -0.14, '#202224');
+    return p;
+  } },
+
   /** Cerco vivo de matas mezcladas, verdes con alguna roja o amarilla. */
   'seto-variado': { radio: 0.5, bultos: ({ largo = 4, ancho = 1 }) => enFila(largo, ancho / 2), modelo: ({ color = '#4a6430', fondo = '#643a2c', largo = 4, ancho = 1, alto = 1.9 }: Datos = {}) => {
     const p = new Piezas(), n = Math.max(2, Math.round(largo / 0.7));
@@ -364,6 +415,114 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     }
     hueso([0.5, y + 1.22, 0], [0.82, y + 1.78, 0], 0.2, 0.11, 9); pon(new T.SphereGeometry(0.12, 10, 8).scale(1.15, 1, 0.8).translate(0.87, y + 1.84, 0)); hueso([0.88, y + 1.83, 0], [1.16, y + 1.74, 0], 0.095, 0.055, 8);
     hueso([-0.66, y + 1.2, 0], [-0.78, y + 1.02, 0], 0.05, 0.02, 5); return p;
+  } },
+
+  /** Auto estacionado, con la trompa hacia +x. */
+  auto: { radio: 0.85, bultos: () => enFila(4.2, 0.9), modelo: ({ color = '#e8e8e6' }: Datos = {}) => {
+    const p = new Piezas(), pon = (c: T.ColorRepresentation, w: number, h: number, d: number, x: number, y: number) => p.caja('pintado', w, h, d, x, y, 0, c);
+    for (const x of [-1.3, 1.32]) for (const s of [-1, 1]) for (const [r, a, c] of [[0.32, 0.22, '#17181a'], [0.18, 0.24, '#9aa0a4']] as const) p.suma('pintado', new T.CylinderGeometry(r, r, a, 12).rotateX(Math.PI / 2).translate(x, 0.32, s * 0.76), c);
+    pon(color, 4.2, 0.55, 1.74, 0, 0.34); pon('#2b3d47', 2.3, 0.5, 1.64, -0.4, 0.89); pon(color, 1.85, 0.09, 1.66, -0.5, 1.39);
+    for (const x of [-1.5, -0.45, 0.62]) pon(color, 0.1, 0.5, 1.68, x, 0.89);
+    for (const s of [-1, 1]) { p.caja('pintado', 0.05, 0.14, 0.34, -2.11, 0.66, s * 0.62, '#a8231f'); p.caja('pintado', 0.05, 0.13, 0.38, 2.11, 0.64, s * 0.6, '#f4f1dc'); }
+    return p;
+  } },
+
+  /** Moto estacionada, con el frente hacia +x. */
+  moto: { radio: 0.3, bultos: () => enFila(2, 0.35), modelo: ({ color = '#1c1e21' }: Datos = {}) => {
+    const p = new Piezas();
+    for (const x of [-0.68, 0.68]) p.suma('pintado', new T.TorusGeometry(0.25, 0.07, 6, 14).translate(x, 0.32, 0), '#17181a');
+    p.caja('pintado', 0.8, 0.26, 0.22, -0.05, 0.36, 0, '#3a3d40'); p.caja('pintado', 0.5, 0.22, 0.28, 0.15, 0.62, 0, color); p.caja('pintado', 0.6, 0.1, 0.24, -0.38, 0.68, 0, '#17181a');
+    viga(p, [0.68, 0.32, 0], [0.42, 0.98, 0], 0.07, 0.07, '#9aa0a4'); p.caja('pintado', 0.06, 0.05, 0.6, 0.4, 0.96, 0, '#2b2e31'); p.caja('pintado', 0.14, 0.16, 0.18, 0.56, 0.74, 0, color);
+    return p;
+  } },
+
+  /** Carrito de supermercado: canasto de alambre sobre cuatro rueditas. */
+  carrito: { radio: 0.35, modelo: ({ color = '#aeb4b8' }: Datos = {}) => {
+    const p = new Piezas();
+    for (const x of [-0.32, 0.32]) for (const z of [-0.22, 0.22]) { p.caja('pintado', 0.09, 0.09, 0.05, x, 0, z, '#222426'); viga(p, [x, 0.08, z], [x * 1.1, 0.55, z], 0.025, 0.025, color); }
+    for (const h of [0.55, 0.72, 0.95]) { for (const z of [-0.25, 0.25]) p.caja('pintado', 0.82, 0.02, 0.02, 0, h, z, color); for (const x of [-0.41, 0.41]) p.caja('pintado', 0.02, 0.02, 0.5, x, h, 0, color); }
+    for (let x = -0.41; x < 0.42; x += 0.137) for (const z of [-0.25, 0.25]) p.caja('pintado', 0.012, 0.4, 0.012, x, 0.55, z, color);
+    p.caja('pintado', 0.04, 0.035, 0.56, -0.5, 1.02, 0, '#2f6b3f'); for (const z of [-0.25, 0.25]) viga(p, [-0.41, 0.95, z], [-0.5, 1.03, z], 0.02, 0.02, color);
+    return p;
+  } },
+
+  /** Bolardo de madera, cuadrado y con la cabeza biselada: los de la costanera. */
+  'bolardo-madera': { radio: 0.14, modelo: ({ color = '#6e4526', alto = 0.9 }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', 0.18, alto + 0.04, 0.18, 0, -0.1, 0, color); p.caja('pintado', 0.2, 0.06, 0.2, 0, alto - 0.14, 0, tono(color, 0.55)); p.caja('pintado', 0.14, 0.05, 0.14, 0, alto - 0.06, 0, tono(color, 1.25));
+    return p;
+  } },
+
+  /** Farol alto de poste de madera, con un plato chato arriba y dos brazos cortos. */
+  'farol-madera': { radio: 0.16, modelo: ({ color = '#8a4e2a', alto = 4.6 }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', 0.22, alto + 0.1, 0.22, 0, -0.1, 0, color); p.caja('pintado', 0.3, 0.14, 0.3, 0, 0, 0, tono(color, 0.7));
+    for (const s of [-1, 1]) { p.caja('pintado', 0.36, 0.07, 0.07, s * 0.24, alto - 0.55, 0, '#3b3d3c'); p.caja('pintado', 0.2, 0.13, 0.16, s * 0.42, alto - 0.66, 0, '#dcd9cc'); }
+    p.suma('pintado', new T.CylinderGeometry(0.55, 0.18, 0.18, 10).translate(0, alto + 0.09, 0), '#57594f'); p.suma('pintado', new T.CylinderGeometry(0.6, 0.6, 0.04, 10).translate(0, alto + 0.2, 0), '#7d7f73');
+    return p;
+  } },
+
+  /** Portón de troncos con travesaño, tabla colgada y dos hojas de estacas. `ancho`: entre los postes. */
+  'porton-troncos': { radio: 0.3, bultos: ({ ancho = 4.4 }) => [-1, 1].map((s) => [(s * ancho) / 2, 0, 0.3]).concat([-0.6, -0.2, 0.2, 0.6].map((k) => [k * ancho * 0.6, 0, 0.3])), modelo: ({ color = '#8d7a62', fondo = '#7a3f28', ancho = 4.4, alto = 3.7 }: Datos = {}) => {
+    const p = new Piezas(), x = ancho / 2;
+    for (const s of [-1, 1]) { p.suma('pintado', new T.CylinderGeometry(0.21, 0.27, alto + 0.2, 9).translate(s * x, (alto - 0.2) / 2, 0), color); p.suma('pintado', new T.CylinderGeometry(0.008, 0.008, x * 1.05, 4).rotateZ(s * 0.95).translate(s * x * 0.55, 1.95, 0), '#3f4142'); }
+    p.suma('pintado', new T.CylinderGeometry(0.16, 0.19, ancho + 1.1, 9).rotateZ(Math.PI / 2).translate(0, alto + 0.05, 0), tono(color, 1.1));
+    for (const s of [-1, 1]) p.caja('pintado', 0.025, 0.3, 0.025, s * ancho * 0.22, alto - 0.42, 0, '#3f4142');
+    p.caja('pintado', ancho * 0.58, 0.42, 0.07, 0, alto - 0.82, 0, fondo); for (const h of [-0.82, -0.44]) p.caja('pintado', ancho * 0.6, 0.04, 0.09, 0, alto + h, 0, tono(fondo, 0.7));
+    for (let u = -x + 0.36; u < x - 0.3; u += 0.17) { if (Math.abs(u) < 0.08) continue; p.caja('pintado', 0.08, 1.32, 0.04, u, 0.08, 0, fondo); }
+    for (const s of [-1, 1]) for (const h of [0.3, 1.14]) p.caja('pintado', x - 0.4, 0.1, 0.07, s * (x / 2 + 0.02), h, 0.05, tono(fondo, 0.8));
+    p.caja('pintado', 0.6, 0.2, 0.02, x * 0.45, 1.05, -0.05, '#e8e6de');
+    return p;
+  } },
+
+  /** Cerco de estacas de madera con sus postes. */
+  'cerco-estacas': { radio: 0.1, bultos: ({ largo = 3 }) => enFila(largo, 0.1), modelo: ({ color = '#7a3f28', largo = 3, alto = 1.35 }: Datos = {}) => {
+    const p = new Piezas(), n = Math.max(1, Math.round(largo / 0.17));
+    for (let i = 0; i <= n; i++) p.caja('pintado', 0.08, alto, 0.035, -largo / 2 + (i * largo) / n, 0.05, 0, tono(color, 0.9 + 0.2 * azarDe(i, 3)));
+    for (const s of [-1, 1]) p.caja('pintado', 0.12, alto + 0.25, 0.12, (s * largo) / 2, -0.1, 0.06, tono(color, 0.7));
+    for (const h of [0.3, alto - 0.2]) p.caja('pintado', largo, 0.09, 0.06, 0, h, 0.05, tono(color, 0.75));
+    return p;
+  } },
+
+  /** Tapia baja de piedra clara irregular, con tapa y placas oscuras. */
+  'tapia-piedra': { radio: 0.3, bultos: ({ largo = 3.2 }) => enFila(largo, 0.3), modelo: ({ color = '#c9c2b2', largo = 3.2, alto = 1.55 }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', largo, alto + 0.1, 0.45, 0, -0.1, 0, tono(color, 0.78));
+    const filas = 6, h = alto / filas; for (let j = 0, k = 0; j < filas; j++) for (let u = -largo / 2 + 0.01; u < largo / 2 - 0.08; k++) { const w = Math.min(0.22 + 0.34 * azarDe(k, 7), largo / 2 - 0.01 - u); p.caja('pintado', w - 0.035, h - 0.035, 0.5, u + w / 2, j * h + 0.02, 0, tono(color, 0.86 + 0.28 * azarDe(k, 11))); u += w; }
+    p.caja('pintado', largo + 0.14, 0.1, 0.6, 0, alto, 0, '#77825f');
+    for (const [u, y, w, q] of [[0.08, 0.6, 0.42, 0.36], [-0.3, 0.6, 0.5, 0.28], [-0.42, 0.98, 0.22, 0.3]]) p.caja('pintado', w, q, 0.04, u * largo, y, -0.26, '#2c2b28');
+    return p;
+  } },
+
+  /** Casilla de tablas con techo de chapa a dos aguas (puesto o garita). */
+  'casilla-madera': { radio: 0.4, bultos: ({ ancho = 2.6, hondo = 2.2 }) => [-1, 1].flatMap((s) => [-1, 1].map((t) => [(s * (ancho - 0.8)) / 2, (t * (hondo - 0.8)) / 2, 0.5])), modelo: ({ color = '#6b4630', fondo = '#6c6a63', ancho = 2.6, hondo = 2.2 }: Datos = {}) => {
+    const p = new Piezas(), alto = 2.15, sube = 0.55; p.caja('pintado', ancho, alto + 0.1, hondo, 0, -0.1, 0, color);
+    for (let u = -ancho / 2 + 0.16; u < ancho / 2; u += 0.22) p.caja('pintado', 0.03, alto, hondo + 0.02, u, 0, 0, tono(color, 0.75));
+    for (const s of [-1, 1]) {
+      const media = hondo / 2 + 0.3, falda = Math.hypot(media, (media * sube) / (hondo / 2)), ang = Math.atan(sube / (hondo / 2));
+      p.suma('pintado', new T.BoxGeometry(ancho + 0.4, 0.06, falda).rotateX(s * ang).translate(0, alto + sube - (media * sube) / hondo + 0.05, (s * media) / 2), fondo);
+      for (let u = -ancho / 2; u <= ancho / 2; u += 0.3) p.suma('pintado', new T.BoxGeometry(0.06, 0.04, falda).rotateX(s * ang).translate(u, alto + sube - (media * sube) / hondo + 0.09, (s * media) / 2), tono(fondo, 0.8));
+    }
+    p.suma('pintado', new T.ExtrudeGeometry(new T.Shape([new T.Vector2(-hondo / 2, 0), new T.Vector2(hondo / 2, 0), new T.Vector2(0, sube)]), { depth: ancho - 0.02, bevelEnabled: false }).rotateY(Math.PI / 2).translate(-ancho / 2 + 0.01, alto, 0), tono(color, 0.9));
+    p.caja('pintado', ancho * 0.55, 0.8, 0.04, -ancho * 0.1, 1.0, -hondo / 2 - 0.01, '#241a12'); p.caja('pintado', ancho * 0.65, 0.07, 0.24, -ancho * 0.1, 0.95, -hondo / 2 - 0.1, tono(color, 1.2));
+    return p;
+  } },
+
+  /** Contenedor de residuos grande, con tapa y cuatro ruedas. */
+  contenedor: { radio: 0.35, bultos: () => enFila(1.2, 0.45), modelo: ({ color = '#2f6b3c' }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', 1.3, 0.85, 0.85, 0, 0.24, 0, color); p.caja('pintado', 1.38, 0.08, 0.93, 0, 1.08, 0, tono(color, 0.8));
+    p.suma('pintado', new T.CylinderGeometry(0.47, 0.47, 1.34, 10, 1, false, 0, Math.PI).rotateZ(Math.PI / 2).scale(1, 0.4, 1).translate(0, 1.15, 0), tono(color, 1.1));
+    for (const s of [-1, 1]) for (const t of [-1, 1]) p.suma('pintado', new T.CylinderGeometry(0.12, 0.12, 0.08, 9).rotateZ(Math.PI / 2).translate(s * 0.55, 0.12, t * 0.33), '#1d1d1d');
+    for (const s of [-1, 1]) p.caja('pintado', 0.06, 0.7, 0.04, s * 0.4, 0.3, -0.44, tono(color, 0.75));
+    return p;
+  } },
+
+  /** Estación solar: dos columnas, termotanque y paneles inclinados arriba, banco y cartel. */
+  'estacion-solar': { radio: 0.2, bultos: () => [[-0.9, 0, 0.25], [0, 0, 0.3], [0.9, 0, 0.25]], modelo: ({ color = '#2c3033', fondo = '#a5622f' }: Datos = {}) => {
+    const p = new Piezas();
+    for (const s of [-1, 1]) { p.caja('pintado', 0.34, 2.45, 0.2, s * 0.9, -0.1, 0, color); p.caja('pintado', 0.22, 1.7, 0.22, s * 0.9, 0.45, 0, fondo); }
+    p.caja('pintado', 1.6, 0.07, 0.42, 0, 0.45, 0, fondo); p.caja('pintado', 1.6, 0.4, 0.06, 0, 0.75, 0.18, fondo); p.caja('pintado', 2.4, 0.1, 0.5, 0, 2.35, 0, '#9aa0a3');
+    for (const [s, c] of [[-1, '#c9cdd0'], [1, '#27364f']] as const) { p.suma('pintado', new T.BoxGeometry(1.15, 0.06, 1.35).rotateX(-0.6).translate(s * 0.66, 2.9, -0.1), c); p.caja('pintado', 0.06, 0.75, 0.06, s * 1.1, 2.4, 0.3, '#9aa0a3'); for (const u of [-0.29, 0, 0.29]) p.suma('pintado', new T.BoxGeometry(0.015, 0.07, 1.35).rotateX(-0.6).translate(s * 0.66 + u, 2.904, -0.103), '#e6e8ea'); }
+    p.suma('pintado', new T.CylinderGeometry(0.21, 0.21, 1.3, 12).rotateZ(Math.PI / 2).translate(-0.66, 3.4, 0.35), '#d8dcdd');
+    p.caja('pintado', 1.9, 0.34, 0.05, 0.85, 2.08, -0.3, '#eef0ec'); letrero(p, 'ESTACION SOLAR', 1.65, 0.2, 2.25, -0.33, '#1d4f43');
+    return p;
   } },
 
   /** Camioneta doble cabina estacionada, con la trompa hacia +x. `texto`: letras comunes en las puertas. */

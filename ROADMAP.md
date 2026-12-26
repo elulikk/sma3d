@@ -64,7 +64,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 
 ### Frentes del centro, arbustos y rendimiento (v0.17, hecho)
 - `6_edificios.py`: los edificios hechos a mano fuera de la avenida arman su frente mirando a su calle más cercana.
-- Falta mirar: calle Moreno, el resto de Pérez y Drury, y el Centro Cívico (Cooperativa Telefónica, Teatro San José, Museo Primeros Pobladores, Artesanías Neuquinas). Diez edificios siguen por regla porque no tienen foto útil.
+- Falta mirar: calle Moreno, el resto de Pérez y Drury, y el Centro Cívico (Cooperativa Telefónica, Museo Primeros Pobladores, Artesanías Neuquinas). Diez edificios siguen por regla porque no tienen foto útil.
 - Arbustos, piedras y césped (`maleza.ts`, `arbustos_realistas.py`, `textura_cesped.py`): van con «Árboles y arbustos realistas». Los arbustos lejanos todavía se ven algo redondos.
 - Falta medir en una placa más floja y en un celular de verdad.
 
@@ -427,7 +427,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - `tienda.ts`: Tienda Elordi, Paimún y MAG, de dos capturas. Supuestos: los tachos, el contrafrente y el fondo de los locales.
 
 ### Barra de la parca, riscos y orilla transparente (v0.85, hecho)
-- Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez.
+- Barra (`dios/modo.ts`): usa los mismos desastres del modo dios; la mira va en el medio de la pantalla. Al tomar la parca se preparan los sombreadores, una vez. Arranca en «Nada», el primer botón, sin ningún poder: la rueda elige, el clic tira, T cambia el tamaño y R reconstruye; 1, 2 y 3 siempre cambian de modo.
 - Riscos (`19_riscos.py`, `riscos.ts`): 24.076, puestos por regla donde no hay árboles y hay ladera; lejos de calles, casas, agua, pistas de esquí y campos. La forma sale de una piedra escaneada de Poly Haven (CC0). Hay que volver a correrlo si cambian los árboles.
 - Costo medido de los riscos: cerca de 0,9 ms por cuadro con unos 5.000 a la vista.
 - Lago (`ambiente.ts`): `CLARA` es cuánto tapa cada metro de agua y `ORILLA` cuánto se ve en el borde.
@@ -461,6 +461,20 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### BPN (v0.97, hecho: `app/src/bpn.ts`)
 - Belgrano y Gabriel Obeid, con jardín, vereda y playa; la puerta da a Obeid. Props nuevos: camioneta y camión blindado.
 - Medidas estimadas y fondos supuestos. La torre blanca de las fotos viejas se tomó como reemplazada. Los vehículos no frenan al caminar.
+
+### Costanera del Lácar (v0.98, hecho)
+- De Roca al muelle, según capturas de calle. Falta revisar en el lugar anchos y posiciones, las casillas de la isleta (fotos de 2014) y el texto del cartel del portón.
+
+### Teatro San José (v0.99, hecho)
+- Modelado a mano con una captura de calle. Estimados: ancho, alturas, retiro del frente, costados y fondo. Falta el árbol colgante de la izquierda.
+
+### La Vieja Deli (hecho)
+- Alturas, fondos y el lado este son estimados; faltan fotos de atrás.
+
+- [ ] La Anónima y el Club Lácar: faltan fotos para corregir alturas, aberturas y el frente del club.
+
+### Parroquia San José, costado de Drury (v0.102, hecho)
+- Costado de piedra, jardín y las casas vecinas, a ojo sobre capturas de calle. Falta el edificio moderno de atrás de la casa crema; con fotos propias se corrigen medidas.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

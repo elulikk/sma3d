@@ -92,7 +92,9 @@ for e in json.loads((CRUDO / "edificios.json").read_text(encoding="utf-8"))["edi
     if "frente_ochava" in f:
         p, q = lados[f["frente_ochava"]["lado"]]; d = (q - p) / np.linalg.norm(q - p) * 1.5; n = np.array([d[1], -d[0]]) * 9; patios.append(Polygon([p - d, p - d + n, q + d + n, q + d]))
 patios.append(Polygon([[364.16, 154.71], [406.23, 172.56], [415.06, 151.76], [372.99, 133.9]]))      # la galería del 970 de San Martín (galeria.ts): sus árboles van a mano
-prohibido = edificios + calles + centro_a_mano + galerias + patios + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py
+# las canchas del Club Lácar (app/src/lacar.ts, CANCHAS)
+canchas = [Polygon(p) for p in [[[-228.03, 126.99], [-217.24, 131.77], [-202.25, 97.94], [-213.04, 93.16]], [[-221.08, 89.6], [-202.25, 97.94], [-191.11, 72.8], [-209.94, 64.46]], [[-222.38, 58.95], [-191.11, 72.8], [-173.93, 34.04], [-205.2, 20.18]], [[-269.8, 153.87], [-236.43, 168.66], [-228.53, 150.83], [-261.9, 136.04]], [[-285.71, 139.17], [-272.45, 145.04], [-267.39, 133.61], [-280.64, 127.74]]]]
+prohibido = canchas + edificios + calles + centro_a_mano + galerias + patios + [Polygon(p) for p in TIERRA_SUELTA] + [p for _, p in faltantes()]      # los de 5_contornos.py
 indice = STRtree(prohibido)
 espacios = verdes(osm)
 manzanas = shapely.union_all([pol([m]) for m in centro["manzanas"]]).buffer(12)

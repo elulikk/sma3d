@@ -210,9 +210,9 @@ input[type=range]::-moz-range-thumb{width:1.25rem;height:1.25rem;border:0;border
 }
 /* Barra de la parca */
 #poderesParca,#punto{display:none}
-[data-estilo=parca] #barraModos kbd{visibility:hidden}
 [data-estilo=parca]:not(.dios) #poderesParca{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(max(var(--borde),env(safe-area-inset-bottom)) + 5.6rem);display:flex;gap:2px;padding:8px;max-width:calc(100vw - 2*var(--borde))}
 [data-estilo=parca]:not(.dios) #punto{display:block;position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(11,26,30,.7);pointer-events:none}
+#poderesParca.nada+#punto{display:none}
 #poderesParca button{position:relative;display:grid;justify-items:center;align-content:center;gap:.15rem;width:4.7rem;height:3.9rem;padding:.3rem .1rem;border-radius:7px;font-size:.74rem;line-height:1.1}
 #poderesParca button:hover{background:rgba(242,239,230,.14)}#poderesParca button[aria-pressed=true]{background:var(--lenga);color:#fff}
 #poderesParca .ic{width:1.6rem;height:1.6rem}#poderesParca kbd{position:absolute;left:.3rem;top:.2rem}

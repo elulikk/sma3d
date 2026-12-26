@@ -158,29 +158,6 @@ function cooperativa(): Piezas {
   return p;
 }
 
-/** Teatro San José: galpón de madera barnizada con aberturas blancas. Al frente, la casita octogonal de informes. -z sale a la calle Drury. */
-function teatro(): Piezas {
-  const p = new Piezas(), A = 15.2, F = 29.8;
-  for (const x of [0, A]) for (const z of [0, F]) p.caja('blanco', 0.26, 3.4, 0.26, x, 0, z);
-  for (const s of [-1, 1]) barra(p, 'barniz', A / 2, 7.05, A / 2 + s * 8.1, 3, -0.56, 0.24); // tablas del borde del techo
-  abertura(p, 'blanco', 'barniz', 7.6, 0.05, 2.3, 2.5); p.caja('blanco', 0.08, 2.5, 0.14, 7.6, 0.05, -0.06); abertura(p, 'blanco', 'vidrio', 7.6, 2.95, 2.3, 0.75, 0, false, true);
-  abertura(p, 'blanco', 'vidrio', 13, 0.05, 1, 2.2); abertura(p, 'blanco', 'vidrio', 2.4, 0.05, 1, 2.2); abertura(p, 'blanco', 'vidrio', 7.6, 5, 0.8, 0.9);
-  p.caja('madera', 0.9, 0.6, 0.08, 11.2, 1.4, -0.05); p.caja('piedra', 4, 0.14, 1.6, 7.6, -0.12, -0.8);
-  for (let z = 3.2; z < F - 1; z += 4.7) abertura(p, 'blanco', 'vidrio', z, 0.85, 1, 1.5, 0, true);
-  for (const x of [3.6, 11.6]) p.caja('blanco', 1.24, 1.74, 0.12, x, 0.73, F), p.caja('vidrio', 1, 1.5, 0.18, x, 0.85, F);
-  // casita de informes: ocho lados, ventanas repartidas y techo de tejuela
-  const x = -1.8, z = -4.6, r = 1.9, cara = 2 * r * Math.tan(Math.PI / 8);
-  p.suma('barniz', new T.CylinderGeometry(r / Math.cos(Math.PI / 8), r / Math.cos(Math.PI / 8), 3, 8).rotateY(Math.PI / 8).translate(x, 0.9, z));
-  for (let i = 0; i < 8; i++) {
-    const giro = (m: Material, g: T.BufferGeometry) => p.suma(m, g.rotateY(i * Math.PI / 4).translate(x, 0, z));
-    giro('blanco', new T.BoxGeometry(cara * 0.78, 1.1, 0.08).translate(0, 1.6, r)); giro('vidrio', new T.BoxGeometry(cara * 0.68, 0.98, 0.1).translate(0, 1.6, r + 0.01));
-    for (const u of [-0.17, 0.17]) giro('blanco', new T.BoxGeometry(0.05, 1, 0.12).translate(u * cara, 1.6, r + 0.01)); giro('blanco', new T.BoxGeometry(cara * 0.7, 0.05, 0.12).translate(0, 1.6, r + 0.01));
-  }
-  p.suma('teja', new T.CylinderGeometry(0.95, 2.85, 0.85, 8).rotateY(Math.PI / 8).translate(x, 2.8, z));
-  p.suma('barniz', new T.CylinderGeometry(0.85, 0.85, 0.7, 8).rotateY(Math.PI / 8).translate(x, 3.5, z)); p.suma('teja', new T.ConeGeometry(1.3, 0.8, 8).rotateY(Math.PI / 8).translate(x, 4.2, z));
-  return p;
-}
-
 /** Artesanías Neuquinas: sobre el techo bajo asoma una lucerna corrida de tablas claras. -z sale a Rosas y a la plaza. */
 function artesanias(): Piezas {
   const p = new Piezas(), A = 9.9, F = 21.7, L = 3.1, y = 3, alto = 5.7; // L: el cuerpo de piedra de la entrada, a la derecha del que mira
@@ -334,7 +311,6 @@ export const HITOS: Record<string, { modelo: () => Piezas; rotulos?: () => T.Obj
   '451972974': { modelo: parques, desde: 1, hasta: 0 },
   '815953968': { modelo: municipalidad, desde: 6, hasta: 5 },
   '815953970': { modelo: cooperativa, desde: 1, hasta: 0 },
-  '815953971': { modelo: teatro, desde: 3, hasta: 2 },
   '451965883': { modelo: artesanias, desde: 1, hasta: 0 },
   '815953962': { modelo: mamusia, rotulos: mamusiaRotulos, desde: 3, hasta: 2 },
   '815953964': { modelo: banco, desde: 4, hasta: 3 },

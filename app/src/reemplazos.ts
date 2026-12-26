@@ -1,10 +1,11 @@
-/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, comisaria.ts, bpn.ts, caso.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
-export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '1271290609', '836905449', 'local-elordi-664', 'porton-elordi-662', 'caso-comercial-660', 'madera-elordi-650', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
+/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, comisaria.ts, bpn.ts, teatro.ts, viejadeli.ts, anonima.ts, lacar.ts, drury.ts, caso.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
+export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '1271290609', '836905449', '815953971', '664749589', '55728769', '945580182', '952143590', '952143585', '952143584', 'club-lacar-gimnasio', '836815438', '1377030909', 'local-elordi-664', 'porton-elordi-662', 'caso-comercial-660', 'madera-elordi-650', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
 /** El techo de la punta del muelle: se camina por abajo, así que tampoco se choca. */
 export const ABIERTOS = new Set(['664958376']);
 export const dibujado = (id: string) => !MODELADOS.has(id) && !ABIERTOS.has(id);
 /** Contornos (este, norte) de los que están en cuadrados con detalle, para sacarlos también del volumen que se ve de lejos. */
 export const HUELLAS = [
+  [151.13, 95.49, 174.43, 104.57, 169.52, 117.15, 146.23, 108.07],
   [315.16, 215.5, 310.72, 225.45, 298.2, 220.14, 295.92, 214.5, 301.42, 201.3, 310.95, 205.46, 307.89, 212.41],
   [350.15, 230.57, 345.78, 240.88, 310.71, 225.99, 315.08, 215.68],
   [399.58, 130.9, 386.7, 125.42, 406.64, 78.7, 419.52, 84.17],
@@ -30,6 +31,15 @@ export const HUELLAS = [
   [329.58, 132.43, 332.63, 125.25, 337.74, 122.81, 345.66, 126.17, 340.95, 137.26],
   [351.15, 407.54, 358.46, 404.87, 386.67, 417.96, 381.53, 429.03, 360.12, 419.09, 359.79, 419.82, 357.52, 418.76, 350.68, 433.5, 341.15, 429.08],
   [413.36, -77.63, 421.05, -95.76, 427.27, -93.12, 428.44, -95.88, 432.81, -94.03, 434.3, -97.53, 438.44, -95.77, 437.19, -92.82, 439.95, -91.65, 438.93, -89.26, 445.1, -86.64, 437.01, -67.58],
+  [-438.7, -366.9, -445.08, -366.4, -445.51, -371.99, -449.4, -371.69, -450.39, -384.6, -442.52, -385.21, -442.11, -379.87, -439.71, -380.06, -439.41, -376.17, -436.02, -376.43, -435.63, -371.24, -439.02, -370.98],
+  [-260.82, 33.38, -224.71, 49.16, -249.76, 107.41, -291.18, 89.82, -285.47, 76.93, -280.35, 79.19],
+  [-292.25, 121.83, -242.6, 143.83, -232.51, 121.07, -282.16, 99.07],
+  [-234.52, 93.27, -225.56, 97.24, -213.69, 70.45, -222.65, 66.48],
+  [-239.46, 114.27, -235.43, 116.05, -227.13, 97.31, -231.15, 95.53],
+  [-232.8, 110.11, -228.78, 111.89, -223.1, 99.09, -227.13, 97.31],
+  [-307.56, 121.83, -294.94, 127.42, -281.17, 96.33, -293.78, 90.74],
+  [205.16, 98.03, 209.58, 89.2, 219.39, 94.08, 214.97, 102.91],
+  [209.66, 124.79, 215.82, 109.66, 219.45, 111.12, 220.49, 108.58, 248.0, 119.69, 244.69, 127.84, 228.84, 121.45, 224.97, 130.98],
   [371.95, 298.01, 368.44, 306.27, 360.16, 302.76, 363.67, 294.49],
   [368.44, 306.27, 364.46, 315.66, 364.09, 315.51, 368.08, 306.12],
   [364.46, 315.66, 360.43, 325.14, 348.47, 320.07, 352.49, 310.58],
