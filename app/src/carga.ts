@@ -12,7 +12,7 @@ import type { Portero } from './portero';
  */
 const ETAPAS = { bajar: [0, 0.35, 'Bajando el terreno y el pueblo'], armar: [0.35, 0.45, 'Armando cerros y calles'], placa: [0.45, 1, 'Preparando la vista'] } as const;
 /** Los ajustes que cambian sombreadores o traen modelos: estos se preparan antes de mostrarse. */
-const PESADAS: Clave[] = ['calidadRender', 'sombras', 'agua', 'relieve', 'reflejos', 'oclusion', 'brillo', 'bruma', 'nubes', 'efectosClima', 'efectosHora', 'edificiosLejanos', 'detalleCasas', 'arbolesRealistas', 'bosqueLejano', 'banderines'];
+const PESADAS: Clave[] = ['calidadRender', 'sombras', 'agua', 'relieve', 'reflejos', 'oclusion', 'brillo', 'bruma', 'nubes', 'efectosClima', 'efectosHora', 'edificiosLejanos', 'detalleCasas', 'arbolesRealistas', 'bosqueLejano', 'arbolesUltra', 'banderines'];
 const GRACIA = 2000; // ms que se espera lo de más lejos cuando lo de alrededor ya está: después se entra y lo demás llega jugando
 const TARDA = 10000, RENDIRSE = 25000; // ms sin que avance nada: se avisa, y después se entra con lo que haya
 const ENTRANDO: Record<Modo, string> = { caminar: 'Entrás caminando', volar: 'Entrás volando', auto: 'Entrás manejando' };

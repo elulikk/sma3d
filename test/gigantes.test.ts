@@ -6,8 +6,8 @@ const muchos = (piso: number, pendiente: () => number[], ocupado?: () => boolean
 
 describe('árboles gigantes de los cerros', () => {
   it('arriba, la mitad crece entre el doble y el triple', () => {
-    const l = muchos(850, plano), grandes = l.filter((g) => g > 1);
-    expect(grandes.length / l.length).toBeGreaterThan(0.46); expect(grandes.length / l.length).toBeLessThan(0.54);
+    const l = muchos(850, plano), grandes = l.filter((g) => g >= 2);
+    expect(grandes.length / l.length).toBeGreaterThan(0.4); expect(grandes.length / l.length).toBeLessThan(0.6);
     expect(Math.min(...grandes)).toBeGreaterThanOrEqual(2); expect(Math.max(...grandes)).toBeLessThanOrEqual(3);
   });
   it('en el pueblo y al lado de las casas no', () => {

@@ -4,13 +4,14 @@ const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...de
   const e = document.createElement(tipo); if (clase) e.className = clase; e.append(...dentro); return e;
 };
 
-const NOMBRES: [Exclude<Preajuste, 'propia'>, string][] = [['automatica', 'Automática'], ['papa', 'Potato'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta']];
+const NOMBRES: [Exclude<Preajuste, 'propia'>, string][] = [['automatica', 'Automática'], ['papa', 'Potato'], ['baja', 'Baja'], ['media', 'Media'], ['alta', 'Alta'], ['ultra', 'Ultra']];
 const EXPLICA: Record<Preajuste, string> = {
   automatica: 'Según tu equipo; la nitidez se ajusta sola',
   papa: 'Todo apagado, para que ande en cualquier cosa',
   baja: 'Sin sombras y menos distancia: cuida la batería',
   media: 'Sombras cercanas y distancia moderada',
   alta: 'Todo a la vista; pide una buena placa de video',
+  ultra: 'Como Alta, con el monte lejano en detalle; para placas potentes',
   propia: 'A tu medida: para volver, elegí una de arriba.',
 };
 

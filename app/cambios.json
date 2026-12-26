@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.120.0",
+    "fecha": "2026-12-26",
+    "titulo": "El monte, más real, y calidad Ultra",
+    "cambios": [
+      "Los árboles de lejos ya no son esferas: cada copa tiene su forma y su tono de verde.",
+      "Los árboles gigantes de los cerros van agrupados en rodales, con tamaños intermedios alrededor.",
+      "Calidad nueva en Ajustes, «Ultra»: el monte lejano con mucho más detalle, para placas de video potentes."
+    ]
+  },
+  {
     "version": "0.119.0",
     "fecha": "2026-12-26",
     "titulo": "La terminal de ómnibus",

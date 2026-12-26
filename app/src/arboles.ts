@@ -2,7 +2,7 @@ import * as T from 'three';
 import { cola } from './cola';
 import { Ocupado, Ribera, sumar } from './ribera';
 import { enClaro } from './plantados';
-import { agrandar } from './gigantes';
+import { agrandar, anchoGigante } from './gigantes';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
 import { definir } from './ambiente';
@@ -148,6 +148,14 @@ export class Arboles {
   /** Las copas lejanas (ajuste "Bosque lejano"). Sin ellas, tampoco se bajan los árboles de más lejos. */
   verLejanos(si: boolean) { this.lejanos = si; }
 
+  /** Ajuste "Bosque lejano en detalle": cambia la figura de las copas lejanas, y hay que rearmar los cuadros. */
+  detallar(si: boolean) {
+    if (si === this.ultra) return; this.ultra = si;
+    for (const [k, t] of this.teselas) if (typeof t !== 'string') { for (const c of t.cuadros) this.arrancar(c); this.teselas.delete(k); }
+    this.base = volumen(si ? 3 : 1); definir(this.material as T.MeshLambertMaterial, 'ULTRA', si); this.material.needsUpdate = true; this.cambio = true;
+  }
+  private ultra = false;
+
   /** Pide y suelta teselas, y rearma lo cercano cada 20 m (60 volando). Devuelve true si cambió algo que da sombra. */
   actualizar(cam: T.Vector3): boolean {
     uOjo.value.copy(cam);
@@ -237,7 +245,7 @@ export class Arboles {
       l.forEach((k, o) => {
         const de: [number, number] = [x0 + a.este[k], -z0 - a.sur[k]], en = (k < vino.n && this.capa?.correr.ir(de)) || de, // los de la orilla ya salen del arroyo corrido
            x = en[0], z = -en[1], y = r.altura(x, z) + this.escalon(x, z) - 0.05;
-        const g = k < vino.n && !a.podado[k] ? agrandar(x, z, y, () => r.pendiente(x, z, 20), ocupado) : 1, copa = a.copa[k] * g;
+        const g = k < vino.n && !a.podado[k] ? agrandar(x, z, y, () => r.pendiente(x, z, 20), ocupado) : 1, copa = a.copa[k] * anchoGigante(g);
         const s = azar(), h = a.alto[k] * g; pos.set([x, y, z, h], o * 4);
         const p = (limpio[o] = a.podado[k] ? limpioDe(h, s) : 0), vs = this.modelos[a.tipo[k]].media, m = vs[p ? varianteDe(vs, copa / h, s) : 0], R = (m.radio * h) / m.alto; // el mismo ancho que va a tener de cerca
         dat.set([anchoDe(copa, R, p ? ANGOSTO : undefined) * R, a.tipo[k], s, o / l.length], o * 4);
@@ -562,11 +570,15 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3): T.MeshSt
 }
 
 /** Copa de lejos: dos anillos de cinco lados y la punta, 15 triángulos. `position` = (dirección x, anillo 0/1/2, dirección z). */
-function volumen() {
+/** La copa lejana: un gajo, o tres (el del medio y dos que sobresalen). En `y` va el anillo (0, 1, 2) más 4 por el número de gajo. */
+export function volumen(gajos = 1) {
   const p: number[] = [], idx: number[] = [];
-  for (const y of [0, 1]) for (let k = 0; k < 5; k++) { const a = ((k + y * 0.5) * 2 * Math.PI) / 5; p.push(Math.cos(a), y, Math.sin(a)); }
-  p.push(0, 2, 0);
-  for (let k = 0; k < 5; k++) { const a = k, b = (k + 1) % 5, c = 5 + k, d = 5 + ((k + 1) % 5); idx.push(a, c, b, b, c, d, c, 10, d); }
+  for (let n = 0; n < gajos; n++) {
+    const v = n * 11;
+    for (const y of [0, 1]) for (let k = 0; k < 5; k++) { const a = ((k + y * 0.5) * 2 * Math.PI) / 5; p.push(Math.cos(a), y + 4 * n, Math.sin(a)); }
+    p.push(0, 2 + 4 * n, 0);
+    for (let k = 0; k < 5; k++) { const a = v + k, b = v + ((k + 1) % 5), c = a + 5, d = b + 5; idx.push(a, c, b, b, c, d, c, v + 10, d); }
+  }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(p, 3)); g.setIndex(idx);
   return g;
 }
@@ -591,29 +603,44 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, col
         float tam = smoothstep(0., .12, parte - aDat.w * .88) * min(1.6, inversesqrt(max(parte, .1))); // los que sobran se achican hasta desaparecer
         vMedia = alcance.x > 0. ? partido(alcance.x, ${BANDA[1]}., distance(aPos.xyz, ojo)) : 0.; if (vMedia >= 1.) tam = 0.; // ahí ya está el modelo
         float giro = aDat.z * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro));
-        float anillo = position.y, radio = anillo < .5 ? forma.y : anillo < 1.5 ? forma.z : 0.;
+        float gajo = floor((position.y + .5) / 4.), anillo = position.y - 4. * gajo, radio = anillo < .5 ? forma.y : anillo < 1.5 ? forma.z : 0.;
         float hombro = .62;
         #ifdef REDONDO
         hombro = .74; if (anillo > .5) radio *= .82; else radio *= .86;
         #endif
+        // Cada copa sale distinta, con las mismas puntas: radios y alturas desparejos y la punta corrida. Así no se ven como bolas
+        float clave = aDat.z * 91.7 + position.x * 13.1 + position.z * 7.3 + position.y * 3.7;
+        float d1 = fract(sin(clave) * 43758.5453), d2 = fract(sin(clave * 1.7 + 4.1) * 24634.6345);
+        radio *= .66 + .68 * d1; if (anillo > .5) radio *= .96;
+        hombro += (d2 - .5) * .3;
         vec2 lado = g * position.xz;
+        vec2 corre = vec2(0.); float chico = 1.; if (gajo > .5) { float ang = giro + gajo * 2.6 + d1; corre = vec2(cos(ang), sin(ang)) * .8 * forma.y; chico = .58; }
+        float punta = 0.; if (anillo > 1.5) { punta = .92 + .16 * d2; lado = (vec2(d1, d2) - .5) * .8; radio = forma.y; }
         vec3 objectNormal = normalize(vec3(lado.x, anillo < .5 ? .25 : anillo < 1.5 ? .8 : 2., lado.y));`)
       .replace('#include <begin_vertex>', `
-        float piso = max(forma.x * aPos.w, aLimpio), subida = anillo < .5 ? piso : anillo < 1.5 ? mix(piso, aPos.w, hombro) : aPos.w;
-        vec3 transformed = aPos.xyz + vec3(lado.x * radio * aDat.x * tam, subida * min(tam, 1.), lado.y * radio * aDat.x * tam);
+        float piso = max(forma.x * aPos.w, aLimpio), subida = anillo < .5 ? piso + (d2 - .5) * .22 * (aPos.w - piso) : anillo < 1.5 ? mix(piso, aPos.w, hombro) : aPos.w * punta;
+        if (gajo > .5) subida = mix(piso, aPos.w, gajo < 1.5 ? .12 : .34) + (subida - piso) * .55; // los que sobresalen, más chicos y a distinta altura
+        vec2 plano = (lado * radio * chico + corre) * aDat.x * tam;
+        vec3 transformed = aPos.xyz + vec3(plano.x, subida * min(tam, 1.), plano.y);
         if (tam < .01) transformed = vec3(0., -1e5, 0.);
+        #ifdef ULTRA
+        vMata = vec4(transformed, 1. - smoothstep(.3, .85, lejos)); // las matas de hojas llegan más lejos
+        #else
         vMata = vec4(transformed, 1. - smoothstep(.15, .5, lejos));
+        #endif
         // Con la distancia toma el color del satélite, y al final no se nota dónde terminan
         vec3 suelo = texture2D(tSat, (aPos.xz - zona.xy) / zona.z).rgb;
         suelo = suelo * 1.5 / (1. + suelo * 1.5) + .01; suelo = mix(vec3(dot(suelo, vec3(.3, .5, .2))), suelo, .68);
         #ifdef MANTO
         suelo = colorMonte(suelo, aPos.y); // el mismo del manto
         #endif
-        vCopa = mix(colorTipo[tipo] * (.8 + .4 * aDat.z), suelo * 1.05, .25 + .6 * smoothstep(.15, .9, lejos)) * (anillo < .5 ? .62 : anillo < 1.5 ? 1. : 1.12);`);
+        vCopa = mix(colorTipo[tipo] * (.66 + .68 * aDat.z) * mix(vec3(1.), vec3(1.14, 1.04, .8), fract(aDat.z * 7.13)), suelo * 1.05, .25 + .6 * smoothstep(.15, .9, lejos)) * (anillo < .5 ? .62 : anillo < 1.5 ? 1. : 1.12);`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCopa; varying float vMedia; varying vec4 vMata;\n${GLSL_RUIDO}`)
       .replace('#include <map_fragment>', `if (vMedia > 0. && ruidoPantalla() < vMedia) discard; diffuseColor.rgb = vCopa;
         #ifdef REDONDO
         vec3 q = vMata.xyz * 1.9 + sin(vMata.zxy * 1.3); diffuseColor.rgb *= 1. + .34 * vMata.w * sin(q.x) * sin(q.y * 1.4) * sin(q.z) + .12 * vMata.w * sin(q.y * 2.9 + q.x * 2.3); // matas de hojas
+        float borde = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); vec3 h = vMata.xyz * 1.35; // de cerca, el contorno se deshilacha en ramas
+        if (vMata.w > 0. && borde > .5 && sin(h.x + h.y * .6) * sin(h.y * 1.7 - h.z * .8) * sin(h.z * 1.2 + h.x * .5) > .5 - .5 * vMata.w * borde) discard;
         #endif`);
   };
   return conManto(m);
