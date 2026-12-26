@@ -462,6 +462,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Belgrano y Gabriel Obeid, con jardín, vereda y playa; la puerta da a Obeid. Props nuevos: camioneta y camión blindado.
 - Medidas estimadas y fondos supuestos. La torre blanca de las fotos viejas se tomó como reemplazada. Los vehículos no frenan al caminar.
 
+### Costanera del Lácar (v0.98, hecho)
+- De Roca al muelle, según capturas de calle. Falta revisar en el lugar anchos y posiciones, las casillas de la isleta (fotos de 2014) y el texto del cartel del portón.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 
