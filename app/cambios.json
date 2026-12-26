@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.93.0",
+    "fecha": "2026-12-26",
+    "titulo": "Gendarmería Nacional",
+    "cambios": [
+      "La esquina de Gendarmería, en Roca y Belgrano: planta baja blanca, troncos barnizados, el cartel tallado y las banderas.",
+      "La puerta en arco en la ochava, con su alero, el escudo y los faroles.",
+      "El ala blanca sobre Roca, la vereda con el cartel en su poste y tres árboles.",
+      "Una antena de radio nueva entre los objetos del editor."
+    ]
+  },
+  {
     "version": "0.92.0",
     "fecha": "2026-12-26",
     "titulo": "El Regional",
