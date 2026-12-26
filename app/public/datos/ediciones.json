@@ -43,7 +43,7 @@
     {"id":"3080cc91","clase":"objeto","tipo":"cantero-calle","capa":"calle","de":[371.29,134.72],"a":{"en":[369.39,133.05],"giro":-2.74,"escala":1,"datos":{"con":"arbustos"}}},
     {"id":"c1f161a4","clase":"objeto","tipo":"pizarra","capa":"calle","de":[364.62,132.54],"a":{"en":[367.02,132.14],"giro":2.012,"escala":1,"datos":{"fondo":"#dad7cb","letra":"#3c434b"}}},
     {"id":"645be324","clase":"objeto","tipo":"bolardo","capa":"calle","de":[208.76,51.17],"a":{"en":[209.25,51.35],"giro":-0.244,"escala":1}},
-    {"id":"4c47c97e","clase":"objeto","tipo":"poste-galeria","capa":"calle","de":[208.1,51.03],"a":{"en":[205.83,49.85],"giro":-0.244,"escala":1}},
+    {"id":"4c47c97e","clase":"objeto","tipo":"poste-galeria","capa":"calle","de":[208.1,51.03],"a":{"en":[205.84,49.82],"giro":-0.244,"escala":1}},
     {"id":"606cdc8d","clase":"objeto","tipo":"poste-galeria","capa":"calle","de":[206.69,50.82],"a":{"en":[209.22,49.12],"giro":-0.208,"escala":1}},
     {"id":"ca95f6e8","clase":"objeto","tipo":"mesa-bar","capa":"calle","de":[205.22,50.46],"a":{"en":[211.22,46.92],"giro":0.401,"escala":1}},
     {"id":"92bd137d","clase":"objeto","tipo":"astas","capa":"calle","de":[210.04,50.09],"a":{"en":[207.57,49.16],"giro":-0.244,"escala":1,"datos":{"base":5.75}}},
@@ -101,7 +101,10 @@
     {"id":"631a653b","clase":"objeto","tipo":"banco","capa":"calle","de":[9.34,-19.47],"a":null},
     {"id":"ffcfab03","clase":"objeto","tipo":"tacho","capa":"calle","de":[7.59,-20.48],"a":{"en":[7.23,-20.66],"giro":-2.741,"escala":1,"datos":{"color":"#1b1d1f"}}},
     {"id":"93fec0d1","clase":"objeto","tipo":"tacho","capa":"puestos","de":[9.55,-17.85],"a":null},
-    {"id":"d8d0803f","clase":"objeto","tipo":"cartel-poste","capa":"puestos","de":[1.6,-20.6],"a":{"en":[2.81,-22.4],"giro":2.164,"escala":1,"datos":{"color":"#2f5d8f","marco":"#c57f36","fondo":"#eef0ec","banda":"#2f5d8f"}}}
+    {"id":"d8d0803f","clase":"objeto","tipo":"cartel-poste","capa":"puestos","de":[1.6,-20.6],"a":{"en":[2.81,-22.4],"giro":2.164,"escala":1,"datos":{"color":"#2f5d8f","marco":"#c57f36","fondo":"#eef0ec","banda":"#2f5d8f"}}},
+    {"id":"b56b9a08","clase":"objeto","tipo":"bolardo","capa":"puestos","de":[128.01,56.92],"a":{"en":[130.35,57.8],"giro":-1.932,"escala":1,"datos":{"color":"#8a5a33","alto":0.9}}},
+    {"id":"9e6bfbde","clase":"objeto","tipo":"bolardo","capa":"puestos","de":[127.46,55.47],"a":{"en":[131.2,56.28],"giro":-1.932,"escala":1,"datos":{"color":"#8a5a33","alto":0.9}}},
+    {"id":"e3111e2c","clase":"objeto","tipo":"bolardo","capa":"puestos","de":[126.91,54.02],"a":{"en":[132.27,53.79],"giro":-1.932,"escala":1,"datos":{"color":"#8a5a33","alto":0.9}}}
   ],
   "cercos": [
     {"id":"9f681ff5","puntos":[[173.09,57.61],[186.73,63.22]],"tipo":"reja","alto":1.55,"color":"#23272a","huecos":[[0,14.35,14.75]]},
@@ -116,7 +119,8 @@
   "calles": {
     "214_61_326_109": {"nombre":"Avenida San Martín","puntos":[[213.58,60.87],[326.32,108.66]],"bocas":[6,5.85],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":9.84,"tipo":"hormigon","nodos":[{"s":6,"ancho":10},{"s":33.65,"ancho":9.22},{"s":61.3,"ancho":10},{"s":88.95,"ancho":10},{"s":116.6,"ancho":10}]},
     "278_223_326_109": {"nombre":"Manuel Belgrano","puntos":[[277.92,222.7],[326.3,108.7],[326.32,108.66]],"bocas":[5.95,6],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":9.76,"tipo":"hormigon","nodos":[{"s":5.95,"ancho":10},{"s":33.93,"ancho":10},{"s":61.92,"ancho":10},{"s":89.9,"ancho":10},{"s":117.89,"ancho":8.79}]},
-    "772_298_863_336": {"nombre":"Avenida San Martín","puntos":[[772.41,297.8],[863.2,336.3]],"bocas":[6,6],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":12.72,"tipo":"hormigon","nodos":[{"s":6,"ancho":12.43},{"s":34.87,"ancho":12.19},{"s":63.74,"ancho":12.54},{"s":92.62,"ancho":13.71}]}
+    "772_298_863_336": {"nombre":"Avenida San Martín","puntos":[[772.41,297.8],[863.2,336.3]],"bocas":[6,6],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":12.72,"tipo":"hormigon","nodos":[{"s":6,"ancho":12.43},{"s":34.87,"ancho":12.19},{"s":63.74,"ancho":12.54},{"s":92.62,"ancho":13.71}]},
+    "145_32_214_61": {"nombre":"Avenida San Martín","puntos":[[145.33,31.94],[213.58,60.87]],"bocas":[2.75,6],"era":{"ancho":10,"tipo":"hormigon","cordon":true},"ancho":10.17,"tipo":"hormigon","nodos":[{"s":2.75,"ancho":10},{"s":24.54,"ancho":10},{"s":46.68,"ancho":10.68},{"s":68.13,"ancho":10}]}
   },
   "marcas": [
     {"id":"3350fe44","tipo":"senda","de":{"en":[107.5,28.4],"giro":1.086,"largo":3.02,"ancho":4.16},"a":{"en":[107.5,28.4],"giro":0.403,"barras":[[-1.83,-1.49,1.51,0.5],[-0.83,-1.51,1.49,0.51],[0.83,-1.51,1.49,0.5],[1.82,-1.51,0.54,0.51]]}},
