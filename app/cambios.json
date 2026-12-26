@@ -1,5 +1,58 @@
 [
   {
+    "version": "0.101.0",
+    "fecha": "2026-12-26",
+    "titulo": "La Anónima y el Club Lácar",
+    "cambios": [
+      "La Anónima, sobre Coronel Rhode y Roca: el súper con sus entradas de troncos, la faja de madera y el techo oscuro.",
+      "Su playa de estacionamiento, con dársenas, autos, motos, carritos, faroles, la barrera de cobro y el tótem.",
+      "El Club Lácar: las dos naves de techo rojo, la cancha azul, las canchas de tenis con alambrado y el césped del fondo.",
+      "Tres props nuevos para el editor: auto, moto y carrito de supermercado."
+    ]
+  },
+  {
+    "version": "0.100.0",
+    "fecha": "2026-12-26",
+    "titulo": "La Vieja Deli",
+    "cambios": [
+      "La Vieja Deli, el resto bar de Villegas y la costanera: casa de madera oscura con su entrada y el óvalo del nombre, galería vidriada sobre piedra, hastiales con cabriadas y paneles solares.",
+      "Su terreno: pérgola con enredaderas, cantero, césped con vallita, tótem tallado, vereda de lajas y postes con reflectores.",
+      "De noche se prenden las guirnaldas y se ve el salón iluminado.",
+      "Dos piezas nuevas para el editor: vallita baja de hierro y poste de madera con reflectores."
+    ]
+  },
+  {
+    "version": "0.99.0",
+    "fecha": "2026-12-26",
+    "titulo": "Teatro San José",
+    "cambios": [
+      "El Teatro San José, sobre Capitán Drury, rehecho a mano: galpón de tablas con el techo desparejo, la puerta de dos hojas con banderola, la ventana del altillo y su cartel de madera.",
+      "La casita de informes de ocho lados, con sus ventanas de paños y la linterna arriba.",
+      "El jardín con el camino a la puerta, los dos faroles, los arbustos, el banco de tronco, la talla y la vereda de lajas."
+    ]
+  },
+  {
+    "version": "0.98.0",
+    "fecha": "2026-12-26",
+    "titulo": "Costanera del Lácar",
+    "cambios": [
+      "La costanera desde el portón de troncos, al final de Roca, hasta las letras de San Martín de los Andes junto al muelle: adoquines en abanico, veredas de lajas y bolardos de madera.",
+      "Álamos, cipreses, faroles altos de madera, casillas, bancos y el monumento de los ciervos donde la avenida San Martín llega al lago.",
+      "La estación solar, y la baranda y los postes con banderines detrás de las letras.",
+      "Ocho objetos nuevos para el editor: portón de troncos, cerco de estacas, tapia de piedra, casilla, farol y bolardo de madera, contenedor y estación solar."
+    ]
+  },
+  {
+    "version": "0.97.0",
+    "fecha": "2026-12-26",
+    "titulo": "Banco Provincia (BPN)",
+    "cambios": [
+      "El BPN de Belgrano y Gabriel Obeid, modelado a mano: tablas rojizas, zócalo de piedra, techo de chapa azul, la torre con sus carteles y la casa blanca del ventanal de madera.",
+      "El jardín de la esquina con el cartel de madera, las matas, las piedras y el bicicletero; las casillas de entrada, la vereda y dos árboles.",
+      "La playa con el camión blindado, una camioneta y el muro de piedra. Los dos vehículos quedan para usar en el editor."
+    ]
+  },
+  {
     "version": "0.96.0",
     "fecha": "2026-12-26",
     "titulo": "Comisaría 23",
