@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.109.0",
+    "fecha": "2026-12-26",
+    "titulo": "Algo nada en el Lácar",
+    "cambios": [
+      "Volando sobre lo hondo del lago se puede ver una sombra enorme que ondula debajo del agua.",
+      "Muy de vez en cuando asoma: cabeza, lomo, salpicaduras y ondas, y se vuelve a hundir."
+    ]
+  },
+  {
     "version": "0.108.0",
     "fecha": "2026-12-26",
     "titulo": "Vía Bon, el kiosco de Roca",

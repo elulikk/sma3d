@@ -39,6 +39,7 @@ import { alcancePatio } from './patio';
 import { usarCatalogo, type Catalogo } from './props';
 import { INICIO, Capa, VACIAS, mudanzas, validar, type Ediciones } from './ediciones';
 import { Salpicadura } from './salpicadura';
+import { Honduras, Leviatan, HONDO } from './leviatan';
 import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
@@ -294,6 +295,12 @@ async function iniciar() {
   };
   /** Pone al que mira donde arranca cada modo. Todavía no se ve ni se maneja nada: falta preparar ese lugar. */
   const salpica = new Salpicadura(); escena.add(salpica.malla); ajustes.registrar('salpicaduras', (si) => { salpica.activa = si; }); ajustes.registrar('espejoLago', (v) => { agua.material.uniforms.espejado.value = v; });
+  // La serpiente del lago (leviatan.ts). Con ?serpiente en la dirección viene a buscarte y asoma seguido, para verla sin esperar
+  const lacar = mundo.lagos.reduce((a, b) => (b.area[0][0].length > a.area[0][0].length ? b : a)), orilla = lacar.area[0][0];
+  const xs = orilla.filter((_, i) => !(i % 2)), zs = orilla.filter((_, i) => i % 2).map((y) => -y);
+  const leviatan = new Leviatan(new Honduras(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (x, z) => relieve.altura(x, z) < lacar.cota - HONDO && cotaAgua([lacar], x, z) > 0), lacar.cota);
+  leviatan.seguido = new URLSearchParams(location.search).has('serpiente'); if (leviatan.seguido) leviatan.falta = 0;
+  escena.add(leviatan.grupo);
   const colocar = (m: Modo) => {
     jugando = true;
     j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' || hechas.inicio ? salida.cabeceo : 0.02;
@@ -499,8 +506,9 @@ async function iniciar() {
     const siembra = !carga.tapado || !chunks.faltan;
     if (jugando) { if (siembra) pasto.actualizar(camara, alto, t); } else if (plaza) pasto.preparar(salida.x, salida.z, t);
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
+    if (jugando) leviatan.paso(dt, t, { x: j.x, z: j.z, alto });
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, ...figuras, salpica.malla, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, ...figuras, salpica.malla, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
@@ -536,7 +544,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }
