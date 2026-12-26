@@ -1,5 +1,5 @@
-/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, comisaria.ts, teatro.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
-export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '1271290609', '815953971', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
+/** Edificios del mapa que están modelados aparte (hospital.ts, muelle.ts, elordi.ts, mamuschka.ts, parroquia.ts, tienda.ts, jumbo.ts, pampero.ts, rojo.ts, spirit.ts, galeria.ts, caupolican.ts, regional.ts, gendarmeria.ts, parques.ts, deco.ts, comisaria.ts, bpn.ts, teatro.ts): su volumen no se dibuja, pero se sigue chocando contra ellos y tienen nombre. */
+export const MODELADOS = new Set(['18570574', '1352269407', '664958372', '664958373', '664958374', '836631019', '836815437', '836638795', 'mag-elordi-670', '836638796', '836815444', '836638797', '836634351', '815761710', '385490929', '836634347', '815953934', '836631020', '836815424', '836815425', '4000013311', '1271290609', '836905449', '815953971', ...'casa villegas fondo locales norte'.split(' ').map((q) => `elordi-893-${q}`)]);
 /** El techo de la punta del muelle: se camina por abajo, así que tampoco se choca. */
 export const ABIERTOS = new Set(['664958376']);
 export const dibujado = (id: string) => !MODELADOS.has(id) && !ABIERTOS.has(id);
@@ -30,4 +30,5 @@ export const HUELLAS = [
   [480.73, 89.52, 489.68, 93.26, 484.32, 106.08, 475.37, 102.34],
   [329.58, 132.43, 332.63, 125.25, 337.74, 122.81, 345.66, 126.17, 340.95, 137.26],
   [351.15, 407.54, 358.46, 404.87, 386.67, 417.96, 381.53, 429.03, 360.12, 419.09, 359.79, 419.82, 357.52, 418.76, 350.68, 433.5, 341.15, 429.08],
+  [413.36, -77.63, 421.05, -95.76, 427.27, -93.12, 428.44, -95.88, 432.81, -94.03, 434.3, -97.53, 438.44, -95.77, 437.19, -92.82, 439.95, -91.65, 438.93, -89.26, 445.1, -86.64, 437.01, -67.58],
 ];

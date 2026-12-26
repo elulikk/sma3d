@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.97.0",
+    "fecha": "2026-12-26",
+    "titulo": "Banco Provincia (BPN)",
+    "cambios": [
+      "El BPN de Belgrano y Gabriel Obeid, modelado a mano: tablas rojizas, zócalo de piedra, techo de chapa azul, la torre con sus carteles y la casa blanca del ventanal de madera.",
+      "El jardín de la esquina con el cartel de madera, las matas, las piedras y el bicicletero; las casillas de entrada, la vereda y dos árboles.",
+      "La playa con el camión blindado, una camioneta y el muro de piedra. Los dos vehículos quedan para usar en el editor."
+    ]
+  },
+  {
     "version": "0.96.0",
     "fecha": "2026-12-26",
     "titulo": "Comisaría 23",
