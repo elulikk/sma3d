@@ -12,7 +12,7 @@ import { azarDe } from './suelos';
 /** Lo que puede cambiar de un puesto a otro. Cada tipo toma lo que le sirve. */
 export interface Datos {
   color?: string; marco?: string; fondo?: string; banda?: string; letra?: string; texto?: string;
-  ancho?: number; alto?: number; largo?: number; hondo?: number; base?: number; tablas?: boolean; con?: string; madera?: boolean; caja?: boolean; calado?: number;
+  ancho?: number; alto?: number; largo?: number; hondo?: number; base?: number; tablas?: boolean; con?: string; madera?: boolean; caja?: boolean; calado?: number; /** Metros sobre el piso: no cambia la forma, solo dónde va. */ sube?: number;
 }
 
 /** Letras de palo para tallar: líneas de puntos "xy" en una grilla de 2 x 4. */

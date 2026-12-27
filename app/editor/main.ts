@@ -225,12 +225,16 @@ function marcar(): void {
     const h = a.alto!, r = a.copa!; const copa = new T.Mesh(new T.SphereGeometry(1, 16, 10), vidrio); copa.scale.set(r, h * 0.42, r); copa.position.y = h * 0.58; suma(copa);
     suma(new T.Mesh(new T.CylinderGeometry(0.15, 0.2, h * 0.4, 8).translate(0, h * 0.2, 0), vidrio)); suma(contorno(new T.Box3(new T.Vector3(-r, 0, -r), new T.Vector3(r, h, r))));
   } else { const m = modeloDe(s.base.tipo, a.datos); for (const g of m.g) suma(new T.Mesh(g, vidrio), false); if (!m.caja.isEmpty()) suma(contorno(m.caja.clone().expandByScalar(0.03))); }
-  ancla.position.set(a.en[0], mundo.suelo(a.en[0], -a.en[1]), -a.en[1]); ancla.rotation.set(0, a.giro, 0); ancla.scale.setScalar(s.base.clase === 'objeto' ? a.escala ?? 1 : 1); seguirAncla();
+  ancla.position.set(a.en[0], mundo.suelo(a.en[0], -a.en[1]) + (a.datos?.sube ?? 0), -a.en[1]); ancla.rotation.set(0, a.giro, 0); ancla.scale.setScalar(s.base.clase === 'objeto' ? a.escala ?? 1 : 1); seguirAncla();
   if (tirador && tirador.object !== ancla) tirador.attach(ancla);
 }
 function seguirAncla() { marca.position.copy(ancla.position); marca.quaternion.copy(ancla.quaternion); marca.scale.copy(ancla.scale); }
 /** Qué se puede hacer con lo elegido: lo pegado a una pared se corre por ella; edificios y marcas cambian de medida por otro lado. */
-function ejes() { const q = elegido?.que; tirador?.permitir({ pared: q === 'pegado', gira: q !== 'pegado' && q !== 'varios', escala: q === 'cosa' || q === 'pegado' }); }
+function ejes() { const q = elegido?.que; tirador?.permitir({ pared: q === 'pegado', gira: q !== 'pegado' && q !== 'varios', escala: q === 'cosa' || q === 'pegado', alza: elegido?.que === 'cosa' && seAlza(elegido.base) }); }
+/** Los objetos sueltos pueden quedar en alto. Los árboles no, ni lo que sigue al piso o lleva hojas sembradas aparte. */
+const seAlza = (b: Omit<Cosa, 'a'>) => b.clase === 'objeto' && !['arbusto', 'alcorque', 'cordon-amarillo'].includes(b.tipo);
+/** Los datos con esa altura; en el piso, sin ella. */
+function conAltura(datos: Puesta['datos'], m: number): Puesta['datos'] { const { sube: _, ...d } = datos ?? {}, v = redondo(T.MathUtils.clamp(m, -3, 40)); return v ? { ...d, sube: v } : Object.keys(d).length ? d : undefined; }
 /** Las flechas: paralelas a la calle más cercana, o norte-sur. */
 function ponerRumbo(si: boolean) { aLaCalle = mundo.aLaCalle = si; recordar(); $('rumbo').setAttribute('aria-pressed', String(si)); tirador?.orientar(); }
 /** Lo pegado que está elegido, donde lo dejó el tirador. */
@@ -248,7 +252,7 @@ function armarTirador(lienzo: HTMLElement) {
     if (elegido?.que === 'edificio') { let g = new T.Euler().setFromQuaternion(ancla.quaternion, 'YXZ').y; if (tirador!.getMode() === 'rotate' && !suelto) g = dePasos(g + mudador.eje, tirador!.marco) - mudador.eje; const t = mudador.mover([p.x, -p.z], g, suelto || tirador!.getMode() === 'rotate'); if (t) avisar(t, 1500); return; }
     if (elegido?.que === 'pegado') { const r = pegadoEnAncla(), o = r && obraDe(r.p.casa), d = o && dondeVa(o, r!.p); if (d) { p.set(d.x, d.y, d.z); s.setScalar(r!.p.escala ?? 1); seguirAncla(); } return; }
     if (elegido?.que === 'varios') { p.y = mundo.suelo(p.x, p.z); seguirAncla(); return apoyarVarios(); }
-    p.y = mundo.suelo(p.x, p.z); s.setScalar(Math.min(8, Math.max(0.2, s.x))); seguirAncla();
+    const piso = mundo.suelo(p.x, p.z); p.y = tirador!.axis === 'Y' ? T.MathUtils.clamp(p.y, piso - 3, piso + 40) : piso + (desde?.datos?.sube ?? 0); s.setScalar(Math.min(8, Math.max(0.2, s.x))); seguirAncla();
   });
   tirador.addEventListener('mouseUp', () => {
     const otra = copia; copia = false; if (!movido) { arrastra = false; desde = null; if (elegido?.que === 'edificio') dejarDeMudar(); return; } if (elegido?.que === 'varios') { arrastra = false; return soltarVarios(elegido.l, otra); } if (otra) avisar('Duplicado: el original quedó en su lugar.');
@@ -259,7 +263,7 @@ function armarTirador(lienzo: HTMLElement) {
     if (elegido?.que === 'edificio') { arrastra = false; if (!otra) return dejarDeMudar(); return copiarEdificio(elegido); }
     arrastra = false; if (!desde || elegido?.que !== 'cosa') return; const a = desde, { position: p, scale: s } = ancla, modo = tirador!.getMode(); desde = null; if (otra) { const { de: _, sigue: __, ...base } = elegido.base; elegido = { que: 'cosa', base: { ...base, id: nuevoId() } }; }
     const giro = new T.Euler().setFromQuaternion(ancla.quaternion, 'YXZ').y;
-    if (modo === 'translate') poner({ ...a, en: [p.x, -p.z] }); else if (modo === 'rotate') poner({ ...a, giro });
+    if (modo === 'translate') poner({ ...a, en: [p.x, -p.z], ...(seAlza(elegido.base) ? { datos: conAltura(a.datos, p.y - mundo.suelo(p.x, p.z)) } : {}) }); else if (modo === 'rotate') poner({ ...a, giro });
     else if (elegido.base.clase === 'arbol') poner({ ...a, alto: redondo(T.MathUtils.clamp(a.alto! * s.x, 1, 60)), copa: redondo(T.MathUtils.clamp(a.copa! * s.x, 0.3, 20)) }); else poner({ ...a, escala: redondo(s.x) });
   });
   ejes();
@@ -374,7 +378,7 @@ function figuraDe(m: Miembro): T.Group | null {
   else if (m.que === 'pegado') { const p = pegadoDe(m.id), d = p && sitioDe(p); if (!p || !d) return null; const q = modeloDe(p.tipo, p.datos); for (const f of q.g) suma(new T.Mesh(f, vidrio), false); suma(contorno(q.caja.clone().expandByScalar(0.03))); en([d.x, -d.z], d.giro, p.escala ?? 1, d.y); }
   else if (m.que === 'esquina') { const a = esquinaDe(m)?.a; if (!a) return null; suma(contorno(cajasDeEsquina(a).reduce((c, q) => c.union(q.giro === a.tablas[0].giro ? q.caja : new T.Box3()), new T.Box3()))); en(a.en, a.tablas[0].giro); }
   else if (m.que === 'marca') { const a = marcaDe(m)?.a; if (!a) return null; suma(new T.Mesh(formaDeMarca(a), fuerte)); const f = formaDeMarca(a, true); suma(new T.LineSegments(new T.EdgesGeometry(f), linea)); f.dispose(); en(a.en, a.giro); }
-  else { const a = puestaDe(m); if (!a) return null; if (m.base.clase === 'arbol') suma(contorno(new T.Box3(new T.Vector3(-a.copa!, 0, -a.copa!), new T.Vector3(a.copa!, a.alto!, a.copa!)))); else { const q = modeloDe(m.base.tipo, a.datos); for (const f of q.g) suma(new T.Mesh(f, vidrio), false); if (!q.caja.isEmpty()) suma(contorno(q.caja.clone().expandByScalar(0.03))); } en(a.en, a.giro, m.base.clase === 'objeto' ? a.escala ?? 1 : 1); }
+  else { const a = puestaDe(m); if (!a) return null; if (m.base.clase === 'arbol') suma(contorno(new T.Box3(new T.Vector3(-a.copa!, 0, -a.copa!), new T.Vector3(a.copa!, a.alto!, a.copa!)))); else { const q = modeloDe(m.base.tipo, a.datos); for (const f of q.g) suma(new T.Mesh(f, vidrio), false); if (!q.caja.isEmpty()) suma(contorno(q.caja.clone().expandByScalar(0.03))); } en(a.en, a.giro, m.base.clase === 'objeto' ? a.escala ?? 1 : 1, mundo.suelo(a.en[0], -a.en[1]) + (a.datos?.sube ?? 0)); }
   return g;
 }
 function soltarVarios(l: Miembro[], otra: boolean) {
@@ -412,7 +416,7 @@ function blancos(r: T.Ray, soloParedes = false, sinCosas = soloParedes): { t: nu
   }
   if (!sinCosas) for (const [k] of mundo.chunks.armados) for (const o of mundo.objetos(k)) {
     const x = o.en[0], z = -o.en[1]; if (!pasa(x, z, 6)) continue; const { caja, g } = modeloDe(o.tipo, o.puesto[4]); if (caja.isEmpty()) continue;
-    const en = new T.Vector3(x, mundo.suelo(x, z), z), lejos = en.distanceTo(r.origin); if (lejos < 400) pone(tocaForma(r, g, caja, en, o.puesto[2], o.puesto[3], Math.min(0.5, lejos * 0.004)), { que: 'objeto', k, o });
+    const en = new T.Vector3(x, mundo.suelo(x, z) + (o.puesto[4]?.sube ?? 0), z), lejos = en.distanceTo(r.origin); if (lejos < 400) pone(tocaForma(r, g, caja, en, o.puesto[2], o.puesto[3], Math.min(0.5, lejos * 0.004)), { que: 'objeto', k, o });
   }
   if (!sinCosas) for (const c of mundo.esquinasCerca(r.origin.x, r.origin.z)) { const [x, y] = c.a!.en; if (pasa(x, -y, 2.5)) pone(tocaEsquina(r, c.a!, mundo.suelo(x, -y), Math.min(0.3, Math.hypot(x - r.origin.x, -y - r.origin.z) * 0.003)), { que: 'esquina', c }); }
   const c = r.at(Math.min(suelo, 300), new T.Vector3());
@@ -832,6 +836,7 @@ function pintarPanel() {
   p.replaceChildren(hacer('h2', {}, arbol ? nombreDeArbol(base.tipo) : nombreDeObjeto(base.tipo, a.datos)), hacer('p', {}, `${!arbol && !hayModelo(base.tipo) ? 'Este editor no sabe dibujarlo: buscá una versión más nueva · ' : ''}${arbol ? 'Árbol' : DE_CAPA[base.capa!]}${sueltos.has(base.id) ? ' · sin dueño: el original ya no está en el mapa' : base.de ? '' : ' · agregado con el editor'}`),
     fila('Este (m)', numero(a.en[0], -12000, 12000, 0.1, (v) => poner({ ...a, en: [v, a.en[1]] }))), fila('Norte (m)', numero(a.en[1], -12000, 12000, 0.1, (v) => poner({ ...a, en: [a.en[0], v] }))),
     fila('Giro (°)', numero(T.MathUtils.radToDeg(a.giro), -360, 360, 5, (v) => poner({ ...a, giro: T.MathUtils.degToRad(v) }))),
+    ...(seAlza(base) ? [fila('Altura (m)', numero(a.datos?.sube ?? 0, -3, 40, 0.1, (v) => poner({ ...a, datos: conAltura(a.datos, v) })))] : []),
     ...(arbol ? [fila('Alto (m)', numero(a.alto!, 1, 60, 0.5, (v) => poner({ ...a, alto: v }))), fila('Copa (m)', numero(a.copa!, 0.3, 20, 0.25, (v) => poner({ ...a, copa: v })))] : [fila('Tamaño', numero(a.escala ?? 1, 0.2, 8, 0.1, (v) => poner({ ...a, escala: v })))]),
     ...(suyos ? parametrosDe(suyos, a.datos, (datos) => poner({ ...a, datos })) : []),
     ...(suyos || arbol || (a.datos?.texto === undefined && !base.tipo.startsWith('cartel-')) || base.tipo === 'cartel-parque' ? [] : [(() => { const i = hacer('input', { type: 'text', maxLength: 40, value: a.datos?.texto ?? '', placeholder: 'Sin texto', onchange: () => { const { texto: _, ...d } = a.datos ?? {}, t = i.value.trim(); poner({ ...a, datos: t ? { ...d, texto: t } : d }); } }); return fila('Texto', i); })()]),

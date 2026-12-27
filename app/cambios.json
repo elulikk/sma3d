@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.133.0", "fecha": "2026-12-27", "titulo": "Objetos en alto",
+    "cambios": ["Lo que el editor deja en alto (o un poco hundido) se ve así en el juego."]
+  },
+  {
     "version": "0.132.0",
     "fecha": "2026-12-27",
     "titulo": "La bajada al lago",

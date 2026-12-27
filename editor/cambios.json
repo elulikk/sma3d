@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.23.0", "fecha": "2026-12-27", "titulo": "La flecha que faltaba",
+    "cambios": ["Los objetos se pueden subir y bajar con una flecha verde, o escribiendo la Altura en Propiedades."]
+  },
+  {
     "version": "0.22.0", "fecha": "2026-12-25", "titulo": "Cercos que hacen caso",
     "cambios": [
       "Arreglado: a mano, el doble clic volvía a sumar un tramito torcido en la punta en vez de terminar.",

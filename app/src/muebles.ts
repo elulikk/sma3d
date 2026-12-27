@@ -229,7 +229,7 @@ const armados = new Map<string, ReturnType<Piezas['juntas']>>();
 export const hayModelo = (que: string) => Object.hasOwn(MUEBLES, resolver(que).tipo);
 /** Las formas de un objeto. Uno que este programa no conoce, o con datos que no sirven, no se dibuja y no rompe lo demás. Son compartidas: no se modifican. */
 export function juntasDe(que: string, propios?: Datos): ReturnType<Piezas['juntas']> {
-  const { tipo, datos } = resolver(que, propios);
+  const { tipo, datos: todos } = resolver(que, propios), { sube: _, ...forma } = todos ?? {}, datos = todos && forma;
   const clave = datos ? `${tipo} ${JSON.stringify(datos)}` : tipo; let j = armados.get(clave);
   if (!j) { j = []; if (hayModelo(tipo)) try { j = MUEBLES[tipo].modelo(datos).juntas(); } catch (e) { console.warn('objeto', tipo, e); } armados.set(clave, j); }
   return j;
@@ -313,6 +313,7 @@ function armar(puestos: Record<string, Puesto[]>, [ox, oy]: [number, number], pi
         const ax = Math.sin(g) * 0.055, az = Math.cos(g) * 0.055, calle = piso(X - ax, Z - az), adentro = piso(X + ax, Z + az); // y también baja hacia la calle
         Y = (a + b) / 2 + asoma; giro.multiply(ladeo.setFromAxisAngle(adelante, Math.atan2(b - a, largo))).multiply(ladeo.setFromAxisAngle(costado, Math.atan2(calle - adentro, 0.11)));
       }
+      Y += datos?.sube ?? 0;
       m.compose(new T.Vector3(X, Y, Z), giro, new T.Vector3(e, e, e)); const pieza: Pieza = { tipo, datos, m: m.clone(), bultos: [], sacar: [], rota: false }; lugares?.push({ tipo, m: m.clone(), datos, pieza });
       const circulos = typeof def.bultos === 'function' ? def.bultos(datos ?? {}) : def.bultos ?? [[0, 0, def.radio]];
       for (const [bx, bz, r] of circulos) { const q = new T.Vector3(bx, 0, bz).applyMatrix4(m); const b = { x: q.x, z: q.z, r: r * e, pieza }; bultos.push(b); pieza.bultos.push(b); }

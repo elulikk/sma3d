@@ -1,13 +1,13 @@
 import * as T from 'three';
 
 /*
- * El tirador de lo elegido, todo en uno: flechas para correrlo, el aro para girarlo y el cubito para el tamaño. No hay modos: se hace lo que se agarra.
+ * El tirador de lo elegido, todo en uno: flechas para correrlo (la verde, para subirlo y bajarlo), el aro para girarlo y el cubito para el tamaño. No hay modos: se hace lo que se agarra.
  * Las flechas van según `rumbo`: a la calle o norte-sur. Lo pegado a una pared se corre por ella.
  */
 export type Modo = 'translate' | 'rotate' | 'scale';
 type Eje = 'X' | 'Z' | 'Y' | 'plano' | 'giro' | 'tamanio';
 /** Qué se puede hacer con lo elegido. */
-export interface Puede { pared: boolean; gira: boolean; escala: boolean }
+export interface Puede { pared: boolean; gira: boolean; escala: boolean; /** Se puede subir y bajar. */ alza?: boolean }
 const ROJO = 0xff5547, AZUL = 0x4b8dff, VERDE = 0x59cf6b, AMBAR = 0xffc14d, CLARO = 0xf4f0e6, ORDEN: Eje[] = ['tamanio', 'X', 'Z', 'Y', 'plano', 'giro'], ARRIBA = new T.Vector3(0, 1, 0);
 const tinta = (color: number, opacity = 0.95) => new T.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false, depthWrite: false, side: T.DoubleSide, toneMapped: false, fog: false });
 
@@ -54,7 +54,7 @@ export class Gizmo extends T.EventDispatcher<{ change: object; mouseDown: { copi
   permitir(p: Puede) { this.puede = p; this.vista = ''; }
   /** Vuelve a mirar para dónde van las flechas. */
   orientar() { this.vista = ''; this.dispatchEvent({ type: 'change' }); }
-  private se(e: Eje) { const { pared, gira, escala } = this.puede; return e === 'giro' ? gira && !pared : e === 'tamanio' ? escala : e === 'Y' ? pared : e === 'Z' ? !pared : true; }
+  private se(e: Eje) { const { pared, gira, escala, alza } = this.puede; return e === 'giro' ? gira && !pared : e === 'tamanio' ? escala : e === 'Y' ? pared || !!alza : e === 'Z' ? !pared : true; }
 
   /** Lo pone sobre lo elegido, siempre del mismo tamaño en pantalla. */
   private acomodar() {
