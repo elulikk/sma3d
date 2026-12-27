@@ -3,9 +3,9 @@ import { Escombros } from './escombros';
 import { Rotura } from './rotura';
 
 /** Lo que se sabe de algo duro que se puede ir rompiendo: su alto y el color de sus pedazos. */
-export interface Duro { alto: number; color?: string }
+export interface Duro { alto: number; color?: string; /** Un cerco: cede al primer golpe y suelta poca cosa. */ blando?: boolean }
 /** Qué pasó con un golpe: se abrió un boquete (`roto`) o solo quedó marcado. */
-export interface Golpe { roto: boolean; x: number; z: number }
+export interface Golpe { roto: boolean; x: number; z: number; blando?: boolean }
 
 /** Cuánto aguanta: la suma de lo que cada golpe pasa de AMORTIGUA (m/s) tiene que llegar a AGUANTE. A fondo se rompe de una; despacio, a la cuarta o quinta. */
 const AMORTIGUA = 1.5, AGUANTE = 9, JUNTOS = 2.8;
@@ -23,17 +23,17 @@ export class Derrumbe {
     if (!que) return null;
     let zona = this.zonas.find((q) => Math.hypot(q.x - px, q.z - pz) < JUNTOS); if (!zona) this.zonas.push((zona = { x: px, z: pz, dano: 0, veces: 0 }));
     zona.dano += Math.max(0, vel - AMORTIGUA);
-    if (zona.dano < AGUANTE) { this.rotura.marcar(x, z, this.piso, 0.12 + vel * 0.03); this.llover(px, pz, this.piso(px, pz) + 0.8, -dx, -dz, 1 + vel * 0.4, que, 0.14); return { roto: false, x: px, z: pz }; }
+    if (zona.dano < (que.blando ? 1 : AGUANTE)) { this.rotura.marcar(x, z, this.piso, 0.12 + vel * 0.03); this.llover(px, pz, this.piso(px, pz) + 0.8, -dx, -dz, 1 + vel * 0.4, que, 0.14); return { roto: false, x: px, z: pz }; }
     zona.dano = 0; const veces = zona.veces++, radio = 1.5 + Math.min(1.6, vel * 0.07) + veces * 0.45, alto = 2.3 + Math.min(1.5, vel * 0.06) + veces * 2.6;
     const celdas = this.rotura.abrir(px, pz, radio, Math.min(alto, que.alto + 7), this.piso, (X, Z) => !!this.duro(X, Z, 0.8));
     if (!celdas.length) return null;
     // los pedazos salen de donde estaban las paredes: salen empujados hacia adelante y caen
-    const cuantos = Math.min(130, 30 + celdas.length);
+    const cuantos = que.blando ? Math.min(30, 10 + celdas.length) : Math.min(130, 30 + celdas.length);
     for (let i = 0; i < cuantos; i++) {
       const [X, Z, y0, y1] = celdas[(Math.random() * celdas.length) | 0], y = y0 + Math.random() * Math.min(y1 - y0, que.alto + 1), atras = i % 3 ? 1 : -0.7, v = vel * (0.08 + Math.random() * 0.22) * atras;
-      this.llover(X, Z, y, dx * v, dz * v, 1, que, i % 7 === 0 ? 0.6 : 0.16 + Math.random() * 0.24);
+      this.llover(X, Z, y, dx * v, dz * v, 1, que, que.blando ? 0.1 + Math.random() * 0.16 : i % 7 === 0 ? 0.6 : 0.16 + Math.random() * 0.24);
     }
-    return { roto: true, x: px, z: pz };
+    return { roto: true, x: px, z: pz, blando: que.blando };
   }
   private color = new T.Color();
   private llover(x: number, z: number, y: number, vx: number, vz: number, n: number, que: Duro, tam: number) {

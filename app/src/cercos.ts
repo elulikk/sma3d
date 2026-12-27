@@ -213,6 +213,10 @@ export class Cercos {
     }
     return cambio;
   }
+  /** ¿Hay un cerco de los que frenan a menos de `margen` metros? Para romperlo (derrumbe.ts). */
+  hay(x: number, z: number, margen: number) {
+    return !!this.paredes.get(`${Math.floor(x / 16)}_${Math.floor(z / 16)}`)?.some((p) => { const u = p.bx - p.ax, v = p.bz - p.az, f = Math.min(1, Math.max(0, ((x - p.ax) * u + (z - p.az) * v) / (u * u + v * v || 1))); return Math.hypot(p.ax + u * f - x, p.az + v * f - z) < margen; });
+  }
   /** ¿Un paso choca? Solo frena al acercarse: si se aparece encima de uno, se puede salir. */
   choca(x: number, z: number, deX: number, deZ: number): boolean {
     const l = this.paredes.get(`${Math.floor(x / 16)}_${Math.floor(z / 16)}`); if (!l) return false;

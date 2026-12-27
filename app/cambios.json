@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.139.0",
+    "fecha": "2026-12-27",
+    "titulo": "Cercos abajo",
+    "cambios": [
+      "Los cercos, las rejas y los muros bajos ceden al primer golpe: el auto los atraviesa y quedan los pedazos en el piso."
+    ]
+  },
+  {
     "version": "0.138.0",
     "fecha": "2026-12-27",
     "titulo": "Se rompe todo",

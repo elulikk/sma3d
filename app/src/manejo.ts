@@ -95,7 +95,7 @@ export class Manejo {
     if (!g.roto) { this.nube(x, z, 3, 0.7, POLVO); return; }
     this.camara.sacudir(0.5 + fuerza); this.sonido.golpe(0.7 + fuerza, 260, 0.7, 70); this.sonido.golpe(0.5, 1400, 0.45);
     this.nube(g.x, g.z, 14, 1.9, POLVO); this.nube(x, z, 8, 1.3, POLVO); this.astillas(g.x, auto.y + 1.4, g.z, 30, GRIS, 0.11, vx, vz);
-    if (l > 9) { auto.vx = vx * 0.42; auto.vz = vz * 0.42; }
+    const queda = g.blando ? 0.75 : 0.42; if (l > (g.blando ? 3 : 9)) { auto.vx = vx * queda; auto.vz = vz * queda; }
     c.cambioSombra();
   }
   private astillas(x: number, y: number, z: number, n: number, c: T.Color, tam: number, vx = 0, vz = 0) { for (let i = 0; i < n * this.detalle; i++) { const w = Math.random() * 6.283, v = 1 + Math.random() * 3.6; this.polvo.echar(x, y + (Math.random() - 0.3) * 0.5, z, Math.cos(w) * v + vx * 0.55 * Math.random(), 1.2 + Math.random() * 3.4, Math.sin(w) * v + vz * 0.55 * Math.random(), 0.6 + Math.random() * 0.7, c, -tam * (0.6 + Math.random())); } }

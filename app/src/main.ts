@@ -250,7 +250,8 @@ async function iniciar() {
   const duro = (x: number, z: number, margen: number): Duro | null => {
     if (dios?.arrasado(x, z)) return null;
     const e = chunks.edificioEn(x, z, margen); if (e) return { alto: e.pisos * e.alto + 2, color: 'anillo' in e ? casas?.coloresDe(e as Casa).muro : (e as { color?: string }).color };
-    return propias.en(x, z, margen) || mudados.en(x, z, margen) ? { alto: 7 } : null;
+    if (propias.en(x, z, margen) || mudados.en(x, z, margen)) return { alto: 7 };
+    return cercos.hay(x, z, margen + 0.3) ? { alto: 2, color: '#7a5a3a', blando: true } : null;
   };
   const derrumbe = new Derrumbe((x, z) => relieve.altura(x, z) + chunks.escalon(x, z), duro), roto = (x: number, z: number) => derrumbe.rotura.roto(x, z);
   const j: Jugador = new Jugador(relieve, mundo.lagos, subido, (x, z, abajo) => manejo.ocupa(x, z) || arroyos.choca(x, z, j.x, j.z, abajo) || !dios?.arrasado(x, z) && !roto(x, z) && (chunks.choca(x, z) || !!riscos?.encima.choca(x, z, j.x, j.z) || chocaMuelle(x, z, j.x, j.z) || chocaCostanera(x, z, j.x, j.z) || !!maleza?.choca(x, z, j.x, j.z) || !!arboles?.choca(x, z, j.x, j.z) || cercos.choca(x, z, j.x, j.z) || propias.choca(x, z) || mudados.choca(x, z)), (x, z, t, abajo) => arroyos.hondura(x, z, t, abajo));
@@ -574,7 +575,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { manejo, derrumbe, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { manejo, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }

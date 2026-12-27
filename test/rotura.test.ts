@@ -18,3 +18,10 @@ describe('romper a golpes', () => {
     d.golpe(4.9, 0, 1, 0, 28); d.borrar(); expect(d.rotura.roto(5.5, 0)).toBe(false); expect(d.escombros.cuantos).toBe(0);
   });
 });
+
+describe('cercos', () => {
+  it('ceden al primer golpe', () => {
+    const d = new Derrumbe(() => 0, (x) => (Math.abs(x - 5) < 0.5 ? { alto: 2, blando: true } : null));
+    expect(d.golpe(4.7, 0, 1, 0, 4)?.roto).toBe(true); expect(d.rotura.roto(5.1, 0)).toBe(true);
+  });
+});
