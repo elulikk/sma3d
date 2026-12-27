@@ -10,7 +10,7 @@ import { VEHICULOS, type IdVehiculo } from './vehiculos';
 
 /** Todo lo de andar en auto junto: la física (auto.ts), lo que se ve, lo que se oye y lo que se rompe. main.ts solo le dice cuándo. */
 interface Casa {
-  suelo(x: number, z: number): number; agua(x: number, z: number): number; adentro(x: number, z: number): boolean; calzada: Calzada; granito: T.Texture; mojado(): number;
+  suelo(x: number, z: number): number; liso(x: number, z: number): number; agua(x: number, z: number): number; adentro(x: number, z: number): boolean; calzada: Calzada; granito: T.Texture; mojado(): number;
   pared(x: number, z: number, deX: number, deZ: number): boolean; edificio(x: number, z: number): boolean; troncos(x: number, z: number, d: number): Redondo[];
   muebles(x: number, z: number, d: number): Pieza[]; romper(p: Pieza): void; cortar(x: number, z: number): boolean; cambioSombra(): void; avisar(t: string): void;
 }
@@ -28,7 +28,7 @@ export class Manejo {
   /** Si hay un auto en el mundo, manejado o estacionado. */ puesto = false; /** Partículas: 0 a 1. */ detalle = 1;
   private bueno: { x: number; z: number; giro: number } | null = null; private reloj = 0; private cosas = new WeakMap<Pieza, Cosa>(); private cerca: Cosa[] = []; private duros: Redondo[] = []; private deben = [0, 0, 0, 0]; private hundido = 0;
   constructor(private c: Casa) {
-    this.auto = new Auto<Cosa>({ suelo: c.suelo, agua: c.agua, adentro: c.adentro, mojado: c.mojado, pared: c.pared, superficie: (x, z) => c.calzada.en(x, z), troncos: () => this.duros, rompibles: () => this.cerca });
+    this.auto = new Auto<Cosa>({ suelo: c.suelo, liso: c.liso, agua: c.agua, adentro: c.adentro, mojado: c.mojado, pared: c.pared, superficie: (x, z) => c.calzada.en(x, z), troncos: () => this.duros, rompibles: () => this.cerca });
     this.vista = new AutoVista(c.suelo); this.restos = new Restos(c.suelo, c.granito); this.marcas = new Marcas(c.suelo); this.grupo.add(this.vista.grupo, this.vista.suelto, this.restos.grupo, this.polvo.malla, this.marcas.malla);
   }
   /** Cambia de vehículo: a uno de vehiculos.ts, en el mismo lugar si ya había uno. */

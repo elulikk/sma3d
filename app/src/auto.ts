@@ -15,13 +15,14 @@ export interface Lugar<R extends Rompible = Rompible> {
   /** Paredes, cercos y barandas. `deX`, `deZ`: el centro del auto. */ pared(x: number, z: number, deX: number, deZ: number): boolean;
   troncos(x: number, z: number, d: number): readonly Redondo[]; rompibles(x: number, z: number, d: number): readonly R[];
   /** 0 seco, 1 empapado. */ mojado(): number;
+  /** El terreno sin cordones ni veredas: en asfalto las ruedas lo promedian, y las ondas del mapa de alturas no sacuden. */ liso?(x: number, z: number): number;
 }
 export type Suceso<R> = { que: 'choque' | 'cordon' | 'caida'; fuerza: number; x: number; z: number } | { que: 'rompe'; fuerza: number; x: number; z: number; cosa: R; vx: number; vz: number };
 
 const G = 9.81, MASA_COMUN = 1250;
 const AGARRE: Record<Superficie, number> = { asfalto: 1.3, vereda: 1.2, tierra: 0.92, pasto: 0.78 };
 const RUEDA_LIBRE: Record<Superficie, number> = { asfalto: 0.14, vereda: 0.16, tierra: 0.3, pasto: 0.75 };
-const PASO = 1 / 120;
+const PASO = 1 / 120, ONDA = 2; // ONDA: metros adelante y atrás de cada rueda que se promedian en asfalto
 const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), hacia = (v: number, a: number, p: number) => (v < a ? Math.min(a, v + p) : Math.max(a, v - p));
 /** Fuerza de costado de una cubierta según cuánto patina, de 0 a 1: pasado el límite baja poco, y por eso el derrape se puede llevar. */
 export const cubierta = (a: number, b: number) => Math.sin(1.4 * Math.atan(b * a));
@@ -37,7 +38,7 @@ export class Auto<R extends Rompible = Rompible> {
   x = 0; y = 0; z = 0; giro = 0; cabeceo = 0; rolido = 0;
   vx = 0; vy = 0; vz = 0; vira = 0; private vc = 0; private vr = 0;
   /** Ángulo de las ruedas de adelante, a la derecha. */ dobla = 0;
-  ruedas = [0, 1, 2, 3].map(() => ({ piso: 0, aprieta: 0, carga: 0, gira: 0, patina: 0, superficie: 'asfalto' as Superficie }));
+  ruedas = [0, 1, 2, 3].map(() => ({ sube: 0, piso: 0, aprieta: 0, carga: 0, gira: 0, patina: 0, superficie: 'asfalto' as Superficie }));
   cambio = 0; vueltas = 0; private corte = 0; marcha: 1 | -1 = 1;
   /** Para el sonido y las luces. */ gas = 0; frenando = false; mano = false;
   /** Metros de agua sobre el piso. */ agua = 0;
@@ -56,7 +57,7 @@ export class Auto<R extends Rompible = Rompible> {
   poner(x: number, z: number, giro: number) {
     const { A, B, T, HUNDIDO, RALENTI, esquinas } = this.k;
     Object.assign(this, { x, z, giro, vx: 0, vy: 0, vz: 0, vira: 0, vc: 0, vr: 0, dobla: 0, cambio: 0, vueltas: RALENTI, marcha: 1, gas: 0, frenando: false, resto: 0, enAire: 0, agua: 0, corte: 0 });
-    const h = esquinas.map(([l, d], i) => { const [a, b] = this.punto(l, d), r = this.ruedas[i]; r.superficie = this.l.superficie(a, b); r.aprieta = HUNDIDO; r.patina = 0; return (r.piso = this.l.suelo(a, b)); });
+    const h = esquinas.map(([l, d], i) => { const [a, b] = this.punto(l, d), r = this.ruedas[i]; r.superficie = this.l.superficie(a, b); r.aprieta = HUNDIDO; r.patina = 0; r.sube = 0; return (r.piso = this.l.suelo(a, b)); });
     this.y = (h[0] + h[1] + h[2] + h[3]) / 4; this.cabeceo = (h[0] + h[1] - h[2] - h[3]) / 2 / (A + B); this.rolido = (h[1] + h[3] - h[0] - h[2]) / 4 / T;
   }
   /** Si parado ahí no toca ninguna pared, tronco ni agua. */
@@ -75,9 +76,9 @@ export class Auto<R extends Rompible = Rompible> {
     // ---- resortes
     let Fy = 0, tc = 0, tr = 0, pisa = 0; const N = [0, 0, 0, 0];
     esquinas.forEach(([la, li], i) => {
-      const r = this.ruedas[i], px = this.x - s * la + c * li, pz = this.z - c * la - s * li, crudo = l.suelo(px, pz), antes = r.piso, sube = crudo - antes;
+      const r = this.ruedas[i], px = this.x - s * la + c * li, pz = this.z - c * la - s * li, crudo = l.suelo(px, pz) + (l.liso && r.superficie === 'asfalto' ? (l.liso(px - s * ONDA, pz - c * ONDA) + l.liso(px + s * ONDA, pz + c * ONDA)) / 4 - l.liso(px, pz) / 2 : 0), antes = r.piso, sube = crudo - antes, salto = sube - r.sube; r.sube = sube; // cordón es un salto: una cuesta pareja, por empinada que sea, no
       if (parte) r.superficie = l.superficie(px, pz);
-      if (Math.abs(sube) > 0.055 && Math.abs(sube) < 0.5 && r.carga > 0 && va + Math.abs(d) > 1 && this.golpeado <= 0) { this.sucesos.push({ que: 'cordon', fuerza: Math.min(1, (Math.abs(sube) / 0.15) * (0.25 + this.vel / 16)), x: px, z: pz }); this.golpeado = 0.07; if (sube > 0) { const k = (sube / 0.15) * Math.min(1, this.vel / 13); this.vy += 0.42 * k; this.vc += Math.sign(la) * 0.42 * k; this.vr += Math.sign(li) * 0.3 * k; } }
+      if (Math.abs(salto) > 0.055 && Math.abs(sube) > 0.055 && Math.abs(sube) < 0.5 && r.carga > 0 && va + Math.abs(d) > 1 && this.golpeado <= 0) { this.sucesos.push({ que: 'cordon', fuerza: Math.min(1, (Math.abs(sube) / 0.15) * (0.25 + this.vel / 16)), x: px, z: pz }); this.golpeado = 0.07; if (sube > 0) { const k = (sube / 0.15) * Math.min(1, this.vel / 13); this.vy += 0.42 * k; this.vc += Math.sign(la) * 0.42 * k; this.vr += Math.sign(li) * 0.3 * k; } }
       const trepa = Math.max(1.6, this.vel * 0.85) * h; r.piso = lim(crudo, antes - (2 + this.vel * 0.85) * h, antes + trepa); // la goma sube al cordón rodando, no de un salto
       const aprieta = r.piso - (this.y + this.cabeceo * la + this.rolido * li) + HUNDIDO, va1 = (r.piso - antes) / h - (this.vy + this.vc * la + this.vr * li); r.aprieta = aprieta;
       let f = 0; if (aprieta > 0) f = Math.max(0, RESORTE * aprieta + lim(AMORTIGUA * va1 * (va1 < 0 ? 1.7 : 1), -8000 * PESO, 6500 * PESO) + (aprieta > TOPE ? RESORTE * (va1 > 0 ? 7 : -0.6) * (aprieta - TOPE) : 0));

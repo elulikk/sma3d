@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.125.0",
+    "fecha": "2026-12-27",
+    "titulo": "Manejar más suave",
+    "cambios": [
+      "El auto ya no toma las subidas empinadas como si fueran cordones: se fueron los golpes seguidos a velocidad.",
+      "En asfalto las ruedas sienten menos las ondas del terreno. Los cordones de verdad siguen igual."
+    ]
+  },
+  {
     "version": "0.124.0",
     "fecha": "2026-12-27",
     "titulo": "Abedules de otoño",
