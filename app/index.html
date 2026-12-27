@@ -12,8 +12,30 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+/* Intro y precarga: acá adentro para que esté desde el primer instante (intro.ts) */
+#intro{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;padding:1.5rem;background:#0e0d10;color:#f2ede4;text-align:center;font:15px/1.45 "Trebuchet MS","Segoe UI",system-ui,sans-serif;transition:opacity .6s}
+#intro.irse{opacity:0;pointer-events:none}
+#intro img{width:min(34rem,82vw);aspect-ratio:3519/1120;animation:i-entra 1.4s ease-out both}
+#intro p{margin:0}
+#intro .i-juego{font-size:1.5rem;font-weight:700;letter-spacing:.12em;animation:i-entra 1s .7s ease-out both}
+#intro .i-barra{width:min(20rem,70vw);height:3px;border-radius:3px;background:rgba(242,237,228,.16);overflow:hidden}
+#intro .i-barra i{display:block;height:100%;width:0;background:#c61f2b;transition:width .25s}
+#intro .i-que{min-height:1.45em;font-size:.86rem;opacity:.6}
+#intro .i-lugar{position:absolute;left:0;right:0;bottom:max(1.2rem,env(safe-area-inset-bottom));font-size:.8rem;letter-spacing:.08em;opacity:.5}
+@keyframes i-entra{from{opacity:0;transform:translateY(.6rem) scale(.97);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
+@media (max-height:480px){#intro{gap:.7rem}#intro img{width:min(20rem,60vw)}}
+@media (prefers-reduced-motion:reduce){#intro,#intro *{animation:none!important;transition:none!important}}
+</style>
 </head>
 <body class="inicio cargando">
+<div id="intro" role="status">
+  <img src="./tiniebla.svg" alt="Tiniebla Studio">
+  <p class="i-juego">SMA 3D</p>
+  <div class="i-barra"><i></i></div>
+  <p class="i-que">Cargando…</p>
+  <p class="i-lugar">San Martín de los Andes, Argentina</p>
+</div>
 <!-- Íconos propios, en una grilla de 24. El de volar es un cóndor -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-caminar" viewBox="0 0 24 24"><circle cx="13" cy="4" r="1.9"/><path d="M12.6 8.6 11 14l3.4 2.6 1.1 4.4M11 14l-1.4 3.6L6.5 21M12.6 8.6 9 10.4 8 14M12.6 8.6l2.4 3 3 .9"/></symbol>
@@ -45,7 +67,7 @@
 <canvas id="lienzo" aria-label="Vista 3D"></canvas>
 <div id="carteles" aria-hidden="true"></div>
 
-<section id="portada">
+<section id="portada" inert>
   <div class="barra" id="barraCarga"><i></i></div>
   <div class="ladera">
     <h1>San Martín <span>de los Andes</span></h1>

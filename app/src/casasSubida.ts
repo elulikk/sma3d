@@ -7,7 +7,7 @@ import { EJE, SUBIDA } from './subida';
 // Las casas de las dos veredas de la subida al cementerio, una por una: paredes, techo, ventanas, puerta, balcones, garajes y chimeneas.
 // La planta sale del mapa (este, norte); el aspecto, de capturas de calle solo miradas. Lo que no se ve en ellas es supuesto.
 
-type Techo = 'calle' | 'largo' | 'cuatro' | 'triple'; // hastial a la calle, cumbrera paralela a la calle, cuatro aguas, tres hastiales al frente
+type Techo = 'calle' | 'largo' | 'cuatro' | 'propio'; // hastial a la calle, cumbrera paralela a la calle, cuatro aguas, o armado aparte
 export interface Casa {
   id: string; planta: number[];
   muro: string; color: string; bajo?: [muro: string, color: string]; // material de la planta baja, si es otro
@@ -27,7 +27,7 @@ export const CASAS: Casa[] = [
   casa('1395734544', [875.1, 595.1, 881.5, 578.1, 900.5, 587.6, 891.3, 602.9], { techo: 'largo', chapa: '#4a4f55', pisos: 2 }),
   // La vereda de enfrente, subiendo
   casa('4000015464', [814.5, 612.1, 817.3, 602.4, 821.6, 603.7, 818.8, 613.4], { color: '#d7d2c6', chapa: '#56606a' }),
-  casa('1432741605', [812.6, 623.3, 814.6, 617.3, 819.3, 616.4, 830.4, 620.2, 833.4, 611.5, 851, 617.4, 846.9, 629.5, 838.5, 626.7, 836.9, 631.4], { muro: 'chapa', color: '#2f3237', techo: 'triple', chapa: '#2b2e33', pisos: 1, alto: 4.8, marco: NEGRO_M, puerta: 0x1f2b30 }),
+  casa('1432741605', [812.6, 623.3, 814.6, 617.3, 819.3, 616.4, 830.4, 620.2, 833.4, 611.5, 851, 617.4, 846.9, 629.5, 838.5, 626.7, 836.9, 631.4], { muro: 'chapa', color: '#454a51', techo: 'propio', chapa: '#34383e', pisos: 1, alto: 5.4, marco: NEGRO_M }),
   casa('1432741342', [854.2, 639.6, 858, 630, 866.8, 633.4, 862.9, 643.1], { muro: 'tablas', color: '#b0703c', techo: 'calle', chapa: '#4a4a46', pisos: 2, balcon: true, chimenea: true, zocalo: true }),
   casa('1432741148', [891.1, 640.9, 893.1, 635.3, 897.3, 636.9, 895.3, 642.4], { color: BLANCO, techo: 'calle', chapa: '#5a3a2c', puerta: AZUL }),
   casa('1432741285', [893.4, 656, 892.9, 647.8, 902.1, 647.3, 901.9, 644.2, 909.1, 643.8, 909.8, 655.1], { color: BLANCO, techo: 'largo', chapa: '#6b4a3a', pisos: 2, puerta: AZUL, chimenea: true }),
@@ -81,7 +81,11 @@ export function frenteDe(planta: P2[]) {
   return { paredes, frente };
 }
 
-export function casasSubida(suelo: Suelo, g: Piezas, f: Piezas, m: Fotos) {
+/** Lo fino se apaga de lejos, y la subida es larga: va en tres zonas, cada una medida desde su centro (este, norte). */
+export const ZONAS: [number, number][] = [[865, 610], [1020, 680], [1185, 745]];
+export const zonaDe = (e: number) => (e < 945 ? 0 : e < 1105 ? 1 : 2);
+
+export function casasSubida(suelo: Suelo, g: Piezas, fino: Piezas[], m: Fotos) {
   /** Un polígono plano mirando hacia `mira`. */
   const paño = (mat: string | null, color: string | number, pts: V[], mira: V, p: Piezas = g) => {
     const [a, b, c] = pts.map((q) => new T.Vector3(...q)), n = b.sub(a).cross(c.sub(a)), orden = n.dot(new T.Vector3(...mira)) < 0 ? [...pts].reverse() : pts;
@@ -94,7 +98,40 @@ export function casasSubida(suelo: Suelo, g: Piezas, f: Piezas, m: Fotos) {
     p.suma('pintado', new T.BoxGeometry(grosor, l, grosor).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())).translate(...va.addScaledVector(d, l / 2).toArray()), color);
   };
 
+  /** El frente de la carnicería, de izquierda a derecha como se lo mira desde la calle, y el techito del costado. */
+  function carniceria(p: ReturnType<typeof frenteDe>['frente'], piso: number, f: Piezas) {
+    const en = (t: number, d: number, y: number): V => [p.a[0] + p.u[0] * t + p.n[0] * d, piso + y, p.a[1] + p.u[1] * t + p.n[1] * d];
+    const caja = (q: Piezas, color: number, t: number, y: number, ancho: number, alto: number, sale: number, d = 0) =>
+      q.suma('pintado', new T.BoxGeometry(ancho, alto, sale).rotateY(-Math.atan2(p.u[1], p.u[0])).translate(...en(t, d + sale / 2, y + alto / 2)), color);
+    // La heladera de hielo con su alerito azul, y los carteles de bebidas
+    caja(g, 0xe9ebe6, 2.7, 0, 1.7, 1.95, 0.55); caja(f, 0xb8bcb8, 2.7, 1.15, 0.9, 0.5, 0.03, 0.55); caja(g, 0x2f5f9e, 2.7, 2.3, 2.1, 0.08, 0.75);
+    caja(g, 0xece9df, 2.9, 2.75, 1.9, 0.75, 0.05); for (let i = 0; i < 5; i++) caja(f, [0xa83a2c, 0x3f7a45, 0xc99a2e, 0x6e2f5a, 0x2f5a8c][i], 2.25 + i * 0.33, 2.85, 0.22, 0.32, 0.02, 0.05);
+    caja(g, 0xe9d9a0, 5.1, 2.9, 0.62, 1.25, 0.06); caja(f, 0xc0472f, 5.1, 3.25, 0.5, 0.55, 0.02, 0.06); caja(f, 0xd8d4cc, 1.0, 2.85, 0.5, 0.28, 0.04);
+    // La entrada: tres paños vidriados con afiches y la puerta abierta al medio
+    caja(g, 0x17191c, 9.0, 0, 4.5, 2.75, 0.07);
+    for (const t of [7.55, 9.0, 10.45]) { caja(g, t === 9.0 ? 0x0c0d0e : 0x34505c, t, 0.08, 1.2, 2.4, 0.03, 0.07); caja(f, 0x55585c, t, 2.5, 1.3, 0.08, 0.04, 0.09); }
+    for (const [t, y, a, h, color] of [[7.3, 1.35, 0.55, 0.85, 0xe0a52c], [7.75, 0.6, 0.45, 0.55, 0x7fae5a], [7.45, 2.05, 0.6, 0.3, 0xd9d4c8], [10.25, 1.55, 0.35, 0.25, 0xe9e6dc], [10.65, 1.55, 0.35, 0.25, 0xe9e6dc], [10.25, 1.2, 0.35, 0.25, 0xd8c25a], [10.65, 1.2, 0.35, 0.25, 0xc4432e], [10.45, 0.55, 0.7, 0.35, 0xe7d9a8]])
+      caja(f, color, t, y, a, h, 0.02, 0.11);
+    caja(g, 0x1d2f55, 7.6, 0, 1.0, 0.55, 0.45, 0.15); // el exhibidor de la entrada
+    caja(g, 0x141518, 15.0, 0, 1.05, 2.25, 0.06); caja(f, 0xb9b4a6, 15.35, 1.05, 0.07, 0.14, 0.04, 0.06);
+    // Las dos sillas plegables rojas y la mesita
+    for (const t of [12.3, 14.0]) {
+      for (const dt of [-0.24, 0.24]) { barra(f, 0x8d9094, en(t + dt, 0.55, 0), en(t + dt, 1.0, 0.62), 0.04); barra(f, 0x8d9094, en(t + dt, 1.0, 0), en(t + dt, 0.55, 0.62), 0.04); barra(f, 0x8d9094, en(t + dt, 0.55, 0.6), en(t + dt, 0.5, 1.08), 0.04); }
+      caja(g, 0xc4392b, t, 0.56, 0.54, 0.06, 0.5, 0.52); caja(g, 0xc4392b, t, 0.82, 0.54, 0.26, 0.04, 0.48);
+    }
+    caja(g, 0x7a2f28, 13.15, 0.7, 0.62, 0.05, 0.62, 0.48); barra(f, 0x8d9094, en(12.9, 0.55, 0), en(13.4, 1.0, 0.7), 0.04); barra(f, 0x8d9094, en(13.4, 0.55, 0), en(12.9, 1.0, 0.7), 0.04);
+    // La vereda de cemento y el poste blanco de la esquina
+    for (let t = 0; t < p.l - 0.1; t += p.l / 8) { const q = [[t, 0], [t + p.l / 8, 0], [t + p.l / 8, 3], [t, 3]].map(([a, d]): V => { const [x, , z] = en(a, d, 0); return [x, suelo(x, z) + 0.08, z]; }); paño(null, 0xa9a49a, q, [0, 1, 0]); }
+    const [px, , pz] = en(p.l + 0.6, 3.2, 0); g.caja('pintado', 0.34, 2.3, 0.34, px, suelo(px, pz), pz, 0xe8e6de);
+    // El techito del costado izquierdo: chapa verde grisácea sobre postes
+    const chapa = [en(0, 0.2, 2.85), en(0, -6.5, 2.85), en(-3, -6.5, 2.4), en(-3, 0.2, 2.4)];
+    paño('chapa', '#6f8a80', chapa, [0, 1, 0]); paño(null, 0x5c4030, chapa.map(([x, y, z]): V => [x, y - 0.08, z]), [0, -1, 0]);
+    for (let i = 0; i < 4; i++) barra(g, 0x4c3626, chapa[i], chapa[(i + 1) % 4], 0.12);
+    for (const d of [0.05, -3.1, -6.3]) { const [x, , z] = en(-2.85, d, 0); barra(g, 0x6b4a34, [x, suelo(x, z) - 0.1, z], [x, piso + 2.38, z], 0.13); }
+  }
+
   for (const c of CASAS) {
+    const f = fino[zonaDe(c.planta[0])];
     const planta: P2[] = []; for (let i = 0; i < c.planta.length; i += 2) planta.push([c.planta[i] - SUBIDA.en[0], SUBIDA.en[1] - c.planta[i + 1]]);
     const { paredes, frente } = frenteDe(planta), { a, u, n, l } = frente;
     /** A `t` metros de la punta de una pared, `d` hacia afuera y a la altura `y`. */
@@ -119,7 +156,7 @@ export function casasSubida(suelo: Suelo, g: Piezas, f: Piezas, m: Fotos) {
       pieza(f, c.marco, p, t, y, 0.06, h, 0.02, 0.08); pieza(f, c.marco, p, t, y + h * 0.62, ancho, 0.05, 0.02, 0.08); pieza(f, 0x9a9890, p, t, y - 0.15, ancho + 0.3, 0.07, 0.14);
     };
     for (const p of paredes) {
-      if (p.l < 2.4) continue;
+      if (p.l < 2.4 || c.techo === 'propio') continue;
       const esFrente = p === frente, cuantos = Math.max(1, Math.floor((p.l - 0.6) / 2.6)), paso = p.l / cuantos, medio = Math.floor((cuantos - 1) / 2);
       for (let k = 0; k < c.pisos; k++) for (let i = 0; i < cuantos; i++) {
         const t = paso * (i + 0.5), y = piso + k * 2.75;
@@ -132,8 +169,6 @@ export function casasSubida(suelo: Suelo, g: Piezas, f: Piezas, m: Fotos) {
         if (esFrente && k > 0 && c.balcon) vano(p, t, y + 0.12, 1.15, 2.05); else vano(p, t, y + 0.95, Math.min(1.2, paso - 0.7), 1.15);
       }
     }
-    // Los afiches de la vidriera de la carnicería, a los lados de la puerta
-    if (c.id === '1432741605') for (const [dt, y, color] of [[-1.25, 0.9, 0xe0a52c], [-1.25, 1.65, 0xd9d4c8], [1.25, 1.2, 0xc4432e], [1.95, 1.3, 0xe7d9a8]]) pieza(f, color, frente, l / 2 + dt, piso + y, 0.55, 0.65, 0.02, 0.1);
     for (let i = 0; i < (c.garajes ?? 0); i++) {
       const t = (l / c.garajes!) * (i + 0.5), ancho = Math.min(2.8, l / c.garajes! - 0.5);
       pieza(g, 0x3b2417, frente, t, piso, ancho + 0.2, 2.45, 0.06); pieza(g, 0x8a4a2c, frente, t, piso, ancho, 2.33, 0.03, 0.06);
@@ -175,7 +210,18 @@ export function casasSubida(suelo: Suelo, g: Piezas, f: Piezas, m: Fotos) {
     let cima: number;
     if (c.techo === 'calle') cima = dos(u0, u1, true, 0.75);
     else if (c.techo === 'largo') cima = dos(u0, u1, false, 0.6);
-    else if (c.techo === 'triple') { const w = (u1 - u0) / 3; cima = Math.max(...[0, 1, 2].map((i) => dos(u0 + i * w, u0 + (i + 1) * w, true, i === 1 ? 0.62 : 0.5))); }
+    else if (c.techo === 'propio') { // la carnicería: azotea de chapa sobre la planta y, al frente, los dos cuerpos que sobresalen con su hastial
+      cima = tope;
+      for (const t of T.ShapeUtils.triangulateShape(planta.map(([x, z]) => new T.Vector2(x, z)), [])) paño('chapa', c.chapa, t.map((i): V => [planta[i][0], tope, planta[i][1]]), [0, 1, 0]);
+      for (const [s0, s1] of [[l * 0.34, l * 0.625], [l * 0.695, l]]) {
+        const y0 = piso + 3.35, y1 = tope + 0.25, mid = (s0 + s1) / 2, cum = y1 + (s1 - s0) * 0.22, SALE = 0.6, FONDO = -7, V1 = SALE + 0.3;
+        paño('chapa', '#4b5058', [en(s0, SALE, y0), en(s1, SALE, y0), en(s1, SALE, y1), en(mid, SALE, cum), en(s0, SALE, y1)], [n[0], 0, n[1]]);
+        for (const [t, k] of [[s0, -1], [s1, 1]]) paño('chapa', '#3a3e45', [en(t, 0, y0), en(t, SALE, y0), en(t, SALE, y1), en(t, FONDO, y1)], [u[0] * k, 0, u[1] * k]);
+        paño(null, 0x1c1e22, [en(s0, 0, y0), en(s1, 0, y0), en(s1, SALE, y0), en(s0, SALE, y0)], [0, -1, 0]);
+        for (const [t, k] of [[s0, -0.3], [s1, 0.3]]) faldon([en(t + k, V1, y1 - 0.12), en(mid, V1, cum + 0.05), en(mid, FONDO, cum + 0.05), en(t + k, FONDO, y1 - 0.12)]);
+      }
+      carniceria(frente, piso, f);
+    }
     else {
       const W = u1 - u0, F = n1 - n0, medio = Math.min(W, F) / 2, pend = 0.45, ale = tope - 0.05; cima = tope + medio * pend;
       const A = en(u0 - V0, n0 - V0, ale), B = en(u1 + V0, n0 - V0, ale), C = en(u1 + V0, n1 + V0, ale), D = en(u0 - V0, n1 + V0, ale);
