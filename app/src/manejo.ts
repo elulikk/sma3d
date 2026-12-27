@@ -15,6 +15,7 @@ interface Casa {
   pared(x: number, z: number, deX: number, deZ: number): boolean; edificio(x: number, z: number): boolean; troncos(x: number, z: number, d: number): Redondo[];
   muebles(x: number, z: number, d: number): Pieza[]; romper(p: Pieza): void; cortar(x: number, z: number): boolean; cambioSombra(): void; avisar(t: string): void;
   /** Un golpe contra algo duro (derrumbe.ts): null si ahí no hay nada que se rompa. */ golpear(x: number, z: number, dx: number, dz: number, vel: number): Golpe | null;
+  /** Un árbol o un mueble firme: true si cedió (derrumbe.ts). */ tumbar(x: number, z: number, dx: number, dz: number, vel: number): boolean; aguantaNo(p: Pieza, vel: number): boolean;
 }
 /** Con esto se choca de verdad: piedra, hormigón, árboles y lo que sostiene un techo. Todo lo demás vuela. */
 export const FIRMES = new Set(['fuente', 'monumento', 'monumento-esquina', 'monolito', 'cantero', 'piedra', 'penasco', 'paredon', 'tapia-piedra', 'murete', 'busto', 'ermita', 'ermita-a', 'casilla-madera', 'portico', 'porton-troncos', 'poste-galeria', 'pergola', 'auto', 'camioneta', 'camion-blindado', 'abeto', 'araucaria', 'cipres', 'tronco-banco', 'ciervo']);
@@ -91,12 +92,19 @@ export class Manejo {
   }
   /** Un choque fuerte contra un edificio lo va rompiendo. Si se abre y se venía rápido, el auto se mete con lo que le queda. */
   private demoler(x: number, z: number, fuerza: number, vx: number, vz: number) {
-    const { c, auto } = this, l = Math.hypot(vx, vz), [dx, dz] = l > 0.5 ? [vx / l, vz / l] : [(x - auto.x) / 2, (z - auto.z) / 2], g = c.golpear(x, z, dx, dz, fuerza * 16); if (!g) return;
+    const { c, auto } = this, l = Math.hypot(vx, vz), [dx, dz] = l > 0.5 ? [vx / l, vz / l] : [(x - auto.x) / 2, (z - auto.z) / 2], g = c.golpear(x, z, dx, dz, fuerza * 16); if (!g) { this.voltear(x, z, dx, dz, fuerza, vx, vz); return; }
     if (!g.roto) { this.nube(x, z, 3, 0.7, POLVO); return; }
     this.camara.sacudir(0.5 + fuerza); this.sonido.golpe(0.7 + fuerza, 260, 0.7, 70); this.sonido.golpe(0.5, 1400, 0.45);
     this.nube(g.x, g.z, 14, 1.9, POLVO); this.nube(x, z, 8, 1.3, POLVO); this.astillas(g.x, auto.y + 1.4, g.z, 30, GRIS, 0.11, vx, vz);
     const queda = g.blando ? 0.75 : 0.42; if (l > (g.blando ? 3 : 9)) { auto.vx = vx * queda; auto.vz = vz * queda; }
     c.cambioSombra();
+  }
+  /** Lo firme que no es un edificio: monumentos, piedras, autos estacionados y árboles. */
+  private voltear(x: number, z: number, dx: number, dz: number, fuerza: number, vx: number, vz: number) {
+    const { c, auto } = this; let cedio = false;
+    for (const p of c.muebles(x, z, 4)) if (FIRMES.has(p.tipo) && p.bultos.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 0.7)) { if (c.aguantaNo(p, fuerza * 16)) { this.romper(p, x, z, vx, vz, Math.min(1, 0.4 + fuerza)); this.nube(x, z, 8, 1.2, POLVO); cedio = true; } break; }
+    if (!cedio && c.tumbar(x, z, dx, dz, fuerza * 16)) { this.camara.sacudir(0.4 + fuerza); this.sonido.golpe(0.6 + fuerza, 700, 0.6, 110); this.astillas(x, auto.y + 0.8, z, 30, HOJA, 0.14, vx, vz); this.astillas(x, auto.y + 0.5, z, 14, MADERA, 0.1, vx, vz); this.nube(x, z, 6, 1.1); c.cambioSombra(); cedio = true; }
+    if (cedio && Math.hypot(vx, vz) > 9) { auto.vx = vx * 0.45; auto.vz = vz * 0.45; }
   }
   private astillas(x: number, y: number, z: number, n: number, c: T.Color, tam: number, vx = 0, vz = 0) { for (let i = 0; i < n * this.detalle; i++) { const w = Math.random() * 6.283, v = 1 + Math.random() * 3.6; this.polvo.echar(x, y + (Math.random() - 0.3) * 0.5, z, Math.cos(w) * v + vx * 0.55 * Math.random(), 1.2 + Math.random() * 3.4, Math.sin(w) * v + vz * 0.55 * Math.random(), 0.6 + Math.random() * 0.7, c, -tam * (0.6 + Math.random())); } }
   private nube(x: number, z: number, n: number, tam: number, c = TIERRA) { const y = this.c.suelo(x, z); for (let i = 0; i < n * this.detalle; i++) { const w = Math.random() * 6.283, v = Math.random() * 1.4; this.polvo.echar(x + Math.cos(w) * 0.2, y + 0.12, z + Math.sin(w) * 0.2, Math.cos(w) * v, 0.4 + Math.random() * 0.7, Math.sin(w) * v, 0.9 + Math.random() * 0.8, c, tam * (0.7 + Math.random() * 0.6)); } }

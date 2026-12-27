@@ -49,6 +49,14 @@ export class Rotura {
     }
     this.subir(); return nuevas;
   }
+  /** Saca lo que está plantado justo ahí (un árbol): no quema ni raja alrededor. */
+  quitar(x: number, z: number, piso: (x: number, z: number) => number) {
+    for (let i = Math.floor((x - 0.45) / CELDA); i <= (x + 0.45) / CELDA; i++) for (let j = Math.floor((z - 0.45) / CELDA); j <= (z + 0.45) / CELDA; j++) {
+      const h = this.huecos.get(clave(i, j)); if (h && h[1] > h[0]) continue;
+      const y = piso((i + 0.5) * CELDA, (j + 0.5) * CELDA); this.poner(i, j, [y + 0.14, y + 2.4, 0, y]);
+    }
+    this.subir();
+  }
   /** Un golpe que no llega a romper: queda marcado. */
   marcar(x: number, z: number, piso: (x: number, z: number) => number, cuanto: number) {
     for (let i = Math.floor((x - 0.9) / CELDA); i <= (x + 0.9) / CELDA; i++) for (let j = Math.floor((z - 0.9) / CELDA); j <= (z + 0.9) / CELDA; j++) {

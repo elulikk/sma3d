@@ -25,3 +25,12 @@ describe('cercos', () => {
     expect(d.golpe(4.7, 0, 1, 0, 4)?.roto).toBe(true); expect(d.rotura.roto(5.1, 0)).toBe(true);
   });
 });
+
+describe('árboles', () => {
+  it('uno fino cae de un golpe fuerte y uno grueso aguanta', () => {
+    const d = new Derrumbe(() => 0, () => null);
+    expect(d.arbol({ x: 0, z: 0, r: 0.15, alto: 8 }, 1, 0, 16)).toBe(true); expect(d.rotura.roto(0, 0)).toBe(true);
+    expect(d.arbol({ x: 9, z: 0, r: 0.6, alto: 20 }, 1, 0, 16)).toBe(false); expect(d.arbol({ x: 9, z: 0, r: 0.6, alto: 20 }, 1, 0, 16)).toBe(true);
+    expect(d.caidos.cuantos).toBe(2);
+  });
+});

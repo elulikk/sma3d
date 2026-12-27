@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.140.0",
+    "fecha": "2026-12-27",
+    "titulo": "Árboles al piso",
+    "cambios": [
+      "Los árboles se caen si les pegás con el auto: los finos de una, los gruesos después de un par de golpes.",
+      "Monumentos, piedras, fuentes y autos estacionados también ceden si los chocás fuerte."
+    ]
+  },
+  {
     "version": "0.139.0",
     "fecha": "2026-12-27",
     "titulo": "Cercos abajo",

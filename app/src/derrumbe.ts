@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { Caidos } from './caidos';
 import { Escombros } from './escombros';
 import { Rotura } from './rotura';
 
@@ -13,6 +14,7 @@ const COMUN = new T.Color(0xcfc6b4);
 
 export class Derrumbe {
   readonly rotura = new Rotura(); readonly escombros: Escombros;
+  readonly caidos = new Caidos(); private arboles = new Map<string, number>(); private muebles = new WeakMap<object, number>();
   private zonas: { x: number; z: number; dano: number; veces: number }[] = [];
   constructor(private piso: (x: number, z: number) => number, private duro: (x: number, z: number, margen: number) => Duro | null) { this.escombros = new Escombros(piso); }
 
@@ -35,10 +37,20 @@ export class Derrumbe {
     }
     return { roto: true, x: px, z: pz, blando: que.blando };
   }
+  /** Golpe contra un tronco: los gruesos aguantan más. Cuando cede, se cae hacia donde se venía. */
+  arbol(t: { x: number; z: number; r: number; alto: number }, dx: number, dz: number, vel: number): boolean {
+    const k = `${t.x.toFixed(1)}_${t.z.toFixed(1)}`, lleva = (this.arboles.get(k) ?? 0) + Math.max(0, vel - AMORTIGUA);
+    if (lleva < 5 + t.r * 24) { this.arboles.set(k, lleva); return false; }
+    this.arboles.delete(k); this.rotura.quitar(t.x, t.z, this.piso); this.caidos.voltear(t.x, this.piso(t.x, t.z), t.z, t.r, t.alto, dx, dz, vel);
+    this.llover(t.x, t.z, this.piso(t.x, t.z) + 0.5, dx * vel * 0.15, dz * vel * 0.15, 8, { alto: 1, color: '#6b4a2c' }, 0.14);
+    return true;
+  }
+  /** Golpe contra un mueble firme (piedra, monumento, auto estacionado): cuando junta bastante, sale volando. */
+  mueble(p: object, vel: number): boolean { const lleva = (this.muebles.get(p) ?? 0) + Math.max(0, vel - AMORTIGUA); this.muebles.set(p, lleva); return lleva >= AGUANTE; }
   private color = new T.Color();
   private llover(x: number, z: number, y: number, vx: number, vz: number, n: number, que: Duro, tam: number) {
     const c = que.color ? this.color.set(que.color) : COMUN;
     for (let i = 0; i < n; i++) this.escombros.soltar(x, y, z, vx + (Math.random() - 0.5) * 2.6, Math.random() * 2.2, vz + (Math.random() - 0.5) * 2.6, c, tam);
   }
-  borrar() { this.zonas = []; this.rotura.borrar(); this.escombros.borrar(); }
+  borrar() { this.zonas = []; this.arboles.clear(); this.muebles = new WeakMap(); this.rotura.borrar(); this.escombros.borrar(); this.caidos.borrar(); }
 }

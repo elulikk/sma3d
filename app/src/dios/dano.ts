@@ -35,7 +35,7 @@ const MUNDO = 'vec3 danoMundo = ((mvPosition.xyz - viewMatrix[3].xyz) * mat3(vie
 // El punto que mira lo roto a golpes (rotura.ts)
 const PUNTO = `
   #if defined( DANO_PIE )
-    vRoto = vec3(0., -1e5, 0.);
+    vRoto = DANO_PIE + vec3(0., .6, 0.); // el árbol entero, según su pie
   #elif defined( USE_INSTANCING )
     vRoto = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz + vec3(0., .4, 0.);
   #else

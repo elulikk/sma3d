@@ -401,8 +401,8 @@ export class Arboles {
 
   /** Los troncos a menos de `d` metros: círculos contra los que pega el auto. */
   troncos(x: number, z: number, d: number) {
-    const l: { x: number; z: number; r: number }[] = [];
-    for (const { n, pos, dat } of this.cuadrosCerca(x, z, d)) for (let i = 0; i < n * 4; i += 4) if (Math.abs(pos[i] - x) < d && Math.abs(pos[i + 2] - z) < d) { const t = this.tipos[dat[i + 1]]; l.push({ x: pos[i], z: pos[i + 2], r: Math.max(0.1, (t.tronco * pos[i + 3]) / t.alto) }); }
+    const l: { x: number; z: number; r: number; alto: number }[] = [];
+    for (const { n, pos, dat } of this.cuadrosCerca(x, z, d)) for (let i = 0; i < n * 4; i += 4) if (Math.abs(pos[i] - x) < d && Math.abs(pos[i + 2] - z) < d) { const t = this.tipos[dat[i + 1]]; l.push({ x: pos[i], z: pos[i + 2], r: Math.max(0.1, (t.tronco * pos[i + 3]) / t.alto), alto: pos[i + 3] }); }
     return l;
   }
 
