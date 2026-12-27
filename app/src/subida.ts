@@ -70,8 +70,8 @@ export function subida(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
   return { gruesa: g, fina: f, fotos: m, piso, y: 0 };
 }
 
-/** Los abedules contra el cementerio y unos cipreses en lo alto del paredón. */
+/** Los abedules en la vereda, del lado de la calle de la cerca (-8,1), y unos cipreses detrás, en lo alto del paredón. */
 export const ARBOLES_SUBIDA: Cosa[] = Array.from({ length: 22 }, (_, i): Cosa => {
-  const s = i < 13 ? 142 + i * 9 : 266 + (i - 13) * 15, verde = i >= 13 && i % 3 === 0;
-  return { id: `subida-arbol-${i}`, clase: 'arbol', tipo: verde ? 'conifera' : 'abedul', a: { en: punto(s, i < 13 ? -9.3 : -9.6), giro: 0, alto: verde ? 10 : 9 + ((i * 7) % 5) * 0.8, copa: verde ? 4 : 2.9, azar: ((i * 37) % 100) / 100 } };
+  const s = i < 13 ? (i === 1 ? 154 : 142 + i * 9) : 266 + (i - 13) * 15, verde = i >= 13 && i % 3 === 0;
+  return { id: `subida-arbol-${i}`, clase: 'arbol', tipo: verde ? 'conifera' : 'abedul', a: { en: punto(s, verde ? -9.6 : -7.2), giro: 0, alto: verde ? 10 : 9 + ((i * 7) % 5) * 0.8, copa: verde ? 4 : 2.9, azar: ((i * 37) % 100) / 100 } };
 });
