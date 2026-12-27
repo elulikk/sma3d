@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.126.0",
+    "fecha": "2026-12-27",
+    "titulo": "Las casas de la subida",
+    "cambios": [
+      "Las casas de las dos veredas, de la carnicería hasta arriba, una por una: hastiales de madera, puertas, ventanas, alerones y chimeneas de piedra.",
+      "Arriba, las cabañas de troncos con balcones de cruces y los garajes abajo; abajo, el complejo blanco con sus balcones y la carnicería con sus tres hastiales."
+    ]
+  },
+  {
     "version": "0.125.0",
     "fecha": "2026-12-27",
     "titulo": "Manejar más suave",

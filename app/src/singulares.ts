@@ -23,6 +23,7 @@ import { ESCUELA, cartelesEscuela, escuela } from './escuela';
 import { PARQUES, VEREDA, parques } from './parques';
 import { SUELO_PROPIO, VIEJA_DELI, cartelesViejaDeli, viejaDeli } from './viejadeli';
 import { SUBIDA, subida } from './subida';
+import { casasSubida, frenteDe, CASAS } from './casasSubida';
 import { SUELO_TERMINAL, TERMINAL, terminal } from './terminal';
 import { BUNKER, bunker, cartelesBunker } from './bunker';
 import { VIABON, cartelesViabon, viabon } from './viabon';
@@ -312,6 +313,16 @@ function carteles(anchoPx: number, altoPx: number, dibuja: (c: CanvasRenderingCo
   return new T.Mesh(g, new T.MeshLambertMaterial({ map }));
 }
 
+/** El cartel de la carnicería de la esquina de Los Robles, sobre su frente. */
+function cartelCarniceria(suelo: Suelo): T.Mesh {
+  const planta = CASAS.find((c) => c.id === '1432741605')!.planta, pts: [number, number][] = [];
+  for (let i = 0; i < planta.length; i += 2) pts.push([planta[i] - SUBIDA.en[0], SUBIDA.en[1] - planta[i + 1]]);
+  const { a, u, n, l } = frenteDe(pts).frente, x = a[0] + (u[0] * l) / 2 + n[0] * 0.16, z = a[1] + (u[1] * l) / 2 + n[1] * 0.16;
+  return carteles(768, 96, (c) => {
+    c.fillStyle = '#e8e4d8'; c.fillRect(0, 0, 768, 96); c.fillStyle = '#2a2420'; c.font = 'bold 46px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CARNICERÍA Y AUTOSERVICIO', 384, 50);
+  }, Math.min(6.4, l - 0.5), 0.8, [[x, suelo(x, z) + 3.35, z, Math.atan2(n[0], n[1]), 0, 1]]);
+}
+
 function cartelesEstacion(e: Estacion): T.Mesh {
   const r = rango(pares(e.planta)), y = TECHO - 0.05 + CENEFA / 2, z = r.z1 - 1.8;
   return carteles(256, 96, (c) => {
@@ -484,7 +495,8 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   }
   {
     const { g, suelo } = lugar(SUBIDA, altura(SUBIDA.en[0], -SUBIDA.en[1])), o = subida(suelo);
-    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito));
+    casasSubida(suelo, o.gruesa, o.fina, o.fotos);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelCarniceria(suelo));
   }
   {
     const { g, suelo } = lugar(PARQUES, altura(PARQUES.en[0], -PARQUES.en[1])), o = parques(suelo);
