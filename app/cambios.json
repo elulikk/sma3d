@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.129.0",
+    "fecha": "2026-12-27",
+    "titulo": "La ruta sin ondas",
+    "cambios": [
+      "En las subidas, la ruta y los caminos de montaña quedaban ondulados cada unos 10 metros y no se podía manejar. Ahora son parejos."
+    ]
+  },
+  {
     "version": "0.128.0",
     "fecha": "2026-12-27",
     "titulo": "Intro de Tiniebla Studio",
