@@ -45,6 +45,14 @@ def alisar(v, metros):
     """Gaussiano que respeta las puntas y la pendiente con que se llega a ellas (reflejo impar)."""
     n = min(len(v) - 1, int(metros * 4 / CADA)); return v if n < 1 else nd.gaussian_filter1d(np.concatenate([2 * v[0] - v[n:0:-1], v, 2 * v[-1] - v[-2:-n - 2:-1]]), metros / CADA)[n:n + len(v)]
 
+PENDIENTE = 0.13  # lo más empinado que queda una ruta: donde el mapa de alturas trepa más que eso, se corta el cerro (y se rellena un poco abajo)
+def tender(v, paso):
+    """El perfil sin pasar de PENDIENTE. Donde ya no pasaba, queda igual."""
+    baja, alta, tope = v.copy(), v.copy(), PENDIENTE * paso
+    for orden, k0 in ((range(1, len(v)), -1), (range(len(v) - 2, -1, -1), 1)):
+        for k in orden: baja[k] = min(baja[k], baja[k + k0] + tope); alta[k] = max(alta[k], alta[k + k0] - tope)
+    return alisar(0.7 * baja + 0.3 * alta, 20)
+
 suave = lambda a, b, v: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1))
 tramos, hechos, celdas = [], [], {}  # hechos: (x, y, altura, medio ancho) de lo ya resuelto, en celdas de 12 m, para que el que viene después empalme
 km = kmc = 0
@@ -79,6 +87,9 @@ for via in sorted((v for v in mundo["vias"] if v[4] in CLASES and not v[5] and (
             if a >= 0: suma[k] += cc[a] * (1 - suave(0, r, (k - kk[a]) * CADA))
             if b < len(kk): suma[k] += cc[b] * (1 - suave(0, r, (kk[b] - k) * CADA))
         z = z + suma
+    if via[0] == 0 and str(via[2]).startswith(("Ruta ", "Camino de los Siete Lagos", "Cuesta ")):  # las calles del pueblo quedan como están: tienen casas y muros al borde
+        t = tender(z, q[1] - q[0]); corrido = np.abs(t - z)
+        if corrido.max() > 1: z = t; cuesta = np.maximum(cuesta, 0.1 * suave(0.05, 0.6, corrido)); print(f"  {via[2]}: pendiente tendida, hasta {corrido.max():.1f} m")
     for k in range(len(q)): celdas.setdefault((int(x[k] // 12), int(y[k] // 12)), []).append((x[k], y[k], z[k], medio))
     # Lo que no se toca: el talud termina 2,4 m antes. Si no entra, el camino queda como estaba
     puntos = [Point(a) for a in zip(x, y)]; lejos = np.full(len(q), 60.0); a, b = fijo.query(puntos, "dwithin", 40)

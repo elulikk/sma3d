@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.132.0",
+    "fecha": "2026-12-27",
+    "titulo": "La bajada al lago",
+    "cambios": [
+      "La bajada del Camino de los Siete Lagos junto al lago, mucho más suave: de 30 % de pendiente a 13 % como máximo, cortando más el cerro.",
+      "Las rutas provinciales y las cuestas tienen el mismo tope."
+    ]
+  },
+  {
     "version": "0.131.0",
     "fecha": "2026-12-27",
     "titulo": "Taxis y bus más redondos",
