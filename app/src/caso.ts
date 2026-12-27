@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { ADORNOS } from './adornos';
 import { tendido, type Pano } from './hospital';
 import { Pared, laminas } from './jumbo';
 import { maqueta } from './maqueta';
@@ -94,7 +93,6 @@ export function caso(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: numb
   // ---------- la vereda: el árbol pelado, las vainas sobre la base del grande, la bicicleta y la mata seca
   arbol(g, f, PELADO[0], suelo(...PELADO) + SUBE, PELADO[1], 0.72, 107);
   for (let i = 0; i < 40; i++) f.suma('pintado', new T.BoxGeometry(0.2, 0.008, 0.035).rotateY(6.283 * azarDe(i, 42)).translate(GRANDE[0] + 3 * (azarDe(i, 41) - 0.5), suelo(...GRANDE) + SUBE + 0.006, GRANDE[1] + 0.9 * (azarDe(i, 43) - 0.6)), 0x4a2f22);
-  f.incluir(ADORNOS.bicicleta.modelo(), new T.Matrix4().setPosition(19.15, suelo(19.15, 4.3) + SUBE, 4.3));
   for (let i = 0; i < 70; i++) { const t = 6.283 * azarDe(i, 51), r = 0.35 * azarDe(i, 52), l = 0.5 + 0.55 * azarDe(i, 53), x = 25.2 + r * Math.cos(t), z = 3.3 + r * Math.sin(t) * 0.6; barra(f, i % 2 ? 0x9c8660 : 0xb29c74, [25.2 + 0.3 * r * Math.cos(t), suelo(x, z) + SUBE, 3.3 + 0.3 * r * Math.sin(t)], [x + 0.55 * Math.cos(t) * azarDe(i, 54), suelo(x, z) + SUBE + l, z], 0.012); }
 
   const p = new Piezas(); vereda(f, p, suelo);

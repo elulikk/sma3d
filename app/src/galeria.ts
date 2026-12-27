@@ -1,11 +1,9 @@
 import * as T from 'three';
-import { ADORNOS } from './adornos';
 import { tendido, type Pano } from './hospital';
 import { maqueta } from './maqueta';
 import type { Fotos } from './maqueta';
 import { Piezas } from './piezas';
 import type { Lugar, Obra, Suelo } from './singulares';
-import { SUELTOS } from './sueltos';
 import { azarDe } from './suelos';
 
 // Paseo de Compras, San Martín 970: la galería abierta que se mete en la manzana. Un patio con camino de baldosas y pasto a los lados, y alrededor la
@@ -40,7 +38,6 @@ export function galeria(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: n
   for (const x of [-14.8, -12, -9, -6.2]) { g.suma('pintado', new T.CylinderGeometry(0.11, 0.13, 3.1, 8).translate(x, y + 1.25, -1.2), TRONCO); barra(g, TRONCO, [x, y + 2.2, -1.2], [x + (x > -7 ? -0.55 : 0.55), y + 2.75, -1.2], 0.09); }
   caja(g, TRONCO, 9, 0.16, 0.16, -10.5, y + 2.6, -1.2);
   for (let i = 0; i < 30; i++) { const x = -14.7 + i * 0.29, cae = 0.12 * Math.sin((i / 29) * Math.PI * 3) ** 2; f.suma('pintado', new T.SphereGeometry(0.045, 5, 4).translate(x, y + 2.52 - cae, -0.95), 0xffe9a8); if (i % 2) f.suma('pintado', new T.ConeGeometry(0.1, 0.22, 3).rotateX(Math.PI).translate(x, y + 2.36 - cae, -1.12), [0xc9473a, 0x2f62b0, 0xd9a441, 0x4a8f55][(i >> 1) % 4]); }
-  g.incluir(SUELTOS.pizarra.modelo(), new T.Matrix4().makeRotationY(Math.PI).setPosition(-7.4, y, -0.7));
 
   // ---------- el anexo blanco del rincón izquierdo
   muro('revoque', CREMA, [-15, -9, -18.5, -13], y - 1, y + 3.3); dosAguas([-15, -9, -18.5, -13], 'z', y + 3.3, 0.38, 0.4, 'revoque', CREMA);
@@ -108,7 +105,6 @@ function patio(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
   for (const q of [[[-4.9, -13], [-0.7, -13], [0.5, -0.6], [-4.9, -0.6]], [[5.7, -13], [14.4, -13], [14.4, -0.6], [4.5, -0.6]]] as Pano[]) tendido(p, 0x648a36, suelo, q, SUBE, 1.5);
   matas(-4.8, -0.8, -12.9, -0.7); matas(5.8, 14.3, -12.9, -0.7); tendido(p, 0x648a36, suelo, rect(14.4, 15.4, -3.2, -0.6), SUBE, 1.5);
 
-  const en = (x: number, z: number, giro = 0) => new T.Matrix4().makeRotationY(giro).setPosition(x, suelo(x, z) + SUBE, z);
   /** Arbusto redondeado; `rojo`: el de hojas de otoño. */
   const arbusto = (x: number, z: number, r: number, rojo = false) => {
     const h = suelo(x, z) + SUBE;
@@ -117,16 +113,6 @@ function patio(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
   };
   arbusto(9.2, 2.9, 0.85); arbusto(12, 3.4, 0.55, true); arbusto(-2.2, 3.2, 0.55, true); arbusto(-3.6, -1.6, 0.65, true); arbusto(-1.4, -3.4, 0.6, true);
   arbusto(7.4, -10.5, 0.7, true); arbusto(9.6, -8.6, 0.45, true); arbusto(13.4, -11.6, 0.6);
-  g.incluir(SUELTOS['cantero-calle'].modelo({ con: 'arbustos', largo: 3 }), en(-2.8, -10.5));
-  g.incluir(SUELTOS.maceton.modelo(), en(-0.9, -13.7)); g.incluir(SUELTOS.maceton.modelo(), en(8.4, -13.7));
-  /** Banco de listones con patas de hierro, mirando a +z. */
-  const banco = (x: number, z: number) => {
-    const h = suelo(x, z) + SUBE;
-    for (const s of [-1, 1]) { g.caja('pintado', 0.07, 0.45, 0.5, x + s * 0.85, h, z, 0x23272a); g.caja('pintado', 0.07, 0.5, 0.07, x + s * 0.85, h + 0.4, z - 0.24, 0x23272a); }
-    for (let i = 0; i < 4; i++) g.caja('pintado', 1.9, 0.04, 0.09, x, h + 0.45, z - 0.18 + i * 0.12, 0x6e4c30);
-    for (let i = 0; i < 2; i++) g.caja('pintado', 1.9, 0.1, 0.035, x, h + 0.65 + i * 0.16, z - 0.27, 0x6e4c30);
-  };
-  banco(-2.6, 0); banco(-2.6, -6.5);
   /** Farol de hierro de dos brazos, al borde del alero de Vitale. */
   for (const [x, z] of [[14.7, -3.6], [14.7, -11]]) {
     const h = suelo(x, z) + SUBE; g.suma('pintado', new T.CylinderGeometry(0.045, 0.07, 3, 8).translate(x, h + 1.5, z), 0x23272a); g.caja('pintado', 0.8, 0.05, 0.05, x, h + 2.85, z, 0x23272a);
@@ -134,9 +120,6 @@ function patio(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
   }
   // la cartelera con techito junto al cordón (el plano turístico)
   { const x = 19.8, z = 3.4, h = suelo(x, z) + SUBE; for (const s of [-1, 1]) g.caja('pintado', 0.1, 2.5, 0.1, x + s * 0.6, h, z, 0x7a5334); g.caja('pintado', 1.15, 1.7, 0.08, x, h + 0.6, z, 0x24527a); f.caja('pintado', 0.95, 0.75, 0.1, x, h + 1.35, z, 0xbcd4d0); f.caja('pintado', 0.95, 0.35, 0.1, x, h + 0.8, z, 0xe9e8e2); g.caja('pintado', 1.55, 0.1, 0.5, x, h + 2.45, z, 0xd9d4c4); }
-  // el contenedor verde de residuos, en el cordón
-  { const x = 6.4, z = 5.15, h = suelo(x, z) + 0.12; g.caja('pintado', 1.3, 0.95, 0.95, x, h + 0.16, z, 0x2f9a48); g.caja('pintado', 1.42, 0.12, 1.05, x, h + 1.11, z, 0x3db05a); f.caja('pintado', 0.6, 0.55, 0.02, x, h + 0.38, z + 0.485, 0xd9e2c8); for (const s of [-1, 1]) for (const t of [-1, 1]) g.suma('pintado', new T.CylinderGeometry(0.1, 0.1, 0.08, 10).rotateZ(Math.PI / 2).translate(x + s * 0.55, h + 0.1, z + t * 0.36), 0x1c1e20); }
-  g.incluir(ADORNOS.bolardo.modelo({ color: '#2b2d2f' }), en(4.6, 4.2));
 }
 
 /** Los carteles de los locales, en letras comunes (no son los logos). */

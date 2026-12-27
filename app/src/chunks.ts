@@ -13,6 +13,7 @@ import type { Rampas as Alzadas } from './rampas';
 import { marco } from './mudanza';
 import { dentroDe } from './relieve';
 import { Muebles, type DatosMuebles, type Pieza } from './muebles';
+import { conObra } from './deObra';
 
 /** datos/chunks/indice.json (herramientas/11_chunks.py). `casas` y `suelo`: vértices e índices de cada cuadrado en lejos.bin. */
 export interface IndiceChunks {
@@ -89,7 +90,7 @@ export class Chunks {
   /** `lejos` (lejos.bin) puede llegar después, con `ponerLejos`. */
   constructor(private d: IndiceChunks, lejos: Uint8Array | null, private ms: MaterialesSuelo, private me: MaterialesEdificios, private granito: T.Texture,
     private altura: (x: number, z: number) => number, private pedir: (k: string, huella: string) => Promise<DatosChunk> = bajarChunk) {
-    this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde, d.rampas);
+    this.manzanas = new Manzanas(d.manzanas, d.alto, d.tierra, d.borde, d.rampas); vereda = { lado: d.lado, escalon: (x, z) => this.manzanas.escalon(x, z) };
     this.cuadrados = Object.keys(d.chunks).map((k, n) => {
       const [x, y] = esquina(d, k);
       return { k, n, x, z: -y, base: d.chunks[k].base, d: Infinity, estado: 'lejos', armado: false, partes: {}, espera: 0 };
@@ -251,8 +252,10 @@ function geometria(v: Volumen) {
 }
 
 /** La huella cambia solo si cambió el contenido: lo que sigue igual sale de la memoria del navegador, aun con versión nueva. */
+/** El lado de un cuadrado y la vereda del mapa, para lo que suma deObra.ts. Los pone Chunks al armarse. */
+let vereda = { lado: 250, escalon: (_x: number, _z: number): number => 0 };
 export async function bajarChunk(k: string, huella: string): Promise<DatosChunk> {
-  return JSON.parse(await (await traer(`./datos/chunks/${k}.json?h=${huella}`, { veces: 2 })).text());
+  return conObra(JSON.parse(await (await traer(`./datos/chunks/${k}.json?h=${huella}`, { veces: 2 })).text()), vereda.lado, vereda.escalon);
 }
 
 export async function cargarLejos(version: string): Promise<Uint8Array> {

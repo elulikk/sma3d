@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { ADORNOS } from './adornos';
 import { tendido, type Pano } from './hospital';
 import { maqueta } from './maqueta';
 import type { Caja, Fotos } from './maqueta';
@@ -129,7 +128,6 @@ function jardin(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
   for (let x = -20; x < -6; x += 1.9) if (x < -13 || x > -11) f.caja('pintado', 0.5, 0.14, 0.02, x + azarDe(Math.round(x), 4), suelo(x, 4.2) + 0.25, 4.16, 0xd8d8d2); // la pintura saltada
   for (const x of [-25, -16, -7]) for (let i = 0; i < 4; i++) g.caja('pintado', 0.3, 0.03, 0.2, 1.2 + i * 0.05, suelo(1.2, x / 3) + SUBE, x / 3 - i * 0.5, 0x9b968c);
 
-  const en = (x: number, z: number, giro = 0) => new T.Matrix4().makeRotationY(giro).setPosition(x, suelo(x, z) + SUBE, z);
   /** Arbusto redondeado; `color` de las hojas y `pintas` sueltas. */
   const arbusto = (x: number, z: number, r: number, color: number, pintas?: number) => {
     const h = suelo(x, z) + SUBE;
@@ -139,10 +137,6 @@ function jardin(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
   arbusto(3.7, 2.6, 0.85, 0x7a4632, 0xa85a36); arbusto(1.2, 1.3, 0.35, 0x4f6b30, 0xb8742e); arbusto(2.4, 0.6, 0.3, 0x3f5c2c); arbusto(0.3, 3.3, 0.3, 0x8a6a30, 0xc99a3a);
   arbusto(2.8, -4.5, 0.45, 0x4f6b30); arbusto(3.2, -15, 0.55, 0x5d7a36); arbusto(-23.6, 1.6, 0.55, 0x6d7d5a); arbusto(-18.2, 1.2, 0.5, 0x4a5f34); arbusto(-13.8, 1.4, 0.4, 0x8a7a34, 0xd0a23c);
 
-  g.incluir(ADORNOS.abeto.modelo({ alto: 10.5 }), en(-21.6, 2.3));
-  for (const [x, z] of [[0.9, 2.9], [-10.3, 2.6], [-16.2, 2.6], [3.2, -6], [3.4, -12.5], [3.6, -21]]) g.incluir(ADORNOS['farol-jardin'].modelo(), en(x, z));
-  g.incluir(ADORNOS.mastil.modelo({ alto: 11 }), en(5.2, 2.2));
-  g.incluir(ADORNOS.ermita.modelo(), en(-6.3, 2.4));
   // el cartel de madera: dos postes redondeados y el tablero (las letras van en cartelesComisaria)
   { const x = -8.6, z = 2.5, h = suelo(x, z) + SUBE; for (const s of [-1, 1]) g.suma('pintado', new T.CylinderGeometry(0.1, 0.11, 1.95, 9).translate(x + s * 1.22, h + 0.95, z), 0x7a3f22); g.caja('pintado', 2.3, 1.3, 0.1, x, h + 0.42, z, 0x6b2f22); g.caja('pintado', 2.55, 0.09, 0.14, x, h + 1.72, z, 0x7a3f22); }
   // el pilar blanco del buzón, con su caño

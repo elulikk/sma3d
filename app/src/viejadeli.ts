@@ -192,8 +192,6 @@ export function viejaDeli(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
   for (let i = 0; i < 260; i++) { const x = 11.2 + azarDe(i, 61) * 11, z = zc(x) + 6.4 + azarDe(i, 62) * (zv(x) - 5.8 - zc(x) - 6.4); f.suma('pintado', new T.ConeGeometry(0.04, 0.11, 3).translate(x, suelo(x, z) + SUBE + 0.08, z), i % 2 ? 0x6f8c3a : 0x54702c); }
   p.suma('pintado', alfombra(suelo, [[0.6, 12], [2.9, 12], [2.9, 14], [0.6, 14]], SUBE + 0.012), 0xa9a398);
   CESPED.forEach((a, i) => { const b = CESPED[(i + 1) % CESPED.length], x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2; g.incluir(ADORNOS['vallita-hierro'].modelo({ largo: Math.hypot(b[0] - a[0], b[1] - a[1]) }), new T.Matrix4().makeRotationY(-Math.atan2(b[1] - a[1], b[0] - a[0])).setPosition(x, suelo(x, z) + SUBE + 0.03, z)); });
-  // los postes de madera con reflectores
-  for (const [x, z, giro] of [[-3, zv(-3) - 0.6, 0], [12, zv(12) - 0.6, 0], [17, zc(17) + 0.7, Math.PI]]) g.incluir(ADORNOS['poste-reflector'].modelo(), new T.Matrix4().makeRotationY(giro).setPosition(x, suelo(x, z) + SUBE, z));
   // el poste del tótem (las tablas van en los carteles)
   { const [x, z] = TOTEM, h = suelo(x, z) + SUBE; g.suma('pintado', new T.CylinderGeometry(0.2, 0.27, 2.2, 9).translate(x, h + 1.1, z), 0x8a5a2c); }
 

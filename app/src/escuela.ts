@@ -205,8 +205,6 @@ function jardin(g: Piezas, f: Piezas, suelo: Suelo) {
   // el poste de los nombres de calle, en la punta, y el gabinete gris de Drury
   g.caja('pintado', 0.14, 3.1, 0.14, -8, alto(-8, -8), -8, 0x6d5b48);
   g.caja('pintado', 0.6, 0.45, 0.6, -7.2, alto(-7.2, -41), -41, 0x8f8c86); g.caja('pintado', 0.5, 0.95, 0.75, -7.2, alto(-7.2, -41) + 0.45, -41, 0xb9bbb6);
-  // un cesto negro frente a la entrada
-  g.suma('pintado', new T.CylinderGeometry(0.24, 0.2, 0.8, 12).translate(-29, alto(-29, -7) + 0.4, -7), 0x222426);
 }
 
 /** Las letras de la fachada, el escudo, el cartel de madera, los de las calles, las pintadas y la luz de noche. */

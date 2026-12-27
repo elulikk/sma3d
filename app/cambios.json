@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.136.0",
+    "fecha": "2026-12-27",
+    "titulo": "Lo suelto, donde lo pongas",
+    "cambios": [
+      "Contenedores, tachos, bancos y demás cosas sueltas de la Costanera y de varios locales ahora se pueden acomodar desde el editor, y se chocan como el resto de los muebles."
+    ]
+  },
+  {
     "version": "0.135.0",
     "fecha": "2026-12-27",
     "titulo": "Barrancas que varían",

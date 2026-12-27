@@ -125,7 +125,7 @@ const traerEdiciones = (): Promise<Ediciones> => traer(dato('ediciones.json'), {
   return validar(JSON.parse(await b.text()));
 }).catch((e) => { console.warn(e); return VACIAS; });
 
-const conArboles = <E extends { cosas: unknown[]; edificios: object }>(e: E): E => ({ ...e, edificios: { ...e.edificios, ...FUERA_PLAZA }, cosas: [...ARBOLES_SUBIDA, ...COSAS_PLAZA, ...e.cosas] });
+const conArboles = <E extends { cosas: unknown[]; edificios: object }>(e: E): E => ({ ...e, edificios: { ...e.edificios, ...FUERA_PLAZA }, cosas: [...ARBOLES_SUBIDA, ...COSAS_PLAZA.filter((c) => c.clase === 'arbol'), ...e.cosas] });
 async function iniciar() {
   abrirAparte();
   const carga = new Carga();

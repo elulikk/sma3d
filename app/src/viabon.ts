@@ -145,7 +145,6 @@ export function viabon(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
   for (const [h, z] of [[8.9, -0.14], [8.6, 0.12], [8.0, -0.05], [6.6, 0.1], [6.2, -0.1], [5.75, 0.02]] as const) for (const x of [-18, 27]) {
     const medioX = (PX + x) / 2, comba: T.Vector3Tuple = [medioX, y + h - 0.45, PZ + z]; barra(f, 0x17181a, [PX, y + h, PZ + z], comba, 0.022); barra(f, 0x17181a, comba, [x, y + h - 0.15, PZ + z], 0.022);
   }
-  g.incluir(ADORNOS.contenedor.modelo({ color: '#3f7a4a' }), new T.Matrix4().makeTranslation(13.4, suelo(13.4, 3.15), 3.15));
 
   const p = new Piezas(); vereda(f, p, suelo);
   return { gruesa: g, fina: f, piso: p, fotos: m, y };

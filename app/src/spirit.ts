@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { ADORNOS } from './adornos';
 import { tendido, type Pano } from './hospital';
 import { maqueta } from './maqueta';
 import type { Fotos } from './maqueta';
@@ -112,8 +111,6 @@ export function spirit(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
   g.caja('pintado', 0.9, 0.16, 1.3, -8.9, y0 + 0.95, -17.5, 0xb9c4cc);
   for (const [x, z] of [[-9.6, -21], [-9.2, -26.5], [-16, -10.6]]) g.suma('pintado', new T.CylinderGeometry(0.1, 0.1, 0.9, 8).translate(x, y0 + 1.6, z), 0x2c2f33);
 
-  // las palmeras de la derecha, en su cantero
-  for (const [x, z, h] of [[-5.7, -15.2, 4.2], [-5.8, -17.3, 3.4], [-5.6, -13.9, 2.6]]) g.incluir(ADORNOS.cordilina.modelo({ alto: h }), new T.Matrix4().makeRotationY(z).setPosition(x, suelo(x, z) + 0.17, z));
 
   const p = new Piezas(); vereda(p, suelo);
   return { gruesa: g, fina: f, piso: p, fotos: m, y };

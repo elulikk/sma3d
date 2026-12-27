@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.24.0", "fecha": "2026-12-27", "titulo": "Todo lo suelto, a mano",
+    "cambios": ["Los contenedores verdes, tachos, bancos, macetas, faroles y bolardos de la Costanera y de varios locales ahora se eligen, se mueven, se borran y se duplican.", "Los taxis, el bus, los bancos y los conos de la plaza San Martín, que el editor no mostraba, ya se ven y se pueden tocar."]
+  },
+  {
     "version": "0.23.0", "fecha": "2026-12-27", "titulo": "La flecha que faltaba",
     "cambios": ["Los objetos se pueden subir y bajar con una flecha verde, o escribiendo la Altura en Propiedades."]
   },

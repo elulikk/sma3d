@@ -658,6 +658,11 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
+  /** Banco de tablas anaranjadas, el de la costanera. Frente hacia -z. */
+  'banco-costanera': { radio: 0.8, modelo: () => {
+    const p = new Piezas(); for (const s of [-1, 1]) { p.caja('pintado', 0.08, 0.5, 0.46, s * 0.75, -0.08, 0, 0x4a3524); p.caja('pintado', 0.08, 0.5, 0.08, s * 0.75, 0.4, 0.2, 0x4a3524); }
+    for (const z of [-0.15, 0, 0.15]) p.caja('pintado', 1.85, 0.05, 0.13, 0, 0.42, z, 0xb8692e); for (const y of [0.58, 0.75]) p.caja('pintado', 1.85, 0.13, 0.05, 0, y, 0.22, 0xb8692e); return p;
+  } },
   /** Contenedor de residuos grande, con tapa y cuatro ruedas. */
   contenedor: { radio: 0.35, bultos: () => enFila(1.2, 0.45), modelo: ({ color = '#2f6b3c' }: Datos = {}) => {
     const p = new Piezas(); p.caja('pintado', 1.3, 0.85, 0.85, 0, 0.24, 0, color); p.caja('pintado', 1.38, 0.08, 0.93, 0, 1.08, 0, tono(color, 0.8));

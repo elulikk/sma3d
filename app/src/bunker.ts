@@ -164,8 +164,6 @@ export function bunker(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
   // ================= la vereda y lo que hay en ella =================
   const piso = (x: number, z: number) => suelo(x, z) + SUBE;
   const prop = (clave: string, datos: Record<string, unknown>, x: number, z: number, giro = 0, donde = g) => donde.incluir(ADORNOS[clave].modelo(datos), new T.Matrix4().makeRotationY(giro).setPosition(x, piso(x, z), z));
-  // macetones cuadrados con pasto seco
-  for (const [x, z] of MACETAS) prop('maceta-pastos', {}, x, z);
   // las rejitas de los canteros y lo que crece adentro
   for (const [x0, z0, x1, z1] of CANTEROS) {
     const lx = x1 - x0, lz = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;

@@ -22,8 +22,9 @@ describe('costanera del Lácar', () => {
       const [e, n] = en(l, s).p, [e0, n0] = en(l, Math.max(0, s - 0.5)).p; expect(chocaCostanera(e, -n, e0, -n0), `${e.toFixed(1)} ${n.toFixed(1)}`).toBe(false);
     }
   });
-  it('el portón y el monumento frenan', () => {
-    for (const [e, n] of [MONUMENTO, ...COSAS.filter((c) => c.tipo === 'contenedor').map((c) => c.en)] as P[]) expect(chocaCostanera(e, -n, e + 6, -n)).toBe(true);
+  it('el monumento frena; lo suelto frena como cualquier mueble', () => {
+    expect(chocaCostanera(MONUMENTO[0], -MONUMENTO[1], MONUMENTO[0] + 6, -MONUMENTO[1])).toBe(true);
+    for (const c of COSAS.filter((q) => q.tipo === 'contenedor')) expect(chocaCostanera(c.en[0], -c.en[1], c.en[0] + 6, -c.en[1])).toBe(false);
     expect(COSAS.find((c) => c.tipo === 'porton-troncos')!.en).toEqual(PORTON);
   });
   it('ningún árbol nace en la calzada', () => {

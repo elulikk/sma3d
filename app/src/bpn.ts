@@ -1,5 +1,4 @@
 import * as T from 'three';
-import { ADORNOS } from './adornos';
 import { tendido, type Pano } from './hospital';
 import { Pared, banar, laminas } from './jumbo';
 import { maqueta } from './maqueta';
@@ -114,8 +113,6 @@ export function bpn(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: numbe
   pega(g, 0x2f8f5a, 's', -0.95, 12.6, y + 1.05, 1.05, 1.2, 0.015, 0.06); pega(g, 0x1d5fae, 's', -0.95, 13.8, y + 1.05, 1.05, 1.2, 0.015, 0.06);
 
   // ---------- la playa: el blindado, una camioneta y el muro de piedra con las cajas de los medidores
-  const parado = (que: 'camioneta' | 'camion-blindado', x: number, z: number) => g.incluir(ADORNOS[que].modelo({ texto: 'BPN' }), new T.Matrix4().makeRotationY(Math.PI / 2).setPosition(x, suelo(x, z) + SUBE, z));
-  parado('camion-blindado', 20.6, -2.6); parado('camioneta', 23.55, -2.9);
   muro('piedra', '#b59f7e', [25.1, 26.7, -0.45, 0], bajo, y + 1.95); g.caja('pintado', 1.7, 0.08, 0.55, 25.9, y + 1.95, -0.22, 0x8f8268);
   for (const [x, h, w] of [[25.5, 1.1, 0.4], [26.0, 1.1, 0.4], [25.5, 0.35, 0.55], [26.2, 0.35, 0.3]]) pega(f, 0xa9adaf, 's', 0, x, y + h, w, 0.5, 0.05);
 
@@ -171,11 +168,6 @@ function jardin(g: Piezas, f: Piezas, suelo: Suelo) {
   for (const dz of [-0.22, 0.22]) g.caja('pintado', 2.2, 0.05, 0.06, 7.3, alto(7.3, 2.6), 2.6 + dz, 0x1e2022);
   piedra(8.9, 2.75, 0.34, 0xd6d3ca);
 
-  // los cercos recortados contra el cordón, en las dos calles
-  const seto = (x: number, z: number, largo: number, giro: number) => g.incluir(ADORNOS.ligustro.modelo({ largo, ancho: 0.75, alto: 0.6, color: '#3f4e24' }), new T.Matrix4().makeRotationY(giro).setPosition(x, alto(x, z), z));
-  seto(12, 2.95, 4.2, 0); seto(-4.2, -9.4, 4, Math.PI / 2); seto(-4.2, -16.4, 3.4, Math.PI / 2); seto(-4.2, -23.4, 3, Math.PI / 2);
-  // el cesto negro
-  g.suma('pintado', new T.CylinderGeometry(0.24, 0.2, 0.8, 12).translate(-4, alto(-4, -12.2) + 0.4, -12.2), 0x222426);
 }
 
 /** Los carteles del BPN, los afiches y la luz de noche. Letras comunes y un arbolito dibujado acá: no es el logo. */

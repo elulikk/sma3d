@@ -121,10 +121,9 @@ function vereda(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
     for (const [x0, x1, z0, z1] of [[a, b, -1.78, -1.68], [a - 0.1, a, -1.78, -0.3], [b, b + 0.1, -1.78, -0.3]]) tendido(p, 0x8f8a80, suelo, pano(x0, x1, z0, z1), SUBE + 0.08, 1);
     if (largo > 4) for (let i = 0, x = a + 0.9; x < b - 0.6; i++, x += 1.5 + 0.9 * azarDe(i, 11)) { if ([19.7, 29.6].some((t) => Math.abs(t - x) < 0.8)) continue; const q = azarDe(i, Math.round(b)); mata(x, -1, q < 0.3 ? 0.42 : 0.55, q < 0.3 ? 0.55 : 0.95, q < 0.3 ? 0x9a9f92 : 0x4e6a34, q < 0.3 ? 0 : [0xd9487a, 0xf0e6d2, 0xc23a48][i % 3]); }
   }
-  // sueltos: poste blanco de la ochava, banderolas de Elordi y el contenedor de la calle
+  // sueltos: poste blanco de la ochava, banderolas de Elordi (el contenedor va en deObra.ts)
   { const y = suelo(8.2, -4.2) + SUBE; g.caja('pintado', 0.2, 1, 0.2, 8.2, y, -4.2, 0xe4e2da); g.caja('pintado', 0.22, 0.12, 0.22, 8.2, y + 1, -4.2, 0x8d9092); }
   for (const z of [-21.5, -23.4]) { const x = 2.4, y = suelo(x, z) + SUBE; g.caja('pintado', 0.5, 0.06, 0.5, x, y, z, 0x3c3f42); g.caja('pintado', 0.05, 3.1, 0.05, x, y, z, 0x8d9092); g.suma('pintado', new T.ExtrudeGeometry(new T.Shape([[0, 0.7], [0.72, 0.85], [0.78, 2.3], [0.5, 2.95], [0, 3.1]].map(([u, v]) => new T.Vector2(u, v))), { depth: 0.02, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x, y, z), 0xe9e7e2); }
-  { const x = -1.3, z = -12.5, y = suelo(x, z); g.caja('pintado', 1.1, 1.05, 1.9, x, y + 0.18, z, 0x3a4440); g.suma('pintado', new T.BoxGeometry(1.2, 0.09, 2).rotateZ(-0.08).translate(x, y + 1.3, z), 0x2a302e); for (const a of [-0.4, 0.4]) for (const b of [-0.75, 0.75]) g.caja('pintado', 0.09, 0.18, 0.18, x + a, y, z + b, 0x1a1a1a); g.caja('pintado', 0.03, 0.55, 1.2, x - 0.56, y + 0.45, z, 0xcfcdc6); }
   g.caja('pintado', 0.6, 0.5, 0.35, 41.9, suelo(41.9, -2.4) + SUBE, -2.4, 0xd8d8d2); g.caja('pintado', 0.6, 1.05, 0.4, 42.7, suelo(42.7, -2.4) + SUBE, -2.4, 0xdfdfda);
 }
 

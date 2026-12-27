@@ -201,14 +201,13 @@ export function gendarmeria(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; 
   ala.zocalo(); for (let u = 2.2; u < ala.l - 1; u += 3.7) ala.postigos(u);
   ala.en(g, ALERO, 0, ala.l, 3.02, 0.1, 0.1);
 
-  // ---------- en la vereda: el cartel en su poste, el de estacionar, el cesto y una baranda de madera
+  // ---------- en la vereda: el cartel en su poste, el de estacionar y una baranda de madera
   const poste = (x: number, z: number, alto: number, color: number, grosor = 0.14) => g.caja('pintado', grosor, alto, grosor, x, suelo(x, z) + 0.15, z, color);
   poste(3.9, -5.9, 3.15, 0x54301d, 0.18);
   const s0 = suelo(3.9, -5.9) + 0.15;
   barra(g, 0x54301d, [3.3, s0 + 3, -5.3], [4.1, s0 + 3, -6.1], 0.12);
   g.suma('pintado', new T.BoxGeometry(1.35, 0.7, 0.07).rotateY(Math.PI / 4).translate(3.42, s0 + 2.5, -5.42), 0x5a321e);
   poste(-9.6, 4.6, 2.5, 0x9ca0a4, 0.07); g.caja('pintado', 0.05, 0.55, 0.45, -9.6, suelo(-9.6, 4.6) + 2.1, 4.6, 0x23589c); f.caja('pintado', 0.07, 0.3, 0.22, -9.6, suelo(-9.6, 4.6) + 2.22, 4.6, 0xf0efe9);
-  g.suma('pintado', new T.CylinderGeometry(0.24, 0.2, 0.8, 14).translate(-8.4, suelo(-8.4, 4.5) + 0.6, 4.5), 0x2b2e31);
   for (const x of [-7.6, -5.9]) poste(x, 3.7, 0.9, 0x54301d, 0.12);
   barra(g, 0x6b3d25, [-7.75, suelo(-7.6, 3.7) + 1, 3.7], [-5.75, suelo(-5.9, 3.7) + 1, 3.7], 0.11);
 
