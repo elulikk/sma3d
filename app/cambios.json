@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.130.0",
+    "fecha": "2026-12-27",
+    "titulo": "La plaza San Martín, del lado de la avenida",
+    "cambios": [
+      "La parada ECO-TAXI de madera, con los taxis blancos en fila",
+      "El ómnibus rojo de dos pisos del paseo por la ciudad",
+      "El monumento del centro ahora es ecuestre",
+      "Arces amarillos y uno rojo de otoño, la entrada ancha de hormigón con sus bancos, banderas y bolardos",
+      "Se sacó una casita que no existe y los pinos que tapaban el monumento"
+    ]
+  },
+  {
     "version": "0.129.0",
     "fecha": "2026-12-27",
     "titulo": "La ruta sin ondas",
