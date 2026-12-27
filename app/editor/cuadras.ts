@@ -1,7 +1,8 @@
 import type { CalleCambiada, Calles, NodoAncho, TipoCalle } from '../src/callesCambiadas';
-import { ANCHOS, CEDE, TIPOS_CALLE, anchoEn, largo, tramo } from '../src/callesCambiadas';
+import { ANCHOS, CEDE, TIPOS_CALLE, anchoEn, correEn, largo, tramo, veredaPuesta } from '../src/callesCambiadas';
 import type { Ediciones, Lugar } from '../src/ediciones';
 import type { Mundo } from '../src/relieve';
+import { ladoHacia, type Lado } from './lados';
 import { acompanar } from './tramos';
 
 /*
@@ -101,7 +102,9 @@ export function anchoEntero(m: Medida, v: number): { ancho: number; nodos?: Nodo
   const nodos = t.map((q, i) => ({ s: r2(q.s), ancho: Math.floor(w[i] * 100 + 1e-6) / 100 })).filter((n, i, l) => !i || i === l.length - 1 || Math.abs(n.ancho - l[i - 1].ancho) > 0.01 || Math.abs(n.ancho - l[i + 1].ancho) > 0.01); return { ancho: r2(w.reduce((a, b) => a + b, 0) / w.length), nodos };
 }
 /** Lo que mide hoy la vereda de una cuadra. */
-export const veredaDe = (m: Medida, c?: CalleCambiada): number | undefined => (m.vereda === undefined ? undefined : c?.vereda ?? r2(m.vereda - ((c?.ancho ?? m.era.ancho) - m.era.ancho) / 2));
+export const veredaDe = (m: Medida, c?: CalleCambiada, lado?: Lado): number | undefined => (m.vereda === undefined ? undefined : (c && veredaPuesta(c, lado ?? 0)) ?? r2(m.vereda - (lado === undefined ? ((c?.ancho ?? m.era.ancho) - m.era.ancho) / 2 : (c ? mitad(c, lado) : m.era.ancho / 2) - m.era.ancho / 2)));
+/** Lo que mide la calzada de un lado del eje, en promedio. */
+const mitad = (c: Pick<CalleCambiada, 'ancho' | 'corre' | 'nodos'>, lado: Lado) => c.ancho / 2 + (lado ? -1 : 1) * (c.nodos ? c.nodos.reduce((s, n) => s + (n.corre ?? 0), 0) / c.nodos.length : c.corre ?? 0);
 /** Hasta dónde puede ir la vereda. `calle`: el lugar sale de la calzada; `terreno`: de los lotes, sin tocar la calzada. */
 export function limitesVereda(m: Medida, de: 'calle' | 'terreno', c?: CalleCambiada): [number, number] {
   const { vereda: v = 0, era } = m, h1 = (c?.nodos ? Math.max(...c.nodos.map((n) => n.ancho)) : c?.ancho ?? era.ancho) / 2; if (de === 'terreno') return [MINIMA, r2(Math.max(12, v - (h1 - era.ancho / 2)))];
@@ -118,25 +121,83 @@ export function conCuadras(ed: Ediciones, l: readonly { c: Cuadra; m: Medida }[]
   const calles: Calles = { ...ed.calles };
   for (const { c, m } of l) {
     if (m.ruta) continue;
-    const ya = calles[c.clave], { vereda: suya, ...era } = ya?.era ?? m.era, { ancho, nodos } = cambio.ancho === undefined ? { ancho: r2(ya?.ancho ?? era.ancho), nodos: ya?.nodos } : anchoEntero(m, cambio.ancho), tipo = cambio.tipo ?? ya?.tipo ?? era.tipo, igual = !nodos && Math.abs(ancho - era.ancho) < 0.05, base = suya ?? m.vereda;
-    let vereda = cambio.vereda === null || base === undefined ? undefined : cambio.vereda ?? ya?.vereda; if (vereda !== undefined) vereda = Math.min(vereda, limitesVereda({ ...m, vereda: base }, 'terreno', { ...c, era, ancho, nodos, tipo })[1]); if (igual && vereda !== undefined && Math.abs(vereda - base!) < 0.05) vereda = undefined;
-    if (igual && tipo === era.tipo && vereda === undefined) delete calles[c.clave]; else calles[c.clave] = { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era: vereda === undefined ? era : { ...era, vereda: base }, ancho, tipo, ...(nodos ? { nodos } : {}), ...(vereda === undefined ? {} : { vereda }) };
+    const ya = calles[c.clave], { vereda: suya, ...era } = ya?.era ?? m.era, entero = cambio.ancho === undefined ? { ancho: r2(ya?.ancho ?? era.ancho), nodos: ya?.nodos } : anchoEntero(m, cambio.ancho), tipo = cambio.tipo ?? ya?.tipo ?? era.tipo, ancho = entero.ancho, base = suya ?? m.vereda;
+    // Lo que un borde se movió más que el otro se conserva al cambiar el ancho entero, mientras entre
+    let nodos = entero.nodos, corre = ya?.corre ?? 0;
+    if (cambio.ancho !== undefined && ya && (ya.corre || ya.nodos?.some((n) => n.corre))) {
+      const era0 = ya.nodos ? ya.nodos.reduce((s, n) => s + (n.corre ?? 0), 0) / ya.nodos.length : corre, cabe = (v: number, w: number) => { const t = Math.max(0, Math.min((m.tope - w) / 2, w / 2 - 1.25)); return r2(Math.min(t, Math.max(-t, v))); };
+      corre = cabe(era0, ancho); nodos = nodos?.map((n) => ({ ...n, ...(cabe(era0, n.ancho) ? { corre: cabe(era0, n.ancho) } : {}) }));
+    }
+    if (nodos) corre = 0;
+    const igual = !nodos && !corre && Math.abs(ancho - era.ancho) < 0.05, tope = limitesVereda({ ...m, vereda: base }, 'terreno', { ...c, era, ancho, nodos, tipo })[1];
+    const queda = (v: number | undefined) => { if (v === undefined || base === undefined) return undefined; const q = Math.min(v, tope); return igual && Math.abs(q - base) < 0.05 ? undefined : q; };
+    const lados: [number | undefined, number | undefined] = cambio.vereda === null ? [undefined, undefined] : cambio.vereda !== undefined ? [queda(cambio.vereda), queda(cambio.vereda)] : [queda(ya && veredaPuesta(ya, 0)), queda(ya && veredaPuesta(ya, 1))];
+    poner(calles, c, { era, ancho, tipo, nodos, corre, base, lados });
   }
   return conLista(ed, calles);
 }
+/** Guarda una cuadra, o la saca si quedó como venía. `lados`: la vereda puesta a la izquierda y a la derecha. */
+function poner(calles: Calles, c: Cuadra, q: { era: CalleCambiada['era']; ancho: number; tipo: TipoCalle; nodos?: NodoAncho[]; corre?: number; base?: number; lados: [number | undefined, number | undefined] }) {
+  const { era, ancho, tipo, nodos, corre, base, lados: [a, b] } = q, hay = a !== undefined || b !== undefined;
+  if (!nodos && !corre && !hay && tipo === era.tipo && Math.abs(ancho - era.ancho) < 0.05) { delete calles[c.clave]; return; }
+  const veredas = a === b ? (a === undefined ? {} : { vereda: a }) : { ...(a === undefined ? {} : { veredaIzq: a }), ...(b === undefined ? {} : { veredaDer: b }) };
+  calles[c.clave] = { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era: hay ? { ...era, vereda: base } : era, ancho, tipo, ...(nodos ? { nodos } : {}), ...(corre ? { corre } : {}), ...veredas };
+}
+/** Los nodos de una cuadra, o uno solo si es pareja: para correr un borde de punta a punta. */
+export const nodosParejos = (ya: CalleCambiada | undefined, m: Medida): NodoAncho[] => ya?.nodos ?? [{ s: 0, ancho: ya?.ancho ?? m.era.ancho, ...(ya?.corre ? { corre: ya.corre } : {}) }];
+/**
+ * Corre un solo borde de la calzada hasta que quede `v` metros más afuera que como venía: en el nodo `i`, o en todos la misma cantidad (tomando
+ * como referencia el que se ve a los `enS` metros). El otro borde no se toca.
+ */
+export function conBorde(m: Medida, nodos: readonly NodoAncho[], i: number | null, lado: Lado, v: number, enS = 0): { nodos: NodoAncho[]; queda: number; porque: string } {
+  const s = lado ? -1 : 1, h0 = m.era.ancho / 2, mio = (n: NodoAncho) => n.ancho / 2 + s * (n.corre ?? 0), ref = i === null ? anchoEn({ ancho: 0, nodos: [...nodos] }, enS) / 2 + s * correEn({ nodos: [...nodos] }, enS) : mio(nodos[i]), mas = h0 + v - ref; let porque = '';
+  const l = nodos.map((n, j): NodoAncho => {
+    if (i !== null && j !== i) return n; const yo = mio(n), otro = n.ancho - yo, lo = Math.min(yo, Math.max(1.25, Math.min(m.era.cordon ? 4 : 3, m.era.ancho) - otro)), hi = Math.max(yo, Math.min(m.tope / 2, ANCHOS[1] - otro)), q = Math.min(hi, Math.max(lo, yo + mas));
+    if (yo + mas > hi + 0.05) porque = 'Más para ese lado no se puede: el terreno cede hasta ahí.'; const corre = r2((s * (q - otro)) / 2), { corre: _, ...resto } = n; return { ...resto, ancho: r2(q + otro), ...(corre ? { corre } : {}) };
+  });
+  const k = i ?? 0, queda = (i === null ? anchoEn({ ancho: 0, nodos: l }, enS) / 2 + s * correEn({ nodos: l }, enS) : mio(l[k])) - h0; return { nodos: l, queda: r2(queda), porque };
+}
+/** Cuánto se corrió un borde desde como venía. */
+export function corridoCalle(ya: CalleCambiada | undefined, m: Medida, lado: Lado, enS: number, i: number | null = null, nodos?: readonly NodoAncho[]): number {
+  const l = [...(nodos ?? nodosParejos(ya, m))], s = lado ? -1 : 1, q = i === null ? anchoEn({ ancho: 0, nodos: l }, enS) / 2 + s * correEn({ nodos: l }, enS) : l[i].ancho / 2 + s * (l[i].corre ?? 0); return r2(q - m.era.ancho / 2);
+}
+/** Corre el borde que mira para `hacia` en cuadras enteras. */
+export function conBordes(ed: Ediciones, l: readonly { c: Cuadra; m: Medida }[], hacia: Lugar, v: number): Ediciones {
+  for (const q of l) { const { c, m } = q; if (m.ruta || m.puente) continue; const lado = ladoHacia(c.puntos[0], c.puntos[c.puntos.length - 1], hacia); ed = conAnchos(ed, q, conBorde(m, nodosParejos(ed.calles?.[c.clave], m), null, lado, v, largo(c.puntos) / 2).nodos); }
+  return ed;
+}
+/** La vereda de un solo lado, en cuadras enteras. «calle»: el lugar sale de ese borde de la calzada; «terreno»: de los lotes. */
+export function conVeredaDeLado(ed: Ediciones, l: readonly { c: Cuadra; m: Medida }[], hacia: Lugar, v: number, de: 'calle' | 'terreno'): Ediciones {
+  for (const q of l) {
+    const { c, m } = q; if (m.vereda === undefined || m.ruta || m.puente) continue; const lado = ladoHacia(c.puntos[0], c.puntos[c.puntos.length - 1], hacia), [lo, hi] = limitesDeLado(m, de, lado, ed.calles?.[c.clave]), n = r2(Math.min(hi, Math.max(lo, v)));
+    const antes = ed.calles?.[c.clave], otra = antes && veredaPuesta(antes, lado ? 0 : 1);
+    if (de === 'calle') ed = conAnchos(ed, q, conBorde(m, nodosParejos(antes, m), null, lado, m.vereda - n, largo(c.puntos) / 2).nodos);
+    const calles: Calles = { ...ed.calles }, ya = calles[c.clave], { vereda: suya, ...era } = ya?.era ?? antes?.era ?? m.era, base = suya ?? antes?.era.vereda ?? m.vereda, mia = de === 'calle' || Math.abs(n - base) < 0.05 && !ya?.nodos && !ya?.corre && Math.abs((ya?.ancho ?? era.ancho) - era.ancho) < 0.05 ? undefined : n;
+    poner(calles, c, { era, ancho: ya?.ancho ?? era.ancho, tipo: ya?.tipo ?? era.tipo, nodos: ya?.nodos, corre: ya?.corre, base, lados: lado ? [otra, mia] : [mia, otra] }); ed = conLista(ed, calles);
+  }
+  return ed;
+}
+/** Hasta dónde puede ir la vereda de un lado. */
+export function limitesDeLado(m: Medida, de: 'calle' | 'terreno', lado: Lado, c?: CalleCambiada): [number, number] {
+  const { vereda: v = 0, era } = m, h = c ? mitad(c, lado) : era.ancho / 2; if (de === 'terreno') return [MINIMA, r2(Math.max(12, v - (h - era.ancho / 2)))];
+  return [r2(Math.max(MINIMA, v - (m.tope - era.ancho) / 2)), r2(v + Math.max(0, era.ancho / 2 - Math.min(2, era.ancho / 2)))];
+}
 /** Le pone a una cuadra un ancho en cada nodo. Si quedan todos iguales, es una cuadra pareja, como siempre. */
 export function conAnchos(ed: Ediciones, q: { c: Cuadra; m: Medida }, nodos: readonly NodoAncho[]): Ediciones {
-  const { c, m } = q; if (m.ruta || m.puente) return ed; const w = nodos.map((n) => n.ancho); if (Math.max(...w) - Math.min(...w) < 0.05) return conCuadras(ed, [{ c, m: { ...m, tope: Math.max(m.tope, w[0]) } }], { ancho: w[0] });
-  const ya = ed.calles?.[c.clave], era = ya?.era ?? m.era; return conLista(ed, { ...ed.calles, [c.clave]: { nombre: c.nombre, puntos: c.puntos, bocas: c.bocas, era, ancho: r2(w.reduce((a, b) => a + b, 0) / w.length), tipo: ya?.tipo ?? era.tipo, ...(ya?.vereda === undefined ? {} : { vereda: ya.vereda }), nodos: nodos.map((n) => ({ s: r2(n.s), ancho: r2(n.ancho) })) } });
+  const { c, m } = q; if (m.ruta || m.puente) return ed; const w = nodos.map((n) => n.ancho), co = nodos.map((n) => n.corre ?? 0), parejo = Math.max(...w) - Math.min(...w) < 0.05 && Math.max(...co) - Math.min(...co) < 0.03;
+  const ya = ed.calles?.[c.clave], sinCorrer = co.every((v) => Math.abs(v) < 0.005) && !ya?.corre && !ya?.nodos?.some((n) => n.corre); if (parejo && sinCorrer) return conCuadras(ed, [{ c, m: { ...m, tope: Math.max(m.tope, w[0]) } }], { ancho: w[0] });
+  const { vereda: suya, ...era } = ya?.era ?? m.era, calles: Calles = { ...ed.calles }, corre = parejo && Math.abs(co[0]) >= 0.005 ? r2(co[0]) : 0;
+  poner(calles, c, { era, ancho: r2(w.reduce((a, b) => a + b, 0) / w.length), tipo: ya?.tipo ?? era.tipo, corre, base: suya ?? m.vereda, lados: [ya && veredaPuesta(ya, 0), ya && veredaPuesta(ya, 1)], nodos: parejo ? undefined : nodos.map((n) => ({ s: r2(n.s), ancho: r2(n.ancho), ...(Math.abs(n.corre ?? 0) >= 0.005 ? { corre: r2(n.corre!) } : {}) })) });
+  return conLista(ed, calles);
 }
 export function sinCuadras(ed: Ediciones, claves: readonly string[]): Ediciones { const calles = { ...ed.calles }; for (const k of claves) delete calles[k]; return conLista(ed, calles); }
 function conLista(ed: Ediciones, calles: Calles): Ediciones { const { calles: _, ...resto } = ed; return acompanar(ed, { ...resto, ...(Object.keys(calles).length ? { calles } : {}) }); }
 export const nombreDeCuadra = (nombre: string, [a, b]: [string, string] | []) => `${nombre || 'Calle sin nombre'}${a && b ? `, entre ${a} y ${b}` : a || b ? `, desde ${a || b}` : ''}`;
 /** Los dos bordes de la calzada, en pares de puntos. */
-export function bordeCalle(puntos: readonly Lugar[], ancho: number | Pick<CalleCambiada, 'ancho' | 'nodos'>, suelo: (x: number, z: number) => number): number[] {
-  const de = typeof ancho === 'number' ? { ancho } : ancho, cada = de.nodos ? 2 : 5; let va = 0;
-  const v: number[] = [], L = largo(puntos), l = [...tramo(puntos, 0, L)], fino: Lugar[] = []; for (let i = 0; i + 1 < l.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]) / cada)); for (let k = 0; k < n; k++) fino.push([l[i][0] + ((l[i + 1][0] - l[i][0]) * k) / n, l[i][1] + ((l[i + 1][1] - l[i][1]) * k) / n]); } fino.push(l[l.length - 1]); const w = fino.map((p, i) => anchoEn(de, (va += i ? Math.hypot(p[0] - fino[i - 1][0], p[1] - fino[i - 1][1]) : 0)));
-  const lados = [1, -1].map((s) => fino.map(([x, y], i) => { const a = fino[Math.max(0, i - 1)], b = fino[Math.min(fino.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, X = x - ((b[1] - a[1]) / d) * s * w[i] / 2, Y = y + ((b[0] - a[0]) / d) * s * w[i] / 2; return [X, suelo(X, -Y) + 0.15, -Y]; }));
+export function bordeCalle(puntos: readonly Lugar[], ancho: number | Pick<CalleCambiada, 'ancho' | 'nodos' | 'corre'>, suelo: (x: number, z: number) => number): number[] {
+  const de: Pick<CalleCambiada, 'ancho' | 'nodos' | 'corre'> = typeof ancho === 'number' ? { ancho } : ancho, cada = de.nodos ? 2 : 5; let va = 0;
+  const corre: number[] = [], v: number[] = [], L = largo(puntos), l = [...tramo(puntos, 0, L)], fino: Lugar[] = []; for (let i = 0; i + 1 < l.length; i++) { const n = Math.max(1, Math.ceil(Math.hypot(l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1]) / cada)); for (let k = 0; k < n; k++) fino.push([l[i][0] + ((l[i + 1][0] - l[i][0]) * k) / n, l[i][1] + ((l[i + 1][1] - l[i][1]) * k) / n]); } fino.push(l[l.length - 1]); const w = fino.map((p, i) => { va += i ? Math.hypot(p[0] - fino[i - 1][0], p[1] - fino[i - 1][1]) : 0; corre.push(correEn(de, va)); return anchoEn(de, va); });
+  const lados = [1, -1].map((s) => fino.map(([x, y], i) => { const a = fino[Math.max(0, i - 1)], b = fino[Math.min(fino.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, X = x - ((b[1] - a[1]) / d) * (corre[i] + s * w[i] / 2), Y = y + ((b[0] - a[0]) / d) * (corre[i] + s * w[i] / 2); return [X, suelo(X, -Y) + 0.15, -Y]; }));
   for (const p of lados) for (let i = 0; i + 1 < p.length; i++) v.push(...p[i], ...p[i + 1]); for (const i of [0, fino.length - 1]) v.push(...lados[0][i], ...lados[1][i]); return v;
 }
 export { TIPOS_CALLE };

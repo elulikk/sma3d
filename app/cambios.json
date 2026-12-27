@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.137.0",
+    "fecha": "2026-12-27",
+    "titulo": "Un lado solo",
+    "cambios": [
+      "Las calles, los caminos y los arroyos pueden ensancharse o angostarse de un solo lado, como se los acomoda ahora en el editor."
+    ]
+  },
+  {
     "version": "0.136.0",
     "fecha": "2026-12-27",
     "titulo": "Lo suelto, donde lo pongas",

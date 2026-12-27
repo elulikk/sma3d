@@ -1,6 +1,6 @@
 import type { DatosArroyos } from '../src/arroyo';
 import { armarArroyo, correrTramo, dondeEmpieza, fallaDe, type ArroyoPropio } from '../src/arroyosCambiados';
-import { ANCHO_K, campoDe, medioDe, metrosDe, type CauceCambiado, type Cauces, type NodoCauce } from '../src/campoCauce';
+import { ANCHO_K, campoDe, medioDe, metrosDe, repartir, type CauceCambiado, type Cauces, type NodoCauce } from '../src/campoCauce';
 import { correrTodo } from '../src/callesCambiadas';
 import type { Ediciones, Lugar } from '../src/ediciones';
 import { dentroDe, type Mundo } from '../src/relieve';
@@ -40,14 +40,39 @@ function alSegmento(a: number, b: number, c: number, d: number, x: number, y: nu
 export function conNodos(t: TramoCauce, ya?: CauceCambiado): CauceCambiado {
   if (ya) return ya; const n = Math.max(1, Math.round(t.largo / CADA) - 1); return { nombre: t.nombre, eje: t.eje, nodos: Array.from({ length: n }, (_, i) => ({ s: r2((t.largo * (i + 1)) / (n + 1)), mueve: [0, 0] as Lugar, k: 1, aire: [8, 8] as [number, number] })) };
 }
-export const quieto = (c: CauceCambiado) => c.nodos.every((n) => L(...n.mueve) < 0.05 && Math.abs(n.k - 1) < 0.01);
+export const quieto = (c: CauceCambiado) => c.nodos.every((n) => L(...n.mueve) < 0.05 && Math.abs(n.k - 1) < 0.01 && L(...(n.lados ?? [0, 0])) < 0.05);
+/** El mismo tramo sin lo que se corrió cada orilla por su lado. */
+const sinLados = (c: CauceCambiado): CauceCambiado => ({ ...c, nodos: c.nodos.map(({ lados: _, ...n }) => n) });
+const conSusLados = (n: NodoCauce, [a, b]: [number, number]): NodoCauce => { const { lados: _, ...q } = n; return Math.abs(a) > 0.005 || Math.abs(b) > 0.005 ? { ...q, lados: [r2(a), r2(b)] } : q; };
+/** Las dos orillas a `s` metros: como están y como venían. */
+function orillasEn(c: CauceCambiado, s: number): [number[], number[]] {
+  const k = campoDe(c); let i = 0; while (i < k.s.length - 2 && k.s[i + 1] < s) i++; const f = Math.min(1, Math.max(0, (s - k.s[i]) / (k.s[i + 1] - k.s[i] || 1))), en = (l: CauceCambiado['eje']) => l[i].map((v, j) => v + (l[i + 1][j] - v) * f); return [en(k.es), en(c.eje)];
+}
+/** Una orilla a `s` metros: dónde está, para dónde queda afuera y cuánto se corrió desde como venía. */
+export function bordeTramo(c: CauceCambiado, s: number, lado: 0 | 1): { en: Lugar; fuera: Lugar; corrido: number } {
+  const [q, era] = orillasEn(c, s), o = lado * 2, w = L(q[0] - q[2], q[1] - q[3]) || 1, u = (lado ? -1 : 1) * (q[0] - q[2]) / w, v = (lado ? -1 : 1) * (q[1] - q[3]) / w;
+  return { en: [q[o], q[o + 1]], fuera: [u, v], corrido: afuera(era, q)[lado] };
+}
+/** Cuánto se corrió una orilla: en un nodo, o en el medio del tramo. */
+export const corridoTramo = (c: CauceCambiado, i: number | null, lado: 0 | 1) => bordeTramo(c, i === null ? campoDe(c).largo / 2 : c.nodos[i].s, lado).corrido;
+/** Corre una sola orilla hasta que quede `v` metros más afuera que como venía: en un nodo, o en todos la misma cantidad. */
+export function conBordeTramo(c: CauceCambiado, i: number | null, lado: 0 | 1, v: number): CauceCambiado {
+  const mas = v - corridoTramo(c, i, lado);
+  return { ...c, nodos: c.nodos.map((n, j) => { if (i !== null && j !== i) return n; const l: [number, number] = [...(n.lados ?? [0, 0])]; l[lado] = Math.min(40, Math.max(-40, l[lado] + Math.max(mas, 1 - lugarEnTramo(c, n.s)[2]))); return conSusLados(n, l); }) };
+}
+/** Lleva el medio de un nodo a `p`, sin cambiar lo que mide cada orilla. */
+export function moverNodo(c: CauceCambiado, i: number, p: Lugar): CauceCambiado {
+  const s = c.nodos[i].s, era = lugarEnTramo({ ...c, nodos: [] }, s), hoy = lugarEnTramo(c, s), sin = lugarEnTramo(sinLados(c), s);
+  return { ...c, nodos: c.nodos.map((o, j) => (j === i ? { ...o, mueve: [r2(p[0] - era[0] - (hoy[0] - sin[0])), r2(p[1] - era[1] - (hoy[1] - sin[1]))] as Lugar } : o)) };
+}
 /** Dónde está y qué ancho tiene el cauce a `s` metros. */
 export function lugarEnTramo(c: CauceCambiado, s: number): [number, number, number] {
   const k = campoDe(c); let i = 0; while (i < k.s.length - 2 && k.s[i + 1] < s) i++; const f = Math.min(1, Math.max(0, (s - k.s[i]) / (k.s[i + 1] - k.s[i] || 1))), q = k.es[i].map((v, j) => v + (k.es[i + 1][j] - v) * f); return [...medioDe(q), L(q[0] - q[2], q[1] - q[3])];
 }
 /** Otro nodo en el medio de dos, sin cambiar nada. `p`: adónde va. */
 export function sumarNodo(c: CauceCambiado, i: number, p: Lugar): CauceCambiado {
-  const l = [...c.nodos].sort((a, b) => a.s - b.s), T = metrosDe(c.eje).at(-1)!, a = l[i - 1]?.s ?? 0, b = l[i]?.s ?? T, s = r2((a + b) / 2), hoy = lugarEnTramo(c, s), era = lugarEnTramo({ ...c, nodos: [] }, s), n: NodoCauce = { s, mueve: [r2(hoy[0] - era[0] + p[0] - hoy[0]), r2(hoy[1] - era[1] + p[1] - hoy[1])], k: r2(hoy[2] / era[2]), aire: [8, 8] };
+  const l = [...c.nodos].sort((a, b) => a.s - b.s), T = metrosDe(c.eje).at(-1)!, a = l[i - 1]?.s ?? 0, b = l[i]?.s ?? T, s = r2((a + b) / 2), base = sinLados(c), visto = lugarEnTramo(c, s), hoy = lugarEnTramo(base, s), era = lugarEnTramo({ ...c, nodos: [] }, s), q: Lugar = [p[0] - (visto[0] - hoy[0]), p[1] - (visto[1] - hoy[1])];
+  const de = (o: 0 | 1) => repartir([0, ...l.map((n) => n.s), T], [0, ...l.map((n) => n.lados?.[o] ?? 0), 0])(s), n: NodoCauce = conSusLados({ s, mueve: [r2(hoy[0] - era[0] + q[0] - hoy[0]), r2(hoy[1] - era[1] + q[1] - hoy[1])], k: r2(hoy[2] / era[2]), aire: [8, 8] }, [de(0), de(1)]);
   return { ...c, nodos: [...l.slice(0, i), n, ...l.slice(i)] };
 }
 
@@ -61,7 +86,7 @@ const afuera = (q: readonly number[], n: readonly number[]): [number, number] =>
 /** Hasta dónde acompaña lo del costado, según cuánto se corre cada nodo y lo que hay cerca. Lo que hay cerca nunca frena: si la orilla se corre más, se lo lleva. */
 export function conAire(c: CauceCambiado, l: Libre): CauceCambiado {
   const { s, largo, es } = campoDe(c), nodos = [...c.nodos].sort((a, b) => a.s - b.s), sale = es.map((q, i) => afuera(c.eje[i], q));
-  return { ...c, nodos: nodos.map((n, i) => { const antes = nodos[i - 1]?.s ?? 0, despues = nodos[i + 1]?.s ?? largo, a = (n.s + antes) / 2, b = (n.s + despues) / 2, tope = 8 + 1.8 * (L(...n.mueve) + 8 * Math.max(0, n.k - 1)), m = (v: number[], o: 0 | 1) => r2(Math.min(500, Math.max(0.5, Math.min(tope, ...v.filter((_, j) => s[j] >= a && s[j] <= b)), ...sale.filter((_, j) => s[j] >= antes && s[j] <= despues).map((q) => q[o] / 0.85)))); return { ...n, aire: [m(l.izq, 0), m(l.der, 1)] }; }) };
+  return { ...c, nodos: nodos.map((n, i) => { const antes = nodos[i - 1]?.s ?? 0, despues = nodos[i + 1]?.s ?? largo, a = (n.s + antes) / 2, b = (n.s + despues) / 2, tope = 8 + 1.8 * (L(...n.mueve) + 8 * Math.max(0, n.k - 1) + Math.max(0, ...(n.lados ?? []))), m = (v: number[], o: 0 | 1) => r2(Math.min(500, Math.max(0.5, Math.min(tope, ...v.filter((_, j) => s[j] >= a && s[j] <= b)), ...sale.filter((_, j) => s[j] >= antes && s[j] <= despues).map((q) => q[o] / 0.85)))); return { ...n, aire: [m(l.izq, 0), m(l.der, 1)] }; }) };
 }
 /** Por qué no se puede dejar así, o nada. */
 export function fallaTramo(c: CauceCambiado, cauce: readonly number[][], alto: (x: number, y: number) => number): string {
@@ -73,7 +98,7 @@ export function fallaTramo(c: CauceCambiado, cauce: readonly number[][], alto: (
 /** Lo más cerca de lo pedido que se puede, desde como estaba. `porque`: qué lo frenó. */
 export function limitar(antes: CauceCambiado, pide: CauceCambiado, l: Libre, cauce: readonly number[][], alto: (x: number, y: number) => number): { c: CauceCambiado; porque: string } {
   const ver = (c: CauceCambiado) => { const q = conAire(c, l); return { c: q, porque: fallaTramo(q, cauce, alto) }; }, todo = ver(pide); if (!todo.porque) return todo;
-  const en = (f: number): CauceCambiado => ({ ...pide, nodos: pide.nodos.map((n) => { const s = antes.nodos.find((q) => q.s === n.s), a = s ?? { mueve: [0, 1].map((o) => lugarEnTramo(antes, n.s)[o] - lugarEnTramo({ ...antes, nodos: [] }, n.s)[o]) as Lugar, k: n.k }; return { ...n, mueve: [0, 1].map((o) => r2(a.mueve[o] + (n.mueve[o] - a.mueve[o]) * f)) as Lugar, k: r2(a.k + (n.k - a.k) * f) }; }) });
+  const en = (f: number): CauceCambiado => ({ ...pide, nodos: pide.nodos.map((n) => { const s = antes.nodos.find((q) => q.s === n.s), a = s ?? { mueve: [0, 1].map((o) => lugarEnTramo(sinLados(antes), n.s)[o] - lugarEnTramo({ ...antes, nodos: [] }, n.s)[o]) as Lugar, k: n.k, lados: n.lados }; const [x0, y0] = a.lados ?? [0, 0], [x1, y1] = n.lados ?? [0, 0]; return { ...conSusLados(n, [x0 + (x1 - x0) * f, y0 + (y1 - y0) * f]), mueve: [0, 1].map((o) => r2(a.mueve[o] + (n.mueve[o] - a.mueve[o]) * f)) as Lugar, k: r2(a.k + (n.k - a.k) * f) }; }) });
   let a = 0, b = 1, bien = { c: antes, porque: '' }; for (let i = 0; i < 7; i++) { const f = (a + b) / 2, q = ver(en(f)); if (q.porque) b = f; else { a = f; bien = q; } } return { c: bien.c, porque: todo.porque };
 }
 export const conK = (c: CauceCambiado, i: number | null, k: number): CauceCambiado => ({ ...c, nodos: c.nodos.map((n, j) => (i === null || i === j ? { ...n, k: r2(Math.min(ANCHO_K[1], Math.max(ANCHO_K[0], k))) } : n)) });

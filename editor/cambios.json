@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.28.0", "fecha": "2026-12-27", "titulo": "Un solo lado",
+    "cambios": [
+      "En calles, caminos y arroyos podés correr el borde de un lado sin mover el otro.",
+      "Cada borde tiene su línea y su bolita de color: tirás de una y se mueve solo ese lado. En el panel, «Un solo lado» lo hace con deslizadores que dicen norte, sur, este u oeste.",
+      "Vale para todo el largo o para un punto elegido. En las calles del mapa, las veredas también se cambian por separado.",
+      "Las bolitas amarillas de ancho se reemplazaron por las de color. El ancho de los dos lados a la vez se sigue cambiando con el deslizador Ancho."
+    ]
+  },
+  {
     "version": "0.27.0", "fecha": "2026-12-27", "titulo": "Editar un edificio",
     "cambios": [
       "Doble clic en un edificio entra a editarlo: la cámara lo centra, lo demás se oscurece y los árboles dejan de tapar.",

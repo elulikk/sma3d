@@ -71,3 +71,4 @@ dialog{margin:auto;max-width:34rem;background:var(--tinta);color:inherit;border:
 .colores .natural{background:linear-gradient(135deg,#a68260 50%,#797975 50%)}.caminos svg{width:100%;height:auto;border-radius:6px;display:block}
 #panel .piso{margin:.5rem 0}
 .tarjetas.veredas{grid-template-columns:repeat(4,1fr);margin:.35rem 0}
+.desliza.borde span::before{content:'';display:inline-block;width:.7em;height:.7em;border-radius:50%;margin-right:.4em;background:#1fe5c4}.desliza.borde1 span::before{background:#ff55c8}.desliza.borde input{accent-color:#1fe5c4}.desliza.borde1 input{accent-color:#ff55c8}

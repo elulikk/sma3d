@@ -1,9 +1,10 @@
 import * as T from 'three';
-import { CADA_LIBRE, TIPOS_CAMINO, alBorde, curva, largoDe, type CaminoPropio, type TipoCamino } from '../src/caminoPropio';
+import { CADA_LIBRE, TIPOS_CAMINO, alBorde, curva, curvaBase, largoDe, type CaminoPropio, type TipoCamino } from '../src/caminoPropio';
 import type { Ediciones, Lugar } from '../src/ediciones';
 import type { Mundo as DatosMundo } from '../src/relieve';
 import { deslizador } from './cercar';
 import { conCamino } from './historia';
+import { LADOS, MATERIAL_LADO, bordeDe, cinta, conBorde, izquierda, nodoVisto, punto, puntoEnMedio, type Lado } from './lados';
 import type { Mundo } from './mundo';
 
 export type Modo = 'clic' | 'mano';
@@ -31,10 +32,10 @@ export function tiposDeCamino(actual: TipoCamino, alElegir: (t: TipoCamino) => v
 }
 /** El mismo recorrido con otro tipo: si el ancho no entra en el nuevo, toma el suyo. */
 export function conTipo(c: CaminoPropio, tipo: TipoCamino): CaminoPropio {
-  const q = TIPOS_CAMINO[tipo], si = (w: number) => w >= q.min && w <= q.max, bien = si(c.ancho); return { ...c, tipo, ancho: bien ? c.ancho : q.ancho, puntos: c.puntos.map(([x, y, w]) => (bien && w !== undefined && si(w) ? [x, y, w] : [x, y])) };
+  const q = TIPOS_CAMINO[tipo], si = (w: number) => w >= q.min && w <= q.max, bien = si(c.ancho); return { ...c, tipo, ancho: bien ? c.ancho : q.ancho, puntos: c.puntos.map(([x, y, w, i = 0, d = 0]) => (bien && w !== undefined && si(w) && si(w + i + d) ? punto(c, x, y, w, i, d) : [x, y])) };
 }
 /** Cambia el ancho de todo; los nodos con ancho propio guardan la proporción. */
-export function conAncho(c: CaminoPropio, ancho: number): CaminoPropio { const { min, max } = TIPOS_CAMINO[c.tipo], k = ancho / c.ancho; return { ...c, ancho, puntos: c.puntos.map(([x, y, w]) => (w === undefined ? [x, y] : [x, y, r2(Math.min(max, Math.max(min, w * k)))])) }; }
+export function conAncho(c: CaminoPropio, ancho: number): CaminoPropio { const { min, max } = TIPOS_CAMINO[c.tipo], k = ancho / c.ancho; return { ...c, ancho, puntos: c.puntos.map(([x, y, w, i, d]) => (w === undefined ? [x, y] : punto(c, x, y, r2(Math.min(max, Math.max(min, w * k))), i, d))) }; }
 
 /** Saca los puntos de un trazo que no se apartan más de `tope` metros de la línea. */
 export function simplificar(l: Lugar[], tope: number): Lugar[] {
@@ -69,8 +70,8 @@ export class Trazar {
   activa = false; modo: Modo = 'clic'; tipo: TipoCamino = 'ripio'; ancho: number = TIPOS_CAMINO.ripio.ancho; alt = false; /** El nodo elegido. */ nodo: number | null = null;
   private puntos: Lugar[] = []; private dibuja = false; private raton: { x: number; y: number } | null = null; private espera = false; private delMapa?: { de: DatosMundo; l: Tramo[] };
   readonly fantasma = new T.Group(); readonly manijas = new T.Group();
-  private bola = new T.SphereGeometry(1, 16, 12); private colores = { nodo: new T.MeshBasicMaterial({ color: 0xff7a3c, toneMapped: false, fog: false }), elegido: new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }), medio: new T.MeshBasicMaterial({ color: 0x9fb0ae, toneMapped: false, fog: false }), ancho: new T.MeshBasicMaterial({ color: 0xffd27a, toneMapped: false, fog: false }) };
-  private agarre: { c: CaminoPropio; ahora: CaminoPropio; que: 'nodo' | 'medio' | 'ancho'; k: number; desde: Lugar; movio: boolean } | null = null;
+  private bola = new T.SphereGeometry(1, 16, 12); private colores = { nodo: new T.MeshBasicMaterial({ color: 0xff7a3c, toneMapped: false, fog: false }), elegido: new T.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false }), medio: new T.MeshBasicMaterial({ color: 0x9fb0ae, toneMapped: false, fog: false }) };
+  private agarre: { c: CaminoPropio; ahora: CaminoPropio; que: 'nodo' | 'medio' | 'borde'; k: number; lado: Lado; desde: Lugar; movio: boolean } | null = null;
   constructor(private con: Con, private bandeja: HTMLElement) { con.mundo.encima.add(this.fantasma, this.manijas); }
 
   // ---------- la bandeja
@@ -127,33 +128,49 @@ export class Trazar {
     const lados = l.map(([x, y, w], i) => { const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = (-(b[1] - a[1]) / d) * w / 2, v = ((b[0] - a[0]) / d) * w / 2; return [1, -1].map((s) => { const X = x + u * s, Y = y + v * s; return [X, mundo.suelo(X, -Y) + 0.12, -Y]; }); }), p: number[] = [];
     for (let i = 1; i < lados.length; i++) { const [a, b] = lados[i - 1], [d, e] = lados[i]; p.push(...a, ...b, ...d, ...d, ...b, ...e); } this.fantasma.add(new T.Mesh(new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(p, 3)), this.con.vidrio));
   }
+  /** Una cinta de color en cada borde, para saber cuál se está tocando. */
+  private bordes(c: CaminoPropio, solo?: Lado) {
+    const l = curva(c, Math.max(1, largoDe(c.puntos) / 400)); if (l.length < 2) return;
+    for (const lado of LADOS) if (solo === undefined || solo === lado) this.fantasma.add(cinta(l.map(([x, y, w], i) => { const [u, v] = izquierda(l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]), m = (lado ? -w : w) / 2; return [x + u * m, y + v * m]; }), lado, (x, z) => this.con.mundo.suelo(x, z), Math.min(0.35, c.ancho / 4)));
+  }
+  /** El punto del medio del recorrido, donde van las bolitas que corren un borde entero. */
+  private enMedio(c: CaminoPropio) {
+    const b = curvaBase(c, 2), L = largoDe(b); let va = 0, i = 1; while (i < b.length - 1 && (va += Math.hypot(b[i][0] - b[i - 1][0], b[i][1] - b[i - 1][1])) < L / 2) i++;
+    const [x, y, w, iz, de] = b[i], izq = izquierda(b[i - 1], b[Math.min(b.length - 1, i + 1)]), m = (iz - de) / 2; return { base: [x, y] as Lugar, en: [x + izq[0] * m, y + izq[1] * m] as Lugar, ancho: w + iz + de, w, izq };
+  }
   limpiar() { for (const m of this.fantasma.children) if (!m.userData.comun) (m as T.Mesh).geometry.dispose(); this.fantasma.clear(); }
 
   // ---------- el camino elegido
-  /** Lo marca y le pone las bolitas: naranjas en los nodos, grises para sumar uno, amarilla para el ancho del nodo elegido. */
+  /** Lo marca y le pone las bolitas: naranjas en los nodos, grises para sumar uno, y una de cada color en cada borde: la del nodo elegido, o la de todo el camino. */
   marcar(c: CaminoPropio | null) {
-    this.manijas.clear(); if (!c) { this.nodo = null; if (!this.activa || !this.puntos.length) this.limpiar(); return; } this.limpiar(); this.ver(c); if (this.nodo !== null && this.nodo >= c.puntos.length) this.nodo = null;
-    const pon = (x: number, y: number, m: T.Material, que: string, k: number, talla = 1) => { const o = new T.Mesh(this.bola, m); o.position.set(x, this.con.mundo.suelo(x, -y) + 0.4, -y); o.userData = { que, k, talla }; this.manijas.add(o); };
-    c.puntos.forEach(([x, y], k) => pon(x, y, k === this.nodo ? this.colores.elegido : this.colores.nodo, 'nodo', k)); for (let k = 0; k + 1 < c.puntos.length; k++) { const l = curva({ ancho: c.ancho, puntos: c.puntos.slice(Math.max(0, k - 1), k + 3) }, 2), a = c.puntos[k], b = c.puntos[k + 1], m: Lugar = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], q = l.reduce((s, p) => (Math.hypot(p[0] - m[0], p[1] - m[1]) < Math.hypot(s[0] - m[0], s[1] - m[1]) ? p : s)); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 3) pon(q[0], q[1], this.colores.medio, 'medio', k, 0.65); }
-    if (this.nodo !== null) { const [x, y, w = c.ancho] = c.puntos[this.nodo], n = this.costado(c, this.nodo), d = w / 2 + 0.5; pon(x + n[0] * d, y + n[1] * d, this.colores.ancho, 'ancho', this.nodo, 0.85); } this.medir();
+    this.manijas.clear(); if (!c) { this.nodo = null; if (!this.activa || !this.puntos.length) this.limpiar(); return; } this.limpiar(); this.ver(c); this.bordes(c); if (this.nodo !== null && this.nodo >= c.puntos.length) this.nodo = null;
+    const pon = (x: number, y: number, m: T.Material, que: string, k: number, talla = 1, lado: Lado = 0) => { const o = new T.Mesh(this.bola, m); o.position.set(x, this.con.mundo.suelo(x, -y) + 0.4, -y); o.userData = { que, k, talla, lado }; this.manijas.add(o); };
+    c.puntos.forEach((_, k) => { const [x, y] = nodoVisto(c, k).en; pon(x, y, k === this.nodo ? this.colores.elegido : this.colores.nodo, 'nodo', k); }); for (let k = 0; k + 1 < c.puntos.length; k++) { const l = curva({ ancho: c.ancho, puntos: c.puntos.slice(Math.max(0, k - 1), k + 3) }, 2), a = c.puntos[k], b = c.puntos[k + 1], m: Lugar = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], q = l.reduce((s, p) => (Math.hypot(p[0] - m[0], p[1] - m[1]) < Math.hypot(s[0] - m[0], s[1] - m[1]) ? p : s)); if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 3) pon(q[0], q[1], this.colores.medio, 'medio', k, 0.65); }
+    const q = this.nodo === null ? this.enMedio(c) : nodoVisto(c, this.nodo), d = q.ancho / 2 + 0.6;
+    for (const lado of LADOS) pon(q.en[0] + q.izq[0] * (lado ? -d : d), q.en[1] + q.izq[1] * (lado ? -d : d), MATERIAL_LADO[lado], 'borde', this.nodo ?? -1, this.nodo === null ? 1.2 : 1, lado); this.medir();
   }
-  private costado(c: CaminoPropio, k: number): Lugar { const a = c.puntos[Math.max(0, k - 1)], b = c.puntos[Math.min(c.puntos.length - 1, k + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[1] - a[1]) / d, -(b[0] - a[0]) / d]; }
   medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.08, o.position.distanceTo(p) * 0.011 * this.con.mundo.estira) * o.userData.talla); }
   /** Agarra una bolita. Devuelve si había una. */
   agarrar(r: T.Ray, c: CaminoPropio, x: number, y: number): boolean {
     let mejor: T.Object3D | null = null, d = 1.7; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / (o.scale.x / o.userData.talla); if (t < d) { d = t; mejor = o; } } const p = mejor && this.lugar(x, y); if (!mejor || !p) return false;
-    this.agarre = { c, ahora: c, que: mejor.userData.que, k: mejor.userData.k, desde: p, movio: false }; return true;
+    this.agarre = { c, ahora: c, que: mejor.userData.que, k: mejor.userData.k, lado: mejor.userData.lado, desde: p, movio: false }; return true;
   }
   get arrastra() { return !!this.agarre; }
   arrastrar(x: number, y: number) {
     const g = this.agarre, p = g && this.lugar(x, y); if (!g || !p) return; if (!g.movio && Math.hypot(p[0] - g.desde[0], p[1] - g.desde[1]) < 0.15) return; g.movio = true; const { c, k } = g, puntos = c.puntos.map((q) => [...q]), { min, max } = TIPOS_CAMINO[c.tipo];
-    if (g.que === 'ancho') { const n = this.costado(c, k), q = c.puntos[k], w = Math.abs((p[0] - q[0]) * n[0] + (p[1] - q[1]) * n[1]) * 2 - 1; puntos[k] = [q[0], q[1], Math.round(Math.min(max, Math.max(min, w)) * 10) / 10]; this.con.avisar(`Ancho acá: ${puntos[k][2].toFixed(1).replace('.', ',')} m`, 1200); }
-    else if (g.que === 'medio') puntos.splice(k + 1, 0, p); else { const punta = !k || k === c.puntos.length - 1, q = punta ? this.unir(p, c.tipo, c.id) : p; puntos[k] = [q[0], q[1], ...c.puntos[k].slice(2)]; }
-    g.ahora = { ...c, puntos }; this.limpiar(); this.ver(g.ahora); for (const o of this.manijas.children) o.visible = false; this.con.dibujar();
+    let ahora: CaminoPropio;
+    if (g.que === 'borde') { // se corre ese borde; el otro queda donde está
+      const j = k < 0 ? null : k, q = j === null ? this.enMedio(c) : null, [x, y] = q ? q.base : c.puntos[k], izq = q ? q.izq : nodoVisto(c, k).izq, w = q ? q.w : c.puntos[k][2] ?? c.ancho;
+      const v = Math.round((((p[0] - x) * izq[0] + (p[1] - y) * izq[1]) * (g.lado ? -1 : 1) - 0.6 - w / 2) * 20) / 20; ahora = conBorde(c, j, g.lado, v, [min, max]); this.con.avisar(`Borde: ${bordeDe(ahora, j, g.lado).toFixed(2).replace('.', ',')} m`, 1200);
+    } else {
+      if (g.que === 'medio') puntos.splice(k + 1, 0, puntoEnMedio(c, k, p)); else { const punta = !k || k === c.puntos.length - 1, q = punta ? this.unir(p, c.tipo, c.id) : p, n = nodoVisto(c, k); puntos[k] = [r2(q[0] - n.izq[0] * n.corre), r2(q[1] - n.izq[1] * n.corre), ...c.puntos[k].slice(2)]; }
+      ahora = { ...c, puntos };
+    }
+    g.ahora = ahora; this.limpiar(); this.ver(ahora); this.bordes(ahora, g.que === 'borde' ? g.lado : undefined); for (const o of this.manijas.children) o.visible = false; this.con.dibujar();
   }
   soltar(cancela = false) {
-    const g = this.agarre; this.agarre = null; if (!g) return; if (cancela || !g.movio) { if (!cancela) this.nodo = g.que === 'medio' ? null : this.nodo === g.k && g.que === 'nodo' ? null : g.k; this.marcar(g.c); this.con.pintar(); return this.con.dibujar(); }
-    this.nodo = g.que === 'medio' ? g.k + 1 : g.k; const t = reparos(this.guardar(g.ahora), this.con.mundo); if (t) this.con.avisar(t);
+    const g = this.agarre; this.agarre = null; if (!g) return; if (cancela || !g.movio) { if (!cancela && g.que !== 'borde') this.nodo = g.que === 'medio' ? null : this.nodo === g.k && g.que === 'nodo' ? null : g.k; this.marcar(g.c); this.con.pintar(); return this.con.dibujar(); }
+    this.nodo = g.que === 'medio' ? g.k + 1 : g.k < 0 ? null : g.k; const t = reparos(this.guardar(g.ahora), this.con.mundo); if (t) this.con.avisar(t);
   }
   /** Guarda un camino; mide de nuevo hasta dónde puede llegar su talud. */
   guardar(c: CaminoPropio, clave = ''): CaminoPropio {

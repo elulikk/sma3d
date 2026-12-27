@@ -1,7 +1,7 @@
 import type { DatosArroyos } from './arroyo';
 import { campoDe, medioDe, type Cauces } from './campoCauce';
 import { Correr, contorno } from './callesCambiadas';
-import { alBorde, curva } from './caminoPropio';
+import { alBorde, curva, curvaBase } from './caminoPropio';
 import type { Lugar } from './ediciones';
 import { dentroDe, type Mundo } from './relieve';
 
@@ -9,7 +9,7 @@ import { dentroDe, type Mundo } from './relieve';
  * Los arroyos con los cambios del editor: los tramos corridos (campoCauce.ts) y los dibujados. De acá sale lo mismo que trae datos/arroyos.json, así que
  * el agua, el lecho, las piedras y el hueco en el terreno se arman como siempre. El agua nunca sube: si el terreno no da, `falla` dice por qué.
  */
-/** `puntos`: [este, norte, ancho?], como los caminos. Para dónde corre lo decide el terreno. */
+/** `puntos`: [este, norte, ancho?, orilla izquierda?, orilla derecha?], como los caminos. Para dónde corre lo decide el terreno. */
 export interface ArroyoPropio { id: string; ancho: number; puntos: number[][] }
 export const ANCHOS_ARROYO: [number, number] = [1.5, 16];
 export interface Agregado { cauces?: Cauces; arroyos?: ArroyoPropio[] }
@@ -45,19 +45,19 @@ interface Suelo { vias: Mundo['vias']; lagos: Mundo['lagos'] }
 export interface Hecho { e: number[][]; huecos: number[][][]; puentes: DatosArroyos['puentes']; nivel: Nivel; /** Si alguna punta se une a otro arroyo o llega a un lago. */ une: boolean; cruza: boolean }
 /** El cauce de un arroyo dibujado: sus estaciones aguas abajo, los huecos en el terreno y un tablero donde lo cruza una calle. */
 export function armarArroyo(a: ArroyoPropio, cauces: DatosArroyos['cauces'], { vias, lagos }: Suelo, alto: Alto): Hecho | null {
-  const c = curva(a, 1), s = [0]; for (let i = 1; i < c.length; i++) s.push(s[i - 1] + L(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1])); const T = s[s.length - 1]; if (!(T >= 4)) return null;
+  const c = curvaBase(a, 1), s = [0]; for (let i = 1; i < c.length; i++) s.push(s[i - 1] + L(c[i][0] - c[i - 1][0], c[i][1] - c[i - 1][1])); const T = s[s.length - 1]; if (!(T >= 4)) return null;
   const m = Math.round(T / CADA); let k = 0, p = Array.from({ length: m + 1 }, (_, j) => { const q = (T * j) / m; while (k < c.length - 2 && s[k + 1] < q) k++; const f = Math.min(1, (q - s[k]) / (s[k + 1] - s[k] || 1)); return c[k].map((v, i) => v + (c[k + 1][i] - v) * f); });
   const todas = cauces.map((q) => estaciones(q.e)), junto = ([x, y]: number[]) => { let d = Infinity, agua = NaN; for (const l of todas) for (const e of l) { const o = medioDe(e), r = L(o[0] - x, o[1] - y) - L(e[0] - e[2], e[1] - e[3]) / 2; if (r < d) { d = r; agua = e[6]; } } return d < 0.5 ? agua : null; };
   const lago = ([x, y]: number[]) => lagos.find((g) => g.area.some((r) => dentroDe(r, x, y)))?.cota ?? null, nivelEn = (q: number[]) => junto(q) ?? lago(q); let u = nivelEn(p[0]), v = nivelEn(p[p.length - 1]);
-  if ((v ?? alto(p[p.length - 1][0], p[p.length - 1][1]) - (u === null ? 0 : 1)) > (u ?? alto(p[0][0], p[0][1]) - (v === null ? 0 : 1))) { p = [...p].reverse(); [u, v] = [v, u]; } // corre para donde baja
+  if ((v ?? alto(p[p.length - 1][0], p[p.length - 1][1]) - (u === null ? 0 : 1)) > (u ?? alto(p[0][0], p[0][1]) - (v === null ? 0 : 1))) { p = [...p].reverse().map(([x, y, w, i, d]) => [x, y, w, d, i]); [u, v] = [v, u]; } // corre para donde baja
   if (v !== null && junto(p[p.length - 1]) === null) { let i = p.length - 1; while (i > 2 && lago(p[i]) !== null) i--; p = p.slice(0, i + 2); } // en el lago termina apenas entra
   // En otro arroyo termina apenas llega a su agua, y las puntas sueltas no quedan debajo de una calle
   const dentro = ([x, y]: number[]) => todas.some((l) => l.some((e) => { const o = medioDe(e); return L(o[0] - x, o[1] - y) < 0.3 * L(e[0] - e[2], e[1] - e[3]); })); if (v !== null) while (p.length > 3 && dentro(p[p.length - 2])) p.pop(); if (u !== null) while (p.length > 3 && dentro(p[1])) p.shift();
   const calles = vias.filter(([t, w, , l]) => { if (t > 1 || w < 2.5) return false; const X = p.map((q) => q[0]), Y = p.map((q) => q[1]), [x0, x1, y0, y1] = [Math.min(...X) - 9, Math.max(...X) + 9, Math.min(...Y) - 9, Math.max(...Y) + 9]; let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity; for (let i = 0; i < l.length; i += 2) { a = Math.min(a, l[i]); b = Math.max(b, l[i]); c = Math.min(c, l[i + 1]); d = Math.max(d, l[i + 1]); } return a < x1 + w && b > x0 - w && c < y1 + w && d > y0 - w; }).map(([, w, , l]) => Array.from({ length: l.length / 2 }, (_, i) => [l[i * 2], l[i * 2 + 1], w]));
   const bajoCalle = (q: number[]) => calles.some((l) => alBorde(l, q[0], q[1]) < 1 + q[2] / 2); if (u === null) while (p.length && bajoCalle(p[0])) p.shift(); if (v === null) while (p.length && bajoCalle(p[p.length - 1])) p.pop(); if (p.length < 3) return null;
-  const N = p.length, e = p.map(([x, y, w], i) => {
-    const q = p[Math.max(0, i - 2)], r = p[Math.min(N - 1, i + 2)], d = L(r[0] - q[0], r[1] - q[1]) || 1, punta = Math.min(1, u === null ? 0.35 + i / 5 : 1, v === null ? 0.35 + (N - 1 - i) / 5 : 1), vaiven = 1 + 0.07 * Math.sin(i * 0.61 + x) + 0.05 * Math.sin(i * 0.23 + y), h = (w / 2) * punta * vaiven, nx = (-(r[1] - q[1]) / d) * h, ny = ((r[0] - q[0]) / d) * h;
-    return [r2(x + nx), r2(y + ny), r2(x - nx), r2(y - ny), r2(alto(x + nx, y + ny)), r2(alto(x - nx, y - ny)), 0];
+  const N = p.length, e = p.map(([x, y, w, izq, der], i) => {
+    const q = p[Math.max(0, i - 2)], r = p[Math.min(N - 1, i + 2)], d = L(r[0] - q[0], r[1] - q[1]) || 1, punta = Math.min(1, u === null ? 0.35 + i / 5 : 1, v === null ? 0.35 + (N - 1 - i) / 5 : 1), vaiven = 1 + 0.07 * Math.sin(i * 0.61 + x) + 0.05 * Math.sin(i * 0.23 + y), h = (w / 2) * punta * vaiven, hi = Math.max(0.2, h + izq * punta), hd = Math.max(0.2, h + der * punta), nx = -(r[1] - q[1]) / d, ny = (r[0] - q[0]) / d, ax = x + nx * hi, ay = y + ny * hi, bx = x - nx * hd, by = y - ny * hd;
+    return [r2(ax), r2(ay), r2(bx), r2(by), r2(alto(ax, ay)), r2(alto(bx, by)), 0];
   });
   const borde = e.map((q) => Math.min(q[4], q[5])), hondo = borde.map((b, i) => { const n = Math.min(1.05, 0.45 + a.ancho * 0.12), f = v === null ? 0 : Math.max(0, 1 - (N - 1 - i) / 15), g = u === null ? 0 : Math.max(0, 1 - i / 15); return n * (1 - Math.max(f, g)) + (f > g ? f * (b - v!) : g * (b - (u ?? 0))); });
   const nivel = nivelar(borde, hondo, u ?? Infinity, v ?? -Infinity); nivel.agua.forEach((x, i) => { e[i][6] = r2(x); }); if (v !== null) e[N - 1][6] = r2(Math.min(e[N - 1][6], Math.max(v, e[N - 1][6])));

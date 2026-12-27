@@ -13,20 +13,25 @@ export const TIPOS_CAMINO = {
   escalones: { nombre: 'Escalones', ancho: 1.6, min: 1, max: 3, auto: false, tipo: 1 }, tablones: { nombre: 'Tablones', ancho: 1.6, min: 1, max: 3, auto: false, tipo: 1 },
 } as const;
 export type TipoCamino = keyof typeof TIPOS_CAMINO;
-/** `puntos`: los nodos, en metros del mundo; el tercer número, si está, es el ancho ahí. `libre`: metros hasta la casa o la manzana más cercana, cada `CADA_LIBRE` metros: hasta dónde puede llegar el talud. */
+/** `puntos`: los nodos, en metros del mundo; el tercer número, si está, es el ancho ahí; el cuarto y el quinto, metros que se corre para afuera el borde izquierdo y el derecho (según el orden de los puntos). `libre`: metros hasta la casa o la manzana más cercana, cada `CADA_LIBRE` metros: hasta dónde puede llegar el talud. */
 export interface CaminoPropio { id: string; tipo: TipoCamino; ancho: number; puntos: number[][]; libre?: number[] }
 export const CADA_LIBRE = 6;
 const suave = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-/** La curva que pasa por los nodos: [este, norte, ancho] cada `paso` metros o menos. */
+/** La curva que pasa por los nodos, con cada borde donde quedó: [este, norte, ancho] cada `paso` metros o menos. */
 export function curva(c: Pick<CaminoPropio, 'puntos' | 'ancho'>, paso = 2): [number, number, number][] {
-  const p = c.puntos.filter((q, i, l) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.05), W = (i: number) => p[i][2] ?? c.ancho; if (p.length < 2) return p.map((q, i) => [q[0], q[1], W(i)]);
-  const sale: [number, number, number][] = [[p[0][0], p[0][1], W(0)]], en = (i: number): Lugar => (i < 0 ? [2 * p[0][0] - p[1][0], 2 * p[0][1] - p[1][1]] : i >= p.length ? [2 * p[i - 1][0] - p[i - 2][0], 2 * p[i - 1][1] - p[i - 2][1]] : [p[i][0], p[i][1]]);
+  const l = curvaBase(c, paso); if (l.every((q) => !q[3] && !q[4])) return l.map(([x, y, w]) => [x, y, w]);
+  return l.map(([x, y, w, i, d], k) => { const a = l[Math.max(0, k - 1)], b = l[Math.min(l.length - 1, k + 1)], h = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = (i - d) / 2; return [x - ((b[1] - a[1]) / h) * m, y + ((b[0] - a[0]) / h) * m, Math.max(0.3, w + i + d)]; });
+}
+/** La curva sin correr los bordes: [este, norte, ancho, borde izquierdo, borde derecho]. */
+export function curvaBase(c: Pick<CaminoPropio, 'puntos' | 'ancho'>, paso = 2): [number, number, number, number, number][] {
+  const p = c.puntos.filter((q, i, l) => !i || Math.hypot(q[0] - l[i - 1][0], q[1] - l[i - 1][1]) > 0.05), W = (i: number) => p[i][2] ?? c.ancho, Iz = (i: number) => p[i][3] ?? 0, De = (i: number) => p[i][4] ?? 0; if (p.length < 2) return p.map((q, i) => [q[0], q[1], W(i), Iz(i), De(i)]);
+  const sale: [number, number, number, number, number][] = [[p[0][0], p[0][1], W(0), Iz(0), De(0)]], en = (i: number): Lugar => (i < 0 ? [2 * p[0][0] - p[1][0], 2 * p[0][1] - p[1][1]] : i >= p.length ? [2 * p[i - 1][0] - p[i - 2][0], 2 * p[i - 1][1] - p[i - 2][1]] : [p[i][0], p[i][1]]);
   for (let i = 0; i + 1 < p.length; i++) {
     const [a, b, d, e] = [en(i - 1), en(i), en(i + 1), en(i + 2)], t = (q: Lugar, r: Lugar) => Math.max(0.1, Math.sqrt(Math.hypot(r[0] - q[0], r[1] - q[1]))), t1 = t(a, b), t2 = t1 + t(b, d), t3 = t2 + t(d, e), n = Math.max(1, Math.ceil(Math.hypot(d[0] - b[0], d[1] - b[1]) / paso));
     for (let k = 1; k <= n; k++) { // Catmull-Rom centrípeta: no hace rulos aunque los nodos estén juntos
-      if (k === n) { sale.push([d[0], d[1], W(i + 1)]); break; } const u = t1 + ((t2 - t1) * k) / n, m = (q: Lugar, r: Lugar, x: number, y: number): Lugar => [q[0] + ((r[0] - q[0]) * (u - x)) / (y - x), q[1] + ((r[1] - q[1]) * (u - x)) / (y - x)];
-      const A = m(a, b, 0, t1), B = m(b, d, t1, t2), C = m(d, e, t2, t3), D = m(A, B, 0, t2), E = m(B, C, t1, t3), F = m(D, E, t1, t2); sale.push([F[0], F[1], W(i) + ((W(i + 1) - W(i)) * k) / n]);
+      if (k === n) { sale.push([d[0], d[1], W(i + 1), Iz(i + 1), De(i + 1)]); break; } const u = t1 + ((t2 - t1) * k) / n, m = (q: Lugar, r: Lugar, x: number, y: number): Lugar => [q[0] + ((r[0] - q[0]) * (u - x)) / (y - x), q[1] + ((r[1] - q[1]) * (u - x)) / (y - x)];
+      const A = m(a, b, 0, t1), B = m(b, d, t1, t2), C = m(d, e, t2, t3), D = m(A, B, 0, t2), E = m(B, C, t1, t3), F = m(D, E, t1, t2); sale.push([F[0], F[1], W(i) + ((W(i + 1) - W(i)) * k) / n, Iz(i) + ((Iz(i + 1) - Iz(i)) * k) / n, De(i) + ((De(i + 1) - De(i)) * k) / n]);
     }
   }
   return sale;

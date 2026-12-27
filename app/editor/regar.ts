@@ -1,11 +1,12 @@
 import * as T from 'three';
 import { ANCHOS_ARROYO, type ArroyoPropio } from '../src/arroyosCambiados';
 import { campoDe, medioDe, type CauceCambiado } from '../src/campoCauce';
-import { alBorde, curva, largoDe } from '../src/caminoPropio';
+import { alBorde, curva, curvaBase, largoDe } from '../src/caminoPropio';
 import type { Ediciones, Lugar } from '../src/ediciones';
 import { deslizador } from './cercar';
 import type { Mundo } from './mundo';
-import { conArroyo, conK, conNodos, conTramo, ensanchar, ensancharNodo, limitar, lugarEnTramo, medirLibre, sumarNodo, unirArroyo, type Libre, type TramoCauce } from './tramos';
+import { LADOS, MATERIAL_LADO, bordeDe, cinta, conBorde, izquierda, nodoVisto, puntoEnMedio, type Lado } from './lados';
+import { bordeTramo, conArroyo, conBordeTramo, conNodos, conTramo, corridoTramo, ensanchar, ensancharNodo, limitar, lugarEnTramo, moverNodo, medirLibre, sumarNodo, unirArroyo, type Libre, type TramoCauce } from './tramos';
 import { MODOS, simplificar, type Modo } from './trazar';
 
 interface Con {
@@ -22,8 +23,8 @@ export class Regar {
   activa = false; modo: Modo = 'clic'; ancho = 3; alt = false; /** El nodo elegido. */ nodo: number | null = null;
   private puntos: Lugar[] = []; private dibuja = false; private raton: { x: number; y: number } | null = null; private espera = false; private que: Regado | null = null; private libres = new Map<string, Libre>();
   readonly fantasma = new T.Group(); readonly manijas = new T.Group(); private bola = new T.SphereGeometry(1, 16, 12);
-  private colores = Object.fromEntries(Object.entries({ nodo: 0x35a7ff, elegido: 0xffffff, medio: 0x9fb0ae, ancho: 0xffd27a }).map(([k, color]) => [k, new T.MeshBasicMaterial({ color, toneMapped: false, fog: false })])) as unknown as Record<'nodo' | 'elegido' | 'medio' | 'ancho', T.Material>;
-  private agarre: { que: 'nodo' | 'medio' | 'ancho'; k: number; desde: Lugar; movio: boolean; c?: CauceCambiado; a?: ArroyoPropio } | null = null;
+  private colores = Object.fromEntries(Object.entries({ nodo: 0x35a7ff, elegido: 0xffffff, medio: 0x9fb0ae }).map(([k, color]) => [k, new T.MeshBasicMaterial({ color, toneMapped: false, fog: false })])) as unknown as Record<'nodo' | 'elegido' | 'medio', T.Material>;
+  private agarre: { que: 'nodo' | 'medio' | 'borde'; k: number; lado: Lado; desde: Lugar; movio: boolean; c?: CauceCambiado; a?: ArroyoPropio } | null = null;
   constructor(private con: Con, private bandeja: HTMLElement) { con.mundo.encima.add(this.fantasma, this.manijas); }
 
   // ---------- dibujar uno nuevo
@@ -79,41 +80,61 @@ export class Regar {
   limpiar() { for (const m of this.fantasma.children) if (!m.userData.comun) (m as T.Mesh).geometry.dispose(); this.fantasma.clear(); }
 
   // ---------- el elegido
+  /** Una cinta de color en cada borde, para saber cuál se está tocando. */
+  private bordes(es: readonly (readonly number[])[], solo?: Lado) { for (const lado of LADOS) if (solo === undefined || solo === lado) this.fantasma.add(cinta(es.map((q) => (lado ? [q[2], q[3]] : [q[0], q[1]])), lado, (x, z) => this.con.mundo.suelo(x, z), 0.3)); }
+  /** Las orillas de un arroyo dibujado, como la línea de la vista previa. */
+  private orillas(a: ArroyoPropio): number[][] { const l = curva(a, Math.max(1, largoDe(a.puntos) / 300)); return l.map(([x, y, w], i) => { const [u, v] = izquierda(l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]); return [x + (u * w) / 2, y + (v * w) / 2, x - (u * w) / 2, y - (v * w) / 2]; }); }
+  /** El punto del medio del recorrido, donde van las bolitas que corren una orilla entera. */
+  private enMedio(a: ArroyoPropio) {
+    const b = curvaBase(a, 2), L = largoDe(b); let va = 0, i = 1; while (i < b.length - 1 && (va += junto(b[i], b[i - 1])) < L / 2) i++;
+    const [x, y, w, iz, de] = b[i], izq = izquierda(b[i - 1], b[Math.min(b.length - 1, i + 1)]), m = (iz - de) / 2; return { base: [x, y] as Lugar, en: [x + izq[0] * m, y + izq[1] * m] as Lugar, ancho: w + iz + de, w, izq };
+  }
   /** El tramo como está ahora, con sus nodos. */
   de(t: TramoCauce) { return conNodos(t, this.con.ed().cauces?.[t.clave]); }
   /** Deja medido hasta dónde se puede mover. */
   async medirTramo(t: TramoCauce) { this.libres.clear(); this.libres.set(t.clave, medirLibre(t, await this.con.mundo.estorbos(t.eje.filter((_, i) => i % 5 === 0).map(medioDe), 65))); }
   get listo() { return !!this.que && (!('tramo' in this.que) || this.libres.has(this.que.tramo.clave)); }
-  private nodos(q: Regado): [number, number, number][] { if ('arroyo' in q) return q.arroyo.puntos.map(([x, y, w]) => [x, y, w ?? q.arroyo.ancho]); const c = this.de(q.tramo); return c.nodos.map((n) => lugarEnTramo(c, n.s)); }
+  private nodos(q: Regado): [number, number, number][] { if ('arroyo' in q) return q.arroyo.puntos.map((_, k) => { const n = nodoVisto(q.arroyo, k); return [...n.en, n.ancho]; }); const c = this.de(q.tramo); return c.nodos.map((n) => lugarEnTramo(c, n.s)); }
   marcar(q: Regado | null) {
     this.manijas.clear(); this.que = q; if (!q) { this.nodo = null; if (!this.activa || !this.puntos.length) this.limpiar(); return; } this.limpiar(); const l = this.nodos(q); if (this.nodo !== null && this.nodo >= l.length) this.nodo = null;
-    if ('arroyo' in q) this.verLinea(q.arroyo); else this.ver(campoDe(this.de(q.tramo)).es); if (!this.listo) return;
-    const pon = (x: number, y: number, m: T.Material, que: string, k: number, talla = 1) => { const o = new T.Mesh(this.bola, m); o.position.set(x, this.con.mundo.suelo(x, -y) + 0.4, -y); o.userData = { que, k, talla }; this.manijas.add(o); };
+    const orillas = 'arroyo' in q ? this.orillas(q.arroyo) : campoDe(this.de(q.tramo)).es; this.ver(orillas); this.bordes(orillas); if (!this.listo) return;
+    const pon = (x: number, y: number, m: T.Material, que: string, k: number, talla = 1, lado: Lado = 0) => { const o = new T.Mesh(this.bola, m); o.position.set(x, this.con.mundo.suelo(x, -y) + 0.4, -y); o.userData = { que, k, talla, lado }; this.manijas.add(o); };
     l.forEach(([x, y], k) => pon(x, y, k === this.nodo ? this.colores.elegido : this.colores.nodo, 'nodo', k));
     if ('arroyo' in q) for (let k = 0; k + 1 < l.length; k++) { const c = curva({ ancho: 1, puntos: q.arroyo.puntos.slice(Math.max(0, k - 1), k + 3) }, 2), m = [(l[k][0] + l[k + 1][0]) / 2, (l[k][1] + l[k + 1][1]) / 2], o = c.reduce((s, p) => (junto(p, m) < junto(s, m) ? p : s)); if (junto(l[k], l[k + 1]) > 4) pon(o[0], o[1], this.colores.medio, 'medio', k + 1, 0.65); }
     else { const c = this.de(q.tramo), S = [0, ...c.nodos.map((n) => n.s), q.tramo.largo]; for (let k = 0; k + 1 < S.length; k++) if (S[k + 1] - S[k] > 9) { const o = lugarEnTramo(c, (S[k] + S[k + 1]) / 2); pon(o[0], o[1], this.colores.medio, 'medio', k, 0.65); } }
-    if (this.nodo !== null) { const n = this.costado(q, this.nodo), [x, y, w] = l[this.nodo], d = w / 2 + 0.6; pon(x + n[0] * d, y + n[1] * d, this.colores.ancho, 'ancho', this.nodo, 0.85); } this.medir();
+    for (const lado of LADOS) { const [x, y] = this.manijaDe(q, this.nodo, lado); pon(x, y, MATERIAL_LADO[lado], 'borde', this.nodo ?? -1, this.nodo === null ? 1.2 : 1, lado); } this.medir();
   }
-  private costado(q: Regado, k: number): Lugar {
-    if ('tramo' in q) { const c = this.de(q.tramo), s = c.nodos[k].s, a = lugarEnTramo(c, Math.max(0, s - 3)), b = lugarEnTramo(c, Math.min(q.tramo.largo, s + 3)), d = junto(a, b) || 1; return [(b[1] - a[1]) / d, -(b[0] - a[0]) / d]; }
-    const p = q.arroyo.puntos, a = p[Math.max(0, k - 1)], b = p[Math.min(p.length - 1, k + 1)], d = junto(a, b) || 1; return [(b[1] - a[1]) / d, -(b[0] - a[0]) / d];
+  /** Dónde va la bolita de una orilla: la del nodo elegido, o la del medio. */
+  private manijaDe(q: Regado, k: number | null, lado: Lado): Lugar {
+    if ('tramo' in q) { const c = this.de(q.tramo), { en, fuera } = bordeTramo(c, k === null ? q.tramo.largo / 2 : c.nodos[k].s, lado); return [en[0] + fuera[0] * 0.6, en[1] + fuera[1] * 0.6]; }
+    const n = k === null ? this.enMedio(q.arroyo) : nodoVisto(q.arroyo, k), d = (n.ancho / 2 + 0.6) * (lado ? -1 : 1); return [n.en[0] + n.izq[0] * d, n.en[1] + n.izq[1] * d];
   }
   medir() { const { position: p } = this.con.mundo.camara; for (const o of this.manijas.children) o.scale.setScalar(Math.max(0.08, o.position.distanceTo(p) * 0.011 * this.con.mundo.estira) * o.userData.talla); }
   agarrar(r: T.Ray, x: number, y: number): boolean {
     let mejor: T.Object3D | null = null, d = 1.7; for (const o of this.manijas.children) { const t = r.distanceToPoint(o.position) / (o.scale.x / o.userData.talla); if (t < d) { d = t; mejor = o; } } const p = mejor && this.lugar(x, y); if (!mejor || !p || !this.que) return false;
-    this.agarre = { que: mejor.userData.que, k: mejor.userData.k, desde: p, movio: false }; return true;
+    this.agarre = { que: mejor.userData.que, k: mejor.userData.k, lado: mejor.userData.lado, desde: p, movio: false }; return true;
   }
   get arrastra() { return !!this.agarre; }
   arrastrar(x: number, y: number) {
-    const g = this.agarre, q = this.que, p = g && this.lugar(x, y); if (!g || !q || !p) return; if (!g.movio && junto(p, g.desde) < 0.15) return; g.movio = true; const l = this.nodos(q), n = l[g.k], w = () => { const u = this.costado(q, g.k); return Math.max(1, Math.abs((p[0] - n[0]) * u[0] + (p[1] - n[1]) * u[1]) * 2 - 1.2); };
+    const g = this.agarre, q = this.que, p = g && this.lugar(x, y); if (!g || !q || !p) return; if (!g.movio && junto(p, g.desde) < 0.15) return; g.movio = true; const j = g.k < 0 ? null : g.k;
     this.limpiar();
     if ('tramo' in q) {
       const c = this.de(q.tramo); let pide: CauceCambiado;
-      if (g.que === 'ancho') { const s = c.nodos[g.k].s; pide = conK(c, g.k, w() / lugarEnTramo({ ...c, nodos: [] }, s)[2]); } else if (g.que === 'medio') pide = sumarNodo(c, g.k, p); else { const e = lugarEnTramo({ ...c, nodos: [] }, c.nodos[g.k].s); pide = { ...c, nodos: c.nodos.map((o, i) => (i === g.k ? { ...o, mueve: [r2(p[0] - e[0]), r2(p[1] - e[1])] } : o)) }; }
-      const r = g.que === 'ancho' ? this.angostar(q.tramo, c, g.k, pide.nodos[g.k].k) : this.limitar(q.tramo, c, pide); g.c = r.c; this.ver(campoDe(r.c).es); const m = r.c.nodos[g.k]; this.con.avisar(r.porque || (g.que === 'ancho' && m ? `Ancho acá: ${lugarEnTramo(r.c, m.s)[2].toFixed(1).replace('.', ',')} m` : ''), 1500);
+      if (g.que === 'borde') { // se corre esa orilla; la otra queda donde está
+        const s = j === null ? q.tramo.largo / 2 : c.nodos[j].s, { en, fuera, corrido } = bordeTramo(c, s, g.lado), mas = (p[0] - en[0]) * fuera[0] + (p[1] - en[1]) * fuera[1] - 0.6; pide = conBordeTramo(c, j, g.lado, Math.round((corrido + mas) * 20) / 20);
+      } else pide = g.que === 'medio' ? sumarNodo(c, g.k, p) : moverNodo(c, g.k, p);
+      const r = this.limitar(q.tramo, c, pide); g.c = r.c; const es = campoDe(r.c).es; this.ver(es); this.bordes(es, g.que === 'borde' ? g.lado : undefined);
+      this.con.avisar(r.porque || (g.que === 'borde' ? `Orilla: ${corridoTramo(r.c, j, g.lado).toFixed(2).replace('.', ',')} m` : ''), 1500);
     } else {
-      const puntos = q.arroyo.puntos.map((o) => [...o]); if (g.que === 'ancho') { puntos[g.k] = [n[0], n[1], Math.round(Math.min(ANCHOS_ARROYO[1], Math.max(ANCHOS_ARROYO[0], w())) * 10) / 10]; this.con.avisar(`Ancho acá: ${puntos[g.k][2].toFixed(1).replace('.', ',')} m`, 1200); }
-      else if (g.que === 'medio') puntos.splice(g.k, 0, p); else puntos[g.k] = [...(!g.k || g.k === puntos.length - 1 ? this.unir(p, q.arroyo.id) : p), ...puntos[g.k].slice(2)]; g.a = { ...q.arroyo, puntos }; this.verLinea(g.a);
+      let a = q.arroyo;
+      if (g.que === 'borde') {
+        const m = j === null ? this.enMedio(a) : null, [x, y] = m ? m.base : a.puntos[g.k], izq = m ? m.izq : nodoVisto(a, g.k).izq, w = m ? m.w : a.puntos[g.k][2] ?? a.ancho, v = ((p[0] - x) * izq[0] + (p[1] - y) * izq[1]) * (g.lado ? -1 : 1) - 0.6 - w / 2;
+        a = conBorde(a, j, g.lado, Math.round(v * 20) / 20, ANCHOS_ARROYO); this.con.avisar(`Orilla: ${bordeDe(a, j, g.lado).toFixed(2).replace('.', ',')} m`, 1200);
+      } else {
+        const puntos = a.puntos.map((o) => [...o]); if (g.que === 'medio') puntos.splice(g.k, 0, puntoEnMedio(a, g.k - 1, p)); else { const v = !g.k || g.k === puntos.length - 1 ? this.unir(p, a.id) : p, n = nodoVisto(a, g.k); puntos[g.k] = [r2(v[0] - n.izq[0] * n.corre), r2(v[1] - n.izq[1] * n.corre), ...puntos[g.k].slice(2)]; }
+        a = { ...a, puntos };
+      }
+      g.a = a; const es = this.orillas(a); this.ver(es); this.bordes(es, g.que === 'borde' ? g.lado : undefined);
     }
     for (const o of this.manijas.children) o.visible = false; this.con.dibujar();
   }
@@ -121,15 +142,15 @@ export class Regar {
   ensanchar(t: TramoCauce, k: number) { const { mundo } = this.con, c = this.de(t); return this.nodo === null ? ensanchar(c, k, this.libres.get(t.clave)!, mundo.tramos.cauce(t), mundo.alto) : this.angostar(t, c, this.nodo, k); }
   private angostar(t: TramoCauce, c: CauceCambiado, i: number, k: number) { const { mundo } = this.con; return ensancharNodo(c, i, k, this.libres.get(t.clave)!, mundo.tramos.cauce(t), mundo.alto); }
   soltar(cancela = false) {
-    const g = this.agarre, q = this.que; this.agarre = null; if (!g || !q) return; if (cancela || !g.movio) { if (!cancela) this.nodo = g.que === 'medio' ? null : this.nodo === g.k && g.que === 'nodo' ? null : g.k; this.marcar(q); this.con.pintar(); return this.con.dibujar(); }
-    if (g.c && 'tramo' in q) { this.nodo = g.c.nodos.length > g.k ? g.k : null; return this.con.cambiar(conTramo(this.con.ed(), q.tramo.clave, g.c)); }
-    if (g.a) { const f = this.con.mundo.fallaArroyo(g.a); if (f) { this.con.avisar(f, 4000); this.marcar(q); return this.con.dibujar(); } this.nodo = g.k; this.con.cambiar(conArroyo(this.con.ed(), g.a)); }
+    const g = this.agarre, q = this.que; this.agarre = null; if (!g || !q) return; if (cancela || !g.movio) { if (!cancela && g.que !== 'borde') this.nodo = g.que === 'medio' ? null : this.nodo === g.k && g.que === 'nodo' ? null : g.k; this.marcar(q); this.con.pintar(); return this.con.dibujar(); }
+    if (g.c && 'tramo' in q) { this.nodo = g.k >= 0 && g.c.nodos.length > g.k ? g.k : null; return this.con.cambiar(conTramo(this.con.ed(), q.tramo.clave, g.c)); }
+    if (g.a) { const f = this.con.mundo.fallaArroyo(g.a); if (f) { this.con.avisar(f, 4000); this.marcar(q); return this.con.dibujar(); } this.nodo = g.k < 0 ? null : g.k; this.con.cambiar(conArroyo(this.con.ed(), g.a)); }
   }
   /** Saca el nodo elegido: en un tramo del mapa, el arroyo vuelve ahí a como venía. */
   sacarNodo() {
     const q = this.que, k = this.nodo; if (!q || k === null) return; this.nodo = null;
     if ('arroyo' in q) { if (q.arroyo.puntos.length < 3) return; const a = { ...q.arroyo, puntos: q.arroyo.puntos.filter((_, i) => i !== k) }, f = this.con.mundo.fallaArroyo(a); return f ? this.con.avisar(f, 4000) : this.con.cambiar(conArroyo(this.con.ed(), a)); }
-    const c = this.de(q.tramo), r = this.limitar(q.tramo, c, { ...c, nodos: c.nodos.map((n, i) => (i === k ? { ...n, mueve: [0, 0] as Lugar, k: 1 } : n)) }); if (r.porque) this.con.avisar(r.porque, 3000); this.con.cambiar(conTramo(this.con.ed(), q.tramo.clave, r.c));
+    const c = this.de(q.tramo), r = this.limitar(q.tramo, c, { ...c, nodos: c.nodos.map((n, i) => (i === k ? { s: n.s, aire: n.aire, mueve: [0, 0] as Lugar, k: 1 } : n)) }); if (r.porque) this.con.avisar(r.porque, 3000); this.con.cambiar(conTramo(this.con.ed(), q.tramo.clave, r.c));
   }
   /** El arroyo dibujado que pasa por un lugar. */
   en(x: number, y: number, aire: number): ArroyoPropio | null { return (this.con.ed().arroyos ?? []).find((a) => alBorde(curva(a, 3), x, y) < aire) ?? null; }

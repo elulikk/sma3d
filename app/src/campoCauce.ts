@@ -5,8 +5,8 @@ import type { Lugar } from './ediciones';
  * guarda cómo era, así no depende del orden de los datos, y lo que cambia en cada nodo; entre nodos se reparte suave.
  * Lo que está al costado acompaña y se va quedando quieto: a `aire` metros de la orilla ya no se mueve nada.
  */
-/** `s`: metros desde el comienzo del tramo. `mueve`: metros al este y al norte. `k`: cuántas veces el ancho que tenía. `aire`: a la izquierda y a la derecha, aguas abajo. */
-export interface NodoCauce { s: number; mueve: Lugar; k: number; aire: [number, number] }
+/** `s`: metros desde el comienzo del tramo. `mueve`: metros al este y al norte. `k`: cuántas veces el ancho que tenía. `aire`: a la izquierda y a la derecha, aguas abajo. `lados`: metros que se corre para afuera cada orilla por separado. */
+export interface NodoCauce { s: number; mueve: Lugar; k: number; aire: [number, number]; lados?: [number, number] }
 /** `eje`: orilla izquierda y orilla derecha de cada estación, como en arroyos.json. */
 export interface CauceCambiado { nombre: string; eje: [number, number, number, number][]; nodos: NodoCauce[] }
 export type Cauces = Record<string, CauceCambiado>;
@@ -31,10 +31,13 @@ export class CampoCauce {
   constructor(readonly c: CauceCambiado) {
     const s = this.s = metrosDe(c.eje), L = this.largo = s[s.length - 1], l = [...c.nodos].filter((n) => n.s > 0.01 && n.s < L - 0.01).sort((a, b) => a.s - b.s), S = [0, ...l.map((n) => n.s), L], en = (f: (n: NodoCauce) => number, punta: number) => repartir(S, [punta, ...l.map(f), punta]);
     const dx = en((n) => n.mueve[0], 0), dy = en((n) => n.mueve[1], 0), k = en((n) => n.k, 1), ai = en((n) => n.aire[0], l[0]?.aire[0] ?? 6), ad = en((n) => n.aire[1], l[0]?.aire[1] ?? 6);
+    const li = en((n) => n.lados?.[0] ?? 0, 0), ld = en((n) => n.lados?.[1] ?? 0, 0);
     const antes = c.eje.map(medioDe), ahora = antes.map(([x, y], i): Lugar => [x + dx(s[i]), y + dy(s[i])]), rumbo = (p: Lugar[], i: number) => { const a = p[Math.max(0, i - 2)], b = p[Math.min(p.length - 1, i + 2)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); };
-    this.es = c.eje.map((q, i) => {
+    this.es = c.eje.map((q, i): [number, number, number, number] => {
       const g = rumbo(ahora, i) - rumbo(antes, i), w = k(s[i]), [x, y] = ahora[i]; if (Math.abs(g) + Math.abs(w - 1) + Math.abs(x - antes[i][0]) + Math.abs(y - antes[i][1]) < 1e-9) return q;
       const co = Math.cos(g) * w, si = Math.sin(g) * w, u = q[0] - antes[i][0], v = q[1] - antes[i][1], a = u * co - v * si, b = u * si + v * co; return [x + a, y + b, x - a, y - b];
+    }).map((q, i): [number, number, number, number] => { // cada orilla por su lado: la otra no se toca
+      const a = li(s[i]), b = ld(s[i]); if (Math.abs(a) + Math.abs(b) < 1e-9) return q; const w = Math.hypot(q[0] - q[2], q[1] - q[3]) || 1, u = (q[0] - q[2]) / w, v = (q[1] - q[3]) / w; return [q[0] + u * a, q[1] + v * a, q[2] - u * b, q[3] - v * b];
     });
     this.aires = s.map((q) => [Math.max(0.5, ai(q)), Math.max(0.5, ad(q))]); const m = Math.max(...this.aires.flat()), X = c.eje.flatMap((q) => [q[0], q[2]]), Y = c.eje.flatMap((q) => [q[1], q[3]]);
     this.x0 = Math.min(...X) - m; this.x1 = Math.max(...X) + m; this.y0 = Math.min(...Y) - m; this.y1 = Math.max(...Y) + m;
