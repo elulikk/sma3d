@@ -63,7 +63,7 @@ import { Pasto } from './pasto';
 import { Maleza } from './maleza';
 import { Riscos } from './riscos';
 import { Suelos } from './suelos';
-import { Ribera } from './ribera';
+import { Ocupado, Ribera } from './ribera';
 import { DESPEGUE, Jugador, suave, type Modo } from './jugador';
 import { Controles } from './controles';
 import { Calzada } from './calzada';
@@ -152,7 +152,9 @@ async function iniciar() {
   ajustes.alCambiar((_, c) => carga.cambio(c)); // antes que todos los demás: necesita la última imagen de como estaba
   const graficos = engancharGraficos(render, motor);
 
-  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1), datosArroyos = conOrillas(conArroyos(arroyosCrudos, hechas, conCaminos(mundo, hechas.caminos ?? []), (x, y) => relieve.base(x, -y)), conCaminos(mundo, hechas.caminos ?? []).vias, indice.manzanas, (x, y) => relieve.base(x, -y)); relieve.conIsla().levantar(datosArroyos.puentes.flatMap((p) => p.rampa ?? []), datosArroyos.huecos);
+  // Dónde hay casas y veredas: sin eso los arroyos no se abren (orillas.ts)
+  const ocupado = await traer(dato('ocupado.bin')).then(async (b) => new Ocupado(new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()))).catch((e) => { console.warn('ocupado', e); return null; });
+  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1), datosArroyos = conOrillas(conArroyos(arroyosCrudos, hechas, conCaminos(mundo, hechas.caminos ?? []), (x, y) => relieve.base(x, -y)), conCaminos(mundo, hechas.caminos ?? []).vias, indice.manzanas, ocupado, (x, y) => relieve.base(x, -y)); relieve.conIsla().levantar(datosArroyos.puentes.flatMap((p) => p.rampa ?? []), datosArroyos.huecos);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja

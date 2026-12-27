@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { Ocupado } from '../app/src/ribera';
 import { conOrillas } from '../app/src/orillas';
 import { dentroDe } from '../app/src/relieve';
-import { arroyos, indice, mundo, pisando, r } from './suelo';
+import { arroyos, indice, mundo, pisando, r, ruta } from './suelo';
 
-const d = arroyos.d, alto = (x: number, y: number) => r.base(x, -y), o = conOrillas(d, mundo.vias, indice.manzanas, alto);
+const ocupado = new Ocupado(new Uint8Array(inflateSync(readFileSync(ruta('ocupado.bin')))));
+const d = arroyos.d, alto = (x: number, y: number) => r.base(x, -y), o = conOrillas(d, mundo.vias, indice.manzanas, ocupado, alto);
 const estaciones = (e: number[]) => Array.from({ length: e.length / 7 }, (_, i) => e.slice(i * 7, i * 7 + 7));
 const todas = o.cauces.flatMap((c, k) => estaciones(c.e).map((q, i) => ({ q, v: estaciones(d.cauces[k].e)[i] })));
 const ancho = (q: number[]) => Math.hypot(q[0] - q[2], q[1] - q[3]);
@@ -18,11 +22,17 @@ describe('orillas irregulares', () => {
     for (let k = 0; k < o.cauces.length; k++) { const v = estaciones(d.cauces[k].e); estaciones(o.cauces[k].e).forEach((q, i, l) => { if (i) expect(Math.abs(ancho(q) - ancho(l[i - 1]) - (ancho(v[i]) - ancho(v[i - 1])))).toBeLessThan(3.6); }); }
     for (const { q, v } of todas) expect(ancho(q)).toBeGreaterThan(ancho(v) * 0.55);
   });
+  it('hay tramos a pique y tramos tendidos, que bajan suave', () => {
+    let pique = 0, suaves = 0, n = 0; const caidas: number[] = [];
+    o.cauces.forEach((c) => estaciones(c.e).forEach((q, i) => { for (const lado of [0, 1]) { const pie = c.pie![i * 2 + lado], corrida = (1 - pie) * ancho(q) / 2; n++; if (pie > 0.62) pique++; if (pie < 0.5) { suaves++; caidas.push((q[4 + lado] - q[6]) / corrida); } } }));
+    caidas.sort((a, b) => a - b); console.log({ pique: pique / n, suaves: suaves / n, pendiente: caidas[caidas.length >> 1] });
+    expect(pique / n).toBeGreaterThan(0.12); expect(suaves / n).toBeGreaterThan(0.2); expect(caidas[caidas.length >> 1]).toBeLessThan(0.75);
+  });
   it('el agua queda igual y nunca por encima del borde', () => {
     for (const { q, v } of todas) { expect(q[6]).toBe(v[6]); for (const k of [4, 5]) expect(q[k]).toBeGreaterThanOrEqual(Math.min(v[k], v[6] + 0.3)); }
   });
   it('son siempre las mismas, y junto a los puentes no se mueve nada', () => {
-    expect(conOrillas(d, mundo.vias, indice.manzanas, alto)).toEqual(o); expect(o.puentes).toBe(d.puentes);
+    expect(conOrillas(d, mundo.vias, indice.manzanas, ocupado, alto)).toEqual(o); expect(o.puentes).toBe(d.puentes);
     const piso = d.puentes.flatMap((p) => Array.from({ length: p.piso.length / 2 }, (_, i) => [p.piso[i * 2], p.piso[i * 2 + 1]]));
     for (const { q, v } of todas) for (const k of [0, 2]) if (piso.some(([x, y]) => Math.hypot(x - v[k], y - v[k + 1]) < 1.4)) expect(Math.hypot(q[k] - v[k], q[k + 1] - v[k + 1])).toBeLessThan(0.05);
   });

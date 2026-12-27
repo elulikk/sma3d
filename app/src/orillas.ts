@@ -10,6 +10,11 @@ const POR = 7, CADA = 2;
 type Alto = (x: number, y: number) => number;
 type Tramo = [number, number, number, number, number, ...number[]]; // dos puntas, medio ancho y lo que haga falta
 
+/** Dónde cae la línea del agua en el corte del cauce (izquierda y derecha), de 0 en el medio a 1 en el borde, cuando la barranca es a pique. */
+export const AGUA_A: [number, number] = [0.654, 0.672];
+/** Lo más que se abre el borde de un tramo tendido, en metros. */
+const TENDIDO = 3.5;
+
 const L = Math.hypot, r2 = (v: number) => Math.round(v * 100) / 100;
 const suave = (a: number, b: number, v: number) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const sorteo = (i: number, j: number, s: number) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263) ^ Math.imul(s, 1442695041); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
@@ -43,7 +48,7 @@ export function vaiven(x: number, y: number, w: number, lado: number): number {
 /** (orilla izquierda, orilla derecha): cuánto se corre cada una, en metros al este y al norte. */
 type Ida = [number, number, number, number];
 
-export function conOrillas(d: DatosArroyos, vias: Mundo['vias'], manzanas: number[][], alto: Alto): DatosArroyos {
+export function conOrillas(d: DatosArroyos, vias: Mundo['vias'], manzanas: number[][], ocupado: { en(x: number, y: number): boolean } | null, alto: Alto): DatosArroyos {
   const cuadras = manzanas.map((a) => { const x = a.filter((_, i) => !(i % 2)), y = a.filter((_, i) => i % 2); return { a, x0: Math.min(...x), x1: Math.max(...x), y0: Math.min(...y), y1: Math.max(...y) }; });
   const enManzana = (x: number, y: number) => cuadras.some((q) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1 && dentroDe([q.a], x, y));
   const quietos = new Cerca(16), calles = new Cerca(16), otros = new Cerca<[number, number, number, number, number, number]>(16);
@@ -57,26 +62,48 @@ export function conOrillas(d: DatosArroyos, vias: Mundo['vias'], manzanas: numbe
 
   const bordes = new Cerca<[number, number, number, number, number, number, number, number, number]>(8); // cada tramo de orilla como venía, y cuánto se corre cada punta
   const cauces = d.cauces.map(({ nombre, e }, n) => {
-    const m = e.length / POR, sale = [...e], idas: Ida[] = [];
+    const m = e.length / POR, sale = [...e], idas: Ida[] = [], pie = new Array<number>(m * 2);
+    /** Una orilla de una estación: hacia dónde es afuera, cuánto entra o sale, cuánto se tiende la barranca y hasta dónde se puede abrir. */
+    const orillas = Array.from({ length: m }, (_, i) => [0, 1].map((lado) => {
+      const o = i * POR, w = L(e[o] - e[o + 2], e[o + 1] - e[o + 3]), punta = suave(1, 10, i * CADA) * suave(1, 10, (m - 1 - i) * CADA);
+      const k = o + lado * 2, j = o + (1 - lado) * 2, x = e[k], y = e[k + 1], nx = (x - e[j]) / (w || 1), ny = (y - e[j + 1]) / (w || 1);
+      let junta = 9; for (const t of otros.en(x, y)) if (t[5] !== n) junta = Math.min(junta, sobre(t, x, y)[1] - t[4]);
+      const quieto = aire(quietos, x, y, 9), libre = punta * suave(1, 8, junta);
+      let v = vaiven(x, y, w, lado) * libre * suave(1.5, 8, quieto);
+      if (v > 0) v = Math.min(v, Math.max(0, aire(calles, x, y, 7) - 4.2)); // ni la calle ni su vereda
+      while (v > 0 && [0.5, 1.2].some((q) => enManzana(x + nx * (v + q), y + ny * (v + q)))) v = Math.max(0, v - 0.4); // ni la manzana, con sus casas
+      // El borde nunca queda bajo el agua ni muy alto sobre ella: donde el terreno no da, se corre menos
+      const antes = alto(x, y), agua = e[o + 6], cota = e[o + 4 + lado], borde = (q: number) => cota + alto(x + nx * q, y + ny * q) - antes, sirve = (q: number) => { const h = borde(q); return h >= Math.min(cota, agua + 0.35) && h <= Math.max(cota, agua + 3); };
+      for (let intento = 0; v && intento < 4; intento++) { if (sirve(v)) break; v = intento < 3 ? v / 2 : 0; }
+      // Por tramos largos la barranca se tiende: baja suave desde arriba, abriéndose si al costado no hay vereda, calle ni casa
+      const tiende = suave(-0.35, 0.15, ruido(x / 27, y / 27, 53 + lado)) * libre * suave(2.5, 9, quieto);
+      let abre = 0;
+      for (let q = 0.5; ocupado && q <= tiende * TENDIDO; q += 0.5) {
+        const u = x + nx * (v + q), z = y + ny * (v + q);
+        if (!sirve(v + q) || aire(calles, u, z, 7) < 4.2 || [0, 1].some((r) => enManzana(u + nx * r, z + ny * r) || ocupado.en(u + nx * r, z + ny * r))) break;
+        abre = q;
+      }
+      return { x, y, nx, ny, v, tiende, abre, antes, cota, k };
+    }));
+    /** El borde se abre de a poco: nunca más que lo que entra en las estaciones vecinas. */
+    const vecinas = (i: number) => [-2, -1, 0, 1, 2].map((q) => Math.min(m - 1, Math.max(0, i + q)));
+    const minimos = orillas.map((_, i) => [0, 1].map((lado) => Math.min(...vecinas(i).map((j) => orillas[j][lado].abre))));
     for (let i = 0; i < m; i++) {
-      const o = i * POR, w = L(e[o] - e[o + 2], e[o + 1] - e[o + 3]), punta = suave(1, 10, i * CADA) * suave(1, 10, (m - 1 - i) * CADA), ida: Ida = [0, 0, 0, 0];
+      const o = i * POR, w = L(e[o] - e[o + 2], e[o + 1] - e[o + 3]), dos = orillas[i], ida: Ida = [0, 0, 0, 0];
+      const abre = [0, 1].map((lado) => vecinas(i).reduce((s, j) => s + minimos[j][lado], 0) / 5), ancho = w + dos[0].v + dos[1].v, mitad = (ancho + abre[0] + abre[1]) / 2, corrido = (abre[1] - abre[0]) / 2;
       for (const lado of [0, 1]) {
-        const k = o + lado * 2, j = o + (1 - lado) * 2, x = e[k], y = e[k + 1], nx = (x - e[j]) / (w || 1), ny = (y - e[j + 1]) / (w || 1);
-        let junta = 9; for (const t of otros.en(x, y)) if (t[5] !== n) junta = Math.min(junta, sobre(t, x, y)[1] - t[4]);
-        let v = vaiven(x, y, w, lado) * punta * suave(1.5, 8, aire(quietos, x, y, 9)) * suave(1, 8, junta);
-        if (v > 0) v = Math.min(v, Math.max(0, aire(calles, x, y, 7) - 4.2)); // ni la calle ni su vereda
-        while (v > 0 && [0.5, 1.2].some((m) => enManzana(x + nx * (v + m), y + ny * (v + m)))) v = Math.max(0, v - 0.4); // ni la manzana, con sus casas
-        // El borde nunca queda bajo el agua ni muy alto sobre ella: donde el terreno no da, se corre menos
-        const antes = alto(x, y), agua = e[o + 6], cota = e[o + 4 + lado];
-        for (let intento = 0; v && intento < 4; intento++) { const h = cota + alto(x + nx * v, y + ny * v) - antes; if (h >= Math.min(cota, agua + 0.35) && h <= Math.max(cota, agua + 3)) break; v = intento < 3 ? v / 2 : 0; }
-        if (Math.abs(v) < 0.02) continue;
-        ida[lado * 2] = nx * v; ida[lado * 2 + 1] = ny * v;
-        sale[k] = r2(x + nx * v); sale[k + 1] = r2(y + ny * v); sale[o + 4 + lado] = r2(cota + alto(sale[k], sale[k + 1]) - antes);
+        const { x, y, nx, ny, v, tiende, antes, cota, k } = dos[lado], total = v + abre[lado];
+        // El agua queda más o menos donde estaba, y en los tramos tendidos cede un poco de cauce a la playa
+        const agua = AGUA_A[lado] * (ancho / 2) - tiende * Math.min(0.28 * (ancho / 2), 1.8) + (lado ? -corrido : corrido);
+        pie[i * 2 + lado] = Math.round(Math.min(AGUA_A[lado], Math.max(0.2, agua / (mitad || 1))) * 1000) / 1000;
+        if (Math.abs(total) < 0.02) continue;
+        ida[lado * 2] = nx * total; ida[lado * 2 + 1] = ny * total;
+        sale[k] = r2(x + nx * total); sale[k + 1] = r2(y + ny * total); sale[o + 4 + lado] = r2(cota + alto(sale[k], sale[k + 1]) - antes);
       }
       idas.push(ida);
     }
     for (let i = 0; i + 1 < m; i++) for (const q of [0, 2]) { const a = i * POR + q, b = a + POR; bordes.poner([e[a], e[a + 1], e[b], e[b + 1], 0, idas[i][q], idas[i][q + 1], idas[i + 1][q], idas[i + 1][q + 1]], 0.4); }
-    return { nombre, e: sale };
+    return { nombre, e: sale, pie };
   });
 
   /** Lo que se corre un punto del contorno de un hueco: el de la orilla que pasa por ahí, o nada (los cortes de calles y puentes). */

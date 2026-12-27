@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { Ribera } from '../src/ribera';
+import { Ocupado, Ribera } from '../src/ribera';
 import { Arboles, leerTesela, type IndiceArboles } from '../src/arboles';
 import { crearAgua, crearCielo, BRUMA, LUZ } from '../src/ambiente';
 import { Arroyos, conRampa, type DatosArroyos } from '../src/arroyo';
@@ -58,7 +58,7 @@ export class Mundo {
   readonly escena = new T.Scene(); readonly encima = new T.Scene(); readonly camara = new T.PerspectiveCamera(60, 1, 0.3, 60000);
   render!: T.WebGLRenderer; relieve!: Relieve; chunks!: Chunks; capa!: Capa; indice!: IndiceChunks; catalogo!: CatalogoEdificios; arboles?: Arboles; casas?: Casas; calles!: Calles; cercos!: Cercos; propias!: Propias; mudados!: Mudados; private suelos!: Suelos; lugares!: DatosMundo['lugares'];
   catVeredas!: CatalogoVeredas; sendas!: Sendas; pegados!: Pegados; buscarObra!: Buscar; datos!: DatosMundo; private cortes!: DatosCaminos; private tableros: ReturnType<typeof conRampa> = []; private propiosCortes: DatosCaminos['tramos'] = []; private caminos: readonly CaminoPropio[] = [];
-  private motor!: Motor; private portero!: ReturnType<typeof ponerPortero>; private terreno!: Terreno; private vias!: Vias; private arroyos!: Arroyos; private carteles!: Carteles; private hitos!: T.Group; private singulares!: ReturnType<typeof crearSingulares>;
+  private motor!: Motor; private portero!: ReturnType<typeof ponerPortero>; private terreno!: Terreno; private vias!: Vias; private arroyos!: Arroyos; private ocupado: Ocupado | null = null; private carteles!: Carteles; private hitos!: T.Group; private singulares!: ReturnType<typeof crearSingulares>;
   private crudos = new Map<string, Promise<DatosChunk>>(); private ed!: Ediciones; private iarboles?: IndiceArboles;
 
   async abrir(lienzo: HTMLCanvasElement, ed: Ediciones, avance: (t: string) => void) {
@@ -71,7 +71,7 @@ export class Mundo {
     render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05; render.setPixelRatio(Math.min(devicePixelRatio, 1.5)); this.camara.rotation.order = 'YXZ';
     this.portero = ponerPortero(render, this.escena, this.camara, () => this.motor.destino); this.motor = new Motor(render, this.escena); this.portero.alSombrear = () => this.motor.sombrasViejas();
     calidadRender('media'); efectosRender({ nubes: false, oclusion: false }); usarRelieve(true);
-    const relieve = this.relieve = new Relieve(abrirAlturas(z, mundo.n), mundo.n, mundo.paso, mundo.x0, mundo.y1), satelite = new T.CanvasTexture(foto); const conNuevos = conCaminos(this.datos, ed.caminos ?? []), puestos = conOrillas(conArroyos(arroyos, ed, conNuevos, this.alto), conNuevos.vias, indice.manzanas, this.alto); relieve.levantar(arroyos.puentes.flatMap((p) => p.rampa ?? []), puestos.huecos); relieve.cortar(caminos);
+    const relieve = this.relieve = new Relieve(abrirAlturas(z, mundo.n), mundo.n, mundo.paso, mundo.x0, mundo.y1), satelite = new T.CanvasTexture(foto); this.ocupado = await traer(dato('ocupado.bin')).then(inflar).then((b) => new Ocupado(b)).catch(() => null); const conNuevos = conCaminos(this.datos, ed.caminos ?? []), puestos = conOrillas(conArroyos(arroyos, ed, conNuevos, this.alto), conNuevos.vias, indice.manzanas, this.ocupado, this.alto); relieve.levantar(arroyos.puentes.flatMap((p) => p.rampa ?? []), puestos.huecos); relieve.cortar(caminos);
     satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
     const ruido = texturaRuido(), granito = cargarGranito(__VERSION__), ripio = cargarRipio(__VERSION__), altura = (x: number, z: number) => relieve.altura(x, z), escalon = (x: number, z: number) => this.chunks.escalon(x, z);
     const puesto = conIndice(indice, ed.calles); this.vias = new Vias(this.datos, indice.asfalto, puesto.hormigon, puestos.huecos, 8, [...conRampa(arroyos), ...pisosDe(ed.calles)], rutasPartidas(mundo, rutas, ed.calles)); this.terreno = new Terreno(relieve, satelite, this.vias, ripio); this.terreno.caminos.rehacer();
@@ -131,7 +131,7 @@ export class Mundo {
   /** Pinta los caminos propios y corta la ladera con ellos. Devuelve si se movió el suelo. Va antes que las casas, que se apoyan encima. */
   private ponerCaminos(ed: Ediciones): boolean {
     const l = ed.caminos ?? [], otras = ed.calles !== this.callesDe, rios = ed.cauces !== this.riosDe.cauces || ed.arroyos !== this.riosDe.arroyos, iguales = l.length === this.caminos.length && l.every((c, i) => c === this.caminos[i]); if (iguales && !otras && !rios) return false; this.caminos = l; const { relieve } = this; let puesto = this.puesto ??= conIndice(this.indice, ed.calles);
-    if (otras || rios) this.datos = conRios(conCalles(this.vino, ed.calles), ed); if (rios || ed.arroyos?.length) this.arroyos?.cambiar(conOrillas(conArroyos(this.arroyosCrudos, ed, conCaminos(this.datos, l), this.alto), conCaminos(this.datos, l).vias, this.indice.manzanas, this.alto)); if (rios) { this.riosDe = ed; this.nuevosSuelos(); }
+    if (otras || rios) this.datos = conRios(conCalles(this.vino, ed.calles), ed); if (rios || ed.arroyos?.length) this.arroyos?.cambiar(conOrillas(conArroyos(this.arroyosCrudos, ed, conCaminos(this.datos, l), this.alto), conCaminos(this.datos, l).vias, this.indice.manzanas, this.ocupado, this.alto)); if (rios) { this.riosDe = ed; this.nuevosSuelos(); }
     if (otras) { this.callesDe = ed.calles; puesto = this.puesto = conIndice(this.indice, ed.calles); this.chunks.ponerManzanas(puesto); this.nuevosSuelos(); }
     this.vias.cambiar(conCaminos(this.datos, l).vias, [...this.tableros, ...pisosDe(ed.calles), ...l.flatMap(losas)], puesto.hormigon, rutasPartidas(this.vino, this.datosRutas, ed.calles), { rios: this.datos.rios, ...(this.arroyos ? { cauces: this.arroyos.d.huecos } : {}) }); if (iguales) return true; this.rutas?.apoyar(); // un camino que cruza corta las líneas y el alambrado
     const antes = this.propiosCortes; if (antes.length) relieve.cortar(this.cortes);

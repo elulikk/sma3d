@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.135.0",
+    "fecha": "2026-12-27",
+    "titulo": "Barrancas que varían",
+    "cambios": [
+      "La bajada a los arroyos ya no es igual en todos lados: hay tramos a pique y otros que bajan suave desde arriba, con el pasto llegando casi hasta el agua",
+      "Se abre solo donde al costado no hay vereda, calle ni casa"
+    ]
+  },
+  {
     "version": "0.134.0",
     "fecha": "2026-12-27",
     "titulo": "Orillas naturales",

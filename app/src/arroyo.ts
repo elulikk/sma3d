@@ -7,14 +7,15 @@ import { definir } from './ambiente';
 import { Mapa, shaderConRelieve } from './normales';
 import type { Tablero } from './calles';
 import type { Rampa } from './rampas';
-import { ruido as manchas } from './orillas';
+import { AGUA_A, ruido as manchas } from './orillas';
 
 /**
  * datos/arroyos.json (herramientas/12_arroyo.py), en (este, norte). `e`: una estación cada 2 m, aguas abajo, de a siete números:
  * orilla izquierda, orilla derecha, altura de cada una y nivel del agua. `huecos`: dónde se saca el terreno, porque el cauce va hundido.
  */
 export interface DatosArroyos {
-  cauces: { nombre: string; e: number[] }[]; huecos: number[][][];
+  /** `pie` (orillas.ts): por estación y orilla, dónde queda la línea del agua; cuanto más al medio, más tendida la barranca. */
+  cauces: { nombre: string; e: number[]; pie?: number[] }[]; huecos: number[][][];
   /** Los que cruza una calle traen `rampa` (herramientas/15_puentes.py), y líneas de hormigón: bajo las puntas del tablero, contra el cauce y de cordón. */
   puentes: { piso: number[]; lados: number[][]; vereda: boolean; rampa?: Rampa; estribos?: number[][]; aletas?: number[][]; cordon?: number[][]; /** Baranda de caño marrón en vez de tablones claros. */ hierro?: boolean }[];
   pasarelas: number[][]; // dos puntas, ancho, y altura de cada punta
@@ -38,25 +39,41 @@ const fondo = (t: number) => { let i = 1; while (i < CORTE.length - 1 && CORTE[i
 /** Un cauce como regla: metros aguas abajo y posición entre orillas. */
 class Cauce {
   readonly n: number; readonly largo: number;
-  constructor(readonly nombre: string, readonly e: number[]) { this.n = e.length / POR; this.largo = (this.n - 1) * CADA; }
+  constructor(readonly nombre: string, readonly e: number[], private pie?: number[]) { this.n = e.length / POR; this.largo = (this.n - 1) * CADA; }
   /** Por estación, cuánto se le puede dar forma a la barranca: 0 junto a un puente, 1 lejos. */
   forma?: Float32Array;
+  /** Dónde queda la línea del agua de una orilla (0 izquierda, 1 derecha). */
+  private aguaEn(i: number, lado: number) {
+    if (!this.pie) return AGUA_A[lado]; const k = Math.min(this.n - 2, Math.max(0, Math.floor(i))), f = Math.min(1, Math.max(0, i - k)), a = this.pie[k * 2 + lado]; return a + (this.pie[k * 2 + 2 + lado] - a) * f;
+  }
+  /** Cuánto tiene de tendida la barranca ahí: de 0, a pique, a 1. */
+  tendida(i: number, t: number) { const lado = t < 0 ? 0 : 1; return Math.min(1, Math.max(0, (AGUA_A[lado] - this.aguaEn(i, lado)) / 0.3)); }
+  /** Las posiciones del corte se estiran según dónde está el agua: esta es la que se ve entre las orillas. */
+  private fisica(i: number, t: number) {
+    const lado = t < 0 ? 0 : 1, a = Math.abs(t), c = AGUA_A[lado]; if (a >= 1 || !this.pie) return t; const p = this.aguaEn(i, lado); return Math.sign(t) * (a <= c ? (a * p) / c : p + ((a - c) * (1 - p)) / (1 - c));
+  }
+  /** Y al revés: qué posición del corte cae en un lugar entre las orillas. */
+  corte(i: number, q: number) {
+    const lado = q < 0 ? 0 : 1, a = Math.abs(q), c = AGUA_A[lado]; if (a >= 1 || !this.pie) return q; const p = this.aguaEn(i, lado); return Math.sign(q) * (a <= p ? (a * c) / p : c + ((a - p) * (1 - c)) / (1 - p));
+  }
   /** x, z, altura del borde y agua en una estación (admite fracciones) y una posición del corte. */
   punto(i: number, t: number) {
-    const k = Math.min(this.n - 2, Math.max(0, Math.floor(i))), f = i - k, a = k * POR, b = a + POR, { e } = this, v = (o: number) => e[a + o] + (e[b + o] - e[a + o]) * f, u = (t + 1) / 2;
+    const k = Math.min(this.n - 2, Math.max(0, Math.floor(i))), f = i - k, a = k * POR, b = a + POR, { e } = this, v = (o: number) => e[a + o] + (e[b + o] - e[a + o]) * f, u = (this.fisica(i, t) + 1) / 2;
     return { x: v(0) + (v(2) - v(0)) * u, z: -(v(1) + (v(3) - v(1)) * u), borde: v(4) + (v(5) - v(4)) * u, agua: v(6), ancho: Math.hypot(v(2) - v(0), v(3) - v(1)) };
   }
   altura(i: number, t: number) {
     const p = this.punto(i, t), h = fondo(t); if (h <= 0) return p.agua + h * Math.min(1, p.ancho / 9 + 0.25);
     // La barranca no es un molde: según el lugar baja a pique o se tiende en playa, con el borde y la línea del agua donde estaban
-    return p.agua + (p.borde - p.agua) * (h < 1 ? h ** Math.exp(manchas(p.x / 4.3, p.z / 4.3, 41) * 1.1 * (this.forma?.[Math.min(this.n - 1, Math.max(0, Math.round(i)))] ?? 1)) : h);
+    const k = Math.min(this.n - 1, Math.max(0, Math.round(i))), tiende = this.tendida(i, t), lado = t < 0 ? 0 : 1, u = Math.max(0, (Math.abs(t) - AGUA_A[lado]) / (1 - AGUA_A[lado]));
+    const pique = h < 1 ? h ** Math.exp(manchas(p.x / 4.3, p.z / 4.3, 41) * 1.1 * (this.forma?.[k] ?? 1) * (1 - tiende)) : h;
+    return p.agua + (p.borde - p.agua) * (pique + (Math.min(1, u) ** 1.15 - pique) * tiende);
   }
   private caja?: number[];
   /** Qué altura tiene este cauce en un lugar de adentro, o null si cae afuera. */
   en(x: number, z: number): number | null {
     const { e } = this; if (!this.caja) { this.caja = [Infinity, Infinity, -Infinity, -Infinity]; for (let o = 0; o < e.length; o += POR) for (const q of [0, 2]) { this.caja[0] = Math.min(this.caja[0], e[o + q]); this.caja[1] = Math.min(this.caja[1], e[o + q + 1]); this.caja[2] = Math.max(this.caja[2], e[o + q]); this.caja[3] = Math.max(this.caja[3], e[o + q + 1]); } }
     const [a, b, c, d] = this.caja, y = -z; if (x < a - 1 || x > c + 1 || y < b - 1 || y > d + 1) return null; let mejor = 1.1, sale: number | null = null;
-    for (let i = 0; i < this.n; i++) { const o = i * POR, ax = e[o], ay = e[o + 1], dx = e[o + 2] - ax, dy = e[o + 3] - ay, q = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy); if (q < 0 || q > 1) continue; const l = Math.hypot(ax + dx * q - x, ay + dy * q - y); if (l < mejor) { mejor = l; sale = this.altura(i, q * 2 - 1); } } return sale;
+    for (let i = 0; i < this.n; i++) { const o = i * POR, ax = e[o], ay = e[o + 1], dx = e[o + 2] - ax, dy = e[o + 3] - ay, q = ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy); if (q < 0 || q > 1) continue; const l = Math.hypot(ax + dx * q - x, ay + dy * q - y); if (l < mejor) { mejor = l; sale = this.altura(i, this.corte(i, q * 2 - 1)); } } return sale;
   }
   /** Los que se dibujaron con el editor. */
   get propio() { return this.nombre.startsWith('propio '); }
@@ -121,7 +138,7 @@ export class Arroyos {
   constructor(public d: DatosArroyos) { this.poner(d); }
   private poner(d: DatosArroyos) {
     this.d = d;
-    this.cauces = d.cauces.map((c) => new Cauce(c.nombre, c.e));
+    this.cauces = d.cauces.map((c) => new Cauce(c.nombre, c.e, c.pie));
     this.cajas = d.huecos.map((h) => cajaDe(h[0]));
     this.sobre = d.pasarelas.map((p) => { const a = [tabla(p)]; return { a, ...cajaDe(a[0]) }; });
     this.losas = d.puentes.filter((p) => p.piso.length).map(({ piso: v }) => ({ t: Array.from({ length: v.length / 6 }, (_, i) => v.slice(i * 6, i * 6 + 6)), ...cajaDe(v) }));
@@ -149,7 +166,7 @@ export class Arroyos {
     for (const c of this.cauces) for (let i = 0; i < c.n; i++) {
       const o = i * POR, { e } = c, ax = e[o], ay = e[o + 1]; if (Math.abs(ax - x) > 30 || Math.abs(ay + z) > 30) continue; // ningún cauce es tan ancho
       const dx = e[o + 2] - ax, dy = e[o + 3] - ay, q = Math.min(1, Math.max(0, ((x - ax) * dx + (-z - ay) * dy) / (dx * dx + dy * dy))), l = Math.hypot(ax + dx * q - x, ay + dy * q + z);
-      if (l < mejor) { mejor = l; y = c.altura(i, q * 2 - 1); }
+      if (l < mejor) { mejor = l; y = c.altura(i, c.corte(i, q * 2 - 1)); }
     }
     for (const c of this.cauces) if (c.propio) { const a = c.en(x, z); if (a !== null) for (const o of this.cauces) y = Math.min(y, a, o === c ? y : o.en(x, z) ?? y); }
     return Math.max(this.enHueco(x, z) ? 0 : 0.01, terreno - y); // abajo de un tablero nunca da cero: así se sabe que hay techo
@@ -227,7 +244,7 @@ export class Arroyos {
   private geoLecho(c: Cauce, i0: number, i1: number, altura: (x: number, z: number) => number) {
     const pos: number[] = [], alto: number[] = [], idx: number[] = [], m = CORTE.length + 2, otros = this.otros(c);
     for (let i = i0; i <= i1; i++) {
-      const fila = CORTE.map(([t]) => { const p = c.punto(i, t), y = c.altura(i, t); return [p.x, y, p.z, fondo(t)]; });
+      const fila = CORTE.map(([t]) => { const p = c.punto(i, t), y = c.altura(i, t); const h = fondo(t); return [p.x, y, p.z, h > 0.1 ? Math.min(1, h + 0.35 * c.tendida(i, t)) : h]; }); // tendida, el pasto baja más
       // Solapa: el borde sigue 40 cm por debajo del terreno, para que no quede luz
       const afuera = (t: number) => { const a = c.punto(i, Math.sign(t)), w = 0.8 / a.ancho, p = c.punto(i, t * (1 + w)); return [p.x, altura(p.x, p.z) - 0.05, p.z, 1]; };
       for (const v of [afuera(-1), ...fila, afuera(1)]) { let y = v[1], h = v[3]; for (const o of otros) { const q = o.en(v[0], v[2]); if (q !== null && q - 0.04 < y) { y = q - 0.04; h = Math.min(h, -0.1); } } pos.push(v[0], y, v[2]); alto.push(h); }
