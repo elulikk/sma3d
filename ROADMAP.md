@@ -492,6 +492,10 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Cordón es solo un salto brusco, y en asfalto las ruedas promedian el terreno 2 m adelante y atrás (`auto.ts`).
 - Falta: el perfil de las rutas (la trepada del Camino de los Siete Lagos viene del mapa de alturas) y poder mover sus nodos en el editor.
 
+### La ruta sin ondas (v0.129, hecho)
+- Pasada la punta de cada pedazo, el corte sigue con su pendiente (`caminos.ts`): antes cada vecino tiraba del piso y dejaba una escalera.
+- Falta: la bajada al lago junto a E -449 N -1333 sigue cerca del 30 % (viene del mapa de alturas).
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

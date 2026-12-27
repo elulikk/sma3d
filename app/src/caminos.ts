@@ -53,10 +53,11 @@ export class Cortes {
   en(c: number, x: number, z: number, base: number): number {
     const { s, lista } = this; let suma = 0, pesos = 0, manda = 0;
     for (let k = this.desde[c]; k < this.desde[c + 1]; k++) {
-      const q = lista[k], px = x - s[q], pz = z - s[q + 1], t = Math.min(1, Math.max(0, (px * s[q + 2] + pz * s[q + 3]) / s[q + 4]));
+      const q = lista[k], px = x - s[q], pz = z - s[q + 1], corre = (px * s[q + 2] + pz * s[q + 3]) / s[q + 4], t = Math.min(1, Math.max(0, corre));
       const ex = px - s[q + 2] * t, ez = pz - s[q + 3] * t, d = Math.sqrt(ex * ex + ez * ez), a = s[q + 5], R = s[q + 8] + s[q + 9] * t, e = d - a;
       if (e >= R || R <= 0) continue;
-      const y = s[q + 6] + s[q + 7] * t, cuesta = s[q + 10] + s[q + 11] * t, vale = suave(1, 3.5, R) * suave(0.04, 0.1, cuesta), f = e > 0 ? 1 - suave(R * 0.6, R, e) : 1;
+      // Pasada la punta, la altura sigue con la misma pendiente (hasta un medio ancho): si se quedara en la de la punta, el pedazo vecino tiraría del piso y en las subidas quedaría ondulado
+      const mas = a / Math.sqrt(s[q + 4]), y = s[q + 6] + s[q + 7] * Math.min(1 + mas, Math.max(-mas, corre)), cuesta = s[q + 10] + s[q + 11] * t, vale = suave(1, 3.5, R) * suave(0.04, 0.1, cuesta), f = e > 0 ? 1 - suave(R * 0.6, R, e) : 1;
       // La calzada es plana y en el borde la ladera quiebra: el talud sube bien parado hasta encontrarla. Para abajo, el relleno se tiende un poco más
       const hasta = e <= 0 ? y : base > y ? Math.min(base, y + e * (1.7 + 0.9 * cuesta)) : Math.max(base, y - e * (0.9 + cuesta));
       const u = (d * d) / (a * a) + 0.05, fuera = e > 0 ? e * e * 9 : 0, w = f / (u * u * (1 + fuera)); // sobre la calzada, casi nada de los vecinos
