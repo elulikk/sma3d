@@ -38,12 +38,12 @@ export function filtrar<P extends { nombre: string }>(grupos: readonly [string, 
 /** Lo que se pinta en la calle, con su dibujito. */
 export const MARCAS: (Planta & { tipo: TipoMarca; dibujo: string })[] = (Object.keys(TIPOS_MARCA) as TipoMarca[]).map((tipo) => ({ tipo, nombre: TIPOS_MARCA[tipo].nombre, clase: 'marca', dibujo: `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M2 4h44v40H2z" fill="#4c5356"/><path d="${{ senda: 'M6 12h4v24H6zM14 12h4v24h-4zM22 12h4v24h-4zM30 12h4v24h-4zM38 12h4v24h-4z', frenado: 'M6 21h36v6H6z', linea: 'M22.5 4h3v40h-3z', cortada: 'M22.5 6h3v9h-3zM22.5 20h3v9h-3zM22.5 34h3v9h-3z' }[tipo]}" fill="#e2e1da"/></svg>` }));
 /** Alto y radio de copa, en metros, de un ejemplar corriente del pueblo. */
-const PORTE: Record<string, [number, number]> = { lenga: [14, 3.5], coihue: [16, 4.5], nire: [5, 2], pino: [15, 3], ornamental: [8, 2.75], alamo: [16, 1.75], conifera: [10, 2.5], araucaria: [14, 3.5], maiten: [8, 3], ciruelo: [7, 2.25] };
+const PORTE: Record<string, [number, number]> = { lenga: [14, 3.5], coihue: [16, 4.5], nire: [5, 2], pino: [15, 3], ornamental: [8, 2.75], alamo: [16, 1.75], conifera: [10, 2.5], araucaria: [14, 3.5], maiten: [8, 3], ciruelo: [7, 2.25], abedul: [11, 2.75] };
 export const deArbolado = (l: { tipo: string; nombre: string }[]): Planta[] => l.map(({ tipo, nombre }) => { const [alto, copa] = PORTE[tipo] ?? [9, 2.5]; return { nombre, tipo, clase: 'arbol', alto, copa }; });
 
 /** Dibujito de un árbol: la silueta de su especie con su verde. */
 export function silueta(tipo: string, color: string): string {
-  const copa: Record<string, string> = { pino: '<path d="M24 4 38 36H10z"/>', conifera: '<path d="M24 6C31 14 35 26 34 37H14C13 26 17 14 24 6z"/>', alamo: '<ellipse cx="24" cy="21" rx="7" ry="17"/>', araucaria: '<path d="M5 17C12 5 36 5 43 17 36 21 12 21 5 17z"/><path d="M13 25C18 20 30 20 35 25 30 28 18 28 13 25z"/>', nire: '<circle cx="17" cy="25" r="9"/><circle cx="30" cy="22" r="11"/>', coihue: '<ellipse cx="24" cy="12" rx="13" ry="7"/><ellipse cx="17" cy="21" rx="11" ry="6"/><ellipse cx="31" cy="27" rx="11" ry="6"/>' };
+  const copa: Record<string, string> = { pino: '<path d="M24 4 38 36H10z"/>', conifera: '<path d="M24 6C31 14 35 26 34 37H14C13 26 17 14 24 6z"/>', alamo: '<ellipse cx="24" cy="21" rx="7" ry="17"/>', abedul: '<ellipse cx="24" cy="19" rx="11" ry="15"/>', araucaria: '<path d="M5 17C12 5 36 5 43 17 36 21 12 21 5 17z"/><path d="M13 25C18 20 30 20 35 25 30 28 18 28 13 25z"/>', nire: '<circle cx="17" cy="25" r="9"/><circle cx="30" cy="22" r="11"/>', coihue: '<ellipse cx="24" cy="12" rx="13" ry="7"/><ellipse cx="17" cy="21" rx="11" ry="6"/><ellipse cx="31" cy="27" rx="11" ry="6"/>' };
   return `<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M22.5 18h3v27h-3z" fill="#7a5a44"/><g fill="${/^#[0-9a-f]{6}$/i.test(color) ? color : '#667a3e'}">${copa[tipo] ?? '<circle cx="24" cy="19" r="14"/>'}</g></svg>`;
 }
 

@@ -21,6 +21,7 @@ TIPOS = {
     "pino":       dict(alto=16, copa=3.3, color=(62, 84, 58), cuerpos=[piso(.38, .66, 1), piso(.55, .84, .75), piso(.72, 1, .48)]),
     "ornamental": dict(alto=8, copa=3.0, color=(102, 122, 62), cuerpos=[gota(.42, 1)]),
     "alamo":      dict(alto=16, copa=1.7, color=(102, 122, 64), cuerpos=[gota(.06, 1)]),
+    "abedul":     dict(alto=12, copa=3.0, color=(120, 140, 70), corteza=(206, 204, 196), cuerpos=[gota(.3, 1)]),
     # Ciprés o pícea de jardín: ancha, densa, azulada y con la copa bien baja
     "conifera":   dict(alto=18, copa=4.0, color=(66, 92, 82), tronco=1.6, cuerpos=[[(.14, 0), (.19, 1), (.55, .6), (1, 0)]]),
     # Araucaria adulta: tronco pelado y copa oscura en sombrilla
@@ -76,7 +77,7 @@ if __name__ == "__main__":      # ojo: pisa los -cerca.glb; después hay que cor
     for nombre, t in TIPOS.items() if len(sys.argv) < 2 else [(n, TIPOS[n]) for n in sys.argv[1:]]:
         for cerca in (True, False):
             r = random.Random(nombre); H, R = t["alto"], t["copa"]; pie = (H * .014 + .05) * t.get("tronco", 1.2)
-            tronco = girar([(-.03, pie / R), (t["cuerpos"][-1][0][0] + .05, pie * .5 / R)], 5 if cerca else 3, H, R, CORTEZA, r, 0)
+            tronco = girar([(-.03, pie / R), (t["cuerpos"][-1][0][0] + .05, pie * .5 / R)], 5 if cerca else 3, H, R, t.get("corteza", CORTEZA), r, 0)
             copa = [girar(c, 7 if cerca else 5, H, R, t["color"], r) for c in t["cuerpos"]]
             for (p, _, _), (x, z) in zip(copa, t.get("centros", [])): p[:] = [v + np.array([x * R, 0, z * R]) for v in p]
             ruta = DESTINO / f"{nombre}-{'cerca' if cerca else 'media'}.glb"

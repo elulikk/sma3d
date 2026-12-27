@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.123.0",
+    "fecha": "2026-12-27",
+    "titulo": "Abedules",
+    "cambios": [
+      "Árbol nuevo: el abedul, de tronco blanco y copa rala, a veces de tres pies. Ya está contra el cementerio, en la subida por Perito Moreno, y también en el editor."
+    ]
+  },
+  {
     "version": "0.122.0",
     "fecha": "2026-12-26",
     "titulo": "La subida, con sus colores",

@@ -5,7 +5,7 @@ Los paquetes se bajan a mano a datos/crudo/modelos/ (gratis, licencia CC0, se pu
 - Ultimate Nature Pack by Quaternius.zip: https://quaternius.itch.io/150-lowpoly-nature-models
 Se guardan solo posiciones: sin normales, el visor los dibuja facetados. No son las especies reales, son las formas más parecidas.
 """
-import json, struct, zipfile
+import json, struct, sys, zipfile
 from pathlib import PurePath
 import numpy as np
 from modelos_arboles import CORTEZA, DESTINO, TIPOS
@@ -15,7 +15,7 @@ FLOBIT, QUATERNIUS = "nature-pack-v6.zip", "Ultimate Nature Pack by Quaternius.z
 ELEGIDOS = {  # tipo: (paquete, modelo, cuánto se angosta)
     "lenga": (QUATERNIUS, "BirchTree_1", .6), "coihue": (QUATERNIUS, "CommonTree_4", .72), "nire": (FLOBIT, "common_tree_2", 1),
     "pino": (QUATERNIUS, "PineTree_5", .8), "ornamental": (QUATERNIUS, "CommonTree_5", .85), "alamo": (QUATERNIUS, "BirchTree_2", .62),
-    "conifera": (FLOBIT, "pine_tree_1", .78),
+    "conifera": (FLOBIT, "pine_tree_1", .78), "abedul": (QUATERNIUS, "BirchTree_3", .7),
 }
 
 
@@ -52,7 +52,7 @@ def glb(ruta, partes):
 
 
 if __name__ == "__main__":
-    for tipo, (paquete, modelo, ancho) in ELEGIDOS.items():
+    for tipo, (paquete, modelo, ancho) in ((t, q) for t, q in ELEGIDOS.items() if t in (sys.argv[1:] or ELEGIDOS)):
         v, caras = leer(paquete, modelo); H = TIPOS[tipo]["alto"]
         es_tronco = lambda m: any(k in m.lower() for k in ("wood", "trunk", "white", "black"))
         pie = np.unique([k for m, c in caras.items() if es_tronco(m) for k in np.ravel(c)]); y = v[:, 1].max()
@@ -63,7 +63,7 @@ if __name__ == "__main__":
         for m, c in caras.items():
             k, i = np.unique(np.array(c), return_inverse=True)
             oscuro = "dark" in m.lower() and any("dark" not in q.lower() and not es_tronco(q) for q in caras)
-            color = [q * (.45 if m.startswith("Black") else 1) for q in CORTEZA] if es_tronco(m) else [q * (.86 if oscuro else 1) for q in TIPOS[tipo]["color"]]
+            color = [q * (.45 if m.startswith("Black") else 1) for q in TIPOS[tipo].get("corteza", CORTEZA)] if es_tronco(m) else [q * (.86 if oscuro else 1) for q in TIPOS[tipo]["color"]]
             partes.append(("corteza" if es_tronco(m) else "follaje", color, v[k], i.reshape(-1, 3)))
         ruta = DESTINO / f"{tipo}-cerca.glb"; glb(ruta, partes)
         print(ruta.name, sum(len(c) for c in caras.values()), "triángulos", round(ruta.stat().st_size / 1e3), "KB | radio del tronco", round(float(radio), 2), "| copa", round(float(np.abs(v[:, [0, 2]]).max()), 1))
