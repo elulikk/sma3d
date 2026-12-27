@@ -34,6 +34,75 @@ function costados(p: Piezas, texto: unknown, ancho: number, alto: number, x: num
 }
 
 export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: (d: Datos) => number[][] }> = {
+  /** Parada de taxis de madera: casilla con techo de tejuela a cuatro aguas, gablete, puerta y ventanas. */
+  'parada-taxi': { radio: 2, bultos: ({ ancho = 3.6, hondo = 3 }: Datos) => [-1, 0, 1].map((s) => [(s * (ancho - hondo)) / 1.2, 0, hondo / 2]), modelo: ({ color = '#7a4128', fondo = '#4a3428', texto = 'ECO-TAXI', ancho = 3.6, hondo = 3 }: Datos = {}) => {
+    const p = new Piezas(), m = ancho / 2, h = hondo / 2, alto = 2.55, z = -h - 0.015;
+    p.caja('pintado', ancho, alto + 0.2, hondo, 0, -0.2, 0, color);
+    for (let y = 0.22; y < alto; y += 0.2) p.caja('pintado', ancho + 0.02, 0.018, hondo + 0.02, 0, y, 0, tono(color, 0.62));
+    for (const x of [-m, m]) for (const k of [-h, h]) p.caja('pintado', 0.16, alto, 0.16, x, 0, k, tono(color, 0.8));
+    // la puerta, a la derecha del que mira (-x), y la ventana de atención
+    p.caja('pintado', 1.02, 2.2, 0.05, -m * 0.5, 0, z, '#8a5a2c'); p.caja('pintado', 0.88, 2.1, 0.05, -m * 0.5, 0.02, z - 0.02, '#c4853f');
+    for (const x of [-0.2, 0.2]) p.caja('pintado', 0.3, 0.42, 0.02, -m * 0.5 + x, 1.5, z - 0.05, '#2c3a42');
+    p.caja('pintado', 0.05, 0.14, 0.05, -m * 0.5 - 0.34, 1.02, z - 0.07, '#d8d2c4');
+    p.caja('pintado', 1.3, 0.98, 0.05, m * 0.42, 1.02, z, '#c4853f'); p.caja('pintado', 1.14, 0.82, 0.05, m * 0.42, 1.1, z - 0.02, '#31434d');
+    p.caja('pintado', 0.05, 0.82, 0.02, m * 0.42, 1.1, z - 0.05, '#c4853f'); p.caja('pintado', 1.4, 0.07, 0.24, m * 0.42, 0.96, z - 0.08, '#8a5a2c');
+    for (const s of [-1, 1]) { p.caja('pintado', 0.05, 0.9, 1.3, s * m, 1.05, 0, '#c4853f'); p.caja('pintado', 0.06, 0.76, 1.16, s * (m + 0.01), 1.12, 0, '#31434d'); }
+    // el alero y el techo a cuatro aguas, por hiladas
+    const vuela = 1.05, sube = 1.25, n = 7;
+    p.caja('pintado', ancho + 2 * vuela, 0.12, hondo + 2 * vuela, 0, alto, 0, tono(color, 0.75));
+    for (let i = 0; i < n; i++) {
+      const k = 1 - i / n;
+      p.caja('pintado', (ancho + 2 * vuela) * k + 0.25 * (1 - k), sube / n + 0.015, (hondo + 2 * vuela) * k, 0, alto + 0.12 + (i * sube) / n, 0, tono(fondo, i % 2 ? 1.14 : 0.95));
+    }
+    // el gablete chico de arriba, mirando al frente
+    const pico = alto + 0.12 + sube;
+    for (const s of [-1, 1]) viga(p, [s * 0.85, pico - 0.42, -0.95], [0, pico + 0.12, -0.95], 0.1, 0.12, '#3a2619');
+    viga(p, [-0.85, pico - 0.4, -0.95], [0.85, pico - 0.4, -0.95], 0.1, 0.1, '#3a2619');
+    for (const s of [-1, 1]) p.suma('pintado', new T.BoxGeometry(1.1, 0.07, 1.1).rotateZ(-s * 0.56).translate(s * 0.45, pico - 0.13, -0.42), fondo);
+    // el cartel, colgado del borde del alero
+    const q = -h - vuela - 0.05;
+    p.caja('pintado', 2.5, 0.46, 0.08, 0, alto - 0.22, q, '#2b1b10'); p.caja('pintado', 2.38, 0.36, 0.02, 0, alto - 0.17, q - 0.045, '#6b4423');
+    letrero(p, String(texto), 1.9, 0.24, alto + 0.01, q - 0.065, '#f2dfae');
+    return p;
+  } },
+
+  /** Ómnibus de dos pisos del paseo por la ciudad: rojo, con franja crema. El largo en x. */
+  'bus-turistico': { radio: 3, bultos: ({ largo = 8.6 }: Datos) => enFila(largo, 1.3), modelo: ({ color = '#b3141c', banda = '#e6c86a', texto = 'CITY TOUR', largo = 8.6 }: Datos = {}) => {
+    const p = new Piezas(), m = largo / 2, w = 2.5, vidrio = '#1d2a33';
+    p.caja('pintado', largo, 2.0, w, 0, 0.45, 0, color); p.caja('pintado', largo - 0.06, 0.16, w + 0.02, 0, 2.45, 0, banda); p.caja('pintado', largo, 1.55, w, 0, 2.61, 0, color);
+    p.caja('pintado', largo - 0.25, 0.14, w - 0.18, 0, 4.16, 0, color); p.caja('pintado', largo - 0.7, 0.09, w - 0.6, 0, 4.3, 0, tono(color, 0.9));
+    p.caja('pintado', largo + 0.02, 0.1, w + 0.03, 0, 0.45, 0, '#1b1b1d');
+    const n = 7, paso = (largo - 0.5) / n;
+    for (let i = 0; i < n; i++) {
+      const x = -m + 0.25 + (i + 0.5) * paso;
+      for (const [y, a] of [[1.45, 0.82], [3.02, 0.8]]) p.caja('pintado', paso - 0.16, a, w + 0.03, x, y, 0, vidrio);
+    }
+    for (const s of [-1, 1]) { // las dos puntas: parabrisas, ventanas de arriba, el letrero y las luces
+      const x = s * (m + 0.012);
+      for (const k of [-0.56, 0.56]) { p.caja('pintado', 0.03, 0.95, 1.0, x, 1.35, k, vidrio); p.caja('pintado', 0.03, 0.8, 1.0, x, 3.02, k, vidrio); p.caja('pintado', 0.05, 0.2, 0.2, x, 0.72, k * 1.6, '#f0e6c0'); }
+      p.caja('pintado', 0.05, 0.34, 1.5, x, 2.62, 0, '#141416');
+      const q = new Piezas(); letrero(q, String(texto), 1.3, 0.2, 0, -0.001, '#f4f1e6');
+      for (const [mat, g] of q.juntas()) p.suma(mat, g.rotateY(-s * Math.PI / 2).translate(s * (m + 0.05), 2.79, 0), '#f4f1e6');
+    }
+    costados(p, texto, 2.6, 0.26, 0, 2.53, -w / 2 - 0.03, '#7a0d12'); costados(p, texto, 2.6, 0.26, 0, 2.53, w / 2 + 0.03, '#7a0d12');
+    ruedas(p, [-m + 1.5, m - 1.6], 0.52, w + 0.06);
+    return p;
+  } },
+
+  /** Gabinete gris de la luz o del teléfono, en la vereda. */
+  'caja-electrica': { radio: 0.5, modelo: ({ color = '#6f777c', ancho = 1.1, alto = 1.7 }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', ancho + 0.1, 0.12, 0.6, 0, 0, 0, '#8b877d'); p.caja('pintado', ancho, alto, 0.5, 0, 0.1, 0, color); p.caja('pintado', ancho + 0.08, 0.06, 0.58, 0, alto + 0.1, 0, tono(color, 1.15));
+    p.caja('pintado', 0.02, alto - 0.2, 0.01, 0, 0.2, -0.255, tono(color, 0.55)); for (const s of [-1, 1]) p.caja('pintado', 0.04, 0.14, 0.02, s * 0.08, alto * 0.6, -0.26, '#2a2d30');
+    return p;
+  } },
+
+  /** Cono de tránsito naranja. */
+  cono: { radio: 0.18, modelo: ({ color = '#e8641c' }: Datos = {}) => {
+    const p = new Piezas(); p.caja('pintado', 0.36, 0.05, 0.36, 0, 0, 0, '#2a2a2c');
+    p.suma('pintado', new T.CylinderGeometry(0.035, 0.14, 0.66, 10).translate(0, 0.38, 0), color); p.suma('pintado', new T.CylinderGeometry(0.075, 0.1, 0.14, 10).translate(0, 0.4, 0), '#f2f2ee');
+    return p;
+  } },
+
   /** Peñasco: una piedra grande con dos chicas al lado. Los de la montaña son otros, escaneados (riscos.ts). */
   penasco: { radio: 1.1, modelo: ({ color = '#8a8378', ancho = 2.4, alto = 1.5 }: Datos = {}) => {
     const p = new Piezas(); piedraSuelta(p, 3, [ancho * 0.4, alto, ancho * 0.36], [-ancho * 0.08, 0], color);

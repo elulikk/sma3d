@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { ARBOLES_SUBIDA, CERCOS_SUBIDA } from './subida';
+import { COSAS_PLAZA, FUERA_PLAZA } from './plazaSanMartin';
 import { cola, pedidos, respirar, traer } from './cola';
 import { abrirAparte, imagenes, ponerPortero } from './portero';
 import { Carga } from './carga';
@@ -122,7 +123,7 @@ const traerEdiciones = (): Promise<Ediciones> => traer(dato('ediciones.json'), {
   return validar(JSON.parse(await b.text()));
 }).catch((e) => { console.warn(e); return VACIAS; });
 
-const conArboles = <E extends { cosas: unknown[] }>(e: E): E => ({ ...e, cosas: [...ARBOLES_SUBIDA, ...e.cosas] });
+const conArboles = <E extends { cosas: unknown[]; edificios: object }>(e: E): E => ({ ...e, edificios: { ...e.edificios, ...FUERA_PLAZA }, cosas: [...ARBOLES_SUBIDA, ...COSAS_PLAZA, ...e.cosas] });
 async function iniciar() {
   abrirAparte();
   const carga = new Carga();

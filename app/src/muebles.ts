@@ -1,4 +1,5 @@
-import * as T from 'three';
+import * as T from 'three';
+
 import { posteLed } from './calbuco';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hayCalle, mallaCables, verticesDe, seguirCalle, type Tendido, seguirArbolado } from './calle';
@@ -31,6 +32,36 @@ function banda(puntos: number[][], centro: T.Vector3, ancho: number, canto = 0.0
   const [p, f] = [aros[0], aros[n]]; cara(p[0], p[1], p[2]); cara(p[0], p[2], p[3]); cara(f[0], f[2], f[1]); cara(f[0], f[3], f[2]);
   const g = new T.BufferGeometry().setFromPoints(v); g.computeVertexNormals();
   return g;
+}
+
+/** El monumento ecuestre del centro de la plaza San Martín: pedestal de piedra clara y el jinete de bronce, mirando a -z. A ojo por fotos. */
+function monumentoEcuestre(): Piezas {
+  const p = new Piezas(), arriba = 3.05;
+  p.caja('granito', 3.2, 0.55, 4.2, 0, -0.25, 0); p.caja('granito', 2.3, 0.35, 3.3, 0, 0.3, 0); p.caja('granito', 1.5, 2.2, 2.5, 0, 0.65, 0); p.caja('granito', 1.75, 0.2, 2.75, 0, 2.85, 0);
+  p.caja('techo', 0.9, 0.6, 0.05, 0, 1.5, -1.265);
+  /** Un miembro redondo entre dos puntos, de radio r0 a r1. */
+  const m = (a: number[], b: number[], r0: number, r1: number) => {
+    const u = new T.Vector3(a[0], a[1] + arriba, a[2]), v = new T.Vector3(b[0], b[1] + arriba, b[2]), d = v.clone().sub(u), l = d.length();
+    p.suma('bronce', new T.CylinderGeometry(r1, r0, l, 9).applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize())).translate((u.x + v.x) / 2, (u.y + v.y) / 2, (u.z + v.z) / 2));
+  };
+  const bola = (c: number[], r: number, e: number[] = [1, 1, 1]) => p.suma('bronce', new T.IcosahedronGeometry(r, 2).scale(e[0], e[1], e[2]).translate(c[0], c[1] + arriba, c[2]));
+  // el caballo: cuerpo, cuello, cabeza y cola
+  bola([0, 1.28, -0.48], 0.45, [0.9, 1, 1]); bola([0, 1.3, 0.55], 0.49, [0.9, 1, 1]); m([0, 1.28, -0.5], [0, 1.29, 0.55], 0.41, 0.43);
+  m([0, 1.38, -0.66], [0, 2.18, -1.12], 0.3, 0.15); m([0, 2.2, -1.1], [0, 1.82, -1.52], 0.17, 0.09); bola([0, 2.18, -1.13], 0.18);
+  for (const s of [-1, 1]) m([s * 0.08, 2.3, -1.08], [s * 0.12, 2.52, -1.06], 0.05, 0.005);
+  m([0, 1.55, 0.95], [0, 1.45, 1.35], 0.13, 0.15); m([0, 1.45, 1.35], [0, 0.55, 1.48], 0.15, 0.04);
+  // las patas: una mano levantada y las otras tres en el suelo
+  m([-0.24, 1.15, -0.6], [-0.25, 0.6, -0.68], 0.17, 0.08); m([-0.25, 0.6, -0.68], [-0.25, 0.05, -0.66], 0.08, 0.07);
+  m([0.24, 1.15, -0.6], [0.25, 0.92, -1.14], 0.17, 0.09); m([0.25, 0.92, -1.14], [0.25, 0.42, -1.0], 0.09, 0.07);
+  for (const s of [-1, 1]) { m([s * 0.25, 1.2, 0.62], [s * 0.26, 0.64, 0.9], 0.2, 0.09); m([s * 0.26, 0.64, 0.9], [s * 0.26, 0.04, 0.74 + s * 0.08], 0.085, 0.07); }
+  // el jinete: piernas, torso, capa, brazo en alto y bicornio
+  for (const s of [-1, 1]) { m([s * 0.16, 1.72, 0.05], [s * 0.46, 1.42, -0.28], 0.13, 0.1); m([s * 0.46, 1.42, -0.28], [s * 0.47, 0.86, -0.12], 0.1, 0.07); }
+  m([0, 1.68, 0.08], [0, 2.42, 0], 0.2, 0.24); bola([0, 2.42, 0], 0.24, [1.15, 0.8, 0.9]); bola([0, 2.76, -0.03], 0.16, [0.9, 1.1, 1]);
+  bola([0, 2.92, -0.03], 0.15, [1.75, 0.55, 0.8]);
+  m([0, 2.4, 0.16], [0, 1.6, 0.6], 0.14, 0.32);
+  m([0.27, 2.4, 0], [0.5, 2.5, -0.42], 0.09, 0.07); m([0.5, 2.5, -0.42], [0.56, 2.86, -0.78], 0.07, 0.05);
+  m([-0.27, 2.4, 0], [-0.36, 2.02, -0.14], 0.09, 0.07); m([-0.36, 2.02, -0.14], [-0.12, 1.86, -0.42], 0.07, 0.05);
+  return p;
 }
 
 /**
@@ -157,14 +188,7 @@ export const MUEBLES: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     for (const s of [-1, 0, 1]) p.suma('granito', new T.BoxGeometry(1.75, 0.75, 0.4).translate(0, 0.1, -1.35).rotateY(-s * 0.35).translate(s * 1.55, 0, s ? 0.28 : 0));
     return p;
   } },
-  monumento: { radio: 1.4, modelo: () => { // pedestal real, figura provisoria
-    const p = new Piezas();
-    p.caja('granito', 2.8, 0.7, 2.8, 0, -0.3, 0); p.caja('granito', 2, 0.35, 2, 0, 0.4, 0); p.caja('granito', 1.2, 2.1, 1.2, 0, 0.75, 0); p.caja('granito', 1.45, 0.16, 1.45, 0, 2.85, 0);
-    p.caja('techo', 0.8, 0.55, 0.05, 0, 1.6, -0.61);
-    p.suma('bronce', new T.CylinderGeometry(0.42, 0.26, 0.55, 8).scale(1, 1, 0.6).translate(0, 3.28, 0)); p.suma('bronce', new T.CylinderGeometry(0.1, 0.13, 0.2, 7).translate(0, 3.62, 0));
-    p.suma('bronce', new T.IcosahedronGeometry(0.21, 1).scale(0.85, 1.15, 1).translate(0, 3.88, 0));
-    return p;
-  } },
+  monumento: { radio: 1.6, modelo: monumentoEcuestre },
   'cartel-parque': { radio: 1.6, modelo: () => { // cartel de troncos de Parques Nacionales
     const p = new Piezas();
     for (const [x, h] of [[-1.35, 2.3], [-1.1, 1.9], [1, 1.5], [1.25, 1.7], [1.5, 1.3]]) p.suma('tronco', new T.CylinderGeometry(0.14, 0.15, h + 0.2, 7).translate(x, h / 2 - 0.1, 0));

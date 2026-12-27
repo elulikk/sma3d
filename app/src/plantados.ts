@@ -1,3 +1,4 @@
+import { enFrenteDeLaPlaza } from './plazaSanMartin';
 import { ARBOLES as COSTANERA } from './costaneraTraza';
 import { ISLA, pelada } from './isla';
 
@@ -30,7 +31,7 @@ export const PLANTADOS: { en: P; alto: number; copa: number; tipo: string }[] = 
 
 /** Orillas sin árboles, como se ven en las fotos: centro y radio. Ahí hay pasto alto y varas. */
 export const CLAROS: [este: number, norte: number, radio: number][] = [[1467, 597, 15]];
-export const enClaro = (x: number, y: number) => pelada(x, y) || CLAROS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);
+export const enClaro = (x: number, y: number) => pelada(x, y) || enFrenteDeLaPlaza(x, y) || CLAROS.some(([cx, cy, r]) => Math.hypot(x - cx, y - cy) < r);
 
 /**
  * Arboledas tupidas de las mismas fotos, que el mapa de copas no trae: el contorno, cada cuántos metros va un árbol, de qué alto a qué alto y las especies.

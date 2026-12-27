@@ -22,6 +22,7 @@ export interface TipoArbol {
   alto: number; tronco: number; // metros reales del modelo, y radio del tronco a esa altura
   varia?: number; // cuánto cambia el verde de un árbol a otro (1 = lo normal)
   color: string; colorReal?: string; // tinte del follaje, y el del realista si es otro
+  colorTronco?: string; // tinte de la madera, para un tipo que presta el modelo de otro
   lejos: { color: string; base: number; abajo: number; arriba: number };
 }
 export interface CatalogoArboles { tipos: Record<string, TipoArbol> }
@@ -134,7 +135,7 @@ export class Arboles {
       // A un mapa de sombras chico solo le tocan los árboles cercanos: están en orden, así que alcanza con dibujar los primeros
       sombra.onBeforeShadow = (_r, _o, _c, luz) => { const hasta = (luz as T.OrthographicCamera).right * 2.6 + 30; sombra.count = cuantosHasta(modelo.lejania, modelo.n, hasta); };
       sombra.onAfterShadow = () => { sombra.count = 0; };
-      sombra.customDepthMaterial = sombraDe(m); if (!MADERA.test(m.name)) m.color.multiply(new T.Color((real && t.colorReal) || t.color)); // el tinte es para el follaje
+      sombra.customDepthMaterial = sombraDe(m); if (!MADERA.test(m.name)) m.color.multiply(new T.Color((real && t.colorReal) || t.color)); else if (t.colorTronco) m.color.multiply(new T.Color(t.colorTronco)); // el tinte es para el follaje
       pieza.local.makeScale(k, k, k).multiply(o.matrixWorld); piezas.push(pieza); this.grupo.add(malla); this.sombras.add(sombra);
     });
     return modelo;

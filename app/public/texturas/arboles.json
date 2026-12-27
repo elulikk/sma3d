@@ -10,6 +10,8 @@
     "araucaria": { "nombre": "Araucaria", "cerca": "araucaria-cerca.glb", "media": "araucaria-media.glb", "real": "araucaria-real.glb", "alto": 18, "tronco": 0.36, "color": "#ffffff", "lejos": { "color": "#2c422c", "base": 0.55, "abajo": 1, "arriba": 0.8 } },
     "maiten": { "nombre": "Maitén", "cerca": "maiten-cerca.glb", "media": "maiten-media.glb", "real": "maiten-real.glb", "alto": 10, "tronco": 0.36, "color": "#ffffff", "lejos": { "color": "#565f31", "base": 0.24, "abajo": 1, "arriba": 0.85 } },
     "abedul": { "nombre": "Abedul", "cerca": "abedul-cerca.glb", "media": "abedul-media.glb", "real": "abedul-real.glb", "alto": 12, "tronco": 0.19, "color": "#ffffff", "lejos": { "color": "#b39436", "base": 0.28, "abajo": 0.85, "arriba": 1 } },
+    "arce-amarillo": { "colorTronco": "#6e5c4b", "nombre": "Arce en otoño (especie estimada)", "cerca": "abedul-cerca.glb", "media": "abedul-media.glb", "real": "abedul-real.glb", "alto": 12, "tronco": 0.19, "color": "#ffd28c", "lejos": { "color": "#b0761c", "base": 0.28, "abajo": 0.85, "arriba": 1 } },
+    "arce-rojo": { "colorTronco": "#6e5c4b", "nombre": "Arce rojo en otoño (especie estimada)", "cerca": "abedul-cerca.glb", "media": "abedul-media.glb", "real": "abedul-real.glb", "alto": 12, "tronco": 0.19, "color": "#ff6a3c", "lejos": { "color": "#8c3018", "base": 0.28, "abajo": 0.85, "arriba": 1 } },
     "ciruelo": { "nombre": "Ciruelo de jardín (especie estimada)", "cerca": "ornamental-cerca.glb", "media": "ornamental-media.glb", "real": "ornamental-real.glb", "varia": 0.9, "alto": 8, "tronco": 0.25, "color": "#c45ad6", "colorReal": "#b962bc", "lejos": { "color": "#4c2c36", "base": 0.4, "abajo": 0.85, "arriba": 1 } }
   }
 }

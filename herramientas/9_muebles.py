@@ -25,7 +25,7 @@ def poner(tipo, p, frente, escala=1.0, datos=None):
     """`frente` es hacia dónde mira (este, norte)."""
     puestos.setdefault(tipo, []).append([round(float(p[0]), 2), round(float(p[1]), 2), round(math.atan2(-frente[0], frente[1]), 3), round(escala, 2)] + ([datos] if datos else []))
 
-poner("monumento", jardin, (.4, .9))
+poner("monumento", jardin, (.39, -.92))
 for i in (9455674259, 9455674260):
     poner("fuente", local(i)[0], (0, 1))
 esquina = np.array([16.2, 46.4])

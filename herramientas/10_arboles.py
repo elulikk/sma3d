@@ -32,7 +32,7 @@ from copas_paredes import separar
 from lector_osm import *
 from verdes import ARBOLEDAS_POL, CORRIDO, crecio, verdes
 
-TIPOS = ["lenga", "coihue", "nire", "pino", "ornamental", "alamo", "conifera", "araucaria", "maiten", "ciruelo", "abedul"]     # el orden es el número guardado en las teselas
+TIPOS = ["lenga", "coihue", "nire", "pino", "ornamental", "alamo", "conifera", "araucaria", "maiten", "ciruelo", "abedul", "arce-amarillo", "arce-rojo"]     # el orden es el número guardado en las teselas
 LENGA, COIHUE, NIRE, PINO, ORNAMENTAL, ALAMO, CONIFERA, ARAUCARIA, MAITEN, CIRUELO = range(10)      # hasta 32: tres bits van con la copa y dos con el este
 MIN_ALTO = 3                # metros: por debajo son arbustos
 MONTE_TOPE = 45             # metros: lo más que crece un árbol de montaña (los coihues grandes andan por ahí)

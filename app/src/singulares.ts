@@ -4,6 +4,7 @@ import { azarDe } from './suelos';
 import type { MaterialesEdificios } from './edificios';
 import { GENDARMERIA, cartelesGendarmeria, gendarmeria } from './gendarmeria';
 import { CARDON, cardon, cartelesCardon } from './cardon';
+import { ENTRADA } from './plazaSanMartin';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { CAUPOLICAN, cartelesCaupolican, caupolican } from './caupolican';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
@@ -29,7 +30,7 @@ import { BUNKER, bunker, cartelesBunker } from './bunker';
 import { VIABON, cartelesViabon, viabon } from './viabon';
 import { PAMPERO, cartelesPampero, pampero } from './pampero';
 import { ENFRENTE, PATIOS_ENFRENTE, enfrente } from './enfrente';
-import { HOSPITAL, PISOS, cartelesHospital, hospital } from './hospital';
+import { HOSPITAL, PISOS, cartelesHospital, hospital, tendido } from './hospital';
 import { CONTORNOS_PASEO, COSTANERA_PASEO, PLAZA_LETRAS, costanera, miradorLetras, pisoCostanera, pisoLetras } from './costanera';
 import { AGUA, EXPLANADA, MUELLE, cartelesMuelle, explanada, muelle } from './muelle';
 import { CALBUCO, calbuco, pisosCalbuco } from './calbuco';
@@ -382,6 +383,9 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   const sumar = (g: T.Group, o: Obra, lejos = LEJOS) => {
     const fino = armar(o.fina); fino.traverse((q) => { q.castShadow = false; }); g.add(armar(o.gruesa), fino); piezas.push({ g, fino, lejos }); return fino;
   };
+  { // la entrada de la plaza San Martín (plazaSanMartin.ts), por encima de la vereda
+    const p = new Piezas(), g = new T.Group(); tendido(p, 0x77726a, (x, z) => altura(x, z), ENTRADA, 0.2, 1.5); g.add(armar(p)); grupo.add(g); piezas.push({ g, fino: new T.Group(), lejos: 3000 });
+  }
   for (const e of estaciones) {
     const r = rango(pares(e.planta)), esquinas = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]].map(([x, z]) => aMundo(e, x, z));
     const { g, suelo } = lugar(e, esquinas.reduce((n, [x, y]) => n + altura(x, -y), 0) / 4);
