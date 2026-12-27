@@ -44,10 +44,10 @@ ESPECIES = {
     # Álamo criollo: columna angosta, con las ramas pegadas al tronco
     "alamo": dict(semilla=51, variantes=1, alto=16, copa=2.3, tronco=.2, cruz=.1, guia=.93, sube=.75, torcido=.012, nubes=[(0, .34, 0, .72, .24), (0, .56, 0, .72, .27), (.05, .78, 0, .5, .21)], puntos=1700,
                   tarjeta=1.35, tarjetas=900, media=(134, 1.95), hoja=dict(forma="ovada", largo=.075, ancho=.95, n=280, color=(98, 118, 54)), corteza=dict(color=(126, 120, 106), tipo="grietas")),
-    # Abedul (de jardín y de vereda): tronco blanco, copa ovalada y rala de hoja chica y clara, con las puntas que cuelgan; a veces de tres pies
+    # Abedul (de jardín y de vereda), amarillo de otoño como en las fotos: tronco blanco, copa ovalada y rala de hoja chica, con las puntas que cuelgan; a veces de tres pies
     "abedul": dict(semilla=101, variantes=2, alto=12, copa=3.0, tronco=.19, cruz=.3, guia=.86, sube=.2, torcido=.022, nubes=[(0, .66, 0, .76, .33)], lobulos=(12, .38, .11), puntos=1500, fina=.045,
                    otras={2: dict(pies=3, abre=.2, tronco=.15, cruz=.36, guia=.8)}, caida=-.55, tarjeta=1.2, tarjetas=820, media=(134, 1.95),
-                   hoja=dict(forma="ovada", largo=.06, ancho=.8, n=300, color=(112, 134, 62)), corteza=dict(color=(188, 186, 178), tipo="abedul")),
+                   hoja=dict(forma="ovada", largo=.06, ancho=.8, n=300, color=(204, 166, 44)), corteza=dict(color=(188, 186, 178), tipo="abedul")),
     # Ciprés de la cordillera: cono ancho y tupido, casi desde el piso, con ramitas aplanadas de escamas
     "conifera": dict(semilla=61, variantes=2, alto=18, copa=4.6, tronco=.5, cruz=.07, perfil=[(.07, .72), (.16, 1), (.4, .8), (.7, .46), (.9, .17), (1, .03)], pisos=26, ramas=6, levanta=(.3, .45), plano=.35, fina=.09, caida=-.12,
                      tarjeta=1.9, fino=.62, calidad=58, tarjetas=1010, media=(130, 1.75), hoja=dict(forma="escama", largo=.05, ancho=.5, n=0, color=(62, 82, 50)), corteza=dict(color=(102, 86, 74), tipo="fibras")),

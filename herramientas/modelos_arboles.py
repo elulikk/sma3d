@@ -21,7 +21,7 @@ TIPOS = {
     "pino":       dict(alto=16, copa=3.3, color=(62, 84, 58), cuerpos=[piso(.38, .66, 1), piso(.55, .84, .75), piso(.72, 1, .48)]),
     "ornamental": dict(alto=8, copa=3.0, color=(102, 122, 62), cuerpos=[gota(.42, 1)]),
     "alamo":      dict(alto=16, copa=1.7, color=(102, 122, 64), cuerpos=[gota(.06, 1)]),
-    "abedul":     dict(alto=12, copa=3.0, color=(120, 140, 70), corteza=(206, 204, 196), cuerpos=[gota(.3, 1)]),
+    "abedul":     dict(alto=12, copa=3.0, color=(202, 166, 48), corteza=(206, 204, 196), cuerpos=[gota(.3, 1)]),
     # Ciprés o pícea de jardín: ancha, densa, azulada y con la copa bien baja
     "conifera":   dict(alto=18, copa=4.0, color=(66, 92, 82), tronco=1.6, cuerpos=[[(.14, 0), (.19, 1), (.55, .6), (1, 0)]]),
     # Araucaria adulta: tronco pelado y copa oscura en sombrilla
