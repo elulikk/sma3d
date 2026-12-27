@@ -196,6 +196,8 @@ export class Cercos {
     for (const [t, o] of lotes) g.add(malla(o, simple ? this.liso : t === 'tela' ? (this.tela ??= tela()) : this.me.de(t)));
     return g;
   }
+  /** Uno solo, aparte y con todo el detalle (editor). */
+  solo(c: Cerco): T.Group { return this.armar([c], false); }
   private poner(q: Celda, cual: 'fino' | 'simple') { const g = this.armar(q.suyos, cual === 'simple'); g.visible = false; q[cual] = g; this.grupo.add(g); }
   private quitar(q: Celda, partes: ('fino' | 'simple')[] = ['fino', 'simple']) { for (const p of partes) { const g = q[p]; if (!g) continue; this.grupo.remove(g); for (const m of g.children) (m as T.Mesh).geometry.dispose(); q[p] = undefined; } }
 

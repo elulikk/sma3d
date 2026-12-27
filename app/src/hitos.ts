@@ -322,7 +322,7 @@ export function crearHitos(d: IndiceChunks['hitos'], granito: T.Texture): T.Grou
   for (const e of d.edificios) {
     const h = HITOS[e.id]; if (!h) continue;
     const a = e.anillos[0], [x, y] = [a[h.desde * 2], a[h.desde * 2 + 1]], g = h.modelo().grupo(granito);
-    if (h.rotulos && typeof document !== 'undefined') g.add(...h.rotulos());
+    g.name = e.id; if (h.rotulos && typeof document !== 'undefined') g.add(...h.rotulos());
     g.position.set(x + ox, e.piso, -y - oy); g.rotation.y = Math.atan2(a[h.hasta * 2 + 1] - y, a[h.hasta * 2] - x);
     todos.add(g);
   }

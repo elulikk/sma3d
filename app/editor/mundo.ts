@@ -46,6 +46,7 @@ import { diferencias, type PieHallado } from './historia';
 import { Suelos } from './pisar';
 
 declare const __VERSION__: string;
+const CAPA_FOCO = 7; // la 1 es la de las luces de la calle (faroles.ts)
 const dato = (n: string) => `./datos/${n}?v=${__VERSION__}`, VECINOS = [0, -1, 1].flatMap((i) => [0, -1, 1].map((j) => [i, j]));
 const inflar = async (b: Blob) => new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 const leerJson = async (u: string) => JSON.parse(await (await traer(u)).text());
@@ -60,6 +61,20 @@ export class Mundo {
   catVeredas!: CatalogoVeredas; sendas!: Sendas; pegados!: Pegados; buscarObra!: Buscar; datos!: DatosMundo; private cortes!: DatosCaminos; private tableros: ReturnType<typeof conRampa> = []; private propiosCortes: DatosCaminos['tramos'] = []; private caminos: readonly CaminoPropio[] = [];
   private motor!: Motor; private portero!: ReturnType<typeof ponerPortero>; private terreno!: Terreno; private vias!: Vias; private arroyos!: Arroyos; private ocupado: Ocupado | null = null; private carteles!: Carteles; private hitos!: T.Group; private singulares!: ReturnType<typeof crearSingulares>;
   private crudos = new Map<string, Promise<DatosChunk>>(); private ed!: Ediciones; private iarboles?: IndiceArboles;
+
+  materiales!: MaterialesEdificios; granito!: T.Texture;
+  /** Editando un edificio: el resto del mapa se oscurece, sin árboles, y lo que devuelve se dibuja de nuevo encima, para que nada lo tape. */
+  foco: (() => T.Object3D[]) | null = null;
+  private enfocados: T.Object3D[] = []; private velo?: { escena: T.Scene; camara: T.Camera };
+  /** El modelo hecho a mano de un edificio, si tiene uno propio. */
+  hito(id: string): T.Object3D | undefined { return this.hitos.children.find((g) => g.name === id); }
+
+  /** El modelo hecho a mano que se levanta sobre esa planta (singulares.ts): el más chico que la contiene. */
+  singular(en: Lugar): T.Object3D | undefined {
+    let mejor: T.Object3D | undefined, area = Infinity; const caja = new T.Box3();
+    for (const g of this.singulares.grupo.children) { caja.setFromObject(g); const u = caja.max.x - caja.min.x, v = caja.max.z - caja.min.z; if (u < 160 && v < 160 && u * v < area && en[0] > caja.min.x && en[0] < caja.max.x && -en[1] > caja.min.z && -en[1] < caja.max.z) { mejor = g; area = u * v; } }
+    return mejor;
+  }
 
   async abrir(lienzo: HTMLCanvasElement, ed: Ediciones, avance: (t: string) => void) {
     this.ed = ed; abrirAparte(); avance('Bajando el terreno y el pueblo…');
@@ -76,7 +91,7 @@ export class Mundo {
     const ruido = texturaRuido(), granito = cargarGranito(__VERSION__), ripio = cargarRipio(__VERSION__), altura = (x: number, z: number) => relieve.altura(x, z), escalon = (x: number, z: number) => this.chunks.escalon(x, z);
     const puesto = conIndice(indice, ed.calles); this.vias = new Vias(this.datos, indice.asfalto, puesto.hormigon, puestos.huecos, 8, [...conRampa(arroyos), ...pisosDe(ed.calles)], rutasPartidas(mundo, rutas, ed.calles)); this.terreno = new Terreno(relieve, satelite, this.vias, ripio); this.terreno.caminos.rehacer();
     this.capa = this.nuevaCapa(ed);
-    const casas = new MaterialesEdificios(edificios, __VERSION__);
+    const casas = this.materiales = new MaterialesEdificios(edificios, __VERSION__); this.granito = granito;
     this.chunks = new Chunks(puesto, null, new MaterialesSuelo(veredas, ruido, ripio, __VERSION__), casas, granito, altura, async (k) => { const d = await this.crudo(k); this.crudosYa.set(k, d); return relieve.piso(this.capa.chunk(k, d)); }); this.chunks.rampas = relieve.rampas;
     this.propias = new Propias(casas, (x, z) => relieve.natural(x, z), escalon, this.terreno.material);
     this.mudados = new Mudados(casas, (id, en) => this.crudoDe(id, en), this.enManzana, (x, z) => this.suelo(x, z), (x, z) => relieve.natural(x, z), (p) => this.propias.bordes(p));
@@ -322,9 +337,23 @@ export class Mundo {
     this.singulares.actualizar(c, true); this.carteles.actualizar(c.x, c.z, alto); this.arroyos.actualizar(c, 0, __VERSION__);
     motor.seguir(c.x, this.suelo(c.x, c.z), c.z, alto);
     if (this.arboles?.actualizar(c)) motor.sombrasViejas(); this.arboles?.recortar(camara);
+    if (this.arboles) this.arboles.grupo.visible = !this.foco;
+    for (const o of this.enfocados) o.layers.disable(CAPA_FOCO); this.enfocados = [];
+    for (const g of this.foco?.() ?? []) g.traverse((o) => { o.layers.enable(CAPA_FOCO); this.enfocados.push(o); });
     motor.dibujar(this.escena, camara, alto);
+    if (this.foco) this.destacar();
     const { render } = this, limpia = render.autoClear; render.autoClear = false; render.setRenderTarget(null); render.clearDepth(); render.render(this.encima, camara); render.autoClear = limpia;
     cola.empezar(8); this.portero.seguir(); cola.correr();
+  }
+  /** El velo sobre lo ya dibujado, y encima lo enfocado, con las mismas luces. */
+  private destacar() {
+    if (!this.velo) {
+      const escena = new T.Scene(), velo = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ color: 0x0d1a24, transparent: true, opacity: 0.66, depthTest: false, depthWrite: false, toneMapped: false }));
+      velo.frustumCulled = false; escena.add(velo); this.velo = { escena, camara: new T.OrthographicCamera(-1, 1, 1, -1, 0, 1) };
+      for (const o of this.escena.children) if ((o as T.Light).isLight) o.layers.enable(CAPA_FOCO);
+    }
+    const { render, camara } = this, limpia = render.autoClear, capas = camara.layers.mask; render.autoClear = false; render.setRenderTarget(null);
+    render.render(this.velo.escena, this.velo.camara); render.clearDepth(); camara.layers.set(CAPA_FOCO); render.render(this.escena, camara); camara.layers.mask = capas; render.autoClear = limpia;
   }
 }
 

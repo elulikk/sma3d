@@ -34,6 +34,8 @@ export class Pegados {
   readonly grupo = new T.Group(); private lotes = new Map<string, Lote>(); /** El edificio que se está arrastrando: lo suyo se esconde hasta soltarlo. */ oculto: string | null = null;
   /** Apareció o se fue algo que da sombra. */ alArmar: () => void = () => {};
   constructor(private buscar: Buscar, private granito: T.Texture) { this.grupo.name = 'pegados'; }
+  /** Lo pegado a un edificio, si ya se armó (editor). */
+  de(casa: string) { return this.lotes.get(casa)?.grupo; }
   /** Lo que todavía se está por armar cerca de la cámara. */
   get faltan() { let n = 0; for (const l of this.lotes.values()) if (l.busca) n++; return n; }
   editar(ed: Ediciones) {

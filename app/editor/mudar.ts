@@ -76,6 +76,8 @@ export class Mudador {
     const ficha = this.con.ed().edificios[id], de = ficha?.copia ?? id; en = ficha?.en ?? en; const casa = mundo.casas?.cruda(de); if (casa) return { id, en, nombre, era: casa.anillo.map(r2), piso: casa.piso, fondo: casa.fondo, casa };
     const q = await mundo.crudoDe(de, en); if (!q) return null; const [ox, oy] = q.origen; return { id, en, nombre, era: q.e.anillos[0].map((v, i) => r2(v + (i % 2 ? oy : ox))), piso: q.e.piso, fondo: q.e.fondo, e: q.e, origen: q.origen };
   }
+  /** La figura que se está llevando de un lado a otro, mientras se arrastra. */
+  get figura() { return this.grupo.visible ? this.grupo : null; }
   dejar() { this.quien = null; this.marcar(false); this.esconder(); }
   get lugar(): Traslado | null { const q = this.quien; return q && (this.con.ed().edificios[q.id]?.cambios.lugar ?? { era: q.era }); }
   /** Dónde va el tirador: el centro del rectángulo, el piso y el giro. */

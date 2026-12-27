@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.27.0", "fecha": "2026-12-27", "titulo": "Editar un edificio",
+    "cambios": [
+      "Doble clic en un edificio entra a editarlo: la cámara lo centra, lo demás se oscurece y los árboles dejan de tapar.",
+      "Clic en una pared o en el techo lleva a las opciones de esa parte. Con el botón derecho girás alrededor.",
+      "Todo queda a mano en el mismo panel, también las cosas en las paredes, el cerco, mover y el tamaño. Se sale con el botón Salir o con Esc.",
+      "En los edificios modelados a mano, la pantalla avisa que solo se pueden sumar cosas en las paredes y cambiar el cerco."
+    ]
+  },
+  {
     "version": "0.26.0", "fecha": "2026-12-27", "titulo": "Donde lo pongas",
     "cambios": [
       "Todo queda donde lo ponés, aunque se superponga: objetos y árboles también sobre los edificios, y los edificios se mueven, se duplican y se copian encima de lo que haya. Los avisos quedan solo para que sepas.",

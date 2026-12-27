@@ -51,6 +51,8 @@ const TODOS: Suelto[] = [
 
 const redondo = (v: number) => Math.round(v * 100) / 100;
 /** El cuadrado con lo suyo sumado a los muebles. `escalon`: cuánto sube la vereda del mapa en un punto (x, z). Los demás vuelven como vinieron. */
+/** Los tipos de pieza de los lugares hechos a mano. */
+export const DE_OBRA: ReadonlySet<string> = new Set(TODOS.map((p) => p.tipo));
 export function conObra(d: DatosChunk, lado: number, escalon: (x: number, z: number) => number): DatosChunk {
   const [ox, oy] = d.origen, suyos = TODOS.filter(({ en: [e, n] }) => e >= ox && e < ox + lado && n <= oy && n > oy - lado); if (!suyos.length) return d;
   const puestos: Record<string, Puesto[]> = { ...d.puestos };

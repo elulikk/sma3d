@@ -121,6 +121,8 @@ export class Casar {
     this.borde.geometry.dispose(); this.borde.geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(v, 3)); (this.borde.material as T.LineBasicMaterial).color.set(aviso ? OJO : BIEN); this.grupo.visible = this.borde.visible = true; this.con.dibujar(); return aviso;
   }
   esconder() { this.grupo.visible = this.borde.visible = false; this.ultima = null; if (this.aviso) { this.aviso = ''; if (this.activa) this.pintar(); } this.con.dibujar(); }
+  /** La figura que se está estirando o llevando, mientras se arrastra. */
+  get figura() { return this.grupo.visible ? this.grupo : null; }
   private vaciar() { if (this.obra) { this.grupo.remove(this.obra.grupo); this.con.mundo.propias.soltar(this.obra); this.obra = null; } this.clave = ''; }
   pasar(x: number, y: number) { this.raton = { x, y }; if (this.espera) return; this.espera = true; requestAnimationFrame(() => { this.espera = false; this.seguir(); }); }
   private seguir() {
