@@ -30,6 +30,7 @@ import { usarArbolado, usarCalle } from './calle';
 import { Cercos } from './cercos';
 import { conCalles, conIndice, pisosDe, rutasPartidas } from './callesCambiadas';
 import { conArroyos, conRios } from './arroyosCambiados';
+import { conOrillas } from './orillas';
 import { conCaminos, cortesDe, losas, pisado } from './caminoPropio';
 import { Sendas } from './sendas';
 import { Rutas } from './rutas';
@@ -151,7 +152,7 @@ async function iniciar() {
   ajustes.alCambiar((_, c) => carga.cambio(c)); // antes que todos los demás: necesita la última imagen de como estaba
   const graficos = engancharGraficos(render, motor);
 
-  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1), datosArroyos = conArroyos(arroyosCrudos, hechas, conCaminos(mundo, hechas.caminos ?? []), (x, y) => relieve.base(x, -y)); relieve.conIsla().levantar(datosArroyos.puentes.flatMap((p) => p.rampa ?? []), datosArroyos.huecos);
+  const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1), datosArroyos = conOrillas(conArroyos(arroyosCrudos, hechas, conCaminos(mundo, hechas.caminos ?? []), (x, y) => relieve.base(x, -y)), conCaminos(mundo, hechas.caminos ?? []).vias, indice.manzanas, (x, y) => relieve.base(x, -y)); relieve.conIsla().levantar(datosArroyos.puentes.flatMap((p) => p.rampa ?? []), datosArroyos.huecos);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja

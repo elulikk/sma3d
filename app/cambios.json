@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.134.0",
+    "fecha": "2026-12-27",
+    "titulo": "Orillas naturales",
+    "cambios": [
+      "Los arroyos ya no son parejos como una acequia: las orillas entran y salen, el ancho cambia de a poco y la barranca a veces cae a pique y a veces se tiende en playa",
+      "Más canto rodado suelto en la línea del agua",
+      "Vale también para los arroyos que se corren o se dibujan con el editor; junto a los puentes y las calles todo queda donde estaba"
+    ]
+  },
+  {
     "version": "0.133.0", "fecha": "2026-12-27", "titulo": "Objetos en alto",
     "cambios": ["Lo que el editor deja en alto (o un poco hundido) se ve así en el juego."]
   },

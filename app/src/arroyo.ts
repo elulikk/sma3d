@@ -7,6 +7,7 @@ import { definir } from './ambiente';
 import { Mapa, shaderConRelieve } from './normales';
 import type { Tablero } from './calles';
 import type { Rampa } from './rampas';
+import { ruido as manchas } from './orillas';
 
 /**
  * datos/arroyos.json (herramientas/12_arroyo.py), en (este, norte). `e`: una estación cada 2 m, aguas abajo, de a siete números:
@@ -38,12 +39,18 @@ const fondo = (t: number) => { let i = 1; while (i < CORTE.length - 1 && CORTE[i
 class Cauce {
   readonly n: number; readonly largo: number;
   constructor(readonly nombre: string, readonly e: number[]) { this.n = e.length / POR; this.largo = (this.n - 1) * CADA; }
+  /** Por estación, cuánto se le puede dar forma a la barranca: 0 junto a un puente, 1 lejos. */
+  forma?: Float32Array;
   /** x, z, altura del borde y agua en una estación (admite fracciones) y una posición del corte. */
   punto(i: number, t: number) {
     const k = Math.min(this.n - 2, Math.max(0, Math.floor(i))), f = i - k, a = k * POR, b = a + POR, { e } = this, v = (o: number) => e[a + o] + (e[b + o] - e[a + o]) * f, u = (t + 1) / 2;
     return { x: v(0) + (v(2) - v(0)) * u, z: -(v(1) + (v(3) - v(1)) * u), borde: v(4) + (v(5) - v(4)) * u, agua: v(6), ancho: Math.hypot(v(2) - v(0), v(3) - v(1)) };
   }
-  altura(i: number, t: number) { const p = this.punto(i, t), h = fondo(t); return h > 0 ? p.agua + (p.borde - p.agua) * h : p.agua + h * Math.min(1, p.ancho / 9 + 0.25); }
+  altura(i: number, t: number) {
+    const p = this.punto(i, t), h = fondo(t); if (h <= 0) return p.agua + h * Math.min(1, p.ancho / 9 + 0.25);
+    // La barranca no es un molde: según el lugar baja a pique o se tiende en playa, con el borde y la línea del agua donde estaban
+    return p.agua + (p.borde - p.agua) * (h < 1 ? h ** Math.exp(manchas(p.x / 4.3, p.z / 4.3, 41) * 1.1 * (this.forma?.[Math.min(this.n - 1, Math.max(0, Math.round(i)))] ?? 1)) : h);
+  }
   private caja?: number[];
   /** Qué altura tiene este cauce en un lugar de adentro, o null si cae afuera. */
   en(x: number, z: number): number | null {
@@ -69,6 +76,11 @@ export function sembrar(c: { n: number; punto: Cauce['punto']; altura: Cauce['al
       const r = Math.min(ancho * 0.11, 0.13 + azar() ** 2.6 * (0.6 + manchon * 0.5)), p = c.punto(k, t), y = c.altura(k, t);
       const asoma = y > p.agua ? y - p.agua + r * 0.35 : r * (0.15 + azar() * 0.55); // las del medio salen un poco del agua
       l.push({ x: p.x, z: p.z, agua: p.agua, s: k * CADA, t, r, alto: asoma, giro: azar() * 6.283, forma: Math.floor(azar() * 4), tono: azar() });
+    }
+    // Canto suelto en la línea del agua, a los dos lados: chico, no frena el paso
+    for (const lado of [-1, 1]) for (let q = Math.floor(manchon * 2.4 + azar()); q > 0; q--) {
+      const t = lado * (0.6 + azar() * 0.18), k = i + azar() - 0.5, r = Math.min(ancho * 0.06, 0.12 + azar() ** 2 * 0.3), p = c.punto(k, t), y = c.altura(k, t);
+      l.push({ x: p.x, z: p.z, agua: p.agua, s: k * CADA, t, r, alto: Math.max(y - p.agua, 0) + r * 0.4, giro: azar() * 6.283, forma: Math.floor(azar() * 4), tono: azar() });
     }
   }
   return l;
@@ -114,6 +126,10 @@ export class Arroyos {
     this.sobre = d.pasarelas.map((p) => { const a = [tabla(p)]; return { a, ...cajaDe(a[0]) }; });
     this.losas = d.puentes.filter((p) => p.piso.length).map(({ piso: v }) => ({ t: Array.from({ length: v.length / 6 }, (_, i) => v.slice(i * 6, i * 6 + 6)), ...cajaDe(v) }));
     this.barandas = d.puentes.flatMap((p) => p.lados.flatMap((l) => Array.from({ length: l.length / 2 - 1 }, (_, i) => ({ ax: l[i * 2], az: -l[i * 2 + 1], bx: l[i * 2 + 2], bz: -l[i * 2 + 3] }))));
+    for (const c of this.cauces) c.forma = Float32Array.from({ length: c.n }, (_, i) => {
+      const p = c.punto(i, 0), m = p.ancho / 2; let d = Infinity; for (const l of this.losas) d = Math.min(d, Math.hypot(Math.max(0, l.x0 - p.x, p.x - l.x1), Math.max(0, l.y0 + p.z, -p.z - l.y1)) - m);
+      return Math.min(1, Math.max(0, (d - 4) / 8));
+    });
     const estorba = (p: Piedra) => p.r > 0.45 && [0, 1.8, 4, 6.5].some((d) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => this.enTablero(p.x + d * Math.cos(k * 0.785), p.z + d * Math.sin(k * 0.785)))); // bajo un puente, ninguna que tape el paso
     this.piedras = this.cauces.map((c, k) => { const l = sembrar(c, k + 1).filter((p) => !estorba(p)), otros = this.otros(c); return otros.length ? l.filter((p) => !otros.some((o) => o.en(p.x, p.z) !== null && (o.propio || c.propio))) : l; });
   }

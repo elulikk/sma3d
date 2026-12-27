@@ -9,6 +9,7 @@ import { Manzanas, MaterialesSuelo, type CatalogoVeredas } from '../src/centro';
 import { Chunks, bajarChunk, cargarLejos, type DatosChunk, type IndiceChunks } from '../src/chunks';
 import { conCaminos, cortesDe, curva, losas, pisado, type CaminoPropio } from '../src/caminoPropio';
 import { armarArroyo, conArroyos, conRios, type ArroyoPropio } from '../src/arroyosCambiados';
+import { conOrillas } from '../src/orillas';
 import { Tramos, fallaArroyo } from './tramos';
 import { Rutas } from '../src/rutas';
 import { recorrer, type DatosRutas } from '../src/rutasDatos';
@@ -70,7 +71,7 @@ export class Mundo {
     render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05; render.setPixelRatio(Math.min(devicePixelRatio, 1.5)); this.camara.rotation.order = 'YXZ';
     this.portero = ponerPortero(render, this.escena, this.camara, () => this.motor.destino); this.motor = new Motor(render, this.escena); this.portero.alSombrear = () => this.motor.sombrasViejas();
     calidadRender('media'); efectosRender({ nubes: false, oclusion: false }); usarRelieve(true);
-    const relieve = this.relieve = new Relieve(abrirAlturas(z, mundo.n), mundo.n, mundo.paso, mundo.x0, mundo.y1), satelite = new T.CanvasTexture(foto); const puestos = conArroyos(arroyos, ed, conCaminos(this.datos, ed.caminos ?? []), this.alto); relieve.levantar(arroyos.puentes.flatMap((p) => p.rampa ?? []), arroyos.huecos); relieve.cortar(caminos);
+    const relieve = this.relieve = new Relieve(abrirAlturas(z, mundo.n), mundo.n, mundo.paso, mundo.x0, mundo.y1), satelite = new T.CanvasTexture(foto); const conNuevos = conCaminos(this.datos, ed.caminos ?? []), puestos = conOrillas(conArroyos(arroyos, ed, conNuevos, this.alto), conNuevos.vias, indice.manzanas, this.alto); relieve.levantar(arroyos.puentes.flatMap((p) => p.rampa ?? []), puestos.huecos); relieve.cortar(caminos);
     satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
     const ruido = texturaRuido(), granito = cargarGranito(__VERSION__), ripio = cargarRipio(__VERSION__), altura = (x: number, z: number) => relieve.altura(x, z), escalon = (x: number, z: number) => this.chunks.escalon(x, z);
     const puesto = conIndice(indice, ed.calles); this.vias = new Vias(this.datos, indice.asfalto, puesto.hormigon, puestos.huecos, 8, [...conRampa(arroyos), ...pisosDe(ed.calles)], rutasPartidas(mundo, rutas, ed.calles)); this.terreno = new Terreno(relieve, satelite, this.vias, ripio); this.terreno.caminos.rehacer();
@@ -130,7 +131,7 @@ export class Mundo {
   /** Pinta los caminos propios y corta la ladera con ellos. Devuelve si se movió el suelo. Va antes que las casas, que se apoyan encima. */
   private ponerCaminos(ed: Ediciones): boolean {
     const l = ed.caminos ?? [], otras = ed.calles !== this.callesDe, rios = ed.cauces !== this.riosDe.cauces || ed.arroyos !== this.riosDe.arroyos, iguales = l.length === this.caminos.length && l.every((c, i) => c === this.caminos[i]); if (iguales && !otras && !rios) return false; this.caminos = l; const { relieve } = this; let puesto = this.puesto ??= conIndice(this.indice, ed.calles);
-    if (otras || rios) this.datos = conRios(conCalles(this.vino, ed.calles), ed); if (rios || ed.arroyos?.length) this.arroyos?.cambiar(conArroyos(this.arroyosCrudos, ed, conCaminos(this.datos, l), this.alto)); if (rios) { this.riosDe = ed; this.nuevosSuelos(); }
+    if (otras || rios) this.datos = conRios(conCalles(this.vino, ed.calles), ed); if (rios || ed.arroyos?.length) this.arroyos?.cambiar(conOrillas(conArroyos(this.arroyosCrudos, ed, conCaminos(this.datos, l), this.alto), conCaminos(this.datos, l).vias, this.indice.manzanas, this.alto)); if (rios) { this.riosDe = ed; this.nuevosSuelos(); }
     if (otras) { this.callesDe = ed.calles; puesto = this.puesto = conIndice(this.indice, ed.calles); this.chunks.ponerManzanas(puesto); this.nuevosSuelos(); }
     this.vias.cambiar(conCaminos(this.datos, l).vias, [...this.tableros, ...pisosDe(ed.calles), ...l.flatMap(losas)], puesto.hormigon, rutasPartidas(this.vino, this.datosRutas, ed.calles), { rios: this.datos.rios, ...(this.arroyos ? { cauces: this.arroyos.d.huecos } : {}) }); if (iguales) return true; this.rutas?.apoyar(); // un camino que cruza corta las líneas y el alambrado
     const antes = this.propiosCortes; if (antes.length) relieve.cortar(this.cortes);
