@@ -2,6 +2,7 @@ import * as T from 'three';
 import { compartir } from '../compartido';
 import { dentroDe } from '../relieve';
 import { Celdas } from './formas';
+import { ROTO_CORTE, ROTO_GLSL, ROTO_U } from '../rotura';
 
 /**
  * Lo destruido no se borra de ningún lado: una imagen del pueblo visto desde arriba dice dónde ya no queda nada en pie (rojo) y qué está quemado (verde), y el
@@ -31,24 +32,34 @@ const DONDE = `
     vDano = danoMundo.xz;
   #endif`;
 const MUNDO = 'vec3 danoMundo = ((mvPosition.xyz - viewMatrix[3].xyz) * mat3(viewMatrix));';
+// El punto que mira lo roto a golpes (rotura.ts)
+const PUNTO = `
+  #if defined( DANO_PIE )
+    vRoto = vec3(0., -1e5, 0.);
+  #elif defined( USE_INSTANCING )
+    vRoto = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xyz + vec3(0., .4, 0.);
+  #else
+    vRoto = danoMundo;
+  #endif`;
 
 /** Se llama una sola vez, con los demás retoques de render.ts. */
 export function parcharDano() {
-  const C = T.ShaderChunk as Record<string, string>, solo = (s: string) => `\n#if NUM_CLIPPING_PLANES > 0\n${s}\n#endif\n`; compartir(DANO_U);
-  C.clipping_planes_pars_vertex = solo('varying vec2 vDano; uniform vec4 danoTiembla;');
-  C.clipping_planes_vertex = solo(`${MUNDO}${DONDE}
+  const C = T.ShaderChunk as Record<string, string>, solo = (s: string) => `\n#if NUM_CLIPPING_PLANES > 0\n${s}\n#endif\n`; compartir(DANO_U); compartir(ROTO_U);
+  C.clipping_planes_pars_vertex = solo('varying vec2 vDano; varying vec3 vRoto; uniform vec4 danoTiembla;');
+  C.clipping_planes_vertex = solo(`${MUNDO}${DONDE}${PUNTO}
     #ifndef DANO_NO
     if (danoTiembla.z > 0.) { // la onda corre por el suelo y levanta todo lo que tiene encima
       float danoD = distance(danoMundo.xz, danoTiembla.xy);
       mvPosition.xyz += viewMatrix[1].xyz * danoTiembla.z * sin(danoD * .05 - danoTiembla.w * 8.) * smoothstep(3500., 0., danoD); gl_Position = projectionMatrix * mvPosition;
     }
     #endif`);
-  C.clipping_planes_pars_fragment = solo(`varying vec2 vDano; float danoQuema = 0.;
+  C.clipping_planes_pars_fragment = solo(`varying vec2 vDano; varying vec3 vRoto; float danoQuema = 0.;
     #ifndef DANO_NO
       #ifdef DANO_SUELO
       uniform vec4 danoCrater[${CRATERES}], danoSuelo[${QUEMADURAS}]; uniform vec2 danoCuantos;
       #else
       ${MIRAR}
+      ${ROTO_GLSL}
       #endif
     #endif`);
   C.clipping_planes_fragment = solo(`
@@ -61,21 +72,22 @@ export function parcharDano() {
       }
       #else
       vec2 danoHay = danoEn(vDano); if (danoHay.x > .5) discard; danoQuema = danoHay.y;
+      ${ROTO_CORTE}
       #endif
     #endif`);
   C.lights_lambert_fragment = solo('diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.017, .014, .012) + diffuseColor.rgb * .06, danoQuema);') + C.lights_lambert_fragment;
   // Los mapas de sombra se dibujan siempre sin planos de corte: van aparte
   const h = T.ShaderLib.depth, poner = (s: string, donde: string, que: string) => { if (!s.includes(donde)) throw new Error('three cambió el sombreador de profundidad: revisar dano.ts'); return s.replace(donde, `${donde}\n${que}`); };
   h.uniforms.danoHondo = { value: 0 }; // la señal para compartido.ts
-  h.vertexShader = poner(poner(h.vertexShader, '#include <clipping_planes_pars_vertex>', 'varying vec2 vDano;'), '#include <clipping_planes_vertex>', `{ ${MUNDO}${DONDE}\n }`);
-  h.fragmentShader = poner(poner(h.fragmentShader, '#include <clipping_planes_pars_fragment>', `varying vec2 vDano; ${MIRAR}`), '#include <clipping_planes_fragment>', 'if (danoZona.w > .5 && danoEn(vDano).x > .5) discard;');
+  h.vertexShader = poner(poner(h.vertexShader, '#include <clipping_planes_pars_vertex>', 'varying vec2 vDano; varying vec3 vRoto;'), '#include <clipping_planes_vertex>', `{ ${MUNDO}${DONDE}${PUNTO}\n }`);
+  h.fragmentShader = poner(poner(h.fragmentShader, '#include <clipping_planes_pars_fragment>', `varying vec2 vDano; varying vec3 vRoto; ${MIRAR}\n${ROTO_GLSL}`), '#include <clipping_planes_fragment>', 'if (danoZona.w > .5 && danoEn(vDano).x > .5) discard; { vec4 r = rotoEn(vRoto); float h = vRoto.y - rotoZona.w; if (h > r.x && h < r.y) discard; }');
 }
 /** Marca un material: es suelo, o no se toca. */
 export function marcar(m: T.Material | T.Material[], cual: 'DANO_SUELO' | 'DANO_NO') { for (const q of Array.isArray(m) ? m : [m]) if (!q.defines || !(cual in q.defines)) { q.defines = { ...q.defines, [cual]: '' }; q.needsUpdate = true; } }
 export const intocable = (g: T.Object3D) => g.traverse((o) => { const m = (o as T.Mesh).material; if (m) marcar(m, 'DANO_NO'); });
 
 export class Dano {
-  activo = false; readonly celdas = new Celdas();
+  activo = false; readonly celdas = new Celdas(); /** Se anda en auto: los recortes quedan puestos aunque se guarde el modo dios. */ golpes = false;
   private destino?: T.WebGLRenderTarget; private todo: number[] = []; private hechos = 0; private centro?: [number, number]; private quemado: T.Vector4[] = []; private ojo = [NaN, NaN];
   private escena = new T.Scene(); private camara = new T.Camera(); private malla: T.Mesh;
   private planos = [new T.Plane(new T.Vector3(0, 1, 0), 1e7)];
@@ -87,7 +99,7 @@ export class Dano {
     })); this.malla.frustumCulled = false; this.escena.add(this.malla);
   }
   /** Todos los sombreadores cambian: ver `sello` en render.ts. */
-  prender(si: boolean) { this.activo = si; this.render.clippingPlanes = si ? this.planos : []; if (!si) this.borrar(); }
+  prender(si: boolean) { this.activo = si; this.render.clippingPlanes = si || ROTO_U.rotoZona.value.z > 0 || this.golpes ? this.planos : []; if (!si) this.borrar(); }
 
   /** Borra lo que esté en pie en un círculo de borde desparejo, y quema hasta `quema` metros. */
   circulo(x: number, z: number, arrasa: number, quema = 0, anotar = true) {

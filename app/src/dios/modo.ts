@@ -16,7 +16,7 @@ const icono = (id: string) => { const s = crear('span'); s.innerHTML = `<svg cla
 interface Afuera extends Omit<Lugar, 'dano' | 'sonido' | 'edificios' | 'destello'> {
   render: T.WebGLRenderer; camara: T.PerspectiveCamera; lienzo: HTMLElement; boton: HTMLElement; lugar: HTMLElement; /** La barra de la parca. */ barra: HTMLElement; /** Metros de risco sobre el terreno. */ enRisco(x: number, z: number): number; huellas: string; jugando(): boolean; rumbo(): number;
   /** Las casas de afuera del casco y los edificios especiales: llegan después. */ otras(): number[][];
-  /** Congela la imagen mientras se preparan los sombreadores nuevos. */ tapar(): void;
+  /** Congela la imagen mientras se preparan los sombreadores nuevos. */ tapar(): void; /** Se apretó «Reconstruir todo». */ reconstruido(): void;
 }
 
 /** El modo dios: el panel, la mira y los desastres. Apagado no gasta nada. */
@@ -45,7 +45,7 @@ export class ModoDios {
     const suena = crear('input', 'llave'); suena.type = 'checkbox'; suena.checked = true; suena.setAttribute('role', 'switch'); suena.onchange = () => { this.sonido.activo = suena.checked; if (!suena.checked) this.sonido.callar(); suena.blur(); };
     this.rehacer.onclick = () => { this.reconstruir(); this.rehacer.blur(); }; lugar.append(lista, tira, crear('label', 'suena', 'Sonido', suena), this.rehacer); this.poner();
   }
-  private reconstruir() { this.d?.reconstruir(); this.a.avisar('Todo como estaba'); }
+  private reconstruir() { this.d?.reconstruir(); this.a.reconstruido(); this.a.avisar('Todo como estaba'); }
 
   /** Los poderes a mano para la parca. Los números quedan para cambiar de modo: se eligen con la rueda y se tiran con clic. */
   private armarBarra() {

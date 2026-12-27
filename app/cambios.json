@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.138.0",
+    "fecha": "2026-12-27",
+    "titulo": "Se rompe todo",
+    "cambios": [
+      "Los edificios ahora se rompen con el auto: a fondo se abre un boquete de una, y despacio se van rajando hasta ceder. Cada golpe agranda el agujero, se puede entrar, y quedan los escombros en el piso.",
+      "No se guarda nada: al recargar el juego (o con «Reconstruir todo» del modo dios) está todo entero otra vez."
+    ]
+  },
+  {
     "version": "0.137.0",
     "fecha": "2026-12-27",
     "titulo": "Un lado solo",
