@@ -3,6 +3,7 @@ import { ARBOLES_SUBIDA, CERCOS_SUBIDA } from './subida';
 import { cola, pedidos, respirar, traer } from './cola';
 import { abrirAparte, imagenes, ponerPortero } from './portero';
 import { Carga } from './carga';
+import { cerrarIntro } from './intro';
 import { viento } from './viento';
 import { HORA_U, hora } from './hora';
 import { enHoras } from './sol';
@@ -575,6 +576,6 @@ for (const c of cambios) {
 }
 if (import.meta.env.PROD) vigilarVersiones(__VERSION__, $<HTMLButtonElement>('actualizar'), avisar, (f) => !f.includes(LA_OTRA), () => huellaEdiciones);
 iniciar().catch((e) => {
-  console.error(e); $('barraCarga').hidden = $('elegir').hidden = true;
+  console.error(e); cerrarIntro(true); $('barraCarga').hidden = $('elegir').hidden = true;
   $('estado').textContent = /webgl/i.test(String(e)) ? 'Este navegador no puede mostrar 3D: activá la aceleración por hardware y recargá.' : 'Algo falló al armar el mapa. Recargá la página para probar de nuevo.';
 });

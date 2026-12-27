@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.128.0",
+    "fecha": "2026-12-27",
+    "titulo": "Intro de Tiniebla Studio",
+    "cambios": [
+      "Al abrir, una presentación de Tiniebla Studio con la barra de carga. Se va sola cuando todo está listo."
+    ]
+  },
+  {
     "version": "0.127.0",
     "fecha": "2026-12-27",
     "titulo": "La carnicería, de cerca",

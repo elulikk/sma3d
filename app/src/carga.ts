@@ -2,6 +2,7 @@ import type { Inicio } from './ediciones';
 import type * as T from 'three';
 import type { Clave } from './ajustes';
 import { cola, respirar } from './cola';
+import { avanceIntro, cerrarIntro } from './intro';
 import type { Modo } from './jugador';
 import type { Portero } from './portero';
 
@@ -53,6 +54,7 @@ export class Carga {
   etapa(cual: keyof typeof ETAPAS, p: number, detalle = '') {
     const [a, b, nombre] = ETAPAS[cual]; this.p = Math.max(this.p, a + (b - a) * Math.min(1, p));
     ($('barraCarga').firstElementChild as HTMLElement).style.width = `${(this.p * 100).toFixed(1)}%`; const ahora = performance.now();
+    avanceIntro(this.p, nombre);
     if (detalle && ahora - this.dicho < 500) return; // que el cartel se llegue a leer
     this.dicho = ahora; this.nombre = nombre + detalle; this.decir();
   }
@@ -61,7 +63,7 @@ export class Carga {
   /** Hace algo sin lo que no se puede seguir; si falla, lo dice y deja probar otra vez. */
   async insistir<R>(fn: () => Promise<R>): Promise<R> {
     for (;;) try { return await fn(); } catch (e) {
-      console.error(e); const b = $('reintentar'); $('estado').textContent = 'No se pudo bajar el terreno. Revisá la conexión.'; $('elegir').hidden = true; b.hidden = false;
+      console.error(e); cerrarIntro(true); const b = $('reintentar'); $('estado').textContent = 'No se pudo bajar el terreno. Revisá la conexión.'; $('elegir').hidden = true; b.hidden = false;
       await new Promise<void>((r) => { b.onclick = () => r(); addEventListener('online', () => r(), { once: true }); }); // o solo, si vuelve la conexión
       b.hidden = true; $('elegir').hidden = false; this.p = 0;
     }
@@ -93,6 +95,7 @@ export class Carga {
   private tapar() { this.tapado = cola.cargando = this.m.portero.tapado = true; this.m.render.setAnimationLoop(null); document.body.classList.add('cargando'); }
   private destapar() {
     this.tapado = cola.cargando = this.m.portero.tapado = false; document.body.classList.remove('cargando'); $('igual').hidden = true;
+    cerrarIntro();
     this.m.render.setAnimationLoop((t) => this.cuadro(t));
   }
   private cuadro(t: number) {
