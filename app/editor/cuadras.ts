@@ -73,7 +73,7 @@ function lejos(p: readonly Lugar[], x: number, y: number) { let d = Infinity; fo
 /** Lo que hay alrededor, tal como vino del mapa. */
 export interface Entorno { manzana(x: number, z: number): boolean; edificio(x: number, z: number): boolean; puente(p: Lugar): boolean; /** Si pasa el eje de una ruta de afuera del pueblo. */ ruta?(p: Lugar): boolean; /** Si hay baldosa. */ baldosa?(x: number, z: number): boolean; hormigon: number[][] }
 /** Cómo es hoy una cuadra del mapa, y hasta dónde llega. `tope`: el ancho máximo; `porque`: qué lo limita. */
-export interface Medida { /** El ancho máximo en cada lugar, cada pocos metros, y si lo limita una casa. */ topes: { s: number; tope: number; casa: boolean }[]; era: CalleCambiada['era']; tope: number; porque: string; puente: boolean; /** Es una ruta: ni el ancho ni el piso se cambian. */ ruta: boolean; /** Lo que mide la vereda donde nada la corta, si tiene. */ vereda?: number; /** Del eje a la pared más cercana. */ muro: number }
+export interface Medida { /** En cada lugar, cada pocos metros: el ancho máximo, y desde cuál pisa un edificio (solo para avisar). */ topes: { s: number; tope: number; roce: number }[]; era: CalleCambiada['era']; tope: number; porque: string; puente: boolean; /** Es una ruta: ni el ancho ni el piso se cambian. */ ruta: boolean; /** Lo que mide la vereda donde nada la corta, si tiene. */ vereda?: number; /** Del eje a la pared más cercana. */ muro: number }
 export function medir(c: Cuadra, e: Entorno): Medida {
   const L = largo(c.puntos), a0 = Math.min(c.bocas[0] + 6, L * 0.3), a1 = L - Math.min(c.bocas[1] + 6, L * 0.3), n = Math.max(2, Math.ceil((a1 - a0) / 3)), anchos: number[] = [], casas: { s: number; m: number }[] = [], baldosas: number[] = []; let lados = 0, casa = Infinity, puente = false, hormigon = 0, ruta = 0;
   for (let i = 0; i <= n; i++) {
@@ -85,13 +85,14 @@ export function medir(c: Cuadra, e: Entorno): Medida {
     if (e.hormigon.some(([x, y, z, w]) => lejos([[x, y], [z, w]], ...p) < 1.5 && Math.abs((z - x) * u + (w - y) * v) > 0.9 * Math.hypot(z - x, w - y))) hormigon++;
   }
   const cordon = lados > n / 2; anchos.sort((a, b) => a - b); baldosas.sort((a, b) => a - b); const suVereda = { muro: casa, ...(cordon && baldosas.length > n / 2 ? { vereda: Math.round(baldosas[Math.floor(baldosas.length * 0.8)] * 5) / 5 } : {}) }, ancho = cordon ? Math.round(anchos[anchos.length >> 1] * 5) / 5 : c.ancho, tipo: TipoCalle = c.tierra ? 'ripio' : hormigon > n / 2 ? 'hormigon' : 'asfalto';
-  const porVereda = cordon ? ancho + 2 * (CEDE - 1.5) : ANCHOS[1], porCasa = casa === Infinity ? ANCHOS[1] : 2 * (casa - 1.2), tope = Math.max(ancho, Math.floor(Math.min(porVereda, porCasa, ANCHOS[1]) * 5) / 5);
-  const topes = casas.map(({ s, m }) => { const c = m === Infinity ? ANCHOS[1] : 2 * (m - 1.2); return { s, tope: Math.max(ancho, Math.floor(Math.min(porVereda, c, ANCHOS[1]) * 5) / 5), casa: c <= porVereda }; });
+  // la vereda se puede achicar casi entera: el terreno no cede más de `CEDE` metros. Los edificios no frenan, solo se avisa
+  const porVereda = cordon ? ancho + 2 * (CEDE - 0.5) : ANCHOS[1], tope = Math.max(ancho, Math.floor(Math.min(porVereda, ANCHOS[1]) * 5) / 5);
+  const topes = casas.map(({ s, m }) => ({ s, tope, roce: m === Infinity ? Infinity : Math.max(ancho, 2 * (m - 1.2)) }));
   if (ruta > n * 0.2) return { topes, era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: ancho, porque: 'Es una ruta: sale de otro trazado y desde acá no se cambia.', puente, ruta: true, ...suVereda };
-  return { topes, era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: puente ? ancho : tope, porque: puente ? 'Por acá pasa un puente: el ancho queda como está.' : porCasa <= porVereda ? 'Más ancha pisaría un edificio.' : cordon ? 'Más ancha dejaría la vereda en menos de un metro y medio.' : '', puente, ruta: false, ...suVereda };
+  return { topes, era: { ancho, tipo, ...(cordon ? { cordon: true as const } : {}) }, tope: puente ? ancho : tope, porque: puente ? 'Por acá pasa un puente: el ancho queda como está.' : cordon ? 'Más ancha no se puede: el terreno cede hasta ahí.' : '', puente, ruta: false, ...suVereda };
 }
 
-/** Lo más ancho que se le puede pedir a una cuadra: donde una pared no deja, se angosta sola. */
+/** Lo más ancho que se le puede pedir a una cuadra. */
 export const topeEntero = (m: Medida) => (m.puente || m.ruta ? m.tope : Math.max(m.tope, ...m.topes.map((t) => t.tope)));
 const BAJA = 0.5; // metros de ancho que se pierden por metro de calle al acercarse a algo que frena
 /** Una cuadra entera con un ancho. Si en algún lugar no entra, ahí queda lo más ancha posible y se vuelve a abrir de a poco. */
@@ -101,9 +102,9 @@ export function anchoEntero(m: Medida, v: number): { ancho: number; nodos?: Nodo
 }
 /** Lo que mide hoy la vereda de una cuadra. */
 export const veredaDe = (m: Medida, c?: CalleCambiada): number | undefined => (m.vereda === undefined ? undefined : c?.vereda ?? r2(m.vereda - ((c?.ancho ?? m.era.ancho) - m.era.ancho) / 2));
-/** Hasta dónde puede ir la vereda. `calle`: el lugar sale de la calzada; `terreno`: de los lotes, sin tocar la calzada ni pasar la pared más cercana. */
+/** Hasta dónde puede ir la vereda. `calle`: el lugar sale de la calzada; `terreno`: de los lotes, sin tocar la calzada. */
 export function limitesVereda(m: Medida, de: 'calle' | 'terreno', c?: CalleCambiada): [number, number] {
-  const { vereda: v = 0, era } = m, h1 = (c?.nodos ? Math.max(...c.nodos.map((n) => n.ancho)) : c?.ancho ?? era.ancho) / 2; if (de === 'terreno') return [MINIMA, r2(Math.max(MINIMA, Math.min(12, m.muro - h1), v - (h1 - era.ancho / 2)))];
+  const { vereda: v = 0, era } = m, h1 = (c?.nodos ? Math.max(...c.nodos.map((n) => n.ancho)) : c?.ancho ?? era.ancho) / 2; if (de === 'terreno') return [MINIMA, r2(Math.max(12, v - (h1 - era.ancho / 2)))];
   return [r2(Math.max(MINIMA, v - (topeEntero(m) - era.ancho) / 2)), r2(v + (era.ancho - Math.min(4, era.ancho)) / 2)];
 }
 const MINIMA = 1.5;

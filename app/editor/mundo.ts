@@ -10,7 +10,7 @@ import { Chunks, bajarChunk, cargarLejos, type DatosChunk, type IndiceChunks } f
 import { conCaminos, cortesDe, curva, losas, pisado, type CaminoPropio } from '../src/caminoPropio';
 import { armarArroyo, conArroyos, conRios, type ArroyoPropio } from '../src/arroyosCambiados';
 import { conOrillas } from '../src/orillas';
-import { Tramos, fallaArroyo } from './tramos';
+import { Tramos, fallaArroyo, reparosArroyo } from './tramos';
 import { Rutas } from '../src/rutas';
 import { recorrer, type DatosRutas } from '../src/rutasDatos';
 import { conCalles, conIndice, correrPiso, pisosDe, rutasPartidas, type Calles as CallesCambiadas } from '../src/callesCambiadas';
@@ -151,7 +151,9 @@ export class Mundo {
   cauces(salvo = '') { return this.arroyos.d.cauces.filter((c) => c.nombre !== `propio ${salvo}`); }
   armado(a: ArroyoPropio) { return armarArroyo(a, this.cauces(a.id), conCaminos(this.datos, this.caminos), this.alto); }
   /** Por qué no se puede poner un arroyo así, o nada. */
-  fallaArroyo(a: ArroyoPropio) { return fallaArroyo(a, this.cauces(a.id), conCaminos(this.datos, this.caminos), this.alto, (x, y) => (this.hayEdificio(x, -y) ? 'casa' : this.enManzana(x, -y) ? 'manzana' : '')); }
+  fallaArroyo(a: ArroyoPropio) { return fallaArroyo(a, this.cauces(a.id), conCaminos(this.datos, this.caminos), this.alto); }
+  /** Qué pisa un arroyo, para avisar. */
+  reparosArroyo(a: ArroyoPropio) { return reparosArroyo(a, this.cauces(a.id), conCaminos(this.datos, this.caminos), this.alto, (x, y) => (this.hayEdificio(x, -y) ? 'casa' : this.enManzana(x, -y) ? 'manzana' : '')); }
   /** Si en un lugar hay una casa o una calle, cerca de esos puntos. Baja antes lo que falte. */
   async estorbos(puntos: Lugar[], aire: number): Promise<(x: number, y: number) => boolean> {
     await this.traerCuadra({ puntos }); const xs = puntos.map((p) => p[0]), ys = puntos.map((p) => p[1]), [x0, x1, y0, y1] = [Math.min(...xs) - aire, Math.max(...xs) + aire, Math.min(...ys) - aire, Math.max(...ys) + aire], casas = this.edificiosCerca(x0, x1, y0, y1);

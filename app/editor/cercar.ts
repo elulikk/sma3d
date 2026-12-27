@@ -3,7 +3,7 @@ import { CLASES, armar, lado, lados, tela, tramos, vano, type TipoCerco } from '
 import type { Cerco, Ediciones, Lugar } from '../src/ediciones';
 import { conCercos } from './historia';
 import { tocaCerco, tocaSuelo } from './elegir';
-import { cercar, imantar, conHuecos, conPorton, correrLado, correrPunto, correrTodo, repasar, repasarVecinos, variar, type Estilo } from './lote';
+import { cercar, imantar, conPorton, correrLado, correrPunto, correrTodo, repasar, repasarVecinos, variar, type Estilo } from './lote';
 import type { Mundo } from './mundo';
 
 /** Lo que se puede cercar: un edificio con detalle o una casa simple. */
@@ -102,17 +102,16 @@ export class Cercar {
   }
 
   // ---------- cercar
-  troncos(x: number, y: number, r = 45): [number, number, number][] { return [...(this.con.mundo.arboles?.puestosCerca(x, -y, r) ?? [])].map(({ p }) => [p.en[0], p.en[1], Math.min(0.6, 0.12 + p.alto * 0.012)]); }
-  private hacerUno(b: Cercable, e: Estilo, cercos: readonly Cerco[]) { const otros = cercos.filter((c) => c.casa !== b.id); return cercar(this.con.nuevoId(), b, e, this.con.mundo.pisa(b.id, otros), this.troncos(...b.en), e.alto >= 1.3, this.con.mundo.cuadras.rumbo(b.en) ?? undefined); }
+  private hacerUno(b: Cercable, e: Estilo, cercos: readonly Cerco[]) { const otros = cercos.filter((c) => c.casa !== b.id); return cercar(this.con.nuevoId(), b, e, this.con.mundo.pisa(b.id, otros), e.alto >= 1.3, this.con.mundo.cuadras.rumbo(b.en) ?? undefined); }
   /** Cerca una lista de una vez: cada uno ve los que ya se pusieron, y comparten la medianera. */
   private varios(l: Cercable[], elegirlo: boolean) {
-    const nuevos: Cerco[] = [], casas = new Set(l.map((b) => b.id)), antes = (this.con.ed().cercos ?? []).filter((c) => !c.casa || !casas.has(c.casa)); let sin = 0;
+    const nuevos: Cerco[] = [], casas = new Set(l.map((b) => b.id)), antes = (this.con.ed().cercos ?? []).filter((c) => !c.casa || !casas.has(c.casa));
     const puestos = new Map((this.con.ed().cercos ?? []).filter((c) => c.casa && c.puntos.length).map((c) => [c.casa!, c])); let ya = 0;
     for (const b of l) { const suyo = puestos.get(b.id); if (suyo) { ya++; nuevos.push({ ...suyo, ...(l.length > 1 && this.variado ? variar(this.estilo, b.id) : this.estilo) }); } } // el que ya tiene cerco conserva su recorrido, sus lados y su entrada
-    for (const b of l) { if (puestos.has(b.id)) continue; const c = this.hacerUno(b, l.length > 1 && this.variado ? variar(this.estilo, b.id) : this.estilo, [...antes, ...nuevos]); c ? nuevos.push(c) : sin++; }
-    if (!nuevos.length) { this.con.avisar(l.length === 1 ? 'Acá no entra un cerco: el edificio está pegado a la vereda y a los vecinos. Probá con «A mano».' : 'En esos edificios no entra ningún cerco.'); return; }
+    for (const b of l) { if (puestos.has(b.id)) continue; const c = this.hacerUno(b, l.length > 1 && this.variado ? variar(this.estilo, b.id) : this.estilo, [...antes, ...nuevos]); nuevos.push(c); }
+    if (!nuevos.length) return;
     this.previa = { clave: '', c: null }; this.limpiar(); this.con.cambiar(conCercos(this.con.ed(), nuevos)); this.con.elegir(elegirlo ? nuevos[0].id : null);
-    if (l.length === 1 && ya) this.con.avisar('Ya tenía cerco: cambió el tipo, y el recorrido quedó igual.'); if (l.length > 1) this.con.avisar(`${nuevos.length} cercos puestos${sin ? `. En ${sin} no había lugar` : ''}. Ctrl+Z los saca.`);
+    if (l.length === 1 && ya) this.con.avisar('Ya tenía cerco: cambió el tipo, y el recorrido quedó igual.'); if (l.length > 1) this.con.avisar(`${nuevos.length} cercos puestos. Ctrl+Z los saca.`);
   }
   uno(b: Cercable) { this.varios([b], true); }
   private cercarJuntos() { const l = [...this.juntos.values()]; this.juntos.clear(); this.varios(l, l.length === 1); this.pintar(); }
@@ -135,7 +134,7 @@ export class Cercar {
   private mostrarJuntos() { this.limpiar(); for (const b of this.juntos.values()) { const h = 4, p: number[] = [], a = b.anillo; for (let i = 0; i < a.length; i += 2) { const j = (i + 2) % a.length, y0 = this.con.mundo.suelo(a[i], -a[i + 1]), q = [[a[i], y0, -a[i + 1]], [a[j], y0, -a[j + 1]], [a[j], y0 + h, -a[j + 1]], [a[i], y0 + h, -a[i + 1]]]; p.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]); } this.suma(p); } }
 
   // ---------- a mano
-  private aLugar(p: T.Vector3): Lugar { const q: Lugar = [Math.round(p.x * 100) / 100, Math.round(-p.z * 100) / 100], ed = this.con.ed().cercos ?? [], { mundo } = this.con; return this.alt ? q : imantar(q, this.puntos, ed, mundo.pisa(undefined, []), mundo.cuadras.rumbo(q)); }
+  private aLugar(p: T.Vector3): Lugar { const q: Lugar = [Math.round(p.x * 100) / 100, Math.round(-p.z * 100) / 100], ed = this.con.ed().cercos ?? [], { mundo } = this.con; return this.alt ? q : imantar(q, this.puntos, ed, mundo.cuadras.rumbo(q)); }
   private punto(x: number, y: number) {
     const t = performance.now(), doble = t - this.toque.t < 500 && Math.hypot(x - this.toque.x, y - this.toque.y) < 7; this.toque = { x, y, t: doble ? -Infinity : t }; // por la pantalla y no por el lugar: el punto ya se corrió solo a escuadra y el segundo clic cae lejos de él
     if (doble && this.puntos.length) return this.puntos.length > 1 ? this.terminarMano() : undefined;
@@ -143,10 +142,10 @@ export class Cercar {
     if (this.puntos.length > 2 && a && Math.min(Math.hypot(q[0] - a[0], q[1] - a[1]), Math.hypot(p.x - a[0], -p.z - a[1])) < 1) return this.terminarMano(true); if (u && Math.hypot(q[0] - u[0], q[1] - u[1]) < 0.4) return this.puntos.length > 1 ? this.terminarMano() : undefined;
     this.puntos.push(q); this.pintar(); this.previaMano(q);
   }
-  private aMano(puntos: Lugar[], cerrado: boolean, id = 'previa'): Cerco { const [x, y] = puntos[Math.floor(puntos.length / 2)]; return conHuecos({ id, ...(cerrado ? { cerrado } : {}), puntos, ...this.estilo }, this.con.mundo.pisa(undefined, this.con.ed().cercos ?? []), this.troncos(x, y, 90)); }
+  private aMano(puntos: Lugar[], cerrado: boolean, id = 'previa'): Cerco { return { id, ...(cerrado ? { cerrado } : {}), puntos, ...this.estilo }; }
   terminarMano(cerrado = false) {
     const l = this.puntos; this.puntos = []; this.limpiar(); this.pintar(); if (l.length < 2) return this.con.dibujar(); const c = this.aMano(l, cerrado, this.con.nuevoId());
-    if (!armable(c)) { this.con.avisar('Ese recorrido cae todo sobre la calle, la vereda o un edificio.'); return; } this.con.cambiar(conCercos(this.con.ed(), [c])); this.con.elegir(c.id); if (c.huecos?.length) this.con.avisar('Se dejó abierto donde pisaba la vereda, la calle, un edificio o un tronco.');
+    if (!armable(c)) { this.con.avisar('Ese recorrido es demasiado corto para un cerco.'); return; } this.con.cambiar(conCercos(this.con.ed(), [c])); this.con.elegir(c.id);
   }
   private previaMano(hasta: Lugar) { this.limpiar(); const l = [...this.puntos]; const u = l.at(-1); if (u && Math.hypot(hasta[0] - u[0], hasta[1] - u[1]) > 0.3) l.push(hasta); const a = l[0], z = l.at(-1), cierra = l.length > 3 && a[0] === z![0] && a[1] === z![1]; if (l.length > 1) this.ver(cierra ? this.aMano(l.slice(0, -1), true) : this.aMano(l, false)); if (!this.puntos.length) l.push(hasta); // antes del primer clic, dónde va a caer
     l.forEach((p, i) => { const o = new T.Mesh(this.bola, i === l.length - 1 && i === this.puntos.length ? this.colores.porton : this.colores.si); o.position.set(p[0], this.con.mundo.suelo(p[0], -p[1]) + 0.15, -p[1]); o.scale.setScalar(Math.max(0.08, o.position.distanceTo(this.con.mundo.camara.position) * 0.007 * this.con.mundo.estira)); this.fantasma.add(o); }); this.con.dibujar(); }
@@ -167,7 +166,7 @@ export class Cercar {
       this.espera = false; if (!this.activa || !this.raton || this.agarre) return;
       if (this.modo === 'mano') { { const p = this.con.suelo(this.raton.x, this.raton.y); if (p) this.previaMano(this.aLugar(p)); } return; } if (this.juntos.size) return;
       const b = this.con.bajo(this.raton.x, this.raton.y), clave = b ? `${this.modo} ${b.id}` : ''; if (clave === this.previa.clave) return; this.limpiar(); this.previa = { clave, c: null };
-      if (b && this.modo === 'edificio' && !(this.con.ed().cercos ?? []).some((c) => c.casa === b.id)) { const c = this.hacerUno(b, this.estilo, this.con.ed().cercos ?? []); if (c) this.ver(c); }
+      if (b && this.modo === 'edificio' && !(this.con.ed().cercos ?? []).some((c) => c.casa === b.id)) this.ver(this.hacerUno(b, this.estilo, this.con.ed().cercos ?? []));
       else if (b && this.modo === 'cuadra') { this.juntos = new Map(this.deLaCuadra(b).map((q) => [q.id, q])); this.mostrarJuntos(); this.juntos.clear(); }
       this.con.dibujar();
     });
@@ -203,18 +202,17 @@ export class Cercar {
   /** Dónde cae un punto que se arrastra: a escuadra con el de al lado y con la calle, y sobre los otros cercos. */
   private iman(c: Cerco, i: number, q: Lugar): Lugar {
     if (this.alt) return q; const n = c.puntos.length, { mundo } = this.con, de = c.cerrado || i > 1 ? [i - 2, i - 1] : i === 1 ? [i - 1] : [i + 2, i + 1], cerca = de.filter((k) => c.cerrado || k >= 0 && k < n).map((k) => c.puntos[(k + n) % n]);
-    return imantar(q, cerca, (this.con.ed().cercos ?? []).filter((o) => o.id !== c.id), mundo.pisa(c.casa, []), mundo.cuadras.rumbo(q));
+    return imantar(q, cerca, (this.con.ed().cercos ?? []).filter((o) => o.id !== c.id), mundo.cuadras.rumbo(q));
   }
   /** Termina de arrastrar. `cancela`: queda como estaba. */
   soltar(cancela = false) {
     const g = this.agarre; this.agarre = null; if (!g) return; this.limpiar(); if (cancela) { this.marcar(g.c); return this.con.dibujar(); }
     if (!g.movio) { if (typeof g.que === 'number') { this.alternar(g.c, g.que); this.con.avisar(g.c.sin?.includes(g.que) ? 'Lado puesto.' : 'Lado sacado. Otro clic en su bolita lo vuelve a poner.'); } else if (this.activa && this.modo === 'mano' && g.que !== 'porton') this.punto(...g.pantalla); return; } // con «A mano», desde la punta de uno sigue otro
-    if (!armable(g.ahora)) { this.marcar(g.c); this.con.dibujar(); return this.con.avisar('Ahí el cerco no entra: todo cae sobre la calle o un edificio. Quedó como estaba.'); } this.guardar(g.ahora);
+    if (!armable(g.ahora)) { this.marcar(g.c); this.con.dibujar(); return this.con.avisar('Así el cerco quedaría sin nada que dibujar. Quedó como estaba.'); } this.guardar(g.ahora);
   }
-  /** Vuelve a buscar qué pisa un cerco. */
+  /** Vuelve a marcar la medianera que comparte con otro. */
   rehuecar(c: Cerco, contorno?: number[], otros: readonly Cerco[] = (this.con.ed().cercos ?? []).filter((q) => q.id !== c.id)) {
-    if (!c.puntos.length) return c; const [x, y] = [0, 1].map((j) => c.puntos.reduce((s, p) => s + p[j], 0) / c.puntos.length), r = Math.max(...c.puntos.map((p) => Math.hypot(p[0] - x, p[1] - y))) + 2; // `en` puede ser de donde vino el edificio
-    return repasar(c, this.con.mundo.pisa(c.casa, otros), this.troncos(x, y, r), contorno);
+    return c.puntos.length ? repasar(c, this.con.mundo.pisa(c.casa, otros), contorno) : c;
   }
   /** Cómo quedan los demás cercos cuando uno cambia de lugar o se va. */
   vecinos(n: Ediciones): Ediciones { const cercos = repasarVecinos(this.con.ed().cercos, n.cercos, (c, otros) => this.rehuecar(c, undefined, otros)); return cercos === n.cercos || !n.cercos ? n : { ...n, cercos: [...cercos] }; }

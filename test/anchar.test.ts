@@ -40,9 +40,9 @@ describe('los nodos de una cuadra', () => {
     expect(conCuadras(ed, [q], { tipo: 'ripio' }).calles![c.clave]).toMatchObject({ tipo: 'ripio', nodos: n }); expect(conAnchos(VACIAS, { c, m: { ...m, puente: true } }, n)).toBe(VACIAS);
     for (const nodos of [[], [{ s: 1, ancho: 9 }], [{ s: 9, ancho: 9 }, { s: 3, ancho: 9 }], [{ s: 1, ancho: 99 }, { s: 3, ancho: 9 }], 'x']) expect(() => validar({ ...ed, calles: { x: { ...ed.calles![c.clave], nodos } } })).toThrow();
   });
-  it('cada lugar tiene su límite: una casa frena solo ahí', () => {
+  it('una casa no frena: solo se avisa que la pisa', () => {
     const [x, y] = tramo(c.puntos, 0, base[k].s).at(-1)!, cerca = medir(c, { ...entorno, edificio: (a, b) => { const d = Math.hypot(a - x, -b - y); return d > era / 2 + 2.5 && d < era / 2 + 6; } }), p = { c, m: cerca };
-    expect(topeDe(cerca, base, k).tope).toBeLessThan(topeDe(m, base, k).tope); expect(topeDe(cerca, base, k).porque).toContain('edificio'); const r = conNodo(p, base, k, 40); expect(r.porque).toContain('edificio'); expect(entra(cerca, r.nodos)).toBe(true); expect(topeDe(cerca, base, 0).tope).toBeGreaterThan(r.nodos[k].ancho); expect(conNodo(p, base, k, 0).nodos[k].ancho).toBe(4);
+    expect(topeDe(cerca, base, k).tope).toBe(topeDe(m, base, k).tope); const r = conNodo(p, base, k, 40); expect(r.porque).not.toBe(''); expect(entra(cerca, r.nodos)).toBe(true); expect(conNodo(p, base, k, topeDe(cerca, base, k).tope).porque).toContain('edificio'); expect(conNodo(p, base, k, 0).nodos[k].ancho).toBe(4);
   });
   it('un punto se corre sin pasar a los vecinos, y sumar uno no cambia nada', () => {
     const l = correrNodo(q, n, k, 9999); expect(l[k].s).toBeLessThan(l[k + 1].s); expect(l[k].ancho).toBe(n[k].ancho); expect(correrNodo(q, n, k, -50)[k].s).toBeGreaterThan(n[k - 1].s); const s = (n[k - 1].s + n[k].s) / 2, mas = sumarNodo(n, k, s); expect(mas).toHaveLength(n.length + 1); expect(anchoEn({ ancho: 0, nodos: mas }, s)).toBeCloseTo(anchoEn({ ancho: 0, nodos: n }, s), 1);

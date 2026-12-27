@@ -27,7 +27,7 @@ export function asentar(t: Traslado, vino: { piso: number; fondo: number }, s: T
   const h = huella(es), plano = r2(alturaPareja(h, s.natural)), [cx, cz] = h.rect[0]; return { ...limpio, plano, piso: r2(plano + s.escalon(cx, cz) + 0.18), fondo: r2(plano - 0.5) };
 }
 
-/** Qué hay debajo de un contorno que no debería. */
+/** Qué hay debajo de un contorno, para avisar. Nunca impide nada. */
 export function debajo(contorno: number[], pisa: Pisa): Set<string> {
   const m = marco(contorno), sale = new Set<string>(), mete = 0.35, dentro = (p: Lugar): Lugar => { const [s, t] = m.aca(...p); return m.alla(s * Math.max(0, 1 - mete / m.S), t * Math.max(0, 1 - mete / m.T)); };
   for (const p of [...borde(contorno), ...borde(contorno, 2).map(([x, y]): Lugar => [(x + m.centro[0]) / 2, (y + m.centro[1]) / 2]), m.centro]) { const [x, y] = dentro(p), q = pisa(x, y); if (q && q !== 'casa' && q !== 'cerco') sale.add(q); }
@@ -43,7 +43,7 @@ export function paredes(t: Traslado): { en: Lugar; sale: Lugar }[] {
 }
 /** Cuánto hay que correr una pared para que apoye justo contra la vereda, la calle o el vecino que tiene a menos de `alcance` metros. */
 export function iman({ en: [x, y], sale: [u, v] }: { en: Lugar; sale: Lugar }, pisa: Pisa, alcance = 1): number {
-  const libre = (d: number) => { const q = pisa(x + u * d, y + v * d); return !q || q === 'casa' || q === 'cerco'; }; if (!libre(-alcance)) return 0;
+  const libre = (d: number) => { const q = pisa(x + u * d, y + v * d); return !q || q === 'casa' || q === 'cerco'; }; if (!libre(-alcance) || !libre(0)) return 0; // lo que ya se metió encima de algo se queda ahí
   for (let d = -alcance; d <= alcance + 1e-6; d += 0.1) if (!libre(d)) return r2(d - 0.08); return 0;
 }
 
@@ -55,7 +55,7 @@ export function conLugar(ed: Ediciones, id: string, en: Lugar, nombre: string, t
 
 interface Con { mundo: Mundo; ed: () => Ediciones; cambiar(n: Ediciones): void; dibujar(): void; repasar(c: Cerco, contorno: number[]): Cerco }
 interface Quien { id: string; en: Lugar; nombre: string; era: number[]; piso: number; fondo: number; e?: Edificio; origen?: Lugar; casa?: Casa }
-const BIEN = 0x6fe08a, MAL = 0xff4d3d;
+const BIEN = 0x6fe08a, OJO = 0xffb03a;
 
 /** Mover, girar y agrandar un edificio que ya estaba en el mapa. */
 export class Mudador {
@@ -81,16 +81,14 @@ export class Mudador {
   /** Dónde va el tirador: el centro del rectángulo, el piso y el giro. */
   get ancla(): { en: Lugar; y: number; giro: number } | null { const t = this.lugar; if (!t) return null; const m = marco(t.era); return { en: llevar(m, { ...t, crece: undefined })(...m.centro), y: t.piso ?? this.quien!.piso, giro: t.giro ?? 0 }; }
 
-  /** Uno igual, en el lugar libre más cercano: primero al lado, después también en diagonal y más lejos. Null si no hay. */
-  duplicar(id: string): Ediciones | null {
-    const q = this.quien!, t = this.lugar!, { mundo } = this.con, ed = this.con.ed(), ficha = ed.edificios[q.id], pisa = mundo.pisa(undefined, ed.cercos ?? []), l = paredes(t), m = marco(contornoMudado(t)), s: Terreno = { natural: (x, z) => mundo.relieve.natural(x, z), escalon: (x, z) => mundo.chunks.escalon(x, z) };
-    const ancho = (k: number) => Math.abs((l[k].en[0] - m.centro[0]) * l[k].sale[0] + (l[k].en[1] - m.centro[1]) * l[k].sale[1]) * 2;
-    const va = (k: number, aire: number): Lugar => { const d = ancho(k) + aire; return [l[k].sale[0] * d, l[k].sale[1] * d]; }, suma = (a: Lugar, b: Lugar): Lugar => [a[0] + b[0], a[1] + b[1]];
-    for (let aire = 1.5; aire < 220; aire += Math.max(1.5, aire * 0.12)) for (const p of [...[1, 0, 3, 2].map((k) => va(k, aire)), ...[[1, 3], [1, 2], [0, 3], [0, 2]].map(([a, b]) => suma(va(a, aire), va(b, aire)))]) {
-      const c = t.corre ?? [0, 0], n = asentar({ ...t, corre: [c[0] + p[0], c[1] + p[1]] }, q, s); if (debajo(contornoMudado(n), pisa).size) continue;
-      return { ...ed, edificios: { ...ed.edificios, [id]: { en: q.en, ...(q.nombre ? { nombre: q.nombre } : {}), copia: ficha?.copia ?? q.id, cambios: { ...ficha?.cambios, lugar: n } } } };
-    }
-    return null;
+  /** Uno igual, al lado: del costado que esté libre, y si ninguno lo está, a la derecha, encima de lo que haya. `aviso`: qué pisa. */
+  duplicar(id: string): { ed: Ediciones; aviso: string } {
+    const q = this.quien!, t = this.lugar!, { mundo } = this.con, ed = this.con.ed(), pisa = mundo.pisa(undefined, ed.cercos ?? []), l = paredes(t), m = marco(contornoMudado(t)), s: Terreno = { natural: (x, z) => mundo.relieve.natural(x, z), escalon: (x, z) => mundo.chunks.escalon(x, z) };
+    const al = [1, 0, 3, 2].map((k) => { const d = Math.abs((l[k].en[0] - m.centro[0]) * l[k].sale[0] + (l[k].en[1] - m.centro[1]) * l[k].sale[1]) * 2 + 1.5, c = t.corre ?? [0, 0], n = asentar({ ...t, corre: [c[0] + l[k].sale[0] * d, c[1] + l[k].sale[1] * d] }, q, s); return { n, pisa: debajo(contornoMudado(n), pisa) }; });
+    const va = al.find((c) => !c.pisa.size) ?? al[0]; return { ed: this.conCopia(id, va.n), aviso: decir(va.pisa) };
+  }
+  private conCopia(id: string, lugar: Traslado): Ediciones {
+    const q = this.quien!, ed = this.con.ed(), ficha = ed.edificios[q.id]; return { ...ed, edificios: { ...ed.edificios, [id]: { en: q.en, ...(q.nombre ? { nombre: q.nombre } : {}), copia: ficha?.copia ?? q.id, cambios: { ...ficha?.cambios, lugar } } } };
   }
 
   // ---------- las manijas
@@ -105,10 +103,9 @@ export class Mudador {
   agarrar(r: T.Ray): boolean { const o = this.sobre(r), desde = o && this.punto(r, o.position.y); if (!o || !desde) return false; this.empezar(); this.agarre = { t: this.lugar!, k: o.userData.que, desde, y: o.position.y }; return true; }
   /** Antes de arrastrar: qué hay alrededor, y qué pisaba ya. */
   empezar(copia = false) { const q = this.quien!; this.pisa = this.con.mundo.pisa(copia ? undefined : q.id, []); this.antes = copia ? new Set() : debajo(contornoMudado(this.lugar!), this.pisa); this.ahora = null; }
-  /** Termina de arrastrar una copia: el que estaba queda. Devuelve cómo quedan los cambios, o por qué no entra. */
-  largarCopia(id: string): Ediciones | string {
-    const n = this.ahora, q = this.quien, { mal } = this; this.ahora = null; this.mal = ''; this.esconder(); this.marcar(true); if (!n || !q) return ''; if (mal) return `${mal} No se duplicó.`;
-    const ed = this.con.ed(), ficha = ed.edificios[q.id]; return { ...ed, edificios: { ...ed.edificios, [id]: { en: q.en, ...(q.nombre ? { nombre: q.nombre } : {}), copia: ficha?.copia ?? q.id, cambios: { ...ficha?.cambios, lugar: n } } } };
+  /** Termina de arrastrar una copia: el que estaba queda. Null si no se llegó a mover. */
+  largarCopia(id: string): { ed: Ediciones; aviso: string } | null {
+    const n = this.ahora, q = this.quien, { mal } = this; this.ahora = null; this.mal = ''; this.esconder(); this.marcar(true); return n && q ? { ed: this.conCopia(id, n), aviso: mal } : null;
   }
   /** Tira de una pared. Devuelve qué mostrar. */
   tirar(r: T.Ray, suelto: boolean): string {
@@ -124,20 +121,20 @@ export class Mudador {
     if (!suelto) for (const [a, b] of [[0, 1], [2, 3]]) { const l = paredes(n), da = iman(l[a], this.pisa), db = iman(l[b], this.pisa), k = !db || (da && Math.abs(da) < Math.abs(db)) ? a : b, d = k === a ? da : db; if (d) n = pon([n.corre![0] + m.centro[0] + l[k].sale[0] * d, n.corre![1] + m.centro[1] + l[k].sale[1] * d]); }
     return this.previa(n);
   }
-  /** Muestra cómo quedaría, sin tocar nada: borde verde si entra, rojo si pisa algo. */
+  /** Muestra cómo quedaría, sin tocar nada: borde verde si está libre, naranja si pisa algo. */
   private previa(t: Traslado): string {
     const { mundo } = this.con, q = this.quien!, n = asentar(t, q, { natural: (x, z) => mundo.relieve.natural(x, z), escalon: (x, z) => mundo.chunks.escalon(x, z) }), es = contornoMudado(n); this.ahora = n;
     const nuevos = new Set([...debajo(es, this.pisa)].filter((k) => k === 'vecino' || k === 'agua' || !this.antes.has(k))); this.mal = decir(nuevos); this.vaciar();
     const c: CambioEdificio = { ...this.con.ed().edificios[q.id]?.cambios, fuera: undefined, lugar: { ...n, piso: n.piso ?? q.piso } };
     if (q.e) { const h = mundo.mudados.armar(q.id, c, { e: q.e, origen: q.origen! }); this.grupo.add(h.grupo); this.suelta = () => h.obra.soltar(); } else { const g = mundo.casas!.mallaDe(aplicarCasa(q.casa!, c)); this.grupo.add(new T.Mesh(g, this.manto)); this.suelta = () => g.dispose(); }
     const y = (n.piso ?? q.piso) + 0.15, v: number[] = []; for (let i = 0; i < es.length; i += 2) { const j = (i + 2) % es.length; for (const h of [y, y + 0.08]) v.push(es[i], h, -es[i + 1], es[j], h, -es[j + 1]); }
-    this.borde.geometry.dispose(); this.borde.geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(v, 3)); (this.borde.material as T.LineBasicMaterial).color.set(this.mal ? MAL : BIEN); this.grupo.visible = this.borde.visible = true; this.marcar(!!this.agarre, n); this.con.dibujar(); return this.mal;
+    this.borde.geometry.dispose(); this.borde.geometry = new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(v, 3)); (this.borde.material as T.LineBasicMaterial).color.set(this.mal ? OJO : BIEN); this.grupo.visible = this.borde.visible = true; this.marcar(!!this.agarre, n); this.con.dibujar(); return this.mal;
   }
   private vaciar() { this.grupo.clear(); this.suelta?.(); this.suelta = null; }
   private esconder() { this.vaciar(); this.grupo.visible = this.borde.visible = false; this.con.dibujar(); }
-  /** Termina de arrastrar. Si pisa algo no se deja caer, y devuelve por qué. */
+  /** Termina de arrastrar: queda donde se lo dejó. Devuelve qué pisa, para avisar. */
   largar(cancela = false): string {
-    const n = this.ahora, q = this.quien, mal = this.mal; this.agarre = null; this.ahora = null; this.mal = ''; this.esconder(); this.marcar(true); if (!n || !q || cancela) return ''; if (mal) return `${mal} Volvió a donde estaba.`;
-    if (JSON.stringify(n) !== JSON.stringify(this.lugar)) this.con.cambiar(conLugar(this.con.ed(), q.id, q.en, q.nombre, n, this.con.repasar)); return '';
+    const n = this.ahora, q = this.quien, mal = this.mal; this.agarre = null; this.ahora = null; this.mal = ''; this.esconder(); this.marcar(true); if (!n || !q || cancela) return '';
+    if (JSON.stringify(n) !== JSON.stringify(this.lugar)) this.con.cambiar(conLugar(this.con.ed(), q.id, q.en, q.nombre, n, this.con.repasar)); return mal;
   }
 }

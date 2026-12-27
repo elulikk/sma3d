@@ -19,10 +19,10 @@ export function apuntar(o: Obra, en: [number, number], arriba: number, b: Pick<B
 export function asentar(o: Obra, p: Pegado, b: Pick<Box3, 'min' | 'max'>, metro?: number, alto = p.alto): { p: Pegado; entra: boolean } | null {
   const w = panoDe(o, p); if (!w) return null; const c = cajaEn(w, b, p.escala), a = acomodar(w.largo, o.alto, c, metro ?? w.largo * p.s + (c.x0 + c.x1) / 2, alto); return { p: { ...p, s: a.s, alto: a.alto }, entra: a.entra };
 }
-/** Otro igual al lado, en la misma pared, o null si no entra. */
+/** Otro igual al lado, en la misma pared; si no entra, encimado hacia el lado con más lugar. Null si la pared ya no está. */
 export function alLado(o: Obra, p: Pegado, id: string, b: Pick<Box3, 'min' | 'max'>): Pegado | null {
   const w = panoDe(o, p); if (!w) return null; const c = cajaEn(w, b, p.escala), ancho = c.x1 - c.x0, d = w.largo * p.s;
-  for (const m of [d + ancho + 0.3, d - ancho - 0.3]) if (m + c.x0 >= -0.01 && m + c.x1 <= w.largo + 0.01) return { ...p, id, s: Math.round((m / w.largo) * 1000) / 1000 }; return null;
+  const m = [d + ancho + 0.3, d - ancho - 0.3].find((v) => v + c.x0 >= -0.01 && v + c.x1 <= w.largo + 0.01) ?? Math.min(w.largo, Math.max(0, d + (d < w.largo / 2 ? 0.3 : -0.3))); return { ...p, id, s: Math.round((m / w.largo) * 1000) / 1000 };
 }
 /** Las esquinas de la huella de un objeto apoyado en el suelo, y su centro. */
 export function huellaDe([x, y]: readonly [number, number], giro: number, escala: number, b: Pick<Box3, 'min' | 'max'>): [number, number][] {

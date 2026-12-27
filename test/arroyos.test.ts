@@ -7,7 +7,7 @@ import { dentroDe } from '../app/src/relieve';
 import { escribir } from '../editor/servidor';
 import { resumir } from '../editor/resumir';
 import { diferencias } from '../app/editor/historia';
-import { Tramos, conAire, conK, conNodos, conTramo, ensanchar, ensancharNodo, fallaArroyo, fallaTramo, limitar, lugarEnTramo, medirLibre, quieto, sumarNodo, unirArroyo } from '../app/editor/tramos';
+import { Tramos, conAire, conK, conNodos, conTramo, ensanchar, ensancharNodo, fallaArroyo, reparosArroyo, fallaTramo, limitar, lugarEnTramo, medirLibre, quieto, sumarNodo, unirArroyo } from '../app/editor/tramos';
 import type { DatosChunk } from '../app/src/chunks';
 import { indice, json, mundo, r } from './suelo';
 
@@ -92,17 +92,17 @@ describe('los tramos en el editor', () => {
   const corrido = (n: number, m: number) => { const u = med(n); return { ...c, nodos: c.nodos.map((o, i) => (i === n ? { ...o, mueve: [u[0] * m, u[1] * m] as Lugar } : o)) }; };
   it('cada arroyo se parte en los puentes, con claves distintas, y como viene está bien', () => {
     expect(tr.lista.length).toBeGreaterThan(12); expect(new Set(tr.lista.map((q) => q.clave)).size).toBe(tr.lista.length); expect(tr.en(medioDe(t.eje[20]))).toBe(t); expect(tr.en([0, 9000])).toBeNull();
-    for (const q of tr.lista) { const l = medirLibre(q, nada), n = conAire(conNodos(q), l); expect(quieto(n)).toBe(true); expect(fallaTramo(n, l, tr.cauce(q), alto), q.clave).toBe(''); }
+    for (const q of tr.lista) { const l = medirLibre(q, nada), n = conAire(conNodos(q), l); expect(quieto(n)).toBe(true); expect(fallaTramo(n, tr.cauce(q), alto), q.clave).toBe(''); }
   });
-  it('se mueve lo que se puede y dice qué lo frena', () => {
+  it('se mueve aunque haya una casa al lado', () => {
     const cauce = tr.cauce(t), bien = limitar(c, corrido(4, 2), libre, cauce, alto); expect(bien.porque).toBe(''); expect(Math.hypot(...bien.c.nodos[4].mueve)).toBeCloseTo(2, 1);
-    const pared = medirLibre(t, (x, y) => { const q = lugarEnTramo(c, c.nodos[4].s), u = med(4); return (x - q[0]) * u[0] + (y - q[1]) * u[1] > q[2] / 2 + 5 && Math.hypot(x - q[0], y - q[1]) < 30; }), mal = limitar(c, corrido(4, 25), pared, cauce, alto); expect(mal.porque).toContain('casa'); const m = Math.hypot(...mal.c.nodos[4].mueve); expect(m).toBeGreaterThan(0.5); expect(m).toBeLessThan(5); expect(fallaTramo(mal.c, pared, cauce, alto)).toBe('');
+    const pared = medirLibre(t, (x, y) => { const q = lugarEnTramo(c, c.nodos[4].s), u = med(4); return (x - q[0]) * u[0] + (y - q[1]) * u[1] > q[2] / 2 + 5 && Math.hypot(x - q[0], y - q[1]) < 30; }), mal = limitar(c, corrido(4, 8), pared, cauce, alto); expect(mal.porque).not.toContain('casa'); expect(Math.hypot(...mal.c.nodos[4].mueve)).toBeGreaterThan(5); expect(fallaTramo(mal.c, cauce, alto)).toBe('');
   });
-  it('al ensanchar todo, donde no entra queda más angosto', () => {
-    const q = lugarEnTramo(c, c.nodos[4].s), l = medirLibre(t, (x, y) => Math.hypot(x - q[0], y - q[1]) > q[2] / 2 + 1 && Math.hypot(x - q[0], y - q[1]) < 12), n = ensanchar(c, 1.6, l, tr.cauce(t), alto); expect(n.porque).not.toBe(''); expect(n.c.nodos[4].k).toBeLessThan(1.4); expect(Math.max(...n.c.nodos.map((o) => o.k))).toBeCloseTo(1.6, 1); expect(fallaTramo(n.c, l, tr.cauce(t), alto)).toBe('');
+  it('al ensanchar todo, las casas de al lado no lo angostan', () => {
+    const q = lugarEnTramo(c, c.nodos[4].s), l = medirLibre(t, (x, y) => Math.hypot(x - q[0], y - q[1]) > q[2] / 2 + 1 && Math.hypot(x - q[0], y - q[1]) < 12), n = ensanchar(c, 1.6, l, tr.cauce(t), alto); expect(n.porque).toBe(''); expect(n.c.nodos[4].k).toBeCloseTo(1.6, 1); expect(Math.max(...n.c.nodos.map((o) => o.k))).toBeCloseTo(1.6, 1); expect(fallaTramo(n.c, tr.cauce(t), alto)).toBe('');
   });
   it('contra una vereda crece para el otro lado', () => {
-    const l = { izq: libre.izq.map(() => 0), der: libre.der }, cauce = tr.cauce(t), n = ensancharNodo(c, 4, 1.4, l, cauce, alto), g = ensanchar(c, 1.3, l, cauce, alto); expect(n.c.nodos[4].k).toBeGreaterThan(1.2); expect(fallaTramo(n.c, l, cauce, alto)).toBe(''); expect(g.c.nodos.filter((o) => o.k > 1.15).length).toBeGreaterThan(c.nodos.length / 2); expect(fallaTramo(g.c, l, cauce, alto)).toBe('');
+    const l = { izq: libre.izq.map(() => 0), der: libre.der }, cauce = tr.cauce(t), n = ensancharNodo(c, 4, 1.4, l, cauce, alto), g = ensanchar(c, 1.3, l, cauce, alto); expect(n.c.nodos[4].k).toBeGreaterThan(1.2); expect(fallaTramo(n.c, cauce, alto)).toBe(''); expect(g.c.nodos.filter((o) => o.k > 1.15).length).toBeGreaterThan(c.nodos.length / 2); expect(fallaTramo(g.c, cauce, alto)).toBe('');
   });
   it('sumar un punto no cambia lo demás, y el ancho no se pasa', () => { const n = sumarNodo(c, 3, lugarEnTramo(c, (c.nodos[2].s + c.nodos[3].s) / 2).slice(0, 2) as Lugar); expect(n.nodos).toHaveLength(c.nodos.length + 1); expect(quieto(n)).toBe(true); expect(conK(c, null, 99).nodos.every((o) => o.k === 3)).toBe(true); });
   it('lo agregado en la orilla acompaña, y volver lo deja donde estaba', () => {
@@ -110,9 +110,9 @@ describe('los tramos en el editor', () => {
     const n = conTramo(ed, t.clave, m); expect(Math.hypot(n.cosas[0].a!.en[0] - en[0], n.cosas[0].a!.en[1] - en[1])).toBeGreaterThan(1.5); const v = conTramo(n, t.clave, null); expect(v.cauces).toBeUndefined(); expect(Math.hypot(v.cosas[0].a!.en[0] - en[0], v.cosas[0].a!.en[1] - en[1])).toBeLessThan(0.05);
     expect(diferencias(ed, n, new Capa(ed, indice, () => false)).cuadrados.size).toBeGreaterThan(0);
   });
-  it('un arroyo nuevo no pasa sobre casas ni sube, y la punta se une al que tiene cerca', () => {
+  it('un arroyo nuevo puede pasar sobre casas pero no subir, y la punta se une al que tiene cerca', () => {
     const a: ArroyoPropio = { id: 'z', ancho: 3, puntos: [[0, 0], [40, 0]] }, plano = (x: number) => 700 - x * 0.05, lomo = (x: number) => 700 + 12 * Math.exp(-(((x - 20) / 6) ** 2)), m = { vias: [], lagos: [] };
-    expect(fallaArroyo(a, [], m, plano, () => '')).toBe(''); expect(fallaArroyo(a, [], m, plano, () => 'casa')).toContain('casa'); expect(fallaArroyo(a, [], m, lomo, () => '')).not.toBe(''); const q = medioDe(t.eje[30]); expect(unirArroyo([q[0] + 1, q[1]], d.cauces)).not.toBeNull(); expect(unirArroyo([q[0] + 900, q[1] + 3000], d.cauces)).toBeNull();
+    expect(fallaArroyo(a, [], m, plano)).toBe(''); expect(reparosArroyo(a, [], m, plano, () => 'casa')).toContain('casa'); expect(fallaArroyo(a, [], m, lomo)).not.toBe(''); const q = medioDe(t.eje[30]); expect(unirArroyo([q[0] + 1, q[1]], d.cauces)).not.toBeNull(); expect(unirArroyo([q[0] + 900, q[1] + 3000], d.cauces)).toBeNull();
   });
 });
 function campo(eje: number[][], s: number) { const m = metrosDe(eje); let i = 0; while (m[i] < s) i++; return i; }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Cuadras, anchoEntero, bordeCalle, conCuadras, conVereda, limitesVereda, topeEntero, veredaDe, medir, nombreDeCuadra, sinCuadras, type Cuadra, type Entorno, type Medida } from '../app/editor/cuadras';
 import { Historia, diferencias } from '../app/editor/historia';
 import { Manzanas, lejania } from '../app/src/centro';
-import { Correr, anchoEn, conCalles, conIndice, correrPiso, largo, partir, pisosDe, rutasPartidas, tramo, type CalleCambiada } from '../app/src/callesCambiadas';
+import { Correr, conCalles, conIndice, correrPiso, largo, partir, pisosDe, rutasPartidas, tramo, type CalleCambiada } from '../app/src/callesCambiadas';
 import { Capa, VACIAS, estaVacia, validar, type Lugar } from '../app/src/ediciones';
 import type { DatosChunk, IndiceChunks } from '../app/src/chunks';
 import type { Mundo } from '../app/src/relieve';
@@ -40,8 +40,8 @@ describe('las cuadras del mapa', () => {
     const todas = cuadras.de('Avenida San Martín'); expect(todas.length).toBeGreaterThan(8); expect(new Set(todas.map((c) => c.clave)).size).toBe(todas.length);
   });
   it('mide el ancho entre cordones y hasta dónde se puede', () => {
-    const m = medir(avenida, entorno); expect(m.era.cordon).toBe(true); expect(m.era.ancho).toBeGreaterThan(9); expect(m.era.ancho).toBeLessThan(11.5); expect(m.era.tipo).toBe('hormigon'); expect(m.tope).toBeCloseTo(m.era.ancho + 9, 0);
-    const [x, y] = medio(avenida), casa = medir(avenida, { ...entorno, edificio: (a, b) => Math.hypot(a - x, -b - y) < 60 && !(Math.hypot(a - x, -b - y) < 7) }); expect(casa.tope).toBeLessThan(m.tope); expect(casa.porque).toContain('edificio');
+    const m = medir(avenida, entorno); expect(m.era.cordon).toBe(true); expect(m.era.ancho).toBeGreaterThan(9); expect(m.era.ancho).toBeLessThan(11.5); expect(m.era.tipo).toBe('hormigon'); expect(m.tope).toBeCloseTo(m.era.ancho + 11, 0);
+    const [x, y] = medio(avenida), casa = medir(avenida, { ...entorno, edificio: (a, b) => Math.hypot(a - x, -b - y) < 60 && !(Math.hypot(a - x, -b - y) < 7) }); expect(casa.tope).toBe(m.tope); expect(casa.topes.some((t) => t.roce < m.tope)).toBe(true);
     expect(medir(avenida, { ...entorno, puente: () => true })).toMatchObject({ puente: true, tope: m.era.ancho });
   });
 });
@@ -86,9 +86,8 @@ describe('cambiar una cuadra', () => {
 
 describe('la cuadra entera', () => {
   const aprieta: Entorno = { ...entorno, edificio: (a, b) => { const [x, y] = medio(avenida); return Math.hypot(a - x, -b - y) > 7 && Math.hypot(a - x, -b - y) < 10; }, baldosa: () => true }, m = medir(avenida, aprieta), q = { c: avenida, m };
-  it('una pared cerca no traba al resto: ahí se angosta y después se vuelve a abrir', () => {
-    expect(topeEntero(m)).toBeGreaterThan(m.tope + 2); const { nodos } = anchoEntero(m, topeEntero(m)), c = { ancho: 0, nodos }; expect(Math.max(...nodos!.map((n) => n.ancho))).toBeCloseTo(topeEntero(m), 1); for (const t of m.topes) expect(anchoEn(c, t.s)).toBeLessThanOrEqual(t.tope + 0.01);
-    for (let i = 1; i < nodos!.length; i++) expect(Math.abs(nodos![i].ancho - nodos![i - 1].ancho)).toBeLessThanOrEqual((nodos![i].s - nodos![i - 1].s) * 0.5 + 0.03); expect(anchoEntero(m, m.tope)).toEqual({ ancho: m.tope }); validar(JSON.parse(escribir(conCuadras(VACIAS, [q], { ancho: 99 }))));
+  it('una pared cerca no la angosta: queda pareja con el ancho pedido', () => {
+    expect(anchoEntero(m, topeEntero(m))).toEqual({ ancho: topeEntero(m) }); validar(JSON.parse(escribir(conCuadras(VACIAS, [q], { ancho: 99 }))));
   });
   const libre = medir(avenida, { ...entorno, baldosa: () => true }), suyo = { c: avenida, m: { ...libre, vereda: 6 } };
   it('la vereda sale de la calle o del terreno, se guarda y vuelve', () => {
@@ -96,8 +95,8 @@ describe('la cuadra entera', () => {
     const ed = conVereda(VACIAS, [suyo], 3, 'terreno'), b = ed.calles![avenida.clave]; expect(b).toMatchObject({ vereda: 3, ancho: libre.era.ancho, era: { vereda: 6 } }); expect(escribir(ed)).toContain('"formato": 15'); expect(validar(JSON.parse(escribir(ed))).calles).toEqual(ed.calles);
     expect(diferencias(VACIAS, ed, { cuadradoDe: (p: Lugar) => `${Math.floor(p[0] / 100)}` } as unknown as Capa).cuadrados.size).toBeGreaterThan(0); expect(conVereda(ed, [suyo], 6, 'terreno')).toEqual(VACIAS); expect(conVereda(ed, [suyo], 6, 'calle')).toEqual(VACIAS); expect(conCuadras(ed, [suyo], { ancho: libre.era.ancho + 2 }).calles![avenida.clave]).toMatchObject({ vereda: 3, ancho: libre.era.ancho + 2 }); expect(() => validar({ ...ed, calles: { x: { ...b, vereda: 90 } } })).toThrow();
   });
-  it('no pasa la pared, y lo del costado se corre sin saltos y se puede deshacer', () => {
-    expect(limitesVereda({ ...suyo.m, muro: libre.era.ancho / 2 + 7 }, 'terreno')[1]).toBeCloseTo(7); expect(limitesVereda({ ...suyo.m, muro: libre.era.ancho / 2 + 4 }, 'terreno')[1]).toBeCloseTo(6);
+  it('la pared más cercana no la frena, y lo del costado se corre sin saltos y se puede deshacer', () => {
+    expect(limitesVereda({ ...suyo.m, muro: libre.era.ancho / 2 + 7 }, 'terreno')[1]).toBeCloseTo(12);
     for (const v of [1.5, 3, 9, 12]) { const k = new Correr({ a: calle({ ancho: 10, vereda: v, era: { ancho: 10, tipo: 'asfalto', cordon: true, vereda: 4 } }) }); expect(k.ir([50, 5])[1]).toBeCloseTo(5); expect(k.ir([50, 9])[1]).toBeCloseTo(5 + v); let y = 0; for (let d = 0.5; d < 30; d += 0.5) { const n = k.ir([50, d])[1]; expect(n).toBeGreaterThan(y); y = n; const w = k.vuelta([50, n]); expect(Math.abs(w[1] - d)).toBeLessThan(0.02); } expect(k.ir([50, 25])[1]).toBe(25); }
   });
 });

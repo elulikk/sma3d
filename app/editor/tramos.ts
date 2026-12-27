@@ -58,21 +58,21 @@ export function medirLibre(t: TramoCauce, estorba: (x: number, y: number) => boo
 }
 /** Cuánto se corre para afuera cada orilla de una estación. */
 const afuera = (q: readonly number[], n: readonly number[]): [number, number] => { const w = L(q[0] - q[2], q[1] - q[3]) || 1, u = (q[0] - q[2]) / w, v = (q[1] - q[3]) / w; return [(n[0] - q[0]) * u + (n[1] - q[1]) * v, -(n[2] - q[2]) * u - (n[3] - q[3]) * v]; };
-/** Hasta dónde acompaña lo del costado, según cuánto se corre cada nodo y lo que hay cerca. */
+/** Hasta dónde acompaña lo del costado, según cuánto se corre cada nodo y lo que hay cerca. Lo que hay cerca nunca frena: si la orilla se corre más, se lo lleva. */
 export function conAire(c: CauceCambiado, l: Libre): CauceCambiado {
-  const { s, largo } = campoDe(c), nodos = [...c.nodos].sort((a, b) => a.s - b.s);
-  return { ...c, nodos: nodos.map((n, i) => { const a = (n.s + (nodos[i - 1]?.s ?? 0)) / 2, b = (n.s + (nodos[i + 1]?.s ?? largo)) / 2, tope = 8 + 1.8 * (L(...n.mueve) + 8 * Math.max(0, n.k - 1)), m = (v: number[]) => r2(Math.max(0.5, Math.min(tope, ...v.filter((_, j) => s[j] >= a && s[j] <= b)))); return { ...n, aire: [m(l.izq), m(l.der)] }; }) };
+  const { s, largo, es } = campoDe(c), nodos = [...c.nodos].sort((a, b) => a.s - b.s), sale = es.map((q, i) => afuera(c.eje[i], q));
+  return { ...c, nodos: nodos.map((n, i) => { const antes = nodos[i - 1]?.s ?? 0, despues = nodos[i + 1]?.s ?? largo, a = (n.s + antes) / 2, b = (n.s + despues) / 2, tope = 8 + 1.8 * (L(...n.mueve) + 8 * Math.max(0, n.k - 1)), m = (v: number[], o: 0 | 1) => r2(Math.min(500, Math.max(0.5, Math.min(tope, ...v.filter((_, j) => s[j] >= a && s[j] <= b)), ...sale.filter((_, j) => s[j] >= antes && s[j] <= despues).map((q) => q[o] / 0.85)))); return { ...n, aire: [m(l.izq, 0), m(l.der, 1)] }; }) };
 }
 /** Por qué no se puede dejar así, o nada. */
-export function fallaTramo(c: CauceCambiado, l: Libre, cauce: readonly number[][], alto: (x: number, y: number) => number): string {
+export function fallaTramo(c: CauceCambiado, cauce: readonly number[][], alto: (x: number, y: number) => number): string {
   const { es, aires } = campoDe(c);
-  for (let i = 0; i < es.length; i++) { const a = afuera(c.eje[i], es[i]); if (a.some((v, o) => v > 0.15 && v > 0.85 * [l.izq, l.der][o][i] - 0.2)) return 'Más allá hay una casa o una calle.'; if (a.some((v, o) => v > 0.9 * aires[i][o])) return 'Más allá hay una casa o una calle.'; }
+  for (let i = 0; i < es.length; i++) if (afuera(c.eje[i], es[i]).some((v, o) => v > 0.9 * aires[i][o])) return 'No se puede correr tanto de una vez: sumale un punto en el medio.';
   for (let i = 1; i < es.length; i++) { const a = medioDe(es[i - 1]), b = medioDe(es[i]); for (const o of [0, 2]) { const u = es[i][o] - es[i - 1][o], v = es[i][o + 1] - es[i - 1][o + 1]; if (u * (b[0] - a[0]) + v * (b[1] - a[1]) < -0.02) return 'Ahí la curva se cierra demasiado.'; } }
   const i0 = dondeEmpieza(cauce, c.eje); return i0 < 0 ? 'Este tramo ya no está en el mapa.' : fallaDe(correrTramo(cauce, i0, c, alto).nivel);
 }
 /** Lo más cerca de lo pedido que se puede, desde como estaba. `porque`: qué lo frenó. */
 export function limitar(antes: CauceCambiado, pide: CauceCambiado, l: Libre, cauce: readonly number[][], alto: (x: number, y: number) => number): { c: CauceCambiado; porque: string } {
-  const ver = (c: CauceCambiado) => { const q = conAire(c, l); return { c: q, porque: fallaTramo(q, l, cauce, alto) }; }, todo = ver(pide); if (!todo.porque) return todo;
+  const ver = (c: CauceCambiado) => { const q = conAire(c, l); return { c: q, porque: fallaTramo(q, cauce, alto) }; }, todo = ver(pide); if (!todo.porque) return todo;
   const en = (f: number): CauceCambiado => ({ ...pide, nodos: pide.nodos.map((n) => { const s = antes.nodos.find((q) => q.s === n.s), a = s ?? { mueve: [0, 1].map((o) => lugarEnTramo(antes, n.s)[o] - lugarEnTramo({ ...antes, nodos: [] }, n.s)[o]) as Lugar, k: n.k }; return { ...n, mueve: [0, 1].map((o) => r2(a.mueve[o] + (n.mueve[o] - a.mueve[o]) * f)) as Lugar, k: r2(a.k + (n.k - a.k) * f) }; }) });
   let a = 0, b = 1, bien = { c: antes, porque: '' }; for (let i = 0; i < 7; i++) { const f = (a + b) / 2, q = ver(en(f)); if (q.porque) b = f; else { a = f; bien = q; } } return { c: bien.c, porque: todo.porque };
 }
@@ -85,7 +85,7 @@ export function ensancharNodo(c: CauceCambiado, i: number, k: number, l: Libre, 
 }
 /** Todo el tramo `k` veces como venía. Donde no entra, cada nodo llega hasta donde puede. */
 export function ensanchar(c: CauceCambiado, k: number, l: Libre, cauce: readonly number[][], alto: (x: number, y: number) => number): { c: CauceCambiado; porque: string } {
-  const todo = conAire(conK(c, null, k), l); if (!fallaTramo(todo, l, cauce, alto)) return { c: todo, porque: '' }; let q = c; for (let i = 0; i < c.nodos.length; i++) q = ensancharNodo(q, i, k, l, cauce, alto).c; return { c: q, porque: q.nodos.every((n, i) => Math.abs(n.k - todo.nodos[i].k) < 0.03) ? '' : 'En los lugares donde no entra quedó más angosto.' };
+  const todo = conAire(conK(c, null, k), l); if (!fallaTramo(todo, cauce, alto)) return { c: todo, porque: '' }; let q = c; for (let i = 0; i < c.nodos.length; i++) q = ensancharNodo(q, i, k, l, cauce, alto).c; return { c: q, porque: q.nodos.every((n, i) => Math.abs(n.k - todo.nodos[i].k) < 0.03) ? '' : 'En los lugares donde no entra quedó más angosto.' };
 }
 
 /** Pone, cambia o saca (null) un tramo. Lo que se agregó en la orilla la acompaña. */
@@ -99,14 +99,18 @@ export function acompanar(ed: Ediciones, n: Ediciones): Ediciones {
 
 export const conArroyo = (ed: Ediciones, a: ArroyoPropio): Ediciones => ({ ...ed, arroyos: ed.arroyos?.some((q) => q.id === a.id) ? ed.arroyos.map((q) => (q.id === a.id ? a : q)) : [...(ed.arroyos ?? []), a] });
 export function sinArroyo(ed: Ediciones, id: string): Ediciones { const { arroyos = [], ...n } = ed, l = arroyos.filter((a) => a.id !== id); return l.length ? { ...n, arroyos: l } : n; }
-/** Por qué no se puede dibujar un arroyo así, o nada. `cauces`: los otros. */
-export function fallaArroyo(a: ArroyoPropio, cauces: DatosArroyos['cauces'], m: Pick<Mundo, 'vias' | 'lagos'>, alto: (x: number, y: number) => number, estorba: (x: number, y: number) => '' | 'casa' | 'manzana'): string {
-  const h = armarArroyo(a, cauces, m, alto); if (!h) return 'Es demasiado corto.'; const f = fallaDe(h.nivel); if (f) return f; const otros = cauces.map((c) => estaciones(c.e));
+/** Por qué no se puede armar un arroyo así, o nada: solo lo que dejaría el agua mal. `cauces`: los otros. */
+export function fallaArroyo(a: ArroyoPropio, cauces: DatosArroyos['cauces'], m: Pick<Mundo, 'vias' | 'lagos'>, alto: (x: number, y: number) => number): string {
+  const h = armarArroyo(a, cauces, m, alto); return h ? fallaDe(h.nivel) : 'Es demasiado corto.';
+}
+/** Qué tiene de raro un arroyo, para avisar. Nunca lo impide. */
+export function reparosArroyo(a: ArroyoPropio, cauces: DatosArroyos['cauces'], m: Pick<Mundo, 'vias' | 'lagos'>, alto: (x: number, y: number) => number, estorba: (x: number, y: number) => '' | 'casa' | 'manzana'): string {
+  const h = armarArroyo(a, cauces, m, alto); if (!h) return ''; const otros = cauces.map((c) => estaciones(c.e)), hay = new Set<string>();
   for (const [i, q] of h.e.entries()) {
-    for (const t of [0, 0.5, 1]) { const que = estorba(q[0] + (q[2] - q[0]) * t, q[1] + (q[3] - q[1]) * t); if (que) return que === 'casa' ? 'Por ahí pasa por encima de una casa.' : 'Adentro de una manzana del centro no se puede.'; }
-    if (i > 8 && i < h.e.length - 9 && otros.some((l) => enAnillos(l, ...medioDe(q)))) return 'Cruza otro arroyo: hacelo terminar ahí.';
+    for (const t of [0, 0.5, 1]) { const que = estorba(q[0] + (q[2] - q[0]) * t, q[1] + (q[3] - q[1]) * t); if (que) hay.add(que); }
+    if (i > 8 && i < h.e.length - 9 && otros.some((l) => enAnillos(l, ...medioDe(q)))) hay.add('cruce');
   }
-  return '';
+  const l = ([['casa', 'pasa por encima de una casa'], ['manzana', 'adentro de una manzana del centro puede no verse'], ['cruce', 'cruza otro arroyo']] as const).filter(([k]) => hay.has(k)).map(([, t]) => t); return l.length ? `Ojo: ${l.join('; ')}.` : '';
 }
 /** El medio del arroyo más cercano, para unir una punta. */
 export function unirArroyo([x, y]: Lugar, cauces: DatosArroyos['cauces'], aire = 3): Lugar | null {

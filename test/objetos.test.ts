@@ -44,17 +44,17 @@ describe('objetos pegados a una pared', () => {
       const costado = new T.Vector3(1, 0, 0).applyAxisAngle(new T.Vector3(0, 1, 0), d.giro), c = cajaEn(d.pano, { min: new T.Vector3(0, 0, 0), max: new T.Vector3(1, 1, 0) }); expect(Math.sign(c.x0 + c.x1)).toBe(Math.sign(costado.x * d.pano.va[0] - costado.z * d.pano.va[1]));
     }
   });
-  it('se pega donde se apunta, a su altura, sin salirse', () => {
-    const a = apuntar(obra, [104, 199.9], 2.7, caja)!; expect(a).toMatchObject({ entra: true, sitio: { lado: 0, lados: 4, s: 0.4, alto: 0 } }); expect(apuntar(obra, [100.1, 199.9], 2.7, caja)!.sitio.s).toBe(0.1);
-    expect(apuntar(obra, [104, 199.9], 5.4, caja)!.sitio.alto).toBe(2.9); expect(apuntar(obra, [104, 199.9], 9, caja)!.sitio.alto).toBe(2.9); expect(apuntar(obra, [104, 199.9], 1.3, caja, 1, true)!.sitio.alto).toBe(-1.3); expect(apuntar(obra, [104, 199.9], 0, caja, 1, true)!.sitio.alto).toBe(-2.3);
-    expect(apuntar(obra, [104, 199.9], 2.7, { min: new T.Vector3(-9, 2, 0), max: new T.Vector3(9, 3, 0) })).toMatchObject({ entra: false, sitio: { s: 0.5 } }); expect(apuntar(obra, [104, 199.9], 5, { min: new T.Vector3(-1, 0, -2), max: new T.Vector3(1, 2.7, 0) })!.sitio.alto).toBe(0); // con postes hasta el piso
+  it('se pega donde se apunta, a su altura, aunque asome', () => {
+    const a = apuntar(obra, [104, 199.9], 2.7, caja)!; expect(a).toMatchObject({ entra: true, sitio: { lado: 0, lados: 4, s: 0.4, alto: 0 } }); expect(apuntar(obra, [100.1, 199.9], 2.7, caja)!.sitio.s).toBe(0.01);
+    expect(apuntar(obra, [104, 199.9], 5.4, caja)!.sitio.alto).toBe(2.9); expect(apuntar(obra, [104, 199.9], 9, caja)!.sitio.alto).toBe(6.4); expect(apuntar(obra, [104, 199.9], 1.3, caja, 1, true)!.sitio.alto).toBe(-1.3); expect(apuntar(obra, [104, 199.9], 0, caja, 1, true)!.sitio.alto).toBe(-2.3);
+    expect(apuntar(obra, [104, 199.9], 2.7, { min: new T.Vector3(-9, 2, 0), max: new T.Vector3(9, 3, 0) })).toMatchObject({ entra: false, sitio: { s: 0.4 } }); expect(apuntar(obra, [104, 199.9], 5, { min: new T.Vector3(-1, 0, -2), max: new T.Vector3(1, 2.7, 0) })!.sitio.alto).toBe(0); // con postes hasta el piso
   });
   it('acompaña al edificio que se mueve, gira y se agranda', () => {
     const t = { corre: [50, 20] as [number, number], giro: 0.7, crece: [0, 4, 0, 0] as [number, number, number, number], piso: 710 }, n = deEdificio(mudar(e, t), [100, 200]), d = dondeVa(n, pegado())!; expect(d.pano.largo).toBeCloseTo(14); expect(d.y).toBe(710);
     const w = panos(n)[0], m = marco(n.anillos[0]).centro; expect(Math.hypot(d.x - (w.a[0] + w.va[0] * 7), -d.z - (w.a[1] + w.va[1] * 7))).toBeCloseTo(0.03); expect((d.x - 100 - m[0]) * w.afuera[0] + (-d.z - 200 - m[1]) * w.afuera[1]).toBeGreaterThan(0);
   });
-  it('al agrandarlo se corre para entrar, y el duplicado va al lado', () => {
-    expect(asentar(obra, pegado({ s: 0.05, escala: 1.5 }), caja)!.p.s).toBe(0.15); expect(alLado(obra, pegado(), 'q', caja)).toMatchObject({ id: 'q', s: 0.73 }); expect(alLado(obra, pegado({ s: 0.9 }), 'q', caja)!.s).toBe(0.67); expect(alLado(obra, pegado({ escala: 4 }), 'q', caja)).toBeNull();
+  it('al agrandarlo queda en su lugar, y el duplicado va al lado aunque no entre', () => {
+    expect(asentar(obra, pegado({ s: 0.05, escala: 1.5 }), caja)!.p.s).toBe(0.05); expect(alLado(obra, pegado(), 'q', caja)).toMatchObject({ id: 'q', s: 0.73 }); expect(alLado(obra, pegado({ s: 0.9 }), 'q', caja)!.s).toBe(0.67); expect(alLado(obra, pegado({ escala: 4 }), 'q', caja)!.s).toBeGreaterThan(0.4);
     expect(asentar(obra, pegado({ lados: 5 }), caja)).toBeNull(); expect(dondeVa({ ...obra, nombres: ['frente', 'derecha', 'atras', 'izquierda'] }, pegado({ lado: 'atras', lados: undefined }))!.pano.lado).toBe(2);
   });
   it('se guarda con formato 7, rechaza lo roto y se va con su edificio', () => {

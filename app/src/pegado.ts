@@ -46,12 +46,14 @@ export function panoCerca(o: Obra, [x, y]: Lugar): { pano: Pano; metro: number }
 export interface Caja { x0: number; x1: number; y0: number; y1: number }
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 /**
- * Acomoda algo en una pared, sin que se salga por las puntas, por abajo ni por el alero. `metro`: dónde se quiere su centro. `alto`: dónde se quiere su punto de apoyo.
+ * Acomoda algo en una pared, sin que pase de sus puntas su punto de apoyo ni se hunda en el piso. `metro`: dónde se quiere su centro. `alto`: dónde se quiere su punto de apoyo.
  * Lo que llega hasta el piso (un pórtico con sus postes) no se sube.
  */
 export function acomodar(largo: number, alero: number, c: Caja, metro: number, alto: number): { s: number; alto: number; entra: boolean } {
-  const ancho = c.x1 - c.x0, medio = (c.x0 + c.x1) / 2, entra = ancho <= largo + 0.01, m = entra ? Math.min(largo - ancho / 2, Math.max(ancho / 2, metro)) - medio : largo / 2 - medio;
-  const y = c.y0 < 0.3 ? 0 : Math.max(-c.y0, Math.min(Math.max(-c.y0, alero - c.y1), alto)); return { s: r3(Math.min(1, Math.max(0, m / largo))), alto: r3(y), entra };
+  const ancho = c.x1 - c.x0, medio = (c.x0 + c.x1) / 2, entra = ancho <= largo + 0.01, m = Math.min(largo, Math.max(0, metro)) - medio; // puede asomar por los costados: queda donde se lo puso
+  // lo que llega hasta el piso se apoya en él
+  const y = c.y0 < 0.3 ? 0 : Math.max(-c.y0, Math.min(60, alto)); 
+  return { s: r3(Math.min(1, Math.max(0, m / largo))), alto: r3(y), entra };
 }
 /** Si el lugar donde se apunta queda cerca de la altura con que viene, en ese piso o en otro, va ahí. */
 export function aSuAltura(alto: number, porPiso: number): number { const y = Math.max(0, Math.round(alto / porPiso)) * porPiso; return Math.abs(y - alto) < 0.55 ? y : alto; }

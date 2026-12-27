@@ -16,13 +16,13 @@ export function nodosDe({ c, m }: Elegida, ed: Ediciones): NodoAncho[] {
 }
 /** Si con esos nodos entra en todos lados. */
 export const entra = (m: Medida, nodos: NodoAncho[], desde = 0, hasta = Infinity) => m.topes.every((t) => t.s < desde || t.s > hasta || anchoEn({ ancho: 0, nodos }, t.s) <= t.tope + 0.01);
-/** Lo más ancho que puede quedar un nodo sin pisar nada a su alrededor, y qué lo frena. */
+/** Lo más ancho que puede quedar un nodo, y qué lo frena. */
 export function topeDe(m: Medida, nodos: NodoAncho[], i: number): { tope: number; porque: string } {
-  const con = (ancho: number) => nodos.map((n, j) => (j === i ? { ...n, ancho } : n)), cerca = [nodos[i - 1]?.s ?? 0, nodos[i + 1]?.s ?? Infinity] as const, fin = Math.min(ANCHOS[1], Math.max(...m.topes.map((t) => t.tope))); if (entra(m, con(fin), ...cerca)) return { tope: fin, porque: m.era.cordon ? 'Más ancha dejaría la vereda en menos de un metro y medio.' : '' };
+  const con = (ancho: number) => nodos.map((n, j) => (j === i ? { ...n, ancho } : n)), cerca = [nodos[i - 1]?.s ?? 0, nodos[i + 1]?.s ?? Infinity] as const, fin = Math.min(ANCHOS[1], Math.max(...m.topes.map((t) => t.tope))); if (entra(m, con(fin), ...cerca)) return { tope: fin, porque: m.era.cordon ? 'Más ancha no se puede: el terreno cede hasta ahí.' : '' };
   let a = nodos[i].ancho, b = fin; for (let k = 0; k < 12; k++) { const x = (a + b) / 2; if (entra(m, con(x), ...cerca)) a = x; else b = x; }
-  const w = con(b), frena = m.topes.find((t) => t.s >= cerca[0] && t.s <= cerca[1] && anchoEn({ ancho: 0, nodos: w }, t.s) > t.tope); return { tope: Math.floor(a * 10 + 1e-6) / 10, porque: frena?.casa ? 'Más ancha pisaría un edificio.' : 'Más ancha dejaría la vereda en menos de un metro y medio.' };
+  return { tope: Math.floor(a * 10 + 1e-6) / 10, porque: 'Más ancha no se puede: el terreno cede hasta ahí.' };
 }
-export function conNodo(q: Elegida, nodos: NodoAncho[], i: number, ancho: number): { nodos: NodoAncho[]; porque: string } { const t = topeDe(q.m, nodos, i), v = r2(Math.min(t.tope, Math.max(minimoDe(q.m), ancho))); return { nodos: nodos.map((n, j) => (j === i ? { ...n, ancho: v } : n)), porque: ancho > t.tope + 0.05 ? t.porque : '' }; }
+export function conNodo(q: Elegida, nodos: NodoAncho[], i: number, ancho: number): { nodos: NodoAncho[]; porque: string } { const t = topeDe(q.m, nodos, i), v = r2(Math.min(t.tope, Math.max(minimoDe(q.m), ancho))); const l = nodos.map((n, j) => (j === i ? { ...n, ancho: v } : n)), pisa = q.m.topes.some((p) => anchoEn({ ancho: 0, nodos: l }, p.s) > p.roce + 0.01); return { nodos: l, porque: ancho > t.tope + 0.05 ? t.porque : pisa ? 'Ahí la calle pisa un edificio.' : '' }; }
 /** Corre un nodo a lo largo, sin pasar a los vecinos. Si con su ancho no entra ahí, se achica. */
 export function correrNodo(q: Elegida, nodos: NodoAncho[], i: number, s: number): NodoAncho[] {
   const a = i ? nodos[i - 1].s + JUNTOS : 0, b = i < nodos.length - 1 ? nodos[i + 1].s - JUNTOS : largo(q.c.puntos); if (a > b) return nodos; const l = nodos.map((n, j) => (j === i ? { ...n, s: r2(Math.min(b, Math.max(a, s))) } : n)); if (entra(q.m, l)) return l;
@@ -74,5 +74,5 @@ export class Anchar {
   ancho(v: number, clave = ''): string { const q = this.que, k = this.nodo; if (!q || k === null) return ''; const r = conNodo(q, nodosDe(q, this.con.ed()), k, v); this.guardar(r.nodos, clave); return r.porque; }
   private guardar(nodos: NodoAncho[], clave = '') { this.con.cambiar(conAnchos(this.con.ed(), this.que!, nodos), clave); }
   /** Saca el nodo elegido: ahí el ancho pasa de un vecino al otro. */
-  sacarNodo() { const q = this.que, k = this.nodo; if (!q || k === null) return; const l = nodosDe(q, this.con.ed()), n = l.filter((_, i) => i !== k); if (l.length < 3) return this.con.avisar('Tienen que quedar por lo menos dos puntos.'); if (!entra(q.m, n)) return this.con.avisar('Sin este punto pisaría un edificio.'); this.nodo = null; this.guardar(n); }
+  sacarNodo() { const q = this.que, k = this.nodo; if (!q || k === null) return; const l = nodosDe(q, this.con.ed()), n = l.filter((_, i) => i !== k); if (l.length < 3) return this.con.avisar('Tienen que quedar por lo menos dos puntos.'); if (!entra(q.m, n)) return this.con.avisar('Sin este punto la calle no se puede armar.'); this.nodo = null; this.guardar(n); }
 }

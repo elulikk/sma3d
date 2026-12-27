@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.26.0", "fecha": "2026-12-27", "titulo": "Donde lo pongas",
+    "cambios": [
+      "Todo queda donde lo ponés, aunque se superponga: objetos y árboles también sobre los edificios, y los edificios se mueven, se duplican y se copian encima de lo que haya. Los avisos quedan solo para que sepas.",
+      "Los cercos ya no se cortan solos por pisar la vereda, la calle, una casa o un árbol, y se pueden poner aunque el edificio esté pegado a todo. Lo único que no se repite es la medianera que ya puso el vecino.",
+      "Las calles se ensanchan aunque haya edificios, y los arroyos se mueven o se dibujan aunque pasen junto a una casa.",
+      "Lo que va en las paredes puede asomar por los costados o pasar el alero.",
+      "Sigue sin dejarse solo lo que rompería el mapa: agua que tendría que subir, curvas de arroyo demasiado cerradas y el ancho de calles con puente o que son ruta."
+    ]
+  },
+  {
     "version": "0.25.0", "fecha": "2026-12-27", "titulo": "Simular gravedad",
     "cambios": ["Botón nuevo «Simular gravedad» en Propiedades: apoya lo elegido en el piso, la vereda, el cordón, la rampa o la escalera que tenga debajo, tanto si quedó flotando como hundido.", "Sirve también con varias cosas elegidas a la vez y con las casas. Lo que va en las paredes no se toca."]
   },

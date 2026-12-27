@@ -5,9 +5,9 @@ import { dentroDe } from '../src/relieve';
 
 /*
  * Por dónde va el cerco de un edificio. En los datos no hay lotes: sale del rectángulo del edificio, con cada lado corrido hacia afuera hasta la vereda
- * o la calle, hasta la mitad de lo que hay al vecino, o hasta un tope. Lo que igual pise algo queda como hueco.
+ * o la calle, hasta la mitad de lo que hay al vecino, o hasta un tope. Lo que pise algo queda igual: solo no se repite una medianera.
  */
-/** Qué hay en un punto que un cerco no puede pisar, o vacío. `casa` es el propio edificio. */
+/** Qué hay en un punto, o vacío. `casa` es el propio edificio. */
 export type Pisa = (x: number, y: number) => '' | 'casa' | 'vecino' | 'vereda' | 'calle' | 'agua' | 'cerco';
 const PASO = 0.25, FRENTE = 14, FONDO = 5, COSTADO = 3, MINIMO = 0.5, TORCIDO = (15 * Math.PI) / 180, r2 = (v: number) => Math.round(v * 100) / 100;
 const deCalle = (q: string) => q === 'vereda' || q === 'calle';
@@ -61,8 +61,8 @@ export function lotear(anillo: number[], pisa: Pisa, calle?: number): Lote {
   return { puntos: p.map(([x, y]) => [r2(x), r2(y)]), sin, frente: daCalle[0] ?? null };
 }
 
-/** Dónde cae de verdad un punto de un cerco a mano: sobre otro cerco si hay uno al lado, a escuadra con la calle o con el tramo anterior, y al borde de la vereda, no arriba. */
-export function imantar(q: Lugar, puntos: readonly Lugar[], cercos: readonly Cerco[], pisa: Pisa, calle: number | null): Lugar {
+/** Dónde cae de verdad un punto de un cerco a mano: sobre otro cerco si hay uno al lado, a escuadra con la calle o con el tramo anterior. */
+export function imantar(q: Lugar, puntos: readonly Lugar[], cercos: readonly Cerco[], calle: number | null): Lugar {
   const lejos = (p: Lugar, o = q) => Math.hypot(p[0] - o[0], p[1] - o[1]), red = (p: Lugar): Lugar => [r2(p[0]), r2(p[1])]; let mejor: Lugar | null = null, d = 0.9; const inicio = puntos[0]; if (puntos.length > 2 && lejos(inicio) < 1) return red(inicio); // cierra la vuelta
   for (const c of cercos) if (Math.abs(c.puntos[0]?.[0] - q[0]) < 200) for (const p of c.puntos) if (lejos(p) < d) { d = lejos(p); mejor = p; } if (mejor) return red(mejor); // una esquina o una punta
   const u = puntos.at(-1), v = puntos.at(-2); let p = q, eje: Lugar | null = null;
@@ -75,25 +75,19 @@ export function imantar(q: Lugar, puntos: readonly Lugar[], cercos: readonly Cer
     const l = Math.hypot(t.b[0] - t.a[0], t.b[1] - t.a[1]), a: Lugar = [(t.b[0] - t.a[0]) / l, (t.b[1] - t.a[1]) / l], s = (p[0] - t.a[0]) * a[0] + (p[1] - t.a[1]) * a[1], o = (p[1] - t.a[1]) * a[0] - (p[0] - t.a[0]) * a[1]; if (s < 0 || s > l || Math.abs(o) > 0.7) continue;
     const cruza = eje ? eje[1] * a[0] - eje[0] * a[1] : 0; return red(eje && Math.abs(cruza) > 0.5 ? [p[0] - eje[0] * o / cruza, p[1] - eje[1] * o / cruza] : [t.a[0] + a[0] * s, t.a[1] + a[1] * s]);
   }
-  if (deCalle(pisa(p[0], p[1]))) { // en la vereda: al borde de adentro, si está a un paso
-    const l: Lugar[] = eje ? [eje, [-eje[0], -eje[1]]] : Array.from({ length: 16 }, (_, i): Lugar => { const g = (calle ?? 0) + (i * Math.PI) / 8; return [Math.cos(g), Math.sin(g)]; });
-    for (let m = 0.1; m <= 1.5; m += 0.1) for (const [x, y] of l) { const n: Lugar = [p[0] + x * m, p[1] + y * m]; if (!pisa(...n)) return red(n); }
-  }
   return red(p);
 }
 
-/** Marca los pedazos que pisan algo o chocan con un tronco. `troncos`: este, norte y radio. */
-export function conHuecos(c: Cerco, pisa: Pisa, troncos: readonly [number, number, number][]): Cerco {
+/**
+ * Nada que el cerco pise lo corta: queda donde se lo puso. El único hueco que queda es el de un cerco automático encima de otro, para no dibujar dos veces la misma medianera.
+ */
+export function conHuecos(c: Cerco, pisa: Pisa): Cerco {
   const huecos: [number, number, number][] = [];
-  for (let k = 0; k < lados(c); k++) {
-    const l = lado(c, k), n = Math.max(1, Math.ceil(l.largo / 0.1)); let desde = -1, que = '';
-    const cierra = (i: number) => { if (desde < 0) return; const a = Math.max(0, (desde - 1) / n * l.largo), b = Math.min(l.largo, i / n * l.largo); if (que !== 'cerco' || b - a >= 1.2) huecos.push([k, r2(a), r2(b)]); desde = -1; }; // cruzarse con otro cerco no corta nada
-    for (let i = 0; i <= n; i++) { const [x, y] = l.en(l.largo * i / n), q = pisa(x, y); if (q !== que || !q) { cierra(i); que = q; } if (q && desde < 0) desde = i; }
+  for (let k = 0; c.casa && k < lados(c); k++) {
+    const l = lado(c, k), n = Math.max(1, Math.ceil(l.largo / 0.1)); let desde = -1;
+    const cierra = (i: number) => { if (desde < 0) return; const a = Math.max(0, (desde - 1) / n * l.largo), b = Math.min(l.largo, i / n * l.largo); if (b - a >= 1.2) huecos.push([k, r2(a), r2(b)]); desde = -1; }; // cruzarse con otro cerco no corta nada
+    for (let i = 0; i <= n; i++) { if (pisa(...l.en(l.largo * i / n)) !== 'cerco') cierra(i); else if (desde < 0) desde = i; }
     cierra(n + 1);
-    for (const [x, y, r] of troncos) {
-      const s = (x - l.a[0]) * l.u[0] + (y - l.a[1]) * l.u[1], d = Math.abs((y - l.a[1]) * l.u[0] - (x - l.a[0]) * l.u[1]);
-      if (s > -r && s < l.largo + r && d < r + 0.05) huecos.push([k, r2(Math.max(0, s - r - 0.08)), r2(Math.min(l.largo, s + r + 0.08))]);
-    }
   }
   const { huecos: _, ...n } = c; return huecos.length ? { ...n, huecos } : n;
 }
@@ -107,8 +101,8 @@ export function conPorton(c: Cerco, k: number, hoja: boolean, angosto = false): 
 /** Una entrada a pie en el pedazo más largo de todos. */
 function conEntrada(c: Cerco, hoja: boolean): Cerco { const { porton: _, ...sin } = c; for (const t of tramos(sin).sort((a, b) => b.hasta - b.desde - (a.hasta - a.desde))) { const n = conPorton(c, t.lado, hoja, true); if (n.porton) return n; } return sin; }
 /** Vuelve a marcar los huecos. Si uno cae sobre la entrada, la entrada pasa a donde haya lugar. `contorno`: dónde quedó el edificio, si se lo acaba de mover y `pisa` todavía lo ve donde estaba. */
-export function repasar(c: Cerco, pisa: Pisa, troncos: readonly [number, number, number][], contorno?: number[]): Cerco {
-  const n = conHuecos(c, contorno ? (x, y) => { const q = pisa(x, y); return q && q !== 'casa' ? q : dentroDe([contorno], x, y) ? 'casa' : ''; } : pisa, troncos); return n.porton && !vano(n) && vano({ ...n, huecos: undefined }) ? conEntrada(n, !!n.porton.hoja) : n;
+export function repasar(c: Cerco, pisa: Pisa, contorno?: number[]): Cerco {
+  const n = conHuecos(c, contorno ? (x, y) => { const q = pisa(x, y); return q && q !== 'casa' ? q : dentroDe([contorno], x, y) ? 'casa' : ''; } : pisa); return n.porton && !vano(n) && vano({ ...n, huecos: undefined }) ? conEntrada(n, !!n.porton.hoja) : n;
 }
 /** Al cambiar, mover o sacar un cerco, los que comparten medianera con él se completan o se cortan de nuevo. Prender y apagar un lado no los toca. */
 export function repasarVecinos(antes: readonly Cerco[] = [], ahora: readonly Cerco[] = [], repasa: (c: Cerco, otros: readonly Cerco[]) => Cerco): readonly Cerco[] {
@@ -134,11 +128,15 @@ export function variar(e: Estilo, id: string): Estilo {
   const otro = h % 2 ? PARIENTES[e.tipo][(h >>> 3) % 3] : e.tipo, c = CLASES[otro], base = otro === e.tipo ? e.alto : c.alto, alto = Math.min(c.max, Math.max(c.min, base * (0.92 + ((h >>> 6) % 5) * 0.04)));
   return { tipo: otro, alto: Math.round(alto * 20) / 20, color: (h >>> 9) % 3 || otro !== e.tipo ? c.colores[(h >>> 11) % c.colores.length] : e.color };
 }
+/** El rectángulo del edificio, `m` metros para afuera. */
+function alrededor(anillo: number[], calle?: number, m = 1): Lugar[] {
+  const r = rectanguloDe(anillo, calle); return ([[r.s0 - m, r.t0 - m], [r.s1 + m, r.t0 - m], [r.s1 + m, r.t1 + m], [r.s0 - m, r.t1 + m]] as const).map(([s, t]): Lugar => [r2(anillo[0] + r.e * s - r.n * t), r2(anillo[1] + r.n * s + r.e * t)]);
+}
 /** El cerco completo de un edificio. */
-export function cercar(id: string, casa: { id: string; en: Lugar; anillo: number[] }, e: Estilo, pisa: Pisa, troncos: readonly [number, number, number][], hoja: boolean, calle?: number): Cerco | null {
-  let l = lotear(casa.anillo, pisa, calle); if (calle !== undefined && l.sin.length > 2) { const q = lotear(casa.anillo, pisa); if (q.sin.length < l.sin.length) l = q; } if (l.sin.length === 4) return null;
-  let c = conHuecos({ id, casa: casa.id, en: casa.en, cerrado: true, puntos: l.puntos, ...(l.sin.length ? { sin: l.sin } : {}), ...e }, pisa, troncos);
-  if (!tramos(c).length) return null; if (l.frente !== null) c = conPorton(c, l.frente, hoja);
+export function cercar(id: string, casa: { id: string; en: Lugar; anillo: number[] }, e: Estilo, pisa: Pisa, hoja: boolean, calle?: number): Cerco {
+  let l = lotear(casa.anillo, pisa, calle); if (calle !== undefined && l.sin.length > 2) { const q = lotear(casa.anillo, pisa); if (q.sin.length < l.sin.length) l = q; } if (l.sin.length === 4) l = { puntos: alrededor(casa.anillo, calle), sin: [], frente: 0 }; // sin lugar para ningún lado: va igual, a un metro de las paredes
+  let c = conHuecos({ id, casa: casa.id, en: casa.en, cerrado: true, puntos: l.puntos, ...(l.sin.length ? { sin: l.sin } : {}), ...e }, pisa);
+  if (l.frente !== null) c = conPorton(c, l.frente, hoja);
   return c.porton ? c : conEntrada(c, hoja); // sin frente a la calle igual hace falta una entrada, pero a pie: el portón de auto daba al vecino
 }
 /** El portón queda en el mismo lugar del mapa aunque se muevan las puntas de su lado. */
