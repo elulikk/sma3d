@@ -33,6 +33,22 @@ function costados(p: Piezas, texto: unknown, ancho: number, alto: number, x: num
   for (const [m, g] of q.juntas()) p.suma(m, g.rotateY(z > 0 ? 0 : Math.PI).translate(x, y, z), color);
 }
 
+/** Un perfil de costado (x, y) hecho volumen de `ancho` en z, con los cantos redondeados. */
+const perfil = (s: T.Shape, ancho: number, bisel: number) => new T.ExtrudeGeometry(s, { depth: ancho - 2 * bisel, bevelSize: bisel, bevelThickness: bisel, bevelOffset: 0, bevelSegments: 2, curveSegments: 5 }).translate(0, 0, bisel - ancho / 2);
+/** Una chapa de puntas redondeadas, de frente a +z y después girada `giro` en y, con el centro en (x, y, z). */
+function placa(p: Piezas, ancho: number, alto: number, r: number, x: number, y: number, z: number, giro: number, color: string) {
+  const a = ancho / 2, h = alto / 2, s = new T.Shape().moveTo(-a + r, -h).lineTo(a - r, -h).quadraticCurveTo(a, -h, a, -h + r).lineTo(a, h - r).quadraticCurveTo(a, h, a - r, h).lineTo(-a + r, h).quadraticCurveTo(-a, h, -a, h - r).lineTo(-a, -h + r).quadraticCurveTo(-a, -h, -a + r, -h);
+  p.suma('pintado', new T.ShapeGeometry(s, 2).rotateY(giro).translate(x, y, z), color);
+}
+/** Escudo propio, redondo: un aro, dos cerros y la palabra TAXI. `lado`: 1 mira a +z, -1 a -z. */
+function emblema(p: Piezas, x: number, y: number, z: number, lado: number, r: number, color: string, fondo: string, palabra = 'TAXI') {
+  const pon = (g: T.BufferGeometry, c: string) => p.suma('pintado', g.rotateY(lado > 0 ? 0 : Math.PI).translate(x, y, z), c);
+  pon(new T.CircleGeometry(r, 14), color); pon(new T.CircleGeometry(r * 0.85, 14).translate(0, 0, 0.002), fondo);
+  pon(new T.ShapeGeometry(new T.Shape([[-0.66, -0.08], [-0.26, 0.5], [-0.05, 0.22], [0.2, 0.62], [0.66, -0.08]].map(([a, b]) => new T.Vector2(a * r, b * r)))).translate(0, 0, 0.004), color);
+  const l = new Piezas(); letrero(l, palabra, r * 1.15, r * 0.4, 0, -0.001, color);
+  for (const [, g] of l.juntas()) pon(g.rotateY(Math.PI).translate(0, -r * 0.38, 0.005), color);
+}
+
 export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: number; bultos?: (d: Datos) => number[][] }> = {
   /** Parada de taxis de madera: casilla con techo de tejuela a cuatro aguas, gablete, puerta y ventanas. */
   'parada-taxi': { radio: 2, bultos: ({ ancho = 3.6, hondo = 3 }: Datos) => [-1, 0, 1].map((s) => [(s * (ancho - hondo)) / 1.2, 0, hondo / 2]), modelo: ({ color = '#7a4128', fondo = '#4a3428', texto = 'ECO-TAXI', ancho = 3.6, hondo = 3 }: Datos = {}) => {
@@ -66,26 +82,65 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
-  /** Ómnibus de dos pisos del paseo por la ciudad: rojo, con franja crema. El largo en x. */
+  /** Ómnibus de dos pisos del paseo por la ciudad: rojo, de cantos redondeados, con franja crema. El largo en x. */
   'bus-turistico': { radio: 3, bultos: ({ largo = 8.6 }: Datos) => enFila(largo, 1.3), modelo: ({ color = '#b3141c', banda = '#e6c86a', texto = 'CITY TOUR', largo = 8.6 }: Datos = {}) => {
-    const p = new Piezas(), m = largo / 2, w = 2.5, vidrio = '#1d2a33';
-    p.caja('pintado', largo, 2.0, w, 0, 0.45, 0, color); p.caja('pintado', largo - 0.06, 0.16, w + 0.02, 0, 2.45, 0, banda); p.caja('pintado', largo, 1.55, w, 0, 2.61, 0, color);
-    p.caja('pintado', largo - 0.25, 0.14, w - 0.18, 0, 4.16, 0, color); p.caja('pintado', largo - 0.7, 0.09, w - 0.6, 0, 4.3, 0, tono(color, 0.9));
-    p.caja('pintado', largo + 0.02, 0.1, w + 0.03, 0, 0.45, 0, '#1b1b1d');
-    const n = 7, paso = (largo - 0.5) / n;
-    for (let i = 0; i < n; i++) {
-      const x = -m + 0.25 + (i + 0.5) * paso;
-      for (const [y, a] of [[1.45, 0.82], [3.02, 0.8]]) p.caja('pintado', paso - 0.16, a, w + 0.03, x, y, 0, vidrio);
+    const p = new Piezas(), m = largo / 2, w = 2.5, b = 0.09, vidrio = '#1d2a33', ejes = [-m + 1.5, m - 1.6];
+    // la carrocería, de perfil: las esquinas de arriba bien redondas y los dos pasarruedas
+    const x = m - b, s = new T.Shape().moveTo(-x + 0.12, 0.5);
+    for (const e of ejes) s.lineTo(e - 0.64, 0.5).absarc(e, 0.5, 0.64, Math.PI, 0, true);
+    s.lineTo(x - 0.12, 0.5).quadraticCurveTo(x, 0.5, x, 0.65).lineTo(x, 3.85).quadraticCurveTo(x, 4.3, x - 0.55, 4.3).lineTo(-x + 0.55, 4.3).quadraticCurveTo(-x, 4.3, -x, 3.85).lineTo(-x, 0.65).quadraticCurveTo(-x, 0.5, -x + 0.12, 0.5);
+    p.suma('pintado', perfil(s, w, b), color);
+    for (const y of [2.42, 2.66]) p.caja('pintado', largo + 0.015, 0.045, w + 0.015, 0, y, 0, banda);
+    // las ventanas, con las puntas redondeadas
+    const n = 7, paso = (largo - 0.7) / n;
+    for (const lado of [-1, 1]) {
+      for (let i = 0; i < n; i++) for (const [y, a] of [[1.85, 0.82], [3.42, 0.8]]) placa(p, paso - 0.14, a, 0.14, -m + 0.35 + (i + 0.5) * paso, y, lado * (w / 2 + 0.006), lado < 0 ? Math.PI : 0, vidrio);
+      emblema(p, 0, 1.05, lado * (w / 2 + 0.012), lado, 0.36, '#f4f1e6', color, 'TOUR');
     }
-    for (const s of [-1, 1]) { // las dos puntas: parabrisas, ventanas de arriba, el letrero y las luces
-      const x = s * (m + 0.012);
-      for (const k of [-0.56, 0.56]) { p.caja('pintado', 0.03, 0.95, 1.0, x, 1.35, k, vidrio); p.caja('pintado', 0.03, 0.8, 1.0, x, 3.02, k, vidrio); p.caja('pintado', 0.05, 0.2, 0.2, x, 0.72, k * 1.6, '#f0e6c0'); }
-      p.caja('pintado', 0.05, 0.34, 1.5, x, 2.62, 0, '#141416');
-      const q = new Piezas(); letrero(q, String(texto), 1.3, 0.2, 0, -0.001, '#f4f1e6');
-      for (const [mat, g] of q.juntas()) p.suma(mat, g.rotateY(-s * Math.PI / 2).translate(s * (m + 0.05), 2.79, 0), '#f4f1e6');
+    for (const s2 of [-1, 1]) { // las dos puntas: parabrisas, ventanas de arriba, el letrero y las luces
+      const xx = s2 * (m + 0.006), giro = (s2 * Math.PI) / 2;
+      for (const k of [-0.55, 0.55]) { placa(p, 0.98, 0.95, 0.16, xx, 1.82, k, giro, vidrio); placa(p, 0.98, 0.82, 0.2, xx, 3.42, k, giro, vidrio); placa(p, 0.2, 0.2, 0.1, xx, 0.86, k * 1.65, giro, '#f0e6c0'); }
+      placa(p, 1.6, 0.36, 0.08, s2 * (m + 0.01), 2.79, 0, giro, '#141416');
+      const q = new Piezas(); letrero(q, String(texto), 1.35, 0.2, 0, -0.001, '#f4f1e6');
+      for (const [mat, g] of q.juntas()) p.suma(mat, g.rotateY(-giro).translate(s2 * (m + 0.02), 2.79, 0), '#f4f1e6');
     }
-    costados(p, texto, 2.6, 0.26, 0, 2.53, -w / 2 - 0.03, '#7a0d12'); costados(p, texto, 2.6, 0.26, 0, 2.53, w / 2 + 0.03, '#7a0d12');
-    ruedas(p, [-m + 1.5, m - 1.6], 0.52, w + 0.06);
+    costados(p, texto, 2.6, 0.26, 0.4, 2.54, -w / 2 - 0.016, '#f4f1e6'); costados(p, texto, 2.6, 0.26, 0.4, 2.54, w / 2 + 0.016, '#f4f1e6');
+    ruedas(p, ejes, 0.52, w + 0.04);
+    return p;
+  } },
+
+  /** Taxi estacionado, redondeado, con su cartel en el techo y el escudo en las puertas. `con: 'suv'`, la carrocería alta; `texto`, el número de coche. El frente hacia +x. */
+  taxi: { radio: 0.9, bultos: () => enFila(4.3, 0.9), modelo: ({ color = '#eef0ee', texto = '024', con = 'sedan' }: Datos = {}) => {
+    const p = new Piezas(), suv = con === 'suv', w = 1.76, b = 0.1, R = 0.33, ejes = [-1.33, 1.34], base = suv ? 0.38 : 0.3, cinto = suv ? 1.06 : 0.92, techo = suv ? 1.66 : 1.46, vidrio = '#22323c', oscuro = '#1b1d1f';
+    const s = new T.Shape().moveTo(-2.0, base);
+    for (const e of ejes) s.lineTo(e - 0.45, base).absarc(e, base, 0.45, Math.PI, 0, true);
+    s.lineTo(1.98, base).quadraticCurveTo(2.1, base, 2.1, base + 0.2).lineTo(2.08, cinto - 0.3).quadraticCurveTo(2.04, cinto - 0.14, 1.75, cinto - 0.1).quadraticCurveTo(1.3, cinto, 0.85, cinto)
+      .lineTo(suv ? -1.95 : -1.5, cinto).quadraticCurveTo(-2.08, cinto, -2.09, cinto - 0.25).lineTo(-2.1, base + 0.18).quadraticCurveTo(-2.1, base, -2.0, base);
+    p.suma('pintado', perfil(s, w, b), color);
+    // la cabina: vidrio con la forma del parabrisas y la luneta, y el techo pintado encima
+    const atras = suv ? -1.96 : -1.55, c = new T.Shape().moveTo(0.95, cinto).quadraticCurveTo(0.42, techo - 0.08, 0.1, techo - 0.02).lineTo(suv ? -1.7 : -0.85, techo - 0.02).quadraticCurveTo(suv ? -1.92 : -1.12, techo - 0.06, atras, cinto).lineTo(0.95, cinto);
+    p.suma('pintado', perfil(c, w - 0.2, 0.06), vidrio);
+    const t = new T.Shape().moveTo(0.32, techo - 0.09).quadraticCurveTo(0.1, techo + 0.04, -0.35, techo + 0.04).lineTo(suv ? -1.5 : -0.7, techo + 0.04).quadraticCurveTo(suv ? -1.8 : -1.02, techo + 0.02, suv ? -1.86 : -1.12, techo - 0.09).lineTo(0.32, techo - 0.09);
+    p.suma('pintado', perfil(t, w - 0.26, 0.07), color);
+    for (const x of suv ? [-0.35, -1.25] : [-0.3]) p.caja('pintado', 0.09, techo - cinto - 0.06, w - 0.17, x, cinto, 0, color);
+    if (suv) for (const k of [-1, 1]) p.caja('pintado', 1.7, 0.05, 0.06, -0.75, techo + 0.14, k * 0.6, oscuro);
+    // guardabarros, ruedas, paragolpes, espejos, manijas y luces
+    ruedas(p, ejes, R, w + 0.02);
+    for (const k of [-1, 1]) {
+      for (const e of ejes) p.suma('pintado', new T.TorusGeometry(0.43, 0.04, 4, 10, Math.PI).translate(e, base, k * (w / 2 - 0.02)), suv ? '#2c2f31' : color);
+      p.caja('pintado', 0.2, 0.13, 0.22, 0.82, cinto + 0.02, k * (w / 2 + 0.08), oscuro);
+      for (const x of [0.02, -0.82]) p.caja('pintado', 0.17, 0.045, 0.03, x, cinto - 0.2, k * (w / 2 + 0.005), oscuro);
+      for (const x of [0.72, -0.34, -1.02]) p.caja('pintado', 0.014, cinto - base - 0.1, 0.012, x, base + 0.05, k * (w / 2 + 0.002), tono(color, 0.55));
+      placa(p, 0.36, 0.13, 0.05, 2.105, cinto - 0.3, k * 0.56, Math.PI / 2, '#f4f1dc'); placa(p, 0.3, 0.19, 0.05, -2.105, cinto - 0.14, k * 0.62, -Math.PI / 2, '#a8231f');
+      // el escudo y el número, en las puertas
+      emblema(p, 0.3, base + (cinto - base) * 0.45, k * (w / 2 + 0.012), k, 0.21, '#2f7a46', '#eef0ee');
+      costados(p, texto, 0.46, 0.17, -0.55, base + (cinto - base) * 0.48, k * (w / 2 + 0.014), '#2f7a46');
+    }
+    placa(p, 0.7, 0.2, 0.06, 2.108, base + 0.26, 0, Math.PI / 2, oscuro);
+    for (const k of [-1, 1]) placa(p, 0.42, 0.13, 0.02, k * 2.112, base + 0.1, 0, (k * Math.PI) / 2, '#e9e9e4');
+    // el cartel del techo
+    p.caja('pintado', 0.24, 0.17, 0.52, -0.35, techo + 0.1, 0, '#f2a516');
+    for (const k of [-1, 1]) { const q = new Piezas(); letrero(q, 'TAXI', 0.42, 0.09, 0, -0.001, oscuro); for (const [mat, g] of q.juntas()) p.suma(mat, g.rotateY((-k * Math.PI) / 2).translate(-0.35 + k * 0.122, techo + 0.185, 0), oscuro); }
     return p;
   } },
 

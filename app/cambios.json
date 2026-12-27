@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.131.0",
+    "fecha": "2026-12-27",
+    "titulo": "Taxis y bus más redondos",
+    "cambios": [
+      "Los taxis de la plaza tienen carrocería redondeada, cartel en el techo, escudo y número en las puertas, y las camionetas son plateadas",
+      "El ómnibus de dos pisos tiene los cantos redondeados, pasarruedas y su escudo"
+    ]
+  },
+  {
     "version": "0.130.0",
     "fecha": "2026-12-27",
     "titulo": "La plaza San Martín, del lado de la avenida",

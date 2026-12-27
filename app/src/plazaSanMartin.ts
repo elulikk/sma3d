@@ -27,7 +27,7 @@ export const FUERA_PLAZA: Record<string, Cambiado> = { '4000010111': { en: [78, 
 
 export const COSAS_PLAZA: Cosa[] = [
   // los taxis blancos, en fila contra el cordón
-  ...[44.5, 50.5, 56.5].map((s, i) => cosa(`taxi-${i}`, 'auto', s, -4.1, CALLE, { color: '#eef0ee' })),
+  ...([[44.5, '010', 'suv', '#a3a8ac'], [50.5, '024', 'sedan', '#eef0ee'], [56.5, '017', 'suv', '#a3a8ac']] as const).map(([s, texto, con, color], i) => cosa(`taxi-${i}`, 'taxi', s, -4.1, CALLE, { color, texto, con })),
   cosa('parada', 'parada-taxi', 51, 10, CALLE),
   cosa('bus', 'bus-turistico', 15, -4.2, CALLE),
   cosa('cono-1', 'cono', 20.4, -4.9, 0), cosa('cono-2', 'cono', 22, -3.6, 0),
