@@ -297,6 +297,12 @@ export class Mundo {
   /** Un edificio como vino del mapa, con el origen de su cuadrado. `en`: dónde estaba. */
   async crudoDe(id: string, en: Lugar) { const d = await this.crudo(this.capa.cuadradoDe(en)), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen as Lugar } : null; }
   suelo(x: number, z: number) { return this.relieve.altura(x, z) + this.chunks.escalon(x, z); }
+  private caida = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0));
+  /** Lo que hay debajo para apoyar algo: el piso, o una escalera o terraza de los edificios hechos a mano que no pase de 1,2 m. */
+  apoyo(x: number, z: number) {
+    const s = this.suelo(x, z); this.caida.camera = this.camara; this.caida.ray.origin.set(x, s + 1.2, z);
+    return Math.max(s, this.caida.intersectObjects([this.hitos, this.singulares.grupo], true).find((q) => (q.object as T.Mesh).isMesh)?.point.y ?? s);
+  }
 
   /** Con la vista isométrica, dónde estaría la cámara normal que ve lo mismo: de ahí se decide qué va con detalle. */
   ojo: T.Vector3 | null = null; estira = 1;

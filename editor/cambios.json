@@ -1,5 +1,9 @@
 [
   {
+    "version": "0.25.0", "fecha": "2026-12-27", "titulo": "Simular gravedad",
+    "cambios": ["Botón nuevo «Simular gravedad» en Propiedades: apoya lo elegido en el piso, la vereda, el cordón, la rampa o la escalera que tenga debajo, tanto si quedó flotando como hundido.", "Sirve también con varias cosas elegidas a la vez y con las casas. Lo que va en las paredes no se toca."]
+  },
+  {
     "version": "0.24.0", "fecha": "2026-12-27", "titulo": "Todo lo suelto, a mano",
     "cambios": ["Los contenedores verdes, tachos, bancos, macetas, faroles y bolardos de la Costanera y de varios locales ahora se eligen, se mueven, se borran y se duplican.", "Los taxis, el bus, los bancos y los conos de la plaza San Martín, que el editor no mostraba, ya se ven y se pueden tocar."]
   },

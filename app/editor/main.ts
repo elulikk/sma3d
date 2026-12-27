@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { Gizmo, aEscuadra, dePasos } from './gizmo';
+import { gravedad } from './gravedad';
 import novedades from '../../editor/cambios.json';
 import { INICIO, type Inicio, MUROS, PISO_CASA, TECHOS, ladosDe, type ArbolPuesto, type Cerco, type CambioEdificio, type Cosa, type Ediciones, type Lugar, type Objeto, type Puesta } from '../src/ediciones';
 import type { Casa } from '../src/casas';
@@ -235,6 +236,21 @@ function ejes() { const q = elegido?.que; tirador?.permitir({ pared: q === 'pega
 const seAlza = (b: Omit<Cosa, 'a'>) => b.clase === 'objeto' && !['arbusto', 'alcorque', 'cordon-amarillo'].includes(b.tipo);
 /** Los datos con esa altura; en el piso, sin ella. */
 function conAltura(datos: Puesta['datos'], m: number): Puesta['datos'] { const { sube: _, ...d } = datos ?? {}, v = redondo(T.MathUtils.clamp(m, -3, 40)); return v ? { ...d, sube: v } : Object.keys(d).length ? d : undefined; }
+// ---------- simular gravedad
+/** Lo que se puede dejar caer: los objetos sueltos y las casas. Árboles, pintura y lo que sigue al piso ya están apoyados; lo de las paredes queda donde está. */
+const cae = (m: Miembro) => m.que === 'propia' || (m.que === 'cosa' && seAlza(m.base));
+/** Apoya cada uno sobre lo que tenga debajo, baje o suba, en un solo paso de deshacer. */
+function dejarCaer(l: Miembro[]) {
+  let ed = historia.actual, n = 0;
+  for (const m of l) {
+    if (m.que === 'propia') { const c = propiaDe(m.id); if (!c) continue; const y = redondo(alNivel(c, natural).y); if (Math.abs(y - c.y) < 0.02) continue; ed = ajustarCasa(ed, cambiada(c, { y }, natural), (k, a) => cercar.rehuecar(k, a)); n++; continue; }
+    if (m.que !== 'cosa' || !seAlza(m.base)) continue; const a = puestaDe(m); if (!a) continue;
+    const m0 = a.datos?.sube ?? 0, datos = conAltura(a.datos, gravedad(modeloDe(m.base.tipo, a.datos).g, a.en[0], -a.en[1], a.giro, a.escala ?? 1, (x, z) => mundo.suelo(x, z), (x, z) => mundo.apoyo(x, z)));
+    if (Math.abs((datos?.sube ?? 0) - m0) < 0.005) continue; ed = conCosa(ed, m.base, { ...a, datos }); n++;
+  }
+  if (!n) return avisar(l.filter(cae).length > 1 ? 'Ya estaban apoyados.' : 'Ya está apoyado.'); cambiar(ed); avisar(n > 1 ? `${n} apoyados. Ctrl+Z los vuelve a como estaban.` : 'Apoyado. Ctrl+Z lo vuelve a como estaba.');
+}
+const botonGravedad = (l: () => Miembro[]) => hacer('button', { type: 'button', textContent: 'Simular gravedad', title: 'Lo baja (o lo sube, si quedó hundido) hasta que apoye en lo que tiene debajo', onclick: () => dejarCaer(l()) });
 /** Las flechas: paralelas a la calle más cercana, o norte-sur. */
 function ponerRumbo(si: boolean) { aLaCalle = mundo.aLaCalle = si; recordar(); $('rumbo').setAttribute('aria-pressed', String(si)); tirador?.orientar(); }
 /** Lo pegado que está elegido, donde lo dejó el tirador. */
@@ -400,7 +416,7 @@ function nombreDeMiembro(m: Miembro): string {
 function pintarVarios(p: HTMLElement, l: Miembro[]) {
   const cuantos = new Map<string, number>(); for (const m of l) { const n = nombreDeMiembro(m); cuantos.set(n, (cuantos.get(n) ?? 0) + 1); } const boton = (textContent: string, onclick: () => void) => hacer('button', { textContent, onclick });
   p.replaceChildren(hacer('h2', {}, `${l.length} elegidos`), hacer('p', {}, 'Las flechas los mueven juntos. Mayúsculas + clic suma otro, o saca uno que ya está.'), hacer('ul', {}, ...[...cuantos].map(([n, k]) => hacer('li', {}, k > 1 ? `${n} × ${k}` : n))),
-    ...(l.some((m) => m.que === 'pegado') ? [hacer('p', {}, 'Lo que está en una pared no se corre solo: va con su edificio.')] : []), hacer('div', { className: 'botones' }, boton('Enfocar', enfocarElegido), boton('Duplicar', duplicar), boton('Borrar', borrar)));
+    ...(l.some((m) => m.que === 'pegado') ? [hacer('p', {}, 'Lo que está en una pared no se corre solo: va con su edificio.')] : []), hacer('div', { className: 'botones' }, boton('Enfocar', enfocarElegido), boton('Duplicar', duplicar), boton('Borrar', borrar)), ...(l.some(cae) ? [hacer('div', { className: 'botones' }, botonGravedad(() => l))] : []));
 }
 
 // ---------- qué hay bajo el cursor
@@ -836,7 +852,7 @@ function pintarPanel() {
   p.replaceChildren(hacer('h2', {}, arbol ? nombreDeArbol(base.tipo) : nombreDeObjeto(base.tipo, a.datos)), hacer('p', {}, `${!arbol && !hayModelo(base.tipo) ? 'Este editor no sabe dibujarlo: buscá una versión más nueva · ' : ''}${arbol ? 'Árbol' : DE_CAPA[base.capa!]}${sueltos.has(base.id) ? ' · sin dueño: el original ya no está en el mapa' : base.de ? '' : ' · agregado con el editor'}`),
     fila('Este (m)', numero(a.en[0], -12000, 12000, 0.1, (v) => poner({ ...a, en: [v, a.en[1]] }))), fila('Norte (m)', numero(a.en[1], -12000, 12000, 0.1, (v) => poner({ ...a, en: [a.en[0], v] }))),
     fila('Giro (°)', numero(T.MathUtils.radToDeg(a.giro), -360, 360, 5, (v) => poner({ ...a, giro: T.MathUtils.degToRad(v) }))),
-    ...(seAlza(base) ? [fila('Altura (m)', numero(a.datos?.sube ?? 0, -3, 40, 0.1, (v) => poner({ ...a, datos: conAltura(a.datos, v) })))] : []),
+    ...(seAlza(base) ? [fila('Altura (m)', numero(a.datos?.sube ?? 0, -3, 40, 0.1, (v) => poner({ ...a, datos: conAltura(a.datos, v) }))), hacer('div', { className: 'botones' }, botonGravedad(() => [s]))] : []),
     ...(arbol ? [fila('Alto (m)', numero(a.alto!, 1, 60, 0.5, (v) => poner({ ...a, alto: v }))), fila('Copa (m)', numero(a.copa!, 0.3, 20, 0.25, (v) => poner({ ...a, copa: v })))] : [fila('Tamaño', numero(a.escala ?? 1, 0.2, 8, 0.1, (v) => poner({ ...a, escala: v })))]),
     ...(suyos ? parametrosDe(suyos, a.datos, (datos) => poner({ ...a, datos })) : []),
     ...(suyos || arbol || (a.datos?.texto === undefined && !base.tipo.startsWith('cartel-')) || base.tipo === 'cartel-parque' ? [] : [(() => { const i = hacer('input', { type: 'text', maxLength: 40, value: a.datos?.texto ?? '', placeholder: 'Sin texto', onchange: () => { const { texto: _, ...d } = a.datos ?? {}, t = i.value.trim(); poner({ ...a, datos: t ? { ...d, texto: t } : d }); } }); return fila('Texto', i); })()]),
@@ -915,7 +931,7 @@ function pintarPropia(p: HTMLElement, c: CasaPropia) {
   let espera = 0; const abierto = !!p.querySelector<HTMLDetailsElement>('details.casa')?.open, arriba = p.scrollTop, cambia = (n: Partial<CasaPropia>, seguido = '') => {
     const hace = () => { const q = propiaDe(c.id); if (!q) return; historia.hacer(ajustarCasa(historia.actual, cambiada(q, n, natural), (k, a) => cercar.rehuecar(k, a)), seguido ? `${c.id} ${seguido}` : ''); refrescar(!seguido); }; clearTimeout(espera); if (seguido) espera = window.setTimeout(hace, 90); else hace();
   };
-  const sitio = alNivel(c, natural).y, aviso = queEncima(c, mundo), mas = hacer('details', { className: 'casa', open: abierto }, hacer('summary', {}, 'Más opciones'), ...detalles(c, cambia), hacer('h3', {}, 'Suelo'), deslizador(redondo(c.y - sitio), -3, 3, (v) => cambia({ y: redondo(sitio + v) }, 'suelo'), 'Subir o bajar'));
+  const sitio = alNivel(c, natural).y, aviso = queEncima(c, mundo), mas = hacer('details', { className: 'casa', open: abierto }, hacer('summary', {}, 'Más opciones'), ...detalles(c, cambia), hacer('h3', {}, 'Suelo'), deslizador(redondo(c.y - sitio), -3, 3, (v) => cambia({ y: redondo(sitio + v) }, 'suelo'), 'Subir o bajar'), hacer('div', { className: 'botones' }, botonGravedad(() => [{ que: 'propia', id: c.id }])));
   const h = mundo.propias.de(c.id), nombres = paredes(c), puesto: CambioEdificio = { frentes: { lados: nombres.length, de: Object.fromEntries(nombres.map((n, i) => [i, c.frentes?.[n] ?? {}])) } };
   const frentes = h ? pintarFrentes(h.e, h.c.en, puesto, (n) => { const k = ladoElegido!, f = n.frentes?.de[k]; if (f) cambia({ frentes: { ...propiaDe(c.id)!.frentes, [nombres[k]]: f } }); }) : [];
   p.replaceChildren(hacer('h2', {}, 'Casa'), ...(aviso ? [hacer('p', { className: 'ojo' }, aviso)] : []), hacer('div', { className: 'casa' }, ...principales(c, cambia)), ...frentes, ...seccionCerco(c.id), mas,
