@@ -611,7 +611,7 @@ describe('árboles', () => {
         expect(Math.abs(media.alto / cerca.alto - 1), `${t} ${k}`).toBeLessThan(0.06); // si no, al acercarse pega un salto
       }
     }
-    expect([...pesos.values()].reduce((a, b) => a + b)).toBeLessThan(3.5e6);
+    expect([...pesos.values()].reduce((a, b) => a + b)).toBeLessThan(4e6); // diez especies; con el abedul son unos 3,7 MB
   });
   // La reja baja va alrededor del árbol a propósito
   it('no pisan los muebles, ni los de la plaza ni los de las esquinas', () => {
