@@ -210,6 +210,16 @@
   "nota": ""
  },
  {
+  "nombre": "Cabañas con garajes, arriba de la subida al cementerio",
+  "nivel": 6,
+  "ids": [
+   "4000009245",
+   "4000002615",
+   "4000002614"
+  ],
+  "nota": "de capturas de calle"
+ },
+ {
   "nombre": "Club Lácar",
   "nivel": 5,
   "ids": [
@@ -296,6 +306,55 @@
    "451965883"
   ],
   "nota": ""
+ },
+ {
+  "nombre": "Complejo blanco de la subida al cementerio",
+  "nivel": 5,
+  "ids": [
+   "1432741596",
+   "1432741595",
+   "1432741594"
+  ],
+  "nota": "de capturas de calle"
+ },
+ {
+  "nombre": "Carnicería de Los Robles",
+  "nivel": 5,
+  "ids": [
+   "1432741605"
+  ],
+  "nota": "de capturas de calle"
+ },
+ {
+  "nombre": "Casas y galpones de la subida al cementerio",
+  "nivel": 5,
+  "ids": [
+   "1395734544",
+   "4000015464",
+   "1432741342",
+   "1432741148",
+   "1432741285",
+   "1432744537",
+   "1432744538",
+   "1432744539",
+   "1432744540",
+   "1432744536",
+   "1432744524",
+   "4000017398",
+   "1432744521",
+   "1432744522",
+   "1432744523",
+   "4000006974",
+   "4000017018",
+   "1432744516",
+   "4000006479",
+   "4000007665",
+   "4000016427",
+   "4000012838",
+   "1432744512",
+   "1432744511"
+  ],
+  "nota": "fachada y techo a mano; varias supuestas"
  },
  {
   "nombre": "Terminal de Ómnibus",

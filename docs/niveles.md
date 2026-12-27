@@ -15,8 +15,8 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 9 | 4 |
 | 8 | 4 |
 | 7 | 13 |
-| 6 | 13 |
-| 5 | 32 |
+| 6 | 14 |
+| 5 | 35 |
 | 4 | 1 |
 | 3 | 42 |
 | 2 | 323 |
@@ -57,6 +57,7 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 6 | Pampero | Eduardo Elordi (E 405, N 198) |  |
 | 6 | Mamusia | Emilio Frei (E 13, N -47) |  |
 | 6 | Banco Nación | Emilio Frei (E 71, N -22) |  |
+| 6 | Cabañas con garajes, arriba de la subida al cementerio | Los Rosales (E 1180, N 771) | de capturas de calle |
 | 6 | Muelle y naviera | Miguel A. Camino (E -428, N -450) |  |
 | 5 | Sin nombre (836631011) | Arturo Illia (E -45, N -30) |  |
 | 5 | Artesanías Neuquinas | Arturo Illia (E 155, N 67) |  |
@@ -79,9 +80,12 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 5 | Sin nombre (curruhuinca-chapa) | Cacique Curruhuinca (E 921, N 304) |  |
 | 5 | Sin nombre (836846949) | General Villegas (E 665, N 138) |  |
 | 5 | Sin nombre (815761700) | General Villegas (E 683, N 149) |  |
+| 5 | Carnicería de Los Robles | Los Robles (E 832, N 622) | de capturas de calle |
+| 5 | Casas y galpones de la subida al cementerio | Los Robles (E 887, N 591) | fachada y techo a mano; varias supuestas |
 | 5 | Sin nombre (815953944) | Manuel Belgrano (E 350, N 98) |  |
 | 5 | Nevada Ski Rental | Manuel Belgrano (E 361, N 147) |  |
 | 5 | Sin nombre (815953942) | Manuel Belgrano (E 362, N 101) |  |
+| 5 | Complejo blanco de la subida al cementerio | Perito Moreno (E 831, N 561) | de capturas de calle |
 | 5 | Paseo del Solar | Proveedores (E 379, N 99) |  |
 | 5 | Sin nombre (815953961) | Teniente Coronel Pérez (E 133, N -12) |  |
 | 5 | Sin nombre (815953965) | Teniente Coronel Pérez (E 97, N -15) |  |
