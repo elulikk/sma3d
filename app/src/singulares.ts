@@ -23,7 +23,7 @@ import { ESCUELA, cartelesEscuela, escuela } from './escuela';
 import { PARQUES, VEREDA, parques } from './parques';
 import { SUELO_PROPIO, VIEJA_DELI, cartelesViejaDeli, viejaDeli } from './viejadeli';
 import { SUBIDA, subida } from './subida';
-import { casasSubida, frenteDe, CASAS } from './casasSubida';
+import { casasSubida, frenteDe, CASAS, ZONAS } from './casasSubida';
 import { SUELO_TERMINAL, TERMINAL, terminal } from './terminal';
 import { BUNKER, bunker, cartelesBunker } from './bunker';
 import { VIABON, cartelesViabon, viabon } from './viabon';
@@ -313,14 +313,23 @@ function carteles(anchoPx: number, altoPx: number, dibuja: (c: CanvasRenderingCo
   return new T.Mesh(g, new T.MeshLambertMaterial({ map }));
 }
 
-/** El cartel de la carnicería de la esquina de Los Robles, sobre su frente. */
-function cartelCarniceria(suelo: Suelo): T.Mesh {
+/** Los carteles de la carnicería de la esquina de Los Robles: el de la vaca, a la derecha, y el de hielo sobre la heladera. */
+function cartelCarniceria(suelo: Suelo): T.Group {
   const planta = CASAS.find((c) => c.id === '1432741605')!.planta, pts: [number, number][] = [];
   for (let i = 0; i < planta.length; i += 2) pts.push([planta[i] - SUBIDA.en[0], SUBIDA.en[1] - planta[i + 1]]);
-  const { a, u, n, l } = frenteDe(pts).frente, x = a[0] + (u[0] * l) / 2 + n[0] * 0.16, z = a[1] + (u[1] * l) / 2 + n[1] * 0.16;
-  return carteles(768, 96, (c) => {
-    c.fillStyle = '#e8e4d8'; c.fillRect(0, 0, 768, 96); c.fillStyle = '#2a2420'; c.font = 'bold 46px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CARNICERÍA Y AUTOSERVICIO', 384, 50);
-  }, Math.min(6.4, l - 0.5), 0.8, [[x, suelo(x, z) + 3.35, z, Math.atan2(n[0], n[1]), 0, 1]]);
+  const { a, u, n, l } = frenteDe(pts).frente, giro = Math.atan2(n[0], n[1]), piso = suelo(a[0] + (u[0] * l) / 2, a[1] + (u[1] * l) / 2) + 0.15;
+  const en = (t: number, d: number, y: number): [number, number, number, number, number, number] => [a[0] + u[0] * t + n[0] * d, piso + y, a[1] + u[1] * t + n[1] * d, giro, 0, 1];
+  const grupo = new T.Group();
+  grupo.add(carteles(1024, 128, (c) => {
+    c.fillStyle = '#3a2a20'; c.fillRect(0, 0, 1024, 128); c.fillStyle = '#d9b77a'; c.fillRect(10, 12, 170, 104);
+    c.fillStyle = '#f2efe6'; c.fillRect(215, 48, 92, 42); c.fillRect(293, 36, 38, 36); for (const x of [222, 248, 276, 296]) c.fillRect(x, 88, 10, 26); // la vaca
+    c.fillStyle = '#3a2a20'; c.fillRect(232, 52, 26, 18); c.fillRect(276, 66, 18, 14);
+    c.fillStyle = '#f2efe6'; c.font = 'bold 44px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CARNICERÍA Y AUTOSERVICIO', 678, 66);
+  }, 6.4, 0.8, [en(14.5, 0.14, 2.9)]));
+  grupo.add(carteles(256, 64, (c) => {
+    c.fillStyle = '#f1efe8'; c.fillRect(0, 0, 256, 64); c.fillStyle = '#d2541f'; c.font = 'bold 52px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('HIELO', 128, 34);
+  }, 1.3, 0.34, [en(2.7, 0.57, 1.78)]));
+  return grupo;
 }
 
 function cartelesEstacion(e: Estacion): T.Mesh {
@@ -372,7 +381,7 @@ const LEJOS = 900, CERCA_FINO = 110;
 
 /** `altura(x, z)`: la del terreno, en las coordenadas de la escena. */
 export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: number) => number, granito: T.Texture, materiales: MaterialesEdificios) {
-  const grupo = new T.Group(), piezas: { g: T.Group; fino: T.Object3D; grueso?: T.Object3D; lejos?: number }[] = [];
+  const grupo = new T.Group(), piezas: { g: T.Group; fino: T.Object3D; grueso?: T.Object3D; lejos?: number; centro?: T.Vector3 }[] = [];
   const lugar = (q: Lugar, base: number) => {
     const g = new T.Group(); g.position.set(q.en[0], base, -q.en[1]); g.rotation.y = giroDe(q.frente); grupo.add(g);
     const suelo: Suelo = (x, z) => { const [e, n] = aMundo(q, x, z); return altura(e, -n) - base; };
@@ -495,8 +504,13 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   }
   {
     const { g, suelo } = lugar(SUBIDA, altura(SUBIDA.en[0], -SUBIDA.en[1])), o = subida(suelo);
-    casasSubida(suelo, o.gruesa, o.fina, o.fotos);
+    const finos = ZONAS.map(() => new Piezas());
+    casasSubida(suelo, o.gruesa, finos, o.fotos);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelCarniceria(suelo));
+    finos.forEach((p, i) => {
+      const h = new T.Group(), fino = armar(p); h.position.copy(g.position); h.rotation.copy(g.rotation); fino.traverse((q) => { q.castShadow = false; }); h.add(fino); grupo.add(h);
+      piezas.push({ g: h, fino, lejos: 4000, centro: new T.Vector3(ZONAS[i][0], g.position.y, -ZONAS[i][1]) });
+    });
   }
   {
     const { g, suelo } = lugar(PARQUES, altura(PARQUES.en[0], -PARQUES.en[1])), o = parques(suelo);
@@ -533,8 +547,8 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     grupo,
     /** `detalle`: el ajuste de calidad que apaga lo fino (en Papa y Baja). */
     actualizar(camara: T.Vector3, detalle: boolean) {
-      for (const { g, fino, grueso, lejos = LEJOS } of piezas) {
-        const d = g.position.distanceTo(camara), cerca = detalle && d < CERCA_FINO;
+      for (const { g, fino, grueso, lejos = LEJOS, centro } of piezas) {
+        const d = (centro ?? g.position).distanceTo(camara), cerca = detalle && d < CERCA_FINO;
         g.visible = d < lejos; fino.visible = cerca; if (grueso) grueso.visible = !cerca;
       }
     },

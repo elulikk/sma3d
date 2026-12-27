@@ -25,7 +25,7 @@ describe('Casas de la subida', () => {
   });
   it('se arman sanas', () => {
     const g = new Piezas(), f = new Piezas(), m = new Fotos();
-    casasSubida(() => 0, g, f, m);
+    casasSubida(() => 0, g, [f, f, f], m);
     for (const p of [g, f, m]) for (const [, q] of p.juntas()) expect(Array.from(q.getAttribute('position').array as Float32Array).every(Number.isFinite)).toBe(true);
   });
 });
