@@ -71,7 +71,7 @@ export function escuela(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: n
   ventanal('s', FRENTE, -37, y + 5.3, 3.6, 1.3, 5); ventanal('s', FRENTE, -32.2, y + 5.0, 3.8, 1.6, 5);
   // la pilastra que separa, el farol, la mirilla y la bajada blanca
   muro('ladrillo', LAD, [-34.9, -34.35, FRENTE - 0.1, FRENTE + 0.14], y0 + 2.75, y + 6.75);
-  g.suma('pintado', new T.SphereGeometry(0.2, 12, 8).translate(-34.62, y + 5.95, FRENTE + 0.34), 0xf6f3e6);
+  g.suma('pintado', new T.SphereGeometry(0.2, 12, 8).translate(-34.62, y + 5.95, FRENTE + 0.34), 0xf6f3e6); g.luz(-34.62, y + 5.95, FRENTE + 0.4, 8);
   barra(f, 0xd6d6d0, [-29.65, y + 6.7, FRENTE + 0.1], [-29.65, y + 0.1, FRENTE + 0.1], 0.09);
   f.suma('pintado', new T.SphereGeometry(0.11, 10, 6).translate(-33.2, y + 5.1, FRENTE + 0.08), 0x26282a);
   // alero, faja acanalada y el techo de chapa que sube hacia atrás

@@ -78,7 +78,7 @@ export function comisaria(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
   pega(g, 0x9da1a3, 's', 0, -36.2, y - 0.03, 1.4, 2.42, 0.04); pega(g, BLANCO, 's', 0, -36.2, y, 1.28, 2.35, 0.07);
   // dentro del paso: franja azul, lámpara y una ventanita
   for (const [l, at] of [['e', -29.8], ['o', -25.75]] as const) { pega(g, AZUL, l, at, -6.15, y + 2.9, 12.3, 0.2, 0.02); pega(g, VIDRIO, l, at, -5, y + 1.5, 0.5, 0.6, 0.03); }
-  g.caja('pintado', 0.3, 0.12, 0.3, -27.6, y + 3.9, -3, 0xf2e6c0);
+  g.caja('pintado', 0.3, 0.12, 0.3, -27.6, y + 3.9, -3, 0xf2e6c0); g.luz(-27.6, y + 3.85, -3, 6);
   // el paredón azul del límite sur
   muro('revoque', '#2b55b5', [-46.6, -41, -0.35, -0.1], y - 1, y + 2.2); g.caja('pintado', 0.4, 2.9, 0.4, -46.7, y - 0.4, -0.22, 0x8a8a84);
 

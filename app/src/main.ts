@@ -21,6 +21,7 @@ import { Terreno, texturaRuido } from './terreno';
 import { esPared, ponerPedregal } from './pedregal';
 import { cargarRipio } from './ripio';
 import { pedirAsfalto } from './asfalto';
+import { pedirPisos } from './pisos';
 import { Tapas, ubicarTapas } from './tapas';
 import { CERCA, RIPIO_N, acercar, usarRelieve } from './normales';
 import { BRUMA, LUZ, crearAgua, crearCielo, definir } from './ambiente';
@@ -525,7 +526,7 @@ async function iniciar() {
     // En la portada se va cargando la plaza, que es de donde se sale
     const plaza = !jugando && !carga.tapado, centro = jugando || !plaza ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
     if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas(); if (cercos.actualizar(camara.position.x, camara.position.z)) motor.sombrasViejas(); if (rutas.actualizar(camara.position)) motor.sombrasViejas();
-    if ((jugando && alto < 60) || carga.adelanta) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); }
+    if ((jugando && alto < 60) || carga.adelanta) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); pedirPisos(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     singulares.actualizar(camara.position, ajustes.valores.detalleCasas); islita.actualizar(camara.position, ajustes.valores.detalleCasas);
     if (jugando) { carteles3D.actualizar(j.x, j.z, alto); tapas.actualizar(j.x, j.z, alto); }

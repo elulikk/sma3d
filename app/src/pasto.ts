@@ -167,7 +167,7 @@ function mata() {
   const p: number[] = [], h: number[] = [], curva: number[] = [], simple: number[] = [], hojas = 7;
   for (let k = 0; k < hojas; k++) {
     const a = (k * 2.4) % (2 * Math.PI), b = k * 5, hoja = [Math.cos(a), Math.sin(a), 0.25 + 0.75 * resto(k * 0.618 + 0.2), 0.62 + 0.38 * resto(k * 0.7548 + 0.5)];
-    p.push(-1, 0, 0, 1, 0, 0, -0.75, 0.5, 0, 0.75, 0.5, 0, 0, 1, 0); for (let q = 0; q < 5; q++) h.push(...hoja);
+    p.push(-1, 0, 0, 1, 0, 0, -0.85, 0.5, 0, 0.85, 0.5, 0, 0, 1, 0); for (let q = 0; q < 5; q++) h.push(...hoja);
     curva.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 4); simple.push(b, b + 1, b + 4);
   }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('hoja', new T.Float32BufferAttribute(h, 4)); g.setIndex([...curva, ...simple]);
@@ -209,7 +209,7 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
         float corto = step(aDat.y, .5), alto = aPos.w * hoja.w * tam, h = position.y;
         float giro = azar * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro)); vec2 sale = g * hoja.xy;
         // Con la distancia hay menos matas: cada hoja se ensancha, y nunca es más fina que un píxel
-        float ancho = max(mix(.0065 + aPos.w * .014, .0085, corto) * min(3., inversesqrt(max(parte, .08))), dist * .0007) * min(1., tam * 3.);
+        float ancho = max(mix(.012 + aPos.w * .018, .0145, corto) * min(2.2, inversesqrt(max(parte, .08))), dist * .0007) * min(1., tam * 3.);
         vec2 viento = vienA.z * (vienA.xy * (vienRafaga(pie) * .5 - .06) + (.045 + .06 * vienRafaga(pie)) * vec2(sin(vienA.w * 2.7 + pie.x * 1.9 + giro), cos(vienA.w * 2.3 + pie.y * 2.1 + giro)));
         viento /= max(1., length(viento) * 1.3); // por más que sople, no se acuesta del todo
         vec2 corre = sale * (mix(.05, .09, corto) + hoja.z * h * h * aPos.w * .55) + vec2(-sale.y, sale.x) * position.x * ancho + viento * h * h * aPos.w * .6;
@@ -218,7 +218,7 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
         // Al pie, el color del piso un poco más oscuro; en la punta, más claro, unas más verdes y otras más secas. De lejos queda el del piso
         vec3 punta = suelo.rgb * mix(vec3(1.35, 1.5, 1.05), vec3(1.75, 1.6, 1.3), smoothstep(.55, 1., tono));
         punta = mix(punta, dot(suelo.rgb, vec3(.35, .5, .15)) * vec3(2.5, 2.1, 1.15), step(.93, fract(azar * 7.7 + tono * 3.1)) * .8); // alguna brizna seca
-        vPasto = mix(mix(suelo.rgb * .55, punta, h), suelo.rgb, smoothstep(${num(NIVEL.alcance * 0.55)}, ${num(NIVEL.alcance * 0.95)}, dist)) * (.76 + .48 * azar);`)
+        vPasto = mix(mix(suelo.rgb * .3, punta * 1.06, smoothstep(0., .8, h)), suelo.rgb, smoothstep(${num(NIVEL.alcance * 0.55)}, ${num(NIVEL.alcance * 0.95)}, dist)) * (.76 + .48 * azar);`)
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;')
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = vec4(aPos.xyz, 1.);'); // sombra: una por mata, la de su pie
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vPasto;')

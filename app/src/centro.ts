@@ -1,4 +1,5 @@
 import { PATIOS_GLSL } from './patios';
+import { PISOS_GLSL, PISOS_U } from './pisos';
 import * as T from 'three';
 import { marcar } from './dios/dano';
 import { seguirArbolado } from './calle';
@@ -208,15 +209,17 @@ function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, q
         float g = mix(.5, texture2D(tRui, vMundo.xz / ${metros.toFixed(2)}).r, fino) * .5 + texture2D(tRui, vMundo.zx / ${(metros * 11).toFixed(2)}).g * .5;
         diffuseColor.rgb = mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, g));`);
     if (!cordon) {
-      Object.assign(s.uniforms, { tCesped: CESPED.textura, cuantoC: CESPED.cuanto });
-      s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D tCesped; uniform float cuantoC; ${MANCHONES}${patio ? PATIOS_GLSL : ''}\nvoid main() {`)
+      Object.assign(s.uniforms, { tCesped: CESPED.textura, cuantoC: CESPED.cuanto }, PISOS_U);
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D tCesped; uniform float cuantoC; ${PISOS_GLSL} ${MANCHONES}${patio ? PATIOS_GLSL : ''}\nvoid main() {`)
         .replace('#include <color_fragment>', `
-          diffuseColor.rgb = manchones(diffuseColor.rgb, vMundo.xz, fino);
+          diffuseColor.rgb = manchones(diffuseColor.rgb, vMundo.xz, fino); vec3 pisoN = vec3(0., 1., 0.);
           #ifdef CON_RELIEVE
-          if (cuantoC > 0.) diffuseColor.rgb *= mix(1., texture2D(tCesped, vMundo.xz / 1.5).r * 2., .85);
+          if (cuantoC > 0.) diffuseColor.rgb *= mix(1., texture2D(tCesped, vMundo.xz / 1.5).r * 2., .85 - .45 * cuantoP);
+          piso(0, diffuseColor.rgb, pisoN, vMundo.xz, distance(vMundo, cameraPosition), 2.3, .55, 1.);
           #endif
           ${patio ? 'diffuseColor.rgb = patios(diffuseColor.rgb, vec2(vMundo.x, -vMundo.z), fino, texture2D(tRui, vMundo.xz / 1.3).r, texture2D(tRui, vMundo.zx / 27.).g);' : ''}
-          #include <color_fragment>`);
+          #include <color_fragment>`)
+        .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(pisoN - vec3(0., 1., 0.), 0.)).xyz);');
       return;
     }
     Object.assign(s.uniforms, ASFALTO_U);

@@ -503,6 +503,16 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### La bajada al lago (v0.132, hecho)
 - Las rutas no pasan del 13 % (`tender` en `14_caminos.py`): mitad larga corte, algo de relleno. Las calles del pueblo no cambian.
 
+### Más real (v0.143, hecho)
+- Nivel `maxima` y preajuste `superultra`: `realismo.ts` (materiales, copas lejanas) y `posrealismo.ts` (oclusión con rebote, rayos de sol, exposición).
+- De Media para arriba: detalle y relieve de césped, hormigón y asfalto (`pisos.ts`) y de las cortezas (`relieveDeCorteza`, con la misma foto de altura).
+- Sombra entre las hojas, copas que tapan más el sol, pasto más ancho. Las bolas verdes de los modelos se dibujan con hojas (`plantas.ts`).
+- Faroles (`faroles.ts`): cada modelo declara su luz con `Piezas.luz(x, y, z, radio)`. Los 12 más cercanos alumbran de verdad, menos en Baja; el resto deja su mancha en el piso. Un farol nuevo sin `luz` no alumbra.
+- Árboles de Unreal (Megascans): probados solo en esta PC con `?arbol=ornamental:/@fs/…`. No se publican: la licencia no deja repartir los archivos y el repo es público.
+
+### Veredas parejas (v0.142, hecho)
+- La baldosa común va de un solo tono (`TONO_COMUN` en `centro.ts`), sin cambios por tramo.
+
 ### Travesía y el local de al lado (hecho)
 San Martín 999 esquina Elordi (`travesia.ts`). Medidas estimadas por capturas; fondos y costados supuestos.
 

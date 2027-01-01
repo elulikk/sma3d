@@ -9,7 +9,8 @@ import { RIPIO } from './ripio';
 import { ASFALTO, ASFALTO_U } from './asfalto';
 import { celda } from './pedregal';
 import { MANTO, MANTO_GLSL, MANTO_SUELO, conManto } from './manto';
-import { RELIEVE_RIPIO, RIPIO_N, shaderConRelieve } from './normales';
+import { RELIEVE_RIPIO, shaderConRelieve } from './normales';
+import { PISOS_GLSL, PISOS_U } from './pisos';
 
 const CELDAS = 50; // 1 km por bloque
 const PASOS = [1, 2, 5, 10];
@@ -174,12 +175,15 @@ export function texturaRuido(px = 256) {
   return t;
 }
 
+/** La normal del ripio sale de las capas de pisos.ts: acá no entra una textura más. */
+const RELIEVE_PISOS = RELIEVE_RIPIO.replace('uniform sampler2D tRipN; uniform float cuantoN;', '').replace('cuantoN', 'cuantoP').replace('textureGrad(tRipN, u, dx, dy)', 'textureGrad(tPisos, vec3(u, 0.), dx, dy)');
+
 function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Texture) {
   const m = shaderConRelieve(new T.MeshLambertMaterial());
   const tNor = { value: texturaNormales(r) }, tRui = { value: texturaRuido() }; // afuera: el sombreador se vuelve a armar al cambiar ajustes
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, MANTO, {
-      tSat: { value: satelite }, tNor, tRui, tRip: { value: ripio }, tRipN: RIPIO_N.textura, cuantoN: RIPIO_N.cuanto, ...ASFALTO_U,
+      tSat: { value: satelite }, tNor, tRui, tRip: { value: ripio }, ...PISOS_U, ...ASFALTO_U,
       tV0: { value: vias.lejos.textura }, tV1: { value: vias.medio.textura }, tV2: { value: vias.cerca.textura },
       v1: { value: vias.medio.caja }, v2: { value: vias.cerca.caja },
       zona: { value: new T.Vector4(r.x0, r.z0, r.lado, r.n) },
@@ -193,7 +197,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         varying vec3 vMundo; varying vec4 vCorte;
         uniform sampler2D tSat, tNor, tRui, tV0, tV1, tV2;
         uniform vec3 v1, v2; uniform vec4 zona;
-        ${RIPIO}${RELIEVE_RIPIO}${ASFALTO}
+        ${RIPIO}${PISOS_GLSL}${RELIEVE_PISOS}${ASFALTO}
         ${MANTO_GLSL}
         // Cuánto pesa una ventana: 1 adentro, se apaga llegando al borde
         float peso(vec2 u){ vec2 d = min(u, 1. - u); return smoothstep(0., .06, min(d.x, d.y)); }`)
@@ -303,6 +307,10 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         suelo = mix(suelo, liso * rugoso, via.r * .95 * visible);
         nMundo = torcer(nMundo, vMundo.xz, dist, 3., tierra * (1. - huella * .5) * (1. - via.r));
         asfalto(suelo, nMundo, vMundo.xz, dist, calle, g1, g2);
+        float firme = smoothstep(.5, .85, via.r), campo = (1. - tierra) * (1. - smoothstep(.02, .3, via.r)) * (1. - min(1., via.b * 2.)) * (1. - pedregal) * (1. - smoothstep(.1, .5, pelado)) * smoothstep(.6, .8, nPelada.y);
+        piso(0, suelo, nMundo, vMundo.xz, dist, 2.3, .55, campo);
+        piso(1, suelo, nMundo, vMundo.xz, dist, 2.6, .45, firme * hormigon);
+        piso(2, suelo, nMundo, vMundo.xz, dist, 2.1, .4, firme * (1. - hormigon) * .7);
         climHondo = mix(-1., .1 * step(.3, 1. - huella), tierra * step(.5, tierra)); // charcos: en la tierra pocos
         climHondo = mix(climHondo, mix(-.13 + .08 * smoothstep(.6, .66, calle.b) - .03 * smoothstep(.2, .42, calle.g), -.12, hormigon), step(.6, calle.r));
         // El agua escurre hacia los costados de la calle y se junta contra el cordón
