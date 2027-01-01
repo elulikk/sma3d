@@ -33,6 +33,7 @@ export class Personaje {
   }
 
   get hay() { return !!this.mezclador; }
+  /** Montado en algo que ya tiene su sombra. */ sinSombra() { this.sombra.visible = false; }
   /** Se baja la primera vez que hace falta, y queda. */
   cargar(): Promise<void> {
     return (this.pedido ??= new GLTFLoader().loadAsync(`./texturas/personaje.glb?v=${__VERSION__}`).then(({ scene, animations }) => this.armar(scene, animations))

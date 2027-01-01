@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.151.0",
+    "fecha": "2027-01-01",
+    "titulo": "A pedalear",
+    "cambios": [
+      "Ahora se puede andar en bici: elegí «Bici» al entrar, o tocá la tecla 5. Se ve a la persona pedaleando, inclinándose en las curvas.",
+      "Es fácil a propósito: W pedalea, Shift apura, S frena y A y D doblan. En el celular, las flechas y la palanca (hasta el borde para apurar).",
+      "La bici queda donde la dejás, y no rompe nada: contra un poste o una pared, rebota.",
+      "E cambia la cámara y R la vuelve a poner en la calle."
+    ]
+  },
+  {
     "version": "0.150.0",
     "fecha": "2027-01-01",
     "titulo": "Pasto parejo en las plazas",

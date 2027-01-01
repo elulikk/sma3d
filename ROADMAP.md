@@ -411,7 +411,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - Falta: camioneta, vista de adentro, ayudas que se prenden y apagan, barro y nieve, abolladuras. Los cercos y los árboles hoy son firmes
 
 ### Volar sin límite (v0.84, hecho)
-- Tecla V y ajuste `velocidadLibre`. Se sacaron el wingsuit y la bici: no convencieron. No volver a proponerlos
+- Tecla V y ajuste `velocidadLibre`. Se sacaron el wingsuit y la bici: no convencieron. No volver a proponerlos (la bici volvió en v0.151 porque la pidió el usuario)
 
 ### Obeid y Sarmiento a nivel (v0.84.1, hecho)
 
@@ -518,6 +518,11 @@ San Martín 999 esquina Elordi (`travesia.ts`). Medidas estimadas por capturas; 
 
 ### Dársena de taxis en la plaza Sarmiento (hecha)
 Sobre Elordi, frente a Pampero (`DARSENAS` en `herramientas/zona.py`). Largo y hondo estimados por una captura.
+
+### Bici (v0.151, hecho)
+- Pedida otra vez por el usuario (la de v0.85 se había sacado). Ficha `bici` en `vehiculos.ts` con la física de `auto.ts` (`pedales`, `liviano`); dibujo y postura del personaje con IK en `app/src/biciVista.ts`.
+- Modelo «Bike» de Poly by Google (CC BY 3.0), https://poly.pizza/m/edNZoeH3lVP, sin modificar en `texturas/auto/bici.glb`.
+- Sin sonido propio; si se quiere timbre o rueda libre, que sea grabación CC0.
 
 ### Caminar en tercera persona (v0.149, hecho)
 - Personaje `app/src/personaje.ts` (Quaternius, CC0), reutilizable para bici, paracaídas, escoba e hipogrifo; cámara en `app/src/camaraPie.ts`.

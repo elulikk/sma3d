@@ -12,7 +12,7 @@ const a100 = (f: Vehiculo, superficie: Lugar['superficie'] = () => 'asfalto') =>
 
 describe('vehículos', () => {
   it('cada ficha está completa y su modelo existe', () => {
-    for (const [id, f] of Object.entries(VEHICULOS)) { expect(f.id).toBe(id); expect(f.nombre).toBeTruthy(); const g = `app/public/texturas/auto/${f.modelo.archivo}`; expect(existsSync(g), g).toBe(true); const b = readFileSync(g), j = b.subarray(20, 20 + b.readUInt32LE(12)).toString(); for (const n of ['carroceria', 'vidrios', 'rueda']) expect(j).toContain(`"${n}"`); }
+    for (const [id, f] of Object.entries(VEHICULOS)) { expect(f.id).toBe(id); expect(f.nombre).toBeTruthy(); const g = `app/public/texturas/auto/${f.modelo.archivo}`; expect(existsSync(g), g).toBe(true); const b = readFileSync(g), j = b.subarray(20, 20 + b.readUInt32LE(12)).toString(); for (const n of (f as Vehiculo).pedales ? ['Frame', 'Helm', 'Saddle', 'Wheel_a', 'Wheel_b', 'Pedal_a', 'Pedal_b', 'Pedal_c'] : ['carroceria', 'vidrios', 'rueda']) expect(j).toContain(`"${n}"`); }
   });
   it.each([base, pesada, chico])('$id: se queda quieto, anda derecho, dobla sin volcar y frena', (f) => {
     const a = new Auto(plano, f); a.poner(0, 0, 0); for (let i = 0; i < 120; i++) a.paso(nada, 1 / 60); expect(Math.abs(a.y)).toBeLessThan(0.02); expect(a.vel).toBeLessThan(0.05);
@@ -26,6 +26,17 @@ describe('vehículos', () => {
   it.each([base, pesada, chico])('$id: frenar a fondo saliendo de una curva no lo pone en trompo', (f) => {
     const a = new Auto(plano, f); a.poner(0, 0, 0); for (let i = 0; i < 300; i++) a.paso({ ...nada, gas: 1 }, 1 / 60); for (let i = 0; i < 60; i++) a.paso({ ...nada, volante: 1 }, 1 / 60);
     let peor = 0; for (let i = 0; i < 400 && a.vel > 3; i++) { a.paso({ ...nada, freno: 1 }, 1 / 60); peor = Math.max(peor, Math.abs(Math.atan2(a.deriva, a.avance))); } expect(peor).toBeLessThan(0.785); expect(a.vel).toBeLessThan(3.1);
+  });
+  it('la bici: queda quieta, anda a ritmo de paseo, apura con shift, dobla y frena', () => {
+    const f = VEHICULOS.bici, a = new Auto(plano, f); a.poner(0, 0, 0); const andar = (m: Partial<Mando>, s: number) => { for (let i = 0; i < s * 60; i++) a.paso({ ...nada, ...m }, 1 / 60); };
+    andar({}, 2); expect(Math.abs(a.y)).toBeLessThan(0.02); expect(a.vel).toBeLessThan(0.05);
+    andar({ gas: 1 }, 6); expect(a.vel).toBeGreaterThan(5.5); expect(a.vel).toBeLessThan(8); expect(Math.abs(a.x)).toBeLessThan(0.1);
+    andar({ gas: 1, rapido: true }, 6); expect(a.vel).toBeGreaterThan(10); expect(a.vel).toBeLessThan(13.5);
+    const g = a.giro; andar({ gas: 1, volante: 1 }, 1); expect(g - a.giro).toBeGreaterThan(0.4); expect(g - a.giro).toBeLessThan(2); expect(Math.abs(a.rolido)).toBeLessThan(0.2);
+    andar({ freno: 1 }, 1.5); expect(a.vel).toBeLessThan(1.2);
+  });
+  it('la bici sube una cuesta brava y el cordón', () => {
+    const a = new Auto({ ...plano, suelo: (_, z) => (z > -5 ? 0 : z > -8 ? 0.15 : 0.15 + (-8 - z) * 0.18) }, VEHICULOS.bici); a.poner(0, 0, 0); for (let i = 0; i < 600; i++) a.paso({ ...nada, gas: 1 }, 1 / 60); expect(-a.z).toBeGreaterThan(30);
   });
   it('se cambia de vehículo sin rehacer nada', () => { const a = new Auto(plano, base); a.cambiar(chico); a.poner(5, 5, 1); expect(a.ficha.id).toBe('chico'); expect(a.vueltas).toBe(1500); for (let i = 0; i < 60; i++) a.paso({ ...nada, gas: 1 }, 1 / 60); expect(a.vel).toBeGreaterThan(2); });
 });

@@ -6,7 +6,7 @@ import { VEHICULOS, type Vehiculo } from './vehiculos';
  * piso (de ahí salen solos el salto del cordón, el cabeceo al frenar y volar en una loma) y choques con giro. Sin three.js: se prueba solo.
  * Marco del auto: `largo` hacia adelante, `lado` hacia la derecha. giro 0 = norte y crece hacia el oeste, como en jugador.ts; `vira` crece hacia la derecha.
  */
-export interface Mando { /** 0 a 1. */ gas: number; freno: number; /** -1 izquierda, 1 derecha. */ volante: number; mano: boolean }
+export interface Mando { /** 0 a 1. */ gas: number; freno: number; /** -1 izquierda, 1 derecha. */ volante: number; mano: boolean; /** Apurando: solo cuenta en los de pedal. */ rapido?: boolean }
 export interface Redondo { x: number; z: number; r: number }
 /** Algo que se lleva por delante. `frena`: qué parte de la velocidad se come. */
 export interface Rompible { bultos: readonly Redondo[]; frena: number }
@@ -96,16 +96,17 @@ export class Auto<R extends Rompible = Rompible> {
     if (va < 0.8) { if (m.freno > 0.1 && m.gas < 0.1) { if (!this.pisado || (this.parado += h) > 0.8) this.marcha = -1; } else if (m.gas > 0.1) this.marcha = 1; }
     if (this.marcha < 0 && v > 1.2) this.marcha = 1; if (this.marcha > 0 && v < -1.2 && m.gas < 0.1 && m.freno <= 0.1) this.marcha = -1;
     const atras = this.marcha < 0, pedal = atras ? m.freno : m.gas, freno = atras ? m.gas : m.freno; this.gas = pedal; this.frenando = freno > 0.05; this.mano = m.mano;
-    this.engranar(v, pedal, m.mano, pisa > 0, h);
+    const { pedales } = this.ficha; if (pedales) this.vueltas = 0; else this.engranar(v, pedal, m.mano, pisa > 0, h);
     let empuja = 0;
-    if (atras) empuja = v > -REVERSA ? -pedal * 5200 * PESO : 0;
+    if (pedales) { const tope = m.rapido ? pedales.rapido : pedales.tope; empuja = atras ? (v > -REVERSA ? -pedal * pedales.fuerza * 0.6 : 0) : pedal * pedales.fuerza * lim((tope - v) / (tope * 0.3), 0, 1) - Math.max(0, v - pedales.rapido) * 60; }
+    else if (atras) empuja = v > -REVERSA ? -pedal * 5200 * PESO : 0;
     else if (this.corte <= 0 && this.vueltas < CORTE) { const w = this.vueltas / CORTE; empuja = (pedal * PAR * CAMBIOS[this.cambio] / RUEDA) * (0.62 + 1.25 * w - 0.95 * w * w) * 0.9; if (pedal < 0.05 && v > 1) empuja = -Math.min(900, 55 * v); }
     // El freno reparte según el peso que tiene cada eje: así usa todo el agarre sin bloquear ninguno
     const frena = freno * FRENADA * -Math.sign(v) * Math.min(1, va / 0.6), tope = (f: number, n: number, k: number) => lim(f, -n * k, n * k);
     let Ld = tope(empuja * ADELANTE, Nd, mud * 0.94) + frena * mud * Nd, Lt = tope(empuja * (1 - ADELANTE), Nt, mut * 0.94) + frena * mut * Nt;
     if (m.mano) Lt = -Math.sign(v) * 0.6 * mut * Nt * Math.min(1, va / 0.8);
     // Dirección: a más velocidad, menos ángulo, y las ruedas buscan solas hacia dónde va el auto: ayuda a contravolantear
-    const resbala = va > 4 && v > 0 ? Math.atan2(d, v) : 0, maximo = Math.min(0.72, Math.atan(((A + B) * GIRO * G) / Math.max(1, v * v))), meta = lim(m.volante * maximo + lim((m.mano ? resbala * 0.75 : 0), -0.5, 0.5), -0.72, 0.72);
+    const resbala = va > 4 && v > 0 ? Math.atan2(d, v) : 0, maximo = Math.min(0.72, Math.atan(((A + B) * (this.ficha.dobla ?? GIRO) * G) / Math.max(1, v * v))), meta = lim(m.volante * maximo + lim((m.mano ? resbala * 0.75 : 0), -0.5, 0.5), -0.72, 0.72);
     this.dobla = hacia(this.dobla, meta, (Math.abs(m.volante) < 0.05 ? 9 : 7) * h);
     const cd = Math.cos(this.dobla), sd = Math.sin(this.dobla), piso = 2.2, ld = d + this.vira * A, lt = d - this.vira * B;
     const ad = Math.atan2(-(ld * cd - v * sd), Math.max(piso, Math.abs(v * cd + ld * sd))), at = Math.atan2(-lt, Math.max(piso, va));
@@ -139,7 +140,7 @@ export class Auto<R extends Rompible = Rompible> {
 
   /** Las trampas, con las ruedas en el piso y sin freno de mano: gira justo lo que piden las ruedas, la velocidad sigue a la trompa y el freno clava. */
   private ayudar(v: number, freno: number, mu: number, h: number) {
-    const { A, B } = this.k, firme = Math.min(1, mu / AGARRE.asfalto), va = Math.abs(v), puede = (GIRO * G * firme) / Math.max(1, va), pide = lim((v * Math.tan(this.dobla)) / (A + B), -puede, puede);
+    const { A, B } = this.k, firme = Math.min(1, mu / AGARRE.asfalto), va = Math.abs(v), puede = ((this.ficha.dobla ?? GIRO) * G * firme) / Math.max(1, va), pide = lim((v * Math.tan(this.dobla)) / (A + B), -puede, puede);
     this.vira += (pide - this.vira) * (1 - Math.exp(-h * SIGUE));
     const s = Math.sin(this.giro), c = Math.cos(this.giro); let largo = this.avance, lado = this.deriva; const antes = Math.hypot(largo, lado), queda = lado * Math.exp(-h * PEGADO * firme);
     if (Math.abs(lado) < Math.abs(largo) * 0.6) largo = Math.sign(largo) * Math.sqrt(Math.max(0, antes * antes - queda * queda)); // doblando no se pierde velocidad; de un golpe de costado, sí
@@ -179,7 +180,7 @@ export class Auto<R extends Rompible = Rompible> {
     const { l } = this, { MASA, GIRA } = this.k;
     for (const cosa of l.rompibles(this.x, this.z, 6)) {
       let t: ReturnType<Auto['toca']> = null; for (const b of cosa.bultos) if ((t = this.toca(b))) break; if (!t) continue;
-      const u = -(this.vx * t.nx + this.vz * t.nz), va = this.vel; if (cosa.frena > 0.045 && va < 2.6) { this.x += t.nx * t.entra; this.z += t.nz * t.entra; this.golpe(t.px, t.pz, t.nx, t.nz); continue; } // apoyarse despacio en un poste no lo tira
+      const u = -(this.vx * t.nx + this.vz * t.nz), va = this.vel; if (cosa.frena > 0.045 && (va < 2.6 || this.ficha.liviano)) { this.x += t.nx * t.entra; this.z += t.nz * t.entra; this.golpe(t.px, t.pz, t.nx, t.nz); continue; } // apoyarse despacio en un poste no lo tira
       if (u < 0.15 && va < 1) continue;
       const k = 1 - cosa.frena, rx = t.px - this.x, rz = t.pz - this.z; this.sucesos.push({ que: 'rompe', fuerza: Math.min(1, 0.25 + va / 30), x: t.px, z: t.pz, cosa, vx: this.vx, vz: this.vz });
       this.vira += lim(((rx * t.nz - rz * t.nx) * cosa.frena * Math.max(0, u) * MASA) / GIRA, -0.45, 0.45); this.vx *= k; this.vz *= k; if (cosa.frena > 0.045) { this.vc += 0.5 * cosa.frena * Math.min(10, va); this.vy += 0.03 * Math.min(12, va); }

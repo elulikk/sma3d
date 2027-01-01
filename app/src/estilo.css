@@ -58,8 +58,8 @@ body:not(.inicio) #portada{display:none}
 .fino{font-size:.82rem}
 /* Tablero del auto: velocidad, cambio y vueltas del motor */
 #tablero{display:none;position:absolute;right:max(var(--borde),env(safe-area-inset-right));bottom:max(var(--borde),env(safe-area-inset-bottom));padding:.7rem 1.3rem 1.1rem;grid-template-columns:auto auto auto;align-items:baseline;column-gap:.5rem;font-variant-numeric:tabular-nums;pointer-events:none}
-body[data-modo=auto] #tablero{display:grid}body[data-modo=auto] #dVel{display:none}
-body[data-modo=auto] #datos{max-width:calc(100% - 2*var(--borde) - 14rem)}
+body:is([data-modo=auto],[data-modo=bici]) #tablero{display:grid}body:is([data-modo=auto],[data-modo=bici]) #dVel{display:none}body[data-modo=bici] :is(#tMarcha,#tablero u){display:none}
+body:is([data-modo=auto],[data-modo=bici]) #datos{max-width:calc(100% - 2*var(--borde) - 14rem)}
 #tVel{font-size:2.9rem;line-height:1;min-width:5.4rem;text-align:right}#tablero span{opacity:.75}#tMarcha{font-style:normal;font-weight:700;font-size:1.5rem;color:var(--lenga-clara);min-width:1.2rem;text-align:center}
 #tablero u{grid-column:1/-1;height:5px;margin-top:.35rem;border-radius:3px;background:linear-gradient(90deg,var(--papel) 78%,var(--lenga) 90%);clip-path:inset(0 calc(100% - var(--vueltas,0)*100%) 0 0 round 3px)}
 #dVel{font-size:1.4rem;line-height:1.3;min-width:5.6rem}
@@ -67,6 +67,7 @@ body[data-modo=auto] #datos{max-width:calc(100% - 2*var(--borde) - 14rem)}
 #bCopiar{display:flex;align-items:center;gap:.35rem;padding:0;border-radius:4px}#bCopiar:hover{color:var(--lenga-clara)}
 #bCopiar .ic{width:1rem;height:1rem}
 @media(max-width:1000px){#dCamara{display:none}}
+@media(max-width:900px){#barraModos kbd{display:none}}
 #brujula{grid-row:span 2;position:relative;height:3rem;overflow:hidden;-webkit-mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent);mask:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}
 #brujula::after{content:"";position:absolute;left:50%;top:0;width:2px;height:1.75rem;margin-left:-1px;background:var(--lenga);border-radius:1px}
 .cinta{position:absolute;left:50%;top:0;width:1280px;height:100%;will-change:transform}
@@ -155,8 +156,8 @@ body:not([data-modo=caminar]) #tCam{display:none}
   #subebaja{position:absolute;right:max(1.4rem,env(safe-area-inset-right));bottom:7.5rem;display:grid;gap:.6rem}
   #subebaja button{display:grid;place-items:center;width:3.6rem;height:3.6rem;padding:0;touch-action:none;background:var(--vidrio);border-radius:13px;outline:1.5px solid var(--linea);outline-offset:-5px}
   #subebaja button:active{background:var(--lenga)}
-  body:not([data-modo=volar]):not([data-modo=auto]) #tBaja{display:none}
-  body[data-modo=auto] #datos{max-width:calc(100% - 2*var(--borde))}
+  body:not([data-modo=volar]):not([data-modo=auto]):not([data-modo=bici]) #tBaja{display:none}
+  body:is([data-modo=auto],[data-modo=bici]) #datos{max-width:calc(100% - 2*var(--borde))}
   #tablero{bottom:auto;right:50%;top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.4rem);transform:translateX(50%);padding:.45rem 1rem .7rem}#tVel{font-size:1.9rem;min-width:3.6rem}
 }
 @media (max-width:1240px){
@@ -180,7 +181,7 @@ body:not([data-modo=caminar]) #tCam{display:none}
   #dAjustes{margin:auto 0 0;width:100vw;max-width:none;height:58dvh;border-radius:16px 16px 0 0;padding-right:1.1rem}
 }
 @media (max-height:480px) and (orientation:landscape){ /* celular acostado */
-  #portada{--alto:3.2rem}#portada h1{font-size:1.9rem}#portada h1 span{display:inline}.modos{flex-wrap:nowrap;gap:.5rem}#bAjustes0,#bPantalla0{white-space:nowrap;padding-left:.5rem;padding-right:.5rem}.modos button[data-modo]{flex:none;min-width:0;padding:.7rem .9rem .7rem .8rem;column-gap:.5rem}.modos button[data-modo] span{display:none}.modos .ic{grid-row:auto}#estado{margin:.3rem 0 .6rem}
+  #portada{--alto:3.2rem}#portada h1{font-size:1.9rem}#portada h1 span{display:inline}.modos{flex-wrap:wrap;gap:.5rem}#bAjustes0,#bPantalla0{white-space:nowrap;padding-left:.5rem;padding-right:.5rem}.modos button[data-modo]{flex:none;min-width:0;padding:.7rem .9rem .7rem .8rem;column-gap:.5rem}.modos button[data-modo] span{display:none}.modos .ic{grid-row:auto}#estado{margin:.3rem 0 .6rem}
   #palanca,#subebaja{bottom:5.9rem}
   #actualizar{bottom:auto;top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.4rem)}
   #palanca{width:6.5rem;height:6.5rem}

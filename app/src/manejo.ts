@@ -7,9 +7,10 @@ import type { Pieza } from './muebles';
 import { Marcas, Polvareda } from './polvareda';
 import { Restos } from './restos';
 import type { Golpe } from './derrumbe';
-import { VEHICULOS, type IdVehiculo } from './vehiculos';
+import { BiciVista } from './biciVista';
+import { VEHICULOS, type Vehiculo } from './vehiculos';
 
-/** Todo lo de andar en auto junto: la física (auto.ts), lo que se ve, lo que se oye y lo que se rompe. main.ts solo le dice cuándo. */
+/** Todo lo de andar en un vehículo (auto o bici) junto: la física (auto.ts), lo que se ve, lo que se oye y lo que se rompe. main.ts solo le dice cuándo. */
 interface Casa {
   suelo(x: number, z: number): number; liso(x: number, z: number): number; agua(x: number, z: number): number; adentro(x: number, z: number): boolean; calzada: Calzada; granito: T.Texture; mojado(): number;
   pared(x: number, z: number, deX: number, deZ: number): boolean; edificio(x: number, z: number): boolean; troncos(x: number, z: number, d: number): Redondo[];
@@ -27,17 +28,16 @@ type Cosa = Rompible & { pieza: Pieza };
 const HUMO = new T.Color(0.62, 0.62, 0.64), TIERRA = new T.Color(0.4, 0.31, 0.22), PASTO = new T.Color(0.26, 0.23, 0.13), MADERA = new T.Color(0.3, 0.2, 0.11), HOJA = new T.Color(0.12, 0.22, 0.06), CHISPA = new T.Color(2.6, 1.5, 0.5), GRIS = new T.Color(0.35, 0.36, 0.38), POLVO = new T.Color(0.5, 0.46, 0.4);
 
 export class Manejo {
-  readonly grupo = new T.Group(); readonly auto: Auto<Cosa>; readonly vista: AutoVista; readonly camara = new CamaraAuto(); readonly sonido = new SonidoAuto(); readonly restos: Restos; private polvo = new Polvareda(); private marcas: Marcas;
+  readonly grupo = new T.Group(); readonly auto: Auto<Cosa>; readonly vista: AutoVista | BiciVista; readonly camara = new CamaraAuto(); readonly sonido = new SonidoAuto(); readonly restos: Restos; private polvo = new Polvareda(); private marcas: Marcas;
   /** Si hay un auto en el mundo, manejado o estacionado. */ puesto = false; /** Partículas: 0 a 1. */ detalle = 1;
   apartar: (x: number, z: number, vx: number, vz: number) => void = () => {};
   private bueno: { x: number; z: number; giro: number } | null = null; private reloj = 0; private cosas = new WeakMap<Pieza, Cosa>(); private cerca: Cosa[] = []; private duros: Redondo[] = []; private deben = [0, 0, 0, 0]; private hundido = 0;
-  constructor(private c: Casa) {
-    this.auto = new Auto<Cosa>({ suelo: c.suelo, liso: c.liso, agua: c.agua, adentro: c.adentro, mojado: c.mojado, pared: c.pared, superficie: (x, z) => c.calzada.en(x, z), troncos: () => this.duros, rompibles: () => this.cerca });
-    this.vista = new AutoVista(c.suelo); this.restos = new Restos(c.suelo, c.granito); this.marcas = new Marcas(c.suelo); this.grupo.add(this.vista.grupo, this.vista.suelto, this.restos.grupo, this.polvo.malla, this.marcas.malla);
+  constructor(private c: Casa, ficha: Vehiculo = VEHICULOS.rally) {
+    this.auto = new Auto<Cosa>({ suelo: c.suelo, liso: c.liso, agua: c.agua, adentro: c.adentro, mojado: c.mojado, pared: c.pared, superficie: (x, z) => c.calzada.en(x, z), troncos: () => this.duros, rompibles: () => this.cerca }, ficha);
+    if (ficha.pedales) this.sonido.activo = false; // la bici no hace ruido de motor
+    this.vista = ficha.pedales ? new BiciVista(c.suelo) : new AutoVista(c.suelo); this.restos = new Restos(c.suelo, c.granito); this.marcas = new Marcas(c.suelo); this.grupo.add(this.vista.grupo, this.vista.suelto, this.restos.grupo, this.polvo.malla, this.marcas.malla);
   }
-  /** Cambia de vehículo: a uno de vehiculos.ts, en el mismo lugar si ya había uno. */
-  elegir(id: IdVehiculo) { const { auto } = this, { x, z, giro } = auto; if (auto.ficha.id === id) return; auto.cambiar(VEHICULOS[id]); if (this.puesto) { this.cargar(); this.traer(x, z, giro); } }
-  private cargar() { void this.vista.cargar(this.auto.ficha).then(() => { if (this.puesto) this.vista.ver(true); }, (e) => { console.warn('auto', e); this.c.avisar('No se pudo cargar el auto: revisá la conexión'); }); }
+  private cargar() { void this.vista.cargar(this.auto.ficha).then(() => { if (this.puesto) this.vista.ver(true); }, (e) => { console.warn('vehículo', e); this.c.avisar('No se pudo cargar el vehículo: revisá la conexión'); }); }
   /** Se sube: al que quedó cerca, o a uno nuevo en la calle más próxima. */
   subir(x: number, z: number, giro: number) {
     this.sonido.abrir(); this.cargar();
@@ -54,8 +54,8 @@ export class Manejo {
   /** La tecla R: donde está, pero derecho y en la calle. */
   enderezar() { const { x, z, giro } = this.bueno ?? this.auto; this.traer(x, z, giro); }
   /** Dónde queda parado el que se baja: del lado del volante. */
-  bajar(): [number, number] { this.sonido.paso(false, 0, 0, 0, 0, false, false); this.auto.vx = this.auto.vz = this.auto.vira = 0; return this.auto.punto(0.2, -this.auto.ficha.medidas.ancho - 0.8); }
-  otraVista() { const i = VISTAS.findIndex(([v]) => v === this.camara.cual), [v, nombre] = VISTAS[(i + 1) % VISTAS.length]; this.camara.cual = v; this.camara.saltar(); return nombre; }
+  bajar(): [number, number] { if (this.vista instanceof BiciVista) this.vista.dejar(this.auto); this.sonido.paso(false, 0, 0, 0, 0, false, false); this.auto.vx = this.auto.vz = this.auto.vira = 0; return this.auto.punto(0.2, -this.auto.ficha.medidas.ancho - 0.8); }
+  otraVista() { const i = VISTAS.findIndex(([v]) => v === this.camara.cual), [v, nombre] = VISTAS[(i + 1) % VISTAS.length]; this.camara.cual = v; this.camara.saltar(); return v === 'capot' && this.auto.ficha.pedales ? 'Desde los ojos' : nombre; }
   /** Para el que camina: el auto estacionado también ocupa lugar. */
   ocupa(x: number, z: number) { if (!this.puesto) return false; const { auto } = this, { ancho, punta, cola } = auto.ficha.medidas, dx = x - auto.x, dz = z - auto.z, s = Math.sin(auto.giro), c = Math.cos(auto.giro); return Math.abs(-s * dx - c * dz) < Math.max(punta, cola) + 0.24 && Math.abs(c * dx - s * dz) < ancho + 0.25; }
 
@@ -69,18 +69,18 @@ export class Manejo {
     const { auto, camara, c } = this; this.juntar(auto.x, auto.z, 7 + auto.vel * 0.12); const vx = auto.vx, vz = auto.vz; auto.paso(m, dt);
     const rotos = new Set<Pieza>(); for (const s of auto.sucesos) {
       if (s.que === 'rompe') { if (!rotos.has(s.cosa.pieza)) { rotos.add(s.cosa.pieza); this.romper(s.cosa.pieza, s.x, s.z, s.vx, s.vz, s.fuerza); } }
-      else if (s.que === 'choque') { camara.sacudir(s.fuerza * 1.1); this.sonido.golpe(s.fuerza, 900 + 1800 * s.fuerza, 0.35 + 0.4 * s.fuerza, 170); this.astillas(s.x, auto.y + 0.5, s.z, 4 + 14 * s.fuerza, CHISPA, 0.05); this.demoler(s.x, s.z, s.fuerza, vx, vz); }
+      else if (s.que === 'choque') { if (auto.ficha.liviano) { camara.sacudir(s.fuerza * 0.7); continue; } camara.sacudir(s.fuerza * 1.1); this.sonido.golpe(s.fuerza, 900 + 1800 * s.fuerza, 0.35 + 0.4 * s.fuerza, 170); this.astillas(s.x, auto.y + 0.5, s.z, 4 + 14 * s.fuerza, CHISPA, 0.05); this.demoler(s.x, s.z, s.fuerza, vx, vz); }
       else if (s.que === 'cordon') { camara.sacudir(0.16 + 0.3 * s.fuerza); this.sonido.golpe(0.25 + 0.4 * s.fuerza, 330, 0.16); }
       else { camara.sacudir(0.25 + 0.6 * s.fuerza); this.sonido.golpe(0.4 + 0.5 * s.fuerza, 420, 0.3); for (const [l, d] of [[1.2, -0.8], [1.2, 0.8], [-1.2, -0.8], [-1.2, 0.8]]) { const [x, z] = auto.punto(l, d); this.nube(x, z, 3, 0.6); } }
     }
-    this.restos.apartar(auto.x, auto.z, auto.vx, auto.vz); this.apartar(auto.x, auto.z, auto.vx, auto.vz); this.gomas(dt);
+    this.restos.apartar(auto.x, auto.z, auto.vx, auto.vz); this.apartar(auto.x, auto.z, auto.vx, auto.vz); if (!auto.ficha.liviano) this.gomas(dt);
     if ((this.reloj += dt) > 0.5) { this.reloj = 0; if (!auto.volando && auto.agua < 0.1 && auto.vel < 60 && auto.ruedas.every((r) => r.superficie !== 'pasto') && auto.entra(auto.x, auto.z, auto.giro)) this.bueno = { x: auto.x, z: auto.z, giro: auto.giro }; }
-    this.hundido = auto.agua > 0.95 ? this.hundido + dt : 0; if (this.hundido > 0.7) { c.avisar('El auto no flota: de vuelta a la calle'); this.enderezar(); }
-    const patina = Math.max(...auto.ruedas.map((r) => r.patina)), suelto = auto.ruedas[2].superficie === 'tierra' || auto.ruedas[2].superficie === 'pasto'; this.sonido.paso(true, auto.vueltas, auto.gas, auto.vel, patina, suelto, !auto.volando, auto.ficha.motor.corte, auto.ficha.sonido); this.vista.poner(auto);
+    this.hundido = auto.agua > 0.95 ? this.hundido + dt : 0; if (this.hundido > 0.7) { c.avisar(auto.ficha.liviano ? 'Al agua no: de vuelta a la calle' : 'El auto no flota: de vuelta a la calle'); this.enderezar(); }
+    const patina = Math.max(...auto.ruedas.map((r) => r.patina)), suelto = auto.ruedas[2].superficie === 'tierra' || auto.ruedas[2].superficie === 'pasto'; this.sonido.paso(true, auto.vueltas, auto.gas, auto.vel, patina, suelto, !auto.volando, auto.ficha.motor.corte, auto.ficha.sonido); this.vista.poner(auto, dt);
   }
   /** Un cuadro, se maneje o no: lo que quedó en el aire sigue. `px`: tamaño de un píxel a un metro. */
   siempre(dt: number, px: number) { if (!this.puesto) return; this.restos.paso(dt); this.polvo.paso(dt, px); }
-  seguir(camara: T.PerspectiveCamera, dt: number, sacudon: number) { this.vista.grupo.visible = this.vista.hay && this.camara.cual !== 'capot'; this.camara.seguir(camara, this.auto, dt, sacudon, (x, z) => !this.c.edificio(x, z), this.c.suelo); }
+  seguir(camara: T.PerspectiveCamera, dt: number, sacudon: number) { if (this.vista instanceof BiciVista) this.vista.desdeArriba(this.camara.cual === 'capot'); else this.vista.grupo.visible = this.vista.hay && this.camara.cual !== 'capot'; this.camara.seguir(camara, this.auto, dt, sacudon, (x, z) => !this.c.edificio(x, z), this.c.suelo); }
   callar() { this.sonido.paso(false, 0, 0, 0, 0, false, false); }
   /** Lo que aparece más tarde, para dejar listos sus sombreadores. */ get preparar(): T.Object3D[] { return [this.grupo]; }
   get marcha() { return this.auto.marcha < 0 && this.auto.avance < 0.5 && this.auto.avance > -this.auto.ficha.motor.reversa - 1 ? 'R' : String(this.auto.cambio + 1); }
