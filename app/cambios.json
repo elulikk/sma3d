@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.159.0",
+    "fecha": "2027-01-01",
+    "titulo": "Armadura para volar",
+    "cambios": [
+      "Con el traje de vuelo ahora se ve una armadura: flota, se tiende al avanzar, frena con las palmas, se ladea en las curvas y aterriza de rodillas.",
+      "Las llamas salen de las palmas y de las botas.",
+      "Se baja recién cuando hace falta y pesa unos 280 KB.",
+      "Modelo «Iron-Man Mark 85 | Rigged», de 9A Films / Nihar Arora (CC BY 4.0); el crédito está en «Acerca de»."
+    ]
+  },
+  {
     "version": "0.158.0", "fecha": "2027-01-01", "titulo": "Todo en la plaza",
     "cambios": [
       "Los ocho pickups están juntos en la plaza San Martín, alrededor de donde aterrizás.",
