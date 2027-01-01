@@ -95,6 +95,13 @@ for m in polygonize(unary_union([l for l, _ in calles])):
             if s.area > 400 and en_detalle(s.centroid.x, s.centroid.y) and not abierta(s):
                 manzanas.append(s.simplify(0.03)); esquinas.append(q)
 
+# Dársenas: el cordón se mete en la vereda por unos metros y queda como un tercer carril. Por captura de calle (parada de taxi de la plaza Sarmiento, sobre
+# Elordi frente a Pampero): el largo y los 2,5 m de hondo son estimados. Los cuatro puntos del borde nuevo y, detrás, dos en la calzada.
+DARSENAS = [[(428.19, 194.09), (430.86, 195.23), (432.19, 198.51), (421.64, 223.36), (418.36, 224.68), (415.69, 223.55)]]
+darsenas = unary_union([Polygon(d) for d in DARSENAS])
+manzanas = [m.difference(darsenas) if m.intersects(darsenas) else m for m in manzanas]
+assert all(m.geom_type == "Polygon" for m in manzanas), "una dársena partió una manzana"
+
 def acera(cordon, atras, ancho, radio):
     # las puntas del lote se estiran 20 m, así el cordón termina derecho y no doblando hacia adentro
     largo = lambda a, b: tuple(np.array(a, float) + (np.array(a, float) - b) / np.linalg.norm(np.array(a, float) - b) * 20)
@@ -330,7 +337,7 @@ solidos = manzanas + canteros + list(aceras.values())
 zona = unary_union(manzanas + list(aceras.values())).buffer(14)
 # Asfalto: la calle, más las esquinas redondeadas, metido 30 cm por debajo de las veredas para que no quede luz
 bordes = unary_union([m.boundary.buffer(.3) for m in solidos] + esquinas).intersection(asfaltada.buffer(3))
-asfalto = limpio(zona.intersection(asfaltada.union(bordes)).difference(unary_union([m.buffer(-.3) for m in solidos] + [l.buffer(-.3) for l in lotes])))
+asfalto = limpio(zona.intersection(unary_union([asfaltada, bordes, darsenas])).difference(unary_union([m.buffer(-.3) for m in solidos] + [l.buffer(-.3) for l in lotes])))
 
 CRUCE_ASFALTO = Point(900, 345)     # San Martín, Koessler y Curruhuinca: el mapa dice hormigón, pero en las capturas de la calle es asfalto viejo sin juntas
 def hormigonados():
@@ -484,7 +491,7 @@ anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
 sal = {"origen": [ox, oy], "alto": ALTO, "borde": BORDE, "tierra": {k: l for k, l in enumerate(contornos) if l}, "manzanas": [anillo(m.exterior) for m in solidos], "isletas": [anillo(m.exterior) for m in isletas], "separador": anillo(separador.exterior), "lotes": [anillo(l.exterior) for l in lotes],
        "rampas": {"fondo": RAMPA["fondo"], "filo": RAMPA["filo"], "lineas": {k: [[round(v, 2) for p in l.coords for v in p] for l in lineas_de(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g)] for k, g in rampas.items()}},
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
-       "hormigon": hormigonados(),
+       "hormigon": hormigonados() + [[431.39, 196.54, 419.67, 224.15, 3.4]],
        "veredas": veredas, **{k: plano(t) for k, t in capas.items()}}
 (CRUDO / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
 
