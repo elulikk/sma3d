@@ -103,6 +103,7 @@ import { crearBrujula, crearPanel } from './panel';
 import { ModoDios } from './dios/modo';
 import { intocable } from './dios/dano';
 import { Derrumbe, type Duro } from './derrumbe';
+import { golpes } from './golpes';
 import { texturaAlturas } from './entorno';
 
 declare const __VERSION__: string;
@@ -292,8 +293,8 @@ async function iniciar() {
   // Lo que se rompe a golpes con el auto (derrumbe.ts). No se guarda: al recargar está entero
   const duro = (x: number, z: number, margen: number): Duro | null => {
     if (dios?.arrasado(x, z)) return null;
-    const e = chunks.edificioEn(x, z, margen); if (e) return { alto: e.pisos * e.alto + 2, color: 'anillo' in e ? casas?.coloresDe(e as Casa).muro : (e as { color?: string }).color };
-    if (propias.en(x, z, margen) || mudados.en(x, z, margen)) return { alto: 7 };
+    const e = chunks.edificioEn(x, z, margen); if (e) return { de: e, alto: e.pisos * e.alto + 2, color: 'anillo' in e ? casas?.coloresDe(e as Casa).muro : (e as { color?: string }).color };
+    const otra = propias.en(x, z, margen) ?? mudados.en(x, z, margen); if (otra) return { de: otra, alto: 7 };
     return cercos.hay(x, z, margen + 0.3) ? { alto: 2, color: '#7a5a3a', blando: true } : null;
   };
   const derrumbe = new Derrumbe((x, z) => relieve.altura(x, z) + chunks.escalon(x, z), duro), roto = (x: number, z: number) => derrumbe.rotura.roto(x, z);
@@ -310,13 +311,16 @@ async function iniciar() {
     suelo: (x, z) => { const t = relieve.altura(x, z); return t + subido(x, z) + enRisco(x, z) - arroyos.hondura(x, z, t, false); }, liso: (x, z) => relieve.altura(x, z), agua: (x, z) => cotaAgua(mundo.lagos, x, z), adentro: (x, z) => relieve.adentro(x, z, 30), mojado: () => CLIMA_U.climA.value.z,
     calzada: new Calzada(mundo.vias, (x, z) => chunks.escalon(x, z)), granito, avisar, edificio: (x, z) => !dios?.arrasado(x, z) && !roto(x, z) && (!!chunks.edificioEn(x, z, 0.2) || propias.choca(x, z) || mudados.choca(x, z)),
     pared: (x, z, a, b) => arroyos.choca(x, z, a, b, false) || !dios?.arrasado(x, z) && !roto(x, z) && (!!chunks.edificioEn(x, z, 0.05) || !!riscos?.encima.choca(x, z, a, b) || chocaMuelle(x, z, a, b) || chocaCostanera(x, z, a, b) || !!maleza?.choca(x, z, a, b) || cercos.choca(x, z, a, b) || propias.choca(x, z) || mudados.choca(x, z)),
-    troncos: (x, z, d) => arboles?.troncos(x, z, d).filter((t) => !dios?.arrasado(t.x, t.z) && !roto(t.x, t.z)) ?? [], muebles: (x, z, d) => chunks.mueblesCerca(x, z, d).filter((p) => !dios?.arrasado(p.bultos[0].x, p.bultos[0].z)), romper: (p) => chunks.romperMueble(p), cortar: (x, z) => chunks.cortarCables(x, z), cambioSombra: () => motor.sombrasViejas(), golpear: (x, z, dx, dz, v) => derrumbe.golpe(x, z, dx, dz, v), aguantaNo: (p, v) => derrumbe.mueble(p, v),
+    troncos: (x, z, d) => arboles?.troncos(x, z, d).filter((t) => !dios?.arrasado(t.x, t.z) && !roto(t.x, t.z)) ?? [], muebles: (x, z, d) => chunks.mueblesCerca(x, z, d).filter((p) => !dios?.arrasado(p.bultos[0].x, p.bultos[0].z)), romper: (p) => chunks.romperMueble(p), cortar: (x, z) => chunks.cortarCables(x, z), cambioSombra: () => motor.sombrasViejas(), golpear: (x, z, dx, dz, v) => derrumbe.golpe(x, z, dx, dz, v), aguantaNo: (p, v) => derrumbe.mueble(p, v), trizas: (t, x, y, z, vx, vz, f) => derrumbe.trizas(t, x, y, z, vx, vz, f),
     tumbar: (x, z, dx, dz, v) => { const t = arboles?.troncos(x, z, 2.5).find((q) => !roto(q.x, q.z) && Math.hypot(q.x - x, q.z - z) < q.r + 0.8); return !!t && derrumbe.arbol(t, dx, dz, v); },
   };
   // Cada uno queda donde se lo dejó; `manejo` es el último al que se subió
   const autoManejo = new Manejo(casa), biciManejo = new Manejo(casa, VEHICULOS.bici), vehiculos = [autoManejo, biciManejo]; let manejo: Manejo | Barco = autoManejo;
   for (const v of vehiculos) { v.apartar = (x, z, vx, vz) => derrumbe.escombros.apartar(x, z, vx, vz); escena.add(v.grupo); intocable(v.vista.suelto); }
-  escena.add(derrumbe.escombros.malla, derrumbe.caidos.grupo); ajustes.registrar('sonidoAuto', (si) => { autoManejo.sonido.activo = si; if (!si) autoManejo.callar(); }); ajustes.registrar('salpicaduras', (si) => { for (const v of vehiculos) v.detalle = si ? 1 : 0.35; }); document.addEventListener('visibilitychange', () => { if (document.hidden) manejo.callar(); });
+  escena.add(derrumbe.escombros.grupo, derrumbe.caidos.grupo, derrumbe.polvo.malla); intocable(derrumbe.polvo.malla);
+  // Cuántos pedazos y cuánto polvo según el equipo y la calidad elegida
+  const nivelRotura = () => derrumbe.nivel(ajustes.preajuste === 'superultra' ? 2 : matchMedia('(pointer: coarse)').matches || ajustes.preajuste === 'baja' || ajustes.preajuste === 'papa' ? 0 : 1); ajustes.alCambiar(nivelRotura); nivelRotura(); golpes.ojo = camara.position;
+  ajustes.registrar('sonidoAuto', (si) => { golpes.activo = si; autoManejo.sonido.activo = si; if (!si) autoManejo.callar(); }); ajustes.registrar('salpicaduras', (si) => { for (const v of vehiculos) v.detalle = si ? 1 : 0.35; }); document.addEventListener('visibilitychange', () => { if (document.hidden) manejo.callar(); });
   // ---------- caminar en tercera persona (personaje.ts y camaraPie.ts)
   const personaje = new Personaje(), camaraPie = new CamaraPie(); escena.add(personaje.grupo); let pidiendoPersonaje = false;
   const traerPersonaje = () => {
@@ -564,7 +568,7 @@ async function iniciar() {
     else if (k === 'KeyV') { ajustes.poner('velocidadLibre', !ajustes.valores.velocidadLibre); avisar(ajustes.valores.velocidadLibre ? 'Sin velocidad máxima: con Shift seguís acelerando' : 'Velocidad máxima según la altura'); }
   }, (e) => { if (dios?.rueda(e)) return true; if (j.modo !== 'caminar' || !ajustes.valores.camaraPie) return false; camaraPie.acercar(e.deltaY < 0 ? 1 / 1.15 : 1.15); return true; });
   dios = new ModoDios({
-    render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), boton: $('bDios'), lugar: $('dios'), barra: $('poderesParca'), enRisco,
+    render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, ruina: (x, z, r) => derrumbe.ruina(x, z, r), huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), boton: $('bDios'), lugar: $('dios'), barra: $('poderesParca'), enRisco,
     jugando: () => jugando && !carga.tapado, rumbo: () => Math.atan2(-Math.cos(j.giro), -Math.sin(j.giro)), sombras: () => motor.sombrasViejas(), nublar: (si) => clima.elegir(si ? 'nublado' : ajustes.valores.clima), apoyar: () => { for (const f of alCortar) f(); },
     otras: () => { const l = casas?.todas ?? []; if (l.length !== otras.n) otras = { n: l.length, a: [...l.map((c) => c.anillo), ...indice.hitos.edificios.map((e) => e.anillos[0].map((v, i) => v + indice.hitos.origen[i % 2]))] }; return otras.a; },
     tapar: () => { carga.que = 'el modo dios'; carga.cambio(['sombras']); }, reconstruido: () => derrumbe.borrar(),
@@ -747,7 +751,7 @@ async function iniciar() {
       if ((faltaEscuchar -= dt) < 0) { faltaEscuchar = 0.4; lejosAgua = distanciaAlAgua(j.x, j.z, (x, z) => bajoElLago(mundo.lagos, relieve, x, z)); lejosArroyo = distanciaAlArroyo(j.x, j.z, datosArroyos.cauces); }
       ambiente.paso(mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.modo === 'salto' && salto.salto.fase === 'libre' ? j.vel * 2.2 : j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' || j.modo === 'salto' && salto.salto.fase === 'avion' }));
     }
-    for (const v of vehiculos) v.siempre(dt, pixel); if (jugando) barco.siempre(dt, j.x, j.z, j.modo === 'caminar' && ganados.tiene('lancha')); derrumbe.escombros.paso(dt); derrumbe.caidos.paso(dt); derrumbe.rotura.seguir(j.x, j.z, j.y); const estela = j.modo === 'lancha' ? barco.estela : null;
+    for (const v of vehiculos) v.siempre(dt, pixel); if (jugando) barco.siempre(dt, j.x, j.z, j.modo === 'caminar' && ganados.tiene('lancha')); derrumbe.paso(dt, pixel); derrumbe.rotura.seguir(j.x, j.z, j.y); const estela = j.modo === 'lancha' ? barco.estela : null;
     if (j.modo === 'lancha') salpica.paso(dt, t, estela ?? j, estela ? lacar.cota : -Infinity, pixel, !!estela, { gotas: 0.35, arrastre: 0.25 });
     else salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
     const cercano = Math.min(j.modo === 'salto' ? (salto.salto.fase === 'avion' ? 4 : 1) : trajeVuelo.grupo.visible ? 1.5 : personaje.grupo.visible || montura(j.modo) ? 0.15 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos

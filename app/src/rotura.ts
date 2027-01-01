@@ -49,6 +49,11 @@ export class Rotura {
     }
     this.subir(); return nuevas;
   }
+  /** Una columna de lo que se viene abajo: de `y0` a `y1` ya no hay nada. Después hay que llamar a `subir`. */
+  columna(x: number, z: number, y0: number, y1: number) {
+    const i = Math.floor(x / CELDA), j = Math.floor(z / CELDA), h = this.huecos.get(clave(i, j)), hay = h && h[1] > h[0], alto = hay ? Math.max(h[1], y1) : y1;
+    this.poner(i, j, [hay ? Math.min(h[0], y0) : y0, alto, 0.5, alto + 0.9]);
+  }
   /** Saca lo que está plantado justo ahí (un árbol): no quema ni raja alrededor. */
   quitar(x: number, z: number, piso: (x: number, z: number) => number) {
     for (let i = Math.floor((x - 0.45) / CELDA); i <= (x + 0.45) / CELDA; i++) for (let j = Math.floor((z - 0.45) / CELDA); j <= (z + 0.45) / CELDA; j++) {
@@ -87,5 +92,6 @@ export class Rotura {
     const o = (v * N + u) * 4, d = this.datos!, f = T.DataUtils.toHalfFloat, hay = y1 > y0;
     d[o] = f(hay ? y0 - this.base : 0); d[o + 1] = f(hay ? y1 - this.base : 0); d[o + 2] = f(tizne); d[o + 3] = f(hasta - this.base);
   }
-  private subir() { if (this.textura) this.textura.needsUpdate = true; }
+  /** Manda a la placa lo que cambió. */
+  subir() { if (this.textura) this.textura.needsUpdate = true; }
 }

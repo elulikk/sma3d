@@ -25,6 +25,7 @@ const azar = Math.random, entre = (a: number, b: number) => a + azar() * (b - a)
 export interface Lugar {
   relieve: Relieve; lagos: Lago[]; dano: Dano; sonido: Sonido; ruido: T.Texture; alturas: T.Texture; version: string;
   edificios(): Huella[]; ojo: T.Vector3; avisar(t: string): void; sombras(): void; nublar(si: boolean): void; destello(f: number): void; apoyar(): void;
+  /** El cascote y el ruido de un edificio que cae cerca (derrumbe.ts). */ ruina(x: number, z: number, r: number): void;
 }
 
 /** Cada desastre es una lista de actos que avanzan con el reloj; lo que rompen pasa por Dano. Todo se corta y se borra con `reconstruir`. */
@@ -78,7 +79,7 @@ export class Desastres {
   private temblar(x: number, z: number, f: number, alcance: number) { this.sacude = Math.min(1.6, Math.max(this.sacude, f * Math.max(0, 1 - this.lejos(x, z) / alcance))); }
   private *cerca(x: number, z: number, r: number) { for (const h of this.l.edificios()) if (!h.cayo && Math.hypot(h.x - x, h.z - z) < r + h.r * 0.6) yield h; }
   private derrumbar(h: Huella, polvo = true) {
-    if (h.cayo) return; h.cayo = true; this.l.dano.edificio(h.a); if (!polvo || this.lejos(h.x, h.z) > 2500) return;
+    if (h.cayo) return; h.cayo = true; this.l.dano.edificio(h.a); const lejos = this.lejos(h.x, h.z); if (lejos < 300) this.l.ruina(h.x, h.z, h.r); if (!polvo || lejos > 2500) return;
     const y = this.piso(h.x, h.z), n = Math.min(7, 3 + h.r / 4); for (let i = 0; i < n; i++) { const a = azar() * TAU; this.p.una('polvo', h.x + Math.cos(a) * h.r * 0.5, y + entre(1, 5), h.z + Math.sin(a) * h.r * 0.5, Math.cos(a) * 4, entre(1, 5), Math.sin(a) * 4, entre(2.5, 5), h.r * 0.4, h.r * 1.3); }
   }
   /** Todo lo que está en pie en un círculo desaparece; los edificios, enteros. */

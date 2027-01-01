@@ -34,3 +34,21 @@ describe('árboles', () => {
     expect(d.caidos.cuantos).toBe(2);
   });
 });
+
+describe('derrumbe entero', () => {
+  const casa = {}, armarCasa = () => new Derrumbe(() => 0, (x, z) => (x >= 5 && x <= 13 && Math.abs(z) <= 4 ? { alto: 6, de: casa } : null));
+  it('al tercer boquete se viene abajo de a poco y queda pasable', () => {
+    const d = armarCasa(), golpes = [d.golpe(4.9, -3, 1, 0, 28), d.golpe(4.9, 3, 1, 0, 28), d.golpe(13.1, 0, -1, 0, 28)];
+    expect(golpes.map((g) => g!.cayo)).toEqual([false, false, true]);
+    const antes = d.escombros.cuantos; for (let i = 0; i < 120; i++) d.paso(1 / 60, 0.001);
+    expect(d.escombros.cuantos).toBeGreaterThan(antes);
+    for (const [x, z] of [[9, 0], [12, -3], [6, 3]]) expect(d.rotura.roto(x, z)).toBe(true);
+  });
+  it('en calidad baja quedan menos pedazos', () => {
+    const d = armarCasa(); d.nivel(0); for (let i = 0; i < 60; i++) d.ruina(0, 0, 10);
+    expect(d.escombros.cuantos).toBeLessThanOrEqual(d.escombros.tope); expect(d.escombros.tope).toBe(450);
+  });
+  it('lo que se golpea suelta pedazos según de qué es', () => {
+    const d = armarCasa(); d.trizas('parada', 0, 1, 0, 10, 0, 1); expect(d.escombros.cuantos).toBeGreaterThan(5);
+  });
+});

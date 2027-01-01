@@ -49,6 +49,26 @@ def ffmpeg(args, entrada=None):
     return subprocess.run(['ffmpeg', '-v', 'error', '-y', *args], input=entrada, capture_output=True, check=True).stdout
 
 
+# Las roturas (app/src/golpes.ts): golpes sueltos, sin vueltas. nombre: (número en freesound, cuántos segundos como mucho)
+GOLPES = {
+    'rompe-pared': (522099, 1.4),     # golpe contra hormigón
+    'rompe-derrumbe': (712918, 3.0),  # demolición de un edificio
+    'rompe-escombros': (567249, 3.0), # ladrillos y piedras que caen
+    'rompe-madera': (109359, 1.8),    # madera que se parte
+    'rompe-metal': (471192, 1.5),     # chapazo
+    'rompe-vidrio': (221528, 1.8),    # vidrio
+    'rompe-arbol': (645349, 1.3),     # el tronco que cruje
+}
+
+
+def golpes(cache):
+    for nombre, (numero, dura) in GOLPES.items():
+        destino = SALIDA / f'{nombre}.mp3'
+        filtro = f'silenceremove=start_periods=1:start_threshold=-40dB,atrim=0:{dura},afade=t=out:st={dura * 0.65:.2f}:d={dura * 0.35:.2f},highpass=f=50,loudnorm=I=-16:TP=-1.5'
+        ffmpeg(['-i', str(original(numero, cache)), '-af', filtro, '-ac', '1', '-ar', str(HZ), '-b:a', '64k', str(destino)])
+        print(f'{nombre}: {destino.stat().st_size // 1024} KB')
+
+
 def main():
     cache = pathlib.Path(tempfile.gettempdir()) / 'sma3d-sonidos'
     cache.mkdir(parents=True, exist_ok=True)
@@ -67,6 +87,7 @@ def main():
         destino = SALIDA / f'{capa}.mp3'
         ffmpeg(['-f', 'f32le', '-ac', '1', '-ar', str(HZ), '-i', '-', '-b:a', '56k', str(destino)], todo.tobytes())
         print(f'{capa}: {len(todo) / HZ:.0f} s, {destino.stat().st_size // 1024} KB')
+    golpes(cache)
     # El tirón del paracaídas al abrirse: un golpe suelto, sin vueltas (saltoVista.ts)
     destino = SALIDA / 'paracaidas.mp3'
     ffmpeg(['-t', '1.9', '-i', str(original(620310, cache)), '-af', 'highpass=f=60,afade=t=out:st=1.4:d=0.5,loudnorm=I=-18:TP=-2', '-ac', '1', '-ar', str(HZ), '-b:a', '64k', str(destino)])

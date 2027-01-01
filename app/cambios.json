@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.162.0",
+    "fecha": "2027-01-01",
+    "titulo": "Se rompe de verdad",
+    "cambios": [
+      "Después de varios boquetes, una casa se viene abajo entera, de arriba hacia abajo, y queda la montaña de escombros con pedazos de pared en pie.",
+      "Los pedazos son de distintas cosas: ladrillos, losas, tablas, chapas y vidrios, con nubes de polvo y cosas que siguen cayendo.",
+      "Bancos, postes, paradas, carteles, piedras y autos estacionados sueltan astillas, vidrios o chapas al golpearlos.",
+      "Los árboles largan hojas y astillas, dejan el tocón y levantan polvo al caer.",
+      "Las roturas suenan con grabaciones de verdad, y en el modo dios los edificios cercanos dejan cascotes.",
+      "En celulares hay menos pedazos para que siga fluido; en Superultra, muchos más."
+    ]
+  },
+  {
     "version": "0.161.0",
     "fecha": "2027-01-01",
     "titulo": "A lo lejos, más real",

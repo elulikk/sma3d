@@ -7,6 +7,7 @@ import type { Pieza } from './muebles';
 import { Marcas, Polvareda } from './polvareda';
 import { Restos } from './restos';
 import type { Golpe } from './derrumbe';
+import { golpes } from './golpes';
 import { BiciVista } from './biciVista';
 import { VEHICULOS, type Vehiculo } from './vehiculos';
 
@@ -17,6 +18,7 @@ interface Casa {
   muebles(x: number, z: number, d: number): Pieza[]; romper(p: Pieza): void; cortar(x: number, z: number): boolean; cambioSombra(): void; avisar(t: string): void;
   /** Un golpe contra algo duro (derrumbe.ts): null si ahí no hay nada que se rompa. */ golpear(x: number, z: number, dx: number, dz: number, vel: number): Golpe | null;
   /** Un árbol o un mueble firme: true si cedió (derrumbe.ts). */ tumbar(x: number, z: number, dx: number, dz: number, vel: number): boolean; aguantaNo(p: Pieza, vel: number): boolean;
+  /** Los pedazos y el ruido de un mueble golpeado (derrumbe.ts). */ trizas(tipo: string, x: number, y: number, z: number, vx: number, vz: number, fuerza: number): void;
 }
 /** Con esto se choca de verdad: piedra, hormigón, árboles y lo que sostiene un techo. Todo lo demás vuela. */
 export const FIRMES = new Set(['fuente', 'monumento', 'monumento-esquina', 'monolito', 'cantero', 'piedra', 'penasco', 'paredon', 'tapia-piedra', 'murete', 'busto', 'ermita', 'ermita-a', 'casilla-madera', 'portico', 'porton-troncos', 'poste-galeria', 'pergola', 'auto', 'camioneta', 'camion-blindado', 'abeto', 'araucaria', 'cipres', 'tronco-banco', 'ciervo']);
@@ -45,7 +47,7 @@ export class Manejo {
   }
   /** Se sube: al que quedó cerca, o a uno nuevo en la calle más próxima. */
   subir(x: number, z: number, giro: number) {
-    this.sonido.abrir(); this.cargar();
+    this.sonido.abrir(); golpes.abrir(); this.cargar();
     if (!this.puesto || Math.hypot(this.auto.x - x, this.auto.z - z) > 45) this.traer(x, z, giro); this.puesto = true; this.vista.ver(true); this.camara.saltar(); this.marcas.cortar();
   }
   /** Pone el auto derecho en la calle más cercana, donde entre. */
@@ -74,7 +76,7 @@ export class Manejo {
     const { auto, camara, c } = this; this.juntar(auto.x, auto.z, 7 + auto.vel * 0.12); const vx = auto.vx, vz = auto.vz; auto.paso(m, dt);
     const rotos = new Set<Pieza>(); for (const s of auto.sucesos) {
       if (s.que === 'rompe') { if (!rotos.has(s.cosa.pieza)) { rotos.add(s.cosa.pieza); this.romper(s.cosa.pieza, s.x, s.z, s.vx, s.vz, s.fuerza); } }
-      else if (s.que === 'choque') { if (auto.ficha.liviano) { camara.sacudir(s.fuerza * 0.7); continue; } camara.sacudir(s.fuerza * 1.1); this.sonido.golpe(s.fuerza, 900 + 1800 * s.fuerza, 0.35 + 0.4 * s.fuerza, 170); this.astillas(s.x, auto.y + 0.5, s.z, 4 + 14 * s.fuerza, CHISPA, 0.05); this.demoler(s.x, s.z, s.fuerza, vx, vz); }
+      else if (s.que === 'choque') { if (auto.ficha.liviano) { camara.sacudir(s.fuerza * 0.7); continue; } camara.sacudir(s.fuerza * 1.1); golpes.sonar('pared', 0.3 + s.fuerza, undefined, 1.25); this.astillas(s.x, auto.y + 0.5, s.z, 4 + 14 * s.fuerza, CHISPA, 0.05); this.demoler(s.x, s.z, s.fuerza, vx, vz); }
       else if (s.que === 'cordon') { camara.sacudir(0.16 + 0.3 * s.fuerza); this.sonido.golpe(0.25 + 0.4 * s.fuerza, 330, 0.16); }
       else { camara.sacudir(0.25 + 0.6 * s.fuerza); this.sonido.golpe(0.4 + 0.5 * s.fuerza, 420, 0.3); for (const [l, d] of [[1.2, -0.8], [1.2, 0.8], [-1.2, -0.8], [-1.2, 0.8]]) { const [x, z] = auto.punto(l, d); this.nube(x, z, 3, 0.6); } }
     }
@@ -92,14 +94,14 @@ export class Manejo {
 
   private romper(p: Pieza, x: number, z: number, vx: number, vz: number, fuerza: number) {
     const { c, auto } = this, frena = frenaDe(p.tipo), y = auto.y; c.romper(p); this.restos.lanzar(p, x, z, vx, vz); if (/^(poste|farola)/.test(p.tipo) && c.cortar(p.m.elements[12], p.m.elements[14])) { this.astillas(p.m.elements[12], c.suelo(x, z) + 7, p.m.elements[14], 22, CHISPA, 0.05); }
-    const verde = VERDE.has(p.tipo), metal = METAL.has(p.tipo); this.camara.sacudir(fuerza * (0.12 + frena * 5)); this.sonido.golpe(fuerza * (0.35 + frena * 5), verde ? 1300 : metal ? 2600 : 1500, 0.18 + frena * 2.4, metal ? 420 : frena > 0.09 ? 120 : 0);
+    const verde = VERDE.has(p.tipo), metal = METAL.has(p.tipo); this.camara.sacudir(fuerza * (0.12 + frena * 5)); c.trizas(p.tipo, x, y + 0.5, z, vx, vz, fuerza); if (verde || fuerza > 0.5) golpes.sonar(verde ? 'arbol' : 'pared', fuerza * (0.2 + frena * 3), undefined, verde ? 1.5 : 1.4);
     this.astillas(x, y + 0.45, z, 7 + frena * 130, verde ? HOJA : metal ? GRIS : MADERA, 0.1, vx, vz); if (metal && fuerza > 0.5) this.astillas(x, y + 0.4, z, 8, CHISPA, 0.045, vx, vz); if (frena > 0.05) this.nube(x, z, 5, 0.9); c.cambioSombra();
   }
   /** Un choque fuerte contra un edificio lo va rompiendo. Si se abre y se venía rápido, el auto se mete con lo que le queda. */
   private demoler(x: number, z: number, fuerza: number, vx: number, vz: number) {
     const { c, auto } = this, l = Math.hypot(vx, vz), [dx, dz] = l > 0.5 ? [vx / l, vz / l] : [(x - auto.x) / 2, (z - auto.z) / 2], g = c.golpear(x, z, dx, dz, fuerza * 16); if (!g) { this.voltear(x, z, dx, dz, fuerza, vx, vz); return; }
     if (!g.roto) { this.nube(x, z, 3, 0.7, POLVO); return; }
-    this.camara.sacudir(0.5 + fuerza); this.sonido.golpe(0.7 + fuerza, 260, 0.7, 70); this.sonido.golpe(0.5, 1400, 0.45);
+    this.camara.sacudir((g.cayo ? 1 : 0.5) + fuerza);
     this.nube(g.x, g.z, 14, 1.9, POLVO); this.nube(x, z, 8, 1.3, POLVO); this.astillas(g.x, auto.y + 1.4, g.z, 30, GRIS, 0.11, vx, vz);
     const queda = g.blando ? 0.75 : 0.42; if (l > (g.blando ? 3 : 9)) { auto.vx = vx * queda; auto.vz = vz * queda; }
     c.cambioSombra();
@@ -107,8 +109,8 @@ export class Manejo {
   /** Lo firme que no es un edificio: monumentos, piedras, autos estacionados y árboles. */
   private voltear(x: number, z: number, dx: number, dz: number, fuerza: number, vx: number, vz: number) {
     const { c, auto } = this; let cedio = false;
-    for (const p of c.muebles(x, z, 4)) if (FIRMES.has(p.tipo) && p.bultos.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 0.7)) { if (c.aguantaNo(p, fuerza * 16)) { this.romper(p, x, z, vx, vz, Math.min(1, 0.4 + fuerza)); this.nube(x, z, 8, 1.2, POLVO); cedio = true; } break; }
-    if (!cedio && c.tumbar(x, z, dx, dz, fuerza * 16)) { this.camara.sacudir(0.4 + fuerza); this.sonido.golpe(0.6 + fuerza, 700, 0.6, 110); this.astillas(x, auto.y + 0.8, z, 30, HOJA, 0.14, vx, vz); this.astillas(x, auto.y + 0.5, z, 14, MADERA, 0.1, vx, vz); this.nube(x, z, 6, 1.1); c.cambioSombra(); cedio = true; }
+    for (const p of c.muebles(x, z, 4)) if (FIRMES.has(p.tipo) && p.bultos.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 0.7)) { if (c.aguantaNo(p, fuerza * 16)) { this.romper(p, x, z, vx, vz, Math.min(1, 0.4 + fuerza)); this.nube(x, z, 8, 1.2, POLVO); cedio = true; } else c.trizas(p.tipo, x, auto.y + 0.7, z, -vx * 0.3, -vz * 0.3, fuerza * 0.4); break; }
+    if (!cedio && c.tumbar(x, z, dx, dz, fuerza * 16)) { this.camara.sacudir(0.4 + fuerza); this.astillas(x, auto.y + 0.8, z, 30, HOJA, 0.14, vx, vz); this.astillas(x, auto.y + 0.5, z, 14, MADERA, 0.1, vx, vz); this.nube(x, z, 6, 1.1); c.cambioSombra(); cedio = true; }
     if (cedio && Math.hypot(vx, vz) > 9) { auto.vx = vx * 0.45; auto.vz = vz * 0.45; }
   }
   private astillas(x: number, y: number, z: number, n: number, c: T.Color, tam: number, vx = 0, vz = 0) { for (let i = 0; i < n * this.detalle; i++) { const w = Math.random() * 6.283, v = 1 + Math.random() * 3.6; this.polvo.echar(x, y + (Math.random() - 0.3) * 0.5, z, Math.cos(w) * v + vx * 0.55 * Math.random(), 1.2 + Math.random() * 3.4, Math.sin(w) * v + vz * 0.55 * Math.random(), 0.6 + Math.random() * 0.7, c, -tam * (0.6 + Math.random())); } }

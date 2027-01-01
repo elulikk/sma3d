@@ -2,6 +2,7 @@ import * as T from 'three';
 import { traer } from '../cola';
 import { Dano } from './dano';
 import { ALCANCE, ONDA, Desastres, huella, type Fuerza, type Huella, type Lugar, type Poder } from './desastres';
+import { golpes } from '../golpes';
 import { apuntar } from './formas';
 import { Sonido } from './sonido';
 
@@ -69,7 +70,7 @@ export class ModoDios {
 
   /** Baja lo que falta y prepara los sombreadores, una sola vez mientras se usa. */
   private alistar() {
-    this.sonido.abrir(); void this.pedir();
+    this.sonido.abrir(); golpes.abrir(); void this.pedir();
     if (!this.d) { this.d = new Desastres({ ...this.a, dano: this.dano, sonido: this.sonido, edificios: () => this.edificios(), destello: (f) => this.brillar(f) }); this.muestra = this.d.muestras(); this.grupo.add(this.d.grupo); this.mira = this.nuevaMira(); this.grupo.add(this.mira); }
     if (!this.dano.activo) { this.a.tapar(); this.dano.prender(true); }
   }
