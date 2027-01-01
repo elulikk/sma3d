@@ -541,6 +541,12 @@ Sobre Elordi, frente a Pampero (`DARSENAS` en `herramientas/zona.py`). Largo y h
 - [x] Diseño propio (`app/src/hipogrifoModelo.ts`): «White Horse» de Quaternius (CC0) repintado, con cabeza de águila, golilla y alas de plumas hechas por código.
 - Sin sonido de cascos; si se quiere, que sea grabación CC0.
 
+### Inicio y objetos (v0.157, hecho)
+
+- [x] Un solo botón «Iniciar»: caída en paracaídas sobre la plaza San Martín (`salto.llegar`, con test).
+- [x] Todo menos caminar se gana al encontrarlo (`app/src/desbloqueos.ts`, `objetos.ts`); queda guardado en el navegador.
+- El comienzo elegido en el editor ya no se usa (solo su rumbo): falta sacarlo del editor.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

@@ -1,6 +1,6 @@
 # SMA 3D
 
-San Martín de los Andes en 3D, en el navegador: caminando o volando sobre el terreno real.
+San Martín de los Andes en 3D, en el navegador: caminando sobre el terreno real, y volando, manejando o navegando con lo que se vaya encontrando.
 Por **Tiniebla Studio** · San Martín de los Andes, Argentina.
 
 - App: https://elulikk.github.io/sma3d/

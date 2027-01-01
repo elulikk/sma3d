@@ -63,6 +63,12 @@ export class SaltoVista {
     j.giro = this.salto.avion.rumbo; j.cabeceo = -0.22; this.llevar(j);
     this.apretado = true; this.pedida = false; this.abierta = 0; this.resto = 0; this.sono = false; this.camara.saltar();
   }
+  /** La llegada al entrar: cayendo derecho sobre (cx, cz). */
+  llegar(j: Jugador, cx: number, cz: number, rumbo: number) {
+    this.abrirSonido(); void this.cargar(); this.salto.llegar(cx, cz, rumbo);
+    j.giro = rumbo; j.cabeceo = -0.42; this.llevar(j);
+    this.apretado = true; this.pedida = false; this.abierta = 0; this.resto = 0; this.sono = false; this.echado = 1.35; this.camara.saltar(); this.camara.lejos = 6.5;
+  }
   private llevar(j: Jugador) { const s = this.salto; j.x = s.x; j.y = s.y; j.z = s.z; j.vel = s.vel; }
 
   /** Un cuadro del salto. */

@@ -1,4 +1,3 @@
-import type { Inicio } from './ediciones';
 import type * as T from 'three';
 import type { Clave } from './ajustes';
 import { cola, respirar } from './cola';
@@ -16,7 +15,6 @@ const ETAPAS = { bajar: [0, 0.35, 'Bajando el terreno y el pueblo'], armar: [0.3
 const PESADAS: Clave[] = ['calidadRender', 'sombras', 'agua', 'relieve', 'reflejos', 'oclusion', 'brillo', 'bruma', 'nubes', 'efectosClima', 'efectosHora', 'edificiosLejanos', 'detalleCasas', 'arbolesRealistas', 'bosqueLejano', 'arbolesUltra', 'banderines'];
 const GRACIA = 2000; // ms que se espera lo de más lejos cuando lo de alrededor ya está: después se entra y lo demás llega jugando
 const TARDA = 10000, RENDIRSE = 25000; // ms sin que avance nada: se avisa, y después se entra con lo que haya
-const ENTRANDO: Record<Modo, string> = { caminar: 'Entrás caminando', volar: 'Entrás volando', auto: 'Entrás manejando', bici: 'Entrás en bici', lancha: 'Entrás en lancha', salto: 'Vas a saltar del avión', escoba: 'Vas a volar en escoba', hipogrifo: 'Vas a montar el hipogrifo' };
 
 export interface Mundo3D {
   render: T.WebGLRenderer; portero: Portero;
@@ -42,12 +40,7 @@ export class Carga {
     $('elegir').hidden = false; this.escuchar(); $('igual').onclick = () => { this.rendirse = true; };
   }
   private rendirse = false;
-  /** Los botones de la portada andan desde el primer momento, antes de que haya nada. */
-  /** El comienzo elegido con el editor: la portada lo dice, y si trae un modo, Enter entra con ese. */
-  proponer(inicio?: Inicio) {
-    if (!inicio) return; document.querySelectorAll('#elegir [data-modo]:not([data-modo=salto]) span').forEach((s) => { s.textContent = 'Desde el punto de inicio'; });
-    const b = document.querySelector<HTMLElement>(`#elegir [data-modo=${inicio.modo ?? 'nada'}]`); if (b && !this.modo) { b.classList.add('propuesto'); b.focus({ preventScroll: true }); }
-  }
+  /** El botón de la portada anda desde el primer momento, antes de que haya nada. */
   private escuchar() { document.querySelectorAll<HTMLElement>('#elegir [data-modo]').forEach((b) => (b.onclick = () => this.elegir(b.dataset.modo as Modo))); }
 
   /** Muestra en qué anda. `p`: cuánto de esa etapa, 0 a 1. La barra nunca retrocede. */
@@ -58,7 +51,7 @@ export class Carga {
     if (detalle && ahora - this.dicho < 500) return; // que el cartel se llegue a leer
     this.dicho = ahora; this.nombre = nombre + detalle; this.decir();
   }
-  private decir() { if (!this.adentro) $('estado').textContent = this.modo ? `${ENTRANDO[this.modo]} apenas termine. ${this.nombre}…` : `${this.nombre}… Ya podés elegir cómo recorrerlo.`; }
+  private decir() { if (!this.adentro) $('estado').textContent = this.modo ? `Empezás apenas termine. ${this.nombre}…` : `${this.nombre}… Ya podés tocar «Iniciar».`; }
 
   /** Hace algo sin lo que no se puede seguir; si falla, lo dice y deja probar otra vez. */
   async insistir<R>(fn: () => Promise<R>): Promise<R> {
@@ -82,8 +75,8 @@ export class Carga {
   async portada() {
     if (this.modo) return this.entrar();
     if (!(await this.preparar()) || this.modo) return;
-    this.destapar(); this.adelanta = true;
-    $('barraCarga').classList.add('lista'); $('estado').textContent = 'El terreno real, 24 por 24 kilómetros. ¿Cómo querés recorrerlo?';
+    this.destapar(); this.adelanta = true; $('elegir').querySelector<HTMLElement>('[data-modo]')?.focus({ preventScroll: true });
+    $('barraCarga').classList.add('lista'); $('estado').textContent = 'El terreno real, 24 por 24 kilómetros.';
   }
 
   private async entrar() {

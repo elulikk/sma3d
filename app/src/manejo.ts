@@ -38,6 +38,11 @@ export class Manejo {
     this.vista = ficha.pedales ? new BiciVista(c.suelo) : new AutoVista(c.suelo); this.restos = new Restos(c.suelo, c.granito); this.marcas = new Marcas(c.suelo); this.grupo.add(this.vista.grupo, this.vista.suelto, this.restos.grupo, this.polvo.malla, this.marcas.malla);
   }
   private cargar() { void this.vista.cargar(this.auto.ficha).then(() => { if (this.puesto) this.vista.ver(true); }, (e) => { console.warn('vehículo', e); this.c.avisar('No se pudo cargar el vehículo: revisá la conexión'); }); }
+  /** Queda estacionado sin nadie arriba: en la calle más cercana, o con `aca`, justo en ese punto (la bici, en la plaza). */
+  estacionar(x: number, z: number, giro: number, aca = false) {
+    if (aca) this.auto.poner(x, z, giro); else this.traer(x, z, giro); this.puesto = true;
+    void this.vista.cargar(this.auto.ficha).then(() => { if (this.vista instanceof BiciVista) this.vista.dejar(this.auto); else this.vista.poner(this.auto); this.vista.ver(true); }, (e) => console.warn('vehículo', e));
+  }
   /** Se sube: al que quedó cerca, o a uno nuevo en la calle más próxima. */
   subir(x: number, z: number, giro: number) {
     this.sonido.abrir(); this.cargar();

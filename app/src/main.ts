@@ -73,6 +73,8 @@ import { Suelos } from './suelos';
 import { Ocupado, Ribera } from './ribera';
 import { DESPEGUE, Jugador, OJOS, enVehiculo, suave, type Modo } from './jugador';
 import { Controles } from './controles';
+import { CENTRO, Desbloqueos, OBJETOS, claveDe } from './desbloqueos';
+import { Objetos } from './objetos';
 import { Calzada } from './calzada';
 import { Manejo } from './manejo';
 import { VEHICULOS } from './vehiculos';
@@ -244,7 +246,7 @@ async function iniciar() {
   let pidiendo = false;
   const traerArboles = () => {
     pidiendo = true;
-    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => bajoElLago(mundo.lagos, relieve, x, z) || arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z) || pisado(nuevos, x, -z) || esPared(x, z), ajustes.valores.arbolesRealistas, capa, false, new Ribera(conNuevos, datosArroyos.cauces, relieve))).then((a) => {
+    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => bajoElLago(mundo.lagos, relieve, x, z) || arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z) || pisado(nuevos, x, -z) || esPared(x, z) || Math.hypot(x - CENTRO.x, z - CENTRO.z) < 7, ajustes.valores.arbolesRealistas, capa, false, new Ribera(conNuevos, datosArroyos.cauces, relieve))).then((a) => {
       arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); a.detallar(ajustes.valores.arbolesUltra); a.verOrillas(ajustes.valores.orillas); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
@@ -326,8 +328,7 @@ async function iniciar() {
   for (const que of ['pointerdown', 'keydown']) addEventListener(que, () => { if (jugando) ambiente.abrir(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) ambiente.pausar(); else if (jugando) ambiente.abrir(); });
   let lejosAgua = Infinity, lejosArroyo = Infinity, faltaEscuchar = 0;
-  const comienzo = hechas.inicio ?? INICIO, salida = { x: comienzo.en[0], z: -comienzo.en[1], giro: comienzo.giro, cabeceo: comienzo.cabeceo, alto: comienzo.alto }; // lo primero que se ve; se elige con el editor
-  carga.proponer(hechas.inicio);
+  const salida = { ...CENTRO, giro: (hechas.inicio ?? INICIO).giro }; // siempre se entra cayendo en el centro de la plaza San Martín
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
   chunks.alCompletar = () => { if (jugando && enVehiculo(j.modo)) { const { x, z, giro } = manejo.auto; if (chunks.edificioEn(x, z)) manejo.traer(x, z, giro); } else if (jugando && j.modo === 'caminar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
@@ -353,7 +354,14 @@ async function iniciar() {
 
   // ---------- interfaz
   let despega = 1; // de 0 a 1: al echar a volar, la cámara sale de los ojos y se va atrás del traje
+  // Lo que se encontró en el mapa (desbloqueos.ts y objetos.ts). Caminar está siempre
+  const ganados = new Desbloqueos((() => { try { return localStorage; } catch { return undefined; } })()), objetos = new Objetos((x, z) => Math.max(relieve.altura(x, z) + chunks.escalon(x, z), cotaAgua(mundo.lagos, x, z))); // el aro de la lancha, sobre el agua
+  escena.add(objetos.grupo);
+  let llegada = false; // cayendo al entrar: no se cambia de modo ni se viaja hasta tocar el piso
   const elegir = (m: Modo, estilo: Estilo = 'traje') => {
+    if (llegada && m !== 'salto') return void avisar('Primero aterrizá');
+    const pide = claveDe(m, estilo);
+    if (pide && !llegada && !(pedida && m === 'volar') && !ganados.tiene(pide)) { const o = OBJETOS.find((q) => q.id === pide)!; return void avisar(`Todavía no encontraste: ${o.nombre}. Pista: ${o.pista}`); }
     if (enVehiculo(m) && document.body.dataset.modo === m && j.modo === m) return;
     if (document.body.dataset.modo === 'salto' && m !== 'salto') salto.terminar(salto.salto.fase !== 'piso');
     // De la escoba o el hipogrifo: volando con el traje sigue en el aire; si no, quedan ahí y se sigue desde abajo
@@ -368,7 +376,7 @@ async function iniciar() {
     j.cambiar(m); if (seguia) j.empujar(vx, vy, vz); // cambiar de traje en el aire no frena
     document.querySelectorAll<HTMLElement>('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m && (m !== 'volar' || (b.dataset.estilo ?? 'traje') === estilo))));
     document.body.dataset.modo = m; document.body.dataset.estilo = m === 'volar' ? estilo : ''; dios?.empuniar(m === 'volar' && estilo === 'parca');
-    if (m === 'salto') { aterrizaje = undefined; saltar(); }
+    if (m === 'salto') { aterrizaje = undefined; if (llegada) { salto.llegar(j, CENTRO.x, CENTRO.z, salida.giro); traerPersonaje(); } else saltar(); }
     if (m === 'escoba' || m === 'hipogrifo') { aterrizaje = undefined; montar(m, pies); }
     if (enVehiculo(m)) {
       manejo = m === 'bici' ? biciManejo : m === 'lancha' ? barco : autoManejo; const tactil = matchMedia('(pointer: coarse)').matches;
@@ -406,9 +414,10 @@ async function iniciar() {
   };
   /** Tocó el piso: sigue caminando, visto de atrás. */
   const llegar = () => {
-    const s = salto.salto, lejos = Math.hypot(s.x - j.x, s.z - j.z) > 12; j.x = s.x; j.z = s.z; j.giro = s.rumbo; j.cabeceo = -0.12;
+    const s = salto.salto, lejos = Math.hypot(s.x - j.x, s.z - j.z) > 12, entrando = llegada; llegada = false; j.x = s.x; j.z = s.z; j.giro = s.rumbo; j.cabeceo = -0.12;
     if (!ajustes.valores.camaraPie) ajustes.poner('camaraPie', true);
     elegir('caminar'); personaje.rumbo = s.rumbo; if (lejos) avisar('Caíste donde no se podía: te corriste a un lugar firme');
+    if (entrando) avisar(ganados.cuantos < OBJETOS.length ? `Plaza San Martín. Encontraste ${ganados.cuantos} de ${OBJETOS.length} objetos: buscá las luces, o mirá las pistas en «Objetos»${matchMedia('(pointer: coarse)').matches ? '' : ' (O)'}` : 'Plaza San Martín. Ya tenés todo: elegí arriba cómo seguir');
   };
   // La escoba voladora (escoba.ts y escobaVista.ts) y el hipogrifo (hipogrifo.ts y hipogrifoVista.ts)
   const casaDeVuelo = {
@@ -437,9 +446,9 @@ async function iniciar() {
   const bajarseDeMontura = () => { const v = montura(j.modo)!, e = v.vuelo; if (e.enPiso || !e.aterrizar()) elegir('caminar'); else v.bajarse = true; };
   const posarse = () => { if (!montura(j.modo)!.vuelo.aterrizar()) avisar('Sobre el agua no se puede aterrizar'); };
   const colocar = (m: Modo) => {
-    jugando = true;
-    j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' || hechas.inicio ? salida.cabeceo : 0.02;
-    elegir(m); if (m === 'volar' && salida.alto > DESPEGUE.alto && j.ir(salida.x, salida.z)) { j.y += salida.alto - j.sobreSuelo(); j.giro = salida.giro; j.cabeceo = salida.cabeceo; }
+    jugando = true; llegada = m === 'salto';
+    j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = 0.02;
+    elegir(m);
     if (pedida && m === 'volar' && j.ir(pedida[0], -pedida[1])) { j.y = j.suelo() + Math.max(2, pedida[2]); j.giro = pedida[3]; j.cabeceo = pedida[4]; }
     camaraPie.saltar(); personaje.rumbo = j.giro;
   };
@@ -506,6 +515,7 @@ async function iniciar() {
     j.giro = aGiro((f + 180) % 360); j.cabeceo = vuela ? -0.4 : 0; if (j.modo === 'volar') j.y = j.suelo() + 21;
   };
   const viajar = (x: number, z: number) => {
+    if (llegada) { avisar('Primero aterrizá'); return false; }
     if (j.modo === 'salto') elegir('caminar'); // irse por el mapa corta el salto
     if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; } if (enVehiculo(j.modo)) manejo.traer(x, z, manejo.auto.giro);
     const v = montura(j.modo); if (v) { v.traer(x, z, j.giro); j.y = v.vuelo.y + OJOS[j.modo]; }
@@ -515,7 +525,7 @@ async function iniciar() {
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
     if (dios?.tecla(k)) return;
-    if (k === 'Digit1') { if (montura(j.modo)) bajarseDeMontura(); else elegir('caminar'); } else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'Digit4') elegir('auto'); else if (k === 'Digit5') elegir('bici'); else if (k === 'Digit6') elegir('lancha'); else if (k === 'Digit7') elegir('salto'); else if (k === 'Digit8') elegir('escoba'); else if (k === 'Digit9') elegir('hipogrifo'); else if (montura(j.modo) && k === 'KeyF') posarse(); else if (j.modo === 'salto' && k === 'KeyR') saltar(); else if (k === 'KeyF') aterrizar(); else if (enVehiculo(j.modo) && k === 'KeyE') avisar(`Cámara: ${manejo.otraVista().toLowerCase()}`); else if (enVehiculo(j.modo) && k === 'KeyR') manejo.enderezar(); else if (j.modo === 'caminar' && k === 'KeyE') otraCamara();
+    if (k === 'Digit1') { if (montura(j.modo)) bajarseDeMontura(); else elegir('caminar'); } else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'Digit4') elegir('auto'); else if (k === 'Digit5') elegir('bici'); else if (k === 'Digit6') elegir('lancha'); else if (k === 'Digit7') elegir('salto'); else if (k === 'Digit8') elegir('escoba'); else if (k === 'Digit9') elegir('hipogrifo'); else if (montura(j.modo) && k === 'KeyF') posarse(); else if (j.modo === 'salto' && k === 'KeyR') { if (!llegada) saltar(); } else if (k === 'KeyO') abrirObjetos(); else if (k === 'KeyF') aterrizar(); else if (enVehiculo(j.modo) && k === 'KeyE') avisar(`Cámara: ${manejo.otraVista().toLowerCase()}`); else if (enVehiculo(j.modo) && k === 'KeyR') manejo.enderezar(); else if (j.modo === 'caminar' && k === 'KeyE') otraCamara();
     else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyG') abrir('dAjustes'); else if (k === 'KeyC') copiar();
     else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres); else if (k === 'KeyP') dios?.alternar();
     else if (k === 'KeyV') { ajustes.poner('velocidadLibre', !ajustes.valores.velocidadLibre); avisar(ajustes.valores.velocidadLibre ? 'Sin velocidad máxima: con Shift seguís acelerando' : 'Velocidad máxima según la altura'); }
@@ -533,6 +543,62 @@ async function iniciar() {
     else elegir(b.dataset.modo as Modo, b.dataset.estilo as Estilo | undefined);
     b.blur();
   }));
+  // Los botones de arriba: solo lo que ya se tiene
+  const marcarGanados = () => {
+    for (const b of document.querySelectorAll<HTMLElement>('#barraModos button')) b.hidden = !ganados.permite(b.dataset.modo as Modo, b.dataset.estilo as Estilo | undefined);
+    $('nObjetos').textContent = `${ganados.cuantos}/${OBJETOS.length}`;
+  };
+  const abrirObjetos = () => {
+    const lista = $('listaObjetos'); lista.replaceChildren();
+    for (const s of objetos.sitios) {
+      const li = document.createElement('li'), nombre = document.createElement('strong'), dato = document.createElement('span'); nombre.textContent = s.nombre;
+      if (ganados.tiene(s.id)) {
+        const b = document.createElement('button'); b.textContent = matchMedia('(pointer: coarse)').matches ? 'Usar' : `Usar (${s.tecla})`; b.onclick = () => { $<HTMLDialogElement>('dObjetos').close(); elegir(s.modo, s.estilo); };
+        dato.textContent = '✓ Encontrado'; li.append(nombre, dato, b);
+      } else {
+        const dx = s.x - j.x, dz = s.z - j.z, d = Math.hypot(dx, dz);
+        dato.textContent = `${s.pista}. A ${d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`}, hacia el ${cardinal((T.MathUtils.radToDeg(Math.atan2(dx, -dz)) + 360) % 360)}`; li.append(nombre, dato);
+      }
+      lista.append(li);
+    }
+    $('cuantos').textContent = `Encontraste ${ganados.cuantos} de ${OBJETOS.length}`; abrir('dObjetos');
+  };
+  $('bObjetos').onclick = abrirObjetos; marcarGanados();
+  let seguro = 0; const bReiniciar = $('bReiniciar');
+  bReiniciar.onclick = () => { // dos toques: borrar sin querer no tiene vuelta
+    if (!seguro || performance.now() - seguro > 4000) { seguro = performance.now(); bReiniciar.textContent = 'Tocá de nuevo para borrar lo encontrado'; return; }
+    seguro = 0; bReiniciar.textContent = 'Reiniciar objetos encontrados';
+    if (jugando && !llegada && j.modo !== 'caminar') elegir('caminar');
+    ganados.reiniciar(); marcarGanados(); $<HTMLDialogElement>('dAjustes').close(); avisar('Listo: hay que encontrar todo de nuevo');
+  };
+  // Dónde queda cada vehículo a la vista: se lo acomoda cuando el pueblo ya está cargado ahí
+  const acomodar = (s: (typeof objetos.sitios)[number]) => {
+    if (s.id === 'lancha') { const m = amarre(); s.x = m.x; s.z = m.z; s.puesto = true; return; }
+    if (Math.hypot(s.x - j.x, s.z - j.z) > 220 || !hayCasas || !chunks.datosEn(s.x - 25, s.z - 25, s.x + 25, s.z + 25)) return;
+    s.puesto = true;
+    if (s.id === 'auto') { if (!autoManejo.puesto) autoManejo.estacionar(s.x, s.z, 0); s.x = autoManejo.auto.x; s.z = autoManejo.auto.z; return; }
+    const d = j.claro(s.x, s.z); s.x = d.x; s.z = d.z;
+    if (s.id === 'bici') { if (!biciManejo.puesto) biciManejo.estacionar(s.x, s.z, 0, true); s.x = biciManejo.auto.x; s.z = biciManejo.auto.z; }
+    else if (s.id === 'escoba' || s.id === 'hipogrifo') montura(s.id)!.dejar(s.x, s.z, 0);
+  };
+  /** Los objetos del mapa: se muestran y, al pasar caminando, quedan para siempre. */
+  const buscar = (dt: number, t: number) => {
+    for (const s of objetos.sitios) if (!s.puesto) acomodar(s);
+    objetos.actualizar(j.x, j.z, t, (id) => ganados.tiene(id));
+    for (const [id, traje] of [['volar', trajes.traje], ['parca', trajes.parca]] as const) { // flotando, esperando dueño
+      if (ganados.tiene(id) || (pedida && j.modo === 'volar') || !dt) continue; // con dt 0 las cuentas del traje quedan en NaN para siempre
+      const s = objetos.sitios.find((q) => q.id === id)!, ver = Math.hypot(s.x - j.x, s.z - j.z) < 300;
+      traje.grupo.visible = ver; if (id === 'parca') traje.polvo.visible = ver;
+      if (ver) traje.actualizar(s.x, relieve.altura(s.x, s.z) + chunks.escalon(s.x, s.z) + 1.75, s.z, Math.atan2(s.x - j.x, s.z - j.z), 0, 0, dt);
+    }
+    if (j.modo !== 'caminar' || carga.tapado) return;
+    for (const s of objetos.sitios) {
+      if (!s.puesto || ganados.tiene(s.id) || Math.hypot(s.x - j.x, s.z - j.z) > s.radio || (s.id !== 'lancha' && Math.abs(j.suelo() - j.suelo(s.x, s.z)) > 4)) continue;
+      ganados.encontrar(s.id); marcarGanados();
+      if (s.id === 'volar' || s.id === 'parca') { const traje = s.id === 'volar' ? trajes.traje : trajes.parca; traje.grupo.visible = false; traje.volver(); if (s.id === 'parca') trajes.parca.polvo.visible = false; }
+      avisar(`¡Encontraste: ${s.nombre}! ${matchMedia('(pointer: coarse)').matches ? 'Usalo desde los botones de arriba' : `Usalo con la tecla ${s.tecla}`} · ${ganados.cuantos} de ${OBJETOS.length}`);
+    }
+  };
   $('bMapa').onclick = abrirMapa; $('bAjustes').onclick = $('bAjustes0').onclick = () => abrir('dAjustes'); $('bAyuda').onclick = () => abrir('dAyuda'); $('bAcerca').onclick = () => abrir('dAcerca'); $('bCopiar').onclick = copiar;
   conectarPantalla([$('bPantalla'), $('bPantalla0')], avisar);
   document.querySelectorAll('dialog').forEach((d) => d.addEventListener('click', (e) => {
@@ -625,6 +691,7 @@ async function iniciar() {
       if (manejando) manejo.seguir(camara, dt, sacudon);
       salto.siempre(quieto ? 0 : dt, t);
       if (j.modo === 'salto') salto.seguir(camara, j, dt);
+      buscar(quieto ? 0 : dt, t);
       for (const v of monturas) v.siempre(quieto ? 0 : dt, t); const mio = montura(j.modo); if (mio) { traerPersonaje(); mio.seguir(camara, j, dt); }
       const ola = dios?.desastres?.aguaEn(j.x, j.z) ?? -Infinity;
       if (ola > j.suelo() + 1 && j.modo === 'caminar') { const [vx, vz] = dios!.desastres!.empuje(j.x, j.z), nx = j.x + vx * dt, nz = j.z + vz * dt; if (relieve.adentro(nx, nz, 30)) { j.x = nx; j.z = nz; } camara.position.y = Math.max(camara.position.y, ola + 0.5 + Math.sin(t * 2.1) * 0.25); camara.rotation.z += Math.sin(t * 1.7) * 0.06 * sacudon; } // la ola se lo lleva flotando
@@ -643,7 +710,7 @@ async function iniciar() {
       if ((faltaEscuchar -= dt) < 0) { faltaEscuchar = 0.4; lejosAgua = distanciaAlAgua(j.x, j.z, (x, z) => bajoElLago(mundo.lagos, relieve, x, z)); lejosArroyo = distanciaAlArroyo(j.x, j.z, datosArroyos.cauces); }
       ambiente.paso(mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.modo === 'salto' && salto.salto.fase === 'libre' ? j.vel * 2.2 : j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' || j.modo === 'salto' && salto.salto.fase === 'avion' }));
     }
-    for (const v of vehiculos) v.siempre(dt, pixel); if (jugando) barco.siempre(dt, j.x, j.z, j.modo === 'caminar'); derrumbe.escombros.paso(dt); derrumbe.caidos.paso(dt); derrumbe.rotura.seguir(j.x, j.z, j.y); const estela = j.modo === 'lancha' ? barco.estela : null;
+    for (const v of vehiculos) v.siempre(dt, pixel); if (jugando) barco.siempre(dt, j.x, j.z, j.modo === 'caminar' && ganados.tiene('lancha')); derrumbe.escombros.paso(dt); derrumbe.caidos.paso(dt); derrumbe.rotura.seguir(j.x, j.z, j.y); const estela = j.modo === 'lancha' ? barco.estela : null;
     if (j.modo === 'lancha') salpica.paso(dt, t, estela ?? j, estela ? lacar.cota : -Infinity, pixel, !!estela, { gotas: 0.35, arrastre: 0.25 });
     else salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
     const cercano = Math.min(j.modo === 'salto' ? (salto.salto.fase === 'avion' ? 4 : 1) : trajeVuelo.grupo.visible ? 1.5 : personaje.grupo.visible || montura(j.modo) ? 0.15 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
@@ -704,7 +771,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { escoba, hipogrifo, salto, personaje, camaraPie, ambiente, manejo: autoManejo, biciManejo, barco, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { objetos, ganados, escoba, hipogrifo, salto, personaje, camaraPie, ambiente, manejo: autoManejo, biciManejo, barco, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }

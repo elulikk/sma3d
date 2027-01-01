@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.157.0",
+    "fecha": "2027-01-01",
+    "titulo": "A buscar los objetos",
+    "cambios": [
+      "La pantalla de inicio tiene un solo botón, «Iniciar»: caés en paracaídas y aterrizás siempre en el centro de la plaza San Martín, y seguís caminando.",
+      "Los vehículos y poderes ahora se encuentran: bici, traje de vuelo, escoba, parca, paracaídas, lancha, auto e hipogrifo están en distintos lugares, marcados con una luz. Pasá caminando y quedan guardados.",
+      "Arriba aparecen solo los que ya tenés. En «Objetos» (tecla O) están las pistas, a qué distancia queda cada uno y cuántos faltan.",
+      "En Ajustes, «Reiniciar objetos encontrados» vuelve a empezar de cero."
+    ]
+  },
+  {
     "version": "0.156.0",
     "fecha": "2027-01-01",
     "titulo": "El hipogrifo",

@@ -13,6 +13,8 @@ export const AVION = { vel: 60, alto: 750, /** Metros antes del centro del puebl
 export const CAIDA = { baja: 45, pique: 75, avanza: 25, costado: 18 };
 export const PLANEO = { vel: 11, baja: 6, rapido: 18, bajaRapido: 8, frenado: 4.5, bajaFrenado: 3.5, pique: 16, /** Radianes por segundo. */ dobla: 1.4 };
 /** A esta altura se abre solo. */ export const SOLO = 130;
+/** La llegada al entrar al juego: desde qué altura, y cuánto puede apartarse del punto de caída (se achica hasta cero antes de tocar el piso). */
+export const LLEGADA = { alto: 380, tope: 60, porMetro: 0.25, ultimos: 8 };
 /** La cadera, desde los pies. */ export const CADERA = 1;
 
 const hacia = (de: number, a: number, k: number) => de + (a - de) * k;
@@ -23,6 +25,7 @@ export class Salto {
   /** Segundos en la fase. */ t = 0;
   readonly avion = { x: 0, y: 0, z: 0, rumbo: 0, recorrido: 0 };
   private destino?: { x: number; z: number }; private falta = 0;
+  private meta?: { x: number; z: number };
 
   constructor(private terreno: Terreno) {}
 
@@ -37,8 +40,16 @@ export class Salto {
     // A la altura de siempre sobre el pueblo, o más si en el camino hay un cerro
     let y = this.terreno.suelo(cx, cz) + AVION.alto;
     for (let d = 0; d <= AVION.antes + AVION.despues; d += 100) { const x = a.x + fx * d, z = a.z + fz * d; if (this.terreno.adentro(x, z)) y = Math.max(y, this.terreno.suelo(x, z) + AVION.sobre); }
-    a.y = y; this.fase = 'avion'; this.t = 0; this.destino = undefined; this.seguirAvion(); this.rumbo = h;
+    a.y = y; this.fase = 'avion'; this.t = 0; this.destino = this.meta = undefined; this.seguirAvion(); this.rumbo = h;
   }
+
+  /** La llegada: ya en el aire sobre (x, z), y se cae ahí sí o sí. Se puede correr un poco, pero el piso es en ese punto, haya o no cargado lo de abajo. */
+  llegar(x: number, z: number, rumbo: number) {
+    this.meta = { x, z }; this.destino = undefined; const a = this.avion, y = this.terreno.suelo(x, z) + LLEGADA.alto + CADERA;
+    a.rumbo = rumbo; a.recorrido = AVION.antes; a.x = x; a.z = z; a.y = y + 3; // el avión sigue de largo, a la vista
+    this.fase = 'libre'; this.t = 0; this.x = x; this.z = z; this.y = y; this.vx = this.vz = 0; this.vy = -20; this.rumbo = rumbo;
+  }
+  /** Si está bajando en la llegada. */ get llegando() { return !!this.meta && this.fase !== 'piso'; }
 
   private seguirAvion() {
     const a = this.avion; this.x = a.x; this.y = a.y; this.z = a.z; this.vx = -Math.sin(a.rumbo) * AVION.vel; this.vz = -Math.cos(a.rumbo) * AVION.vel; this.vy = 0;
@@ -74,9 +85,15 @@ export class Salto {
     if (this.terreno.adentro(x, z)) { this.x = x; this.z = z; }
     this.y += this.vy * dt;
     const alto = this.alto;
-    if (alto < 45) this.arrimar(dt);
+    if (this.meta) this.sujetar(m, alto, dt); else if (alto < 45) this.arrimar(dt);
     if (this.alto <= 0) this.aterrizar();
     return dobla;
+  }
+
+  /** En la llegada: sin tocar nada vuelve sobre el punto, y nunca se aleja más que lo que deja la altura. */
+  private sujetar(m: MandoSalto, alto: number, dt: number) {
+    const c = this.meta!; let dx = this.x - c.x, dz = this.z - c.z; if (!m.adelante && !m.costado) { const k = Math.exp(-dt * 0.8); dx *= k; dz *= k; }
+    const tope = Math.max(0, Math.min(LLEGADA.tope, (alto - LLEGADA.ultimos) * LLEGADA.porMetro)), l = Math.hypot(dx, dz), k = l > tope ? tope / l : 1; this.x = c.x + dx * k; this.z = c.z + dz * k;
   }
 
   private girar(a: number, tope: number) { const d = Math.atan2(Math.sin(a - this.rumbo), Math.cos(a - this.rumbo)); this.rumbo += Math.max(-tope, Math.min(tope, d)); }
@@ -89,7 +106,7 @@ export class Salto {
   }
 
   private aterrizar() {
-    const d = this.terreno.seguro(this.x, this.z); this.x = d.x; this.z = d.z;
+    const d = this.meta ?? this.terreno.seguro(this.x, this.z); this.x = d.x; this.z = d.z;
     this.fase = 'piso'; this.t = 0; this.y = this.terreno.suelo(this.x, this.z) + CADERA; this.vx = this.vy = this.vz = 0;
   }
 }

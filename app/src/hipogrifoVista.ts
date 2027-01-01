@@ -52,6 +52,8 @@ export class HipogrifoVista {
     const h = this.vuelo; if (this.puesto && Math.hypot(h.x - x, h.z - z) < 45 && y - this.casa.suelo(x, z) < 6) { x = h.x; y = h.y; z = h.z; }
     h.montar(x, y, z, rumbo); this.arriba = this.puesto = true; this.bajarse = false; this.ladeo = this.pica = 0; this.abierta = h.enPiso ? 0 : 1; this.antes = rumbo; this.camara.saltar(); this.camara.lejos = 6.4; this.chillar();
   }
+  /** Queda esperando ahí, sin nadie arriba. */
+  dejar(x: number, z: number, rumbo: number) { void this.cargar(); this.vuelo.montar(x, this.casa.suelo(x, z), z, rumbo); this.puesto = true; this.bajar(); }
   /** A otro lado (viajando por el mapa). */
   traer(x: number, z: number, rumbo: number) { this.vuelo.montar(x, this.casa.suelo(x, z) + 40, z, rumbo); this.camara.saltar(); }
   /** Se baja: el hipogrifo queda esperando ahí abajo. */

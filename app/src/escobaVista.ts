@@ -65,6 +65,8 @@ export class EscobaVista {
     const e = this.vuelo; if (this.puesta && Math.hypot(e.x - x, e.z - z) < 45 && y - this.casa.suelo(x, z) < 6) { x = e.x; y = e.y; z = e.z; }
     e.montar(x, y, z, rumbo); this.arriba = this.puesta = true; this.bajarse = false; this.ladeo = this.pica = 0; this.antes = rumbo; this.camara.saltar(); this.camara.lejos = 4.6; this.sonar();
   }
+  /** Queda esperando ahí, sin nadie arriba. */
+  dejar(x: number, z: number, rumbo: number) { void this.cargar(); this.vuelo.montar(x, this.casa.suelo(x, z), z, rumbo); this.puesta = true; this.bajar(); }
   /** A otro lado (viajando por el mapa). */
   traer(x: number, z: number, rumbo: number) { this.vuelo.montar(x, this.casa.suelo(x, z) + 40, z, rumbo); this.camara.saltar(); }
   /** Se baja: queda flotando ahí abajo. */

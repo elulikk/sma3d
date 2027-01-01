@@ -243,3 +243,12 @@ body:not([data-modo=caminar]) #tCam{display:none}
 /* Con ocho modos, en las ventanas angostas no entran los números de las teclas ni los nombres de los que no se usan */
 @media(max-width:1150px){#barraModos kbd{display:none}}
 @media(max-width:1150px){#barraModos button:not([aria-pressed=true]) span{display:none}}
+
+/* Objetos encontrados (desbloqueos.ts) */
+#barraModos button[hidden]{display:none}
+#nObjetos{font-size:.8rem;font-variant-numeric:tabular-nums;color:var(--lenga-clara)}
+#listaObjetos{list-style:none;margin:0;padding:0}
+#listaObjetos li{display:grid;grid-template-columns:1fr auto;gap:.15rem 1rem;align-items:center;padding:.6rem 0;border-top:1px solid rgba(128,128,128,.3)}
+#listaObjetos strong{grid-column:1}#listaObjetos span{grid-column:1;font-size:.88rem;opacity:.85}
+#listaObjetos button{grid-column:2;grid-row:1/span 2;min-height:2.8rem;padding:.4rem 1rem;border:1px solid currentColor;border-radius:8px}
+#bReiniciar{display:block;width:100%;min-height:3rem;margin:1rem 0;border:1px solid currentColor;border-radius:8px}

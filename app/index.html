@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>SMA 3D · San Martín de los Andes</title>
-<meta name="description" content="San Martín de los Andes en 3D: caminá, manejá, volá, tirate en paracaídas, volá en escoba o montá un hipogrifo sobre el terreno real. Tiniebla Studio.">
+<meta name="description" content="San Martín de los Andes en 3D: caé en paracaídas en la plaza, recorré el pueblo y encontrá la bici, el auto, la lancha, la escoba y el hipogrifo. Tiniebla Studio.">
 <meta name="theme-color" content="#12262b">
 <link rel="icon" href="./icono-192.png">
 <link rel="apple-touch-icon" href="./icono-192.png">
@@ -47,6 +47,7 @@
   <symbol id="i-hipogrifo" viewBox="0 0 24 24"><path d="M3 5c5 .5 8.500 3 10 8 1-3 3-5 6-5l2.500 2-2.500.800c0 4-2 6.500-5 7.200l1 3.500M13 13c-4 1-8-1.500-10-8M6 9.500c1.500 0 3 .500 4 1.500M12 18l-2 3.500"/></symbol>
   <symbol id="i-bici" viewBox="0 0 24 24"><circle cx="5.500" cy="16.500" r="3.800"/><circle cx="18.500" cy="16.500" r="3.800"/><path d="M5.500 16.500 9.500 9.500h6.500M12 16.500 9 8M12 16.500l4.500-7M18.500 16.500 15 7h2.500M7.500 8h3"/></symbol>
   <symbol id="i-auto" viewBox="0 0 24 24"><path d="M2.500 16.500v-3.200c0-.8.5-1.500 1.300-1.700l2.700-.6 2.600-3.900c.4-.6 1-.9 1.700-.9h4.700c.7 0 1.300.3 1.700.9l2.300 3.900 1 .4c.7.3 1.100.9 1.100 1.600v3.500h-2M9.200 16.500h5.700M2.500 16.500h1.800M6.800 11h12M12.500 6.500V11"/><circle cx="6.800" cy="16.700" r="2.200"/><circle cx="17.300" cy="16.700" r="2.200"/></symbol>
+  <symbol id="i-objetos" viewBox="0 0 24 24"><path d="M3.5 9h17v4h-17zM5 13v7.500h14V13M12 9v11.500M12 9C9 9 7 7.800 7.500 6s3.500-2 4.500 3c1-5 4-4.800 4.500-3s-1.500 3-4.500 3z"/></symbol>
   <symbol id="i-mapa" viewBox="0 0 24 24"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></symbol>
   <symbol id="i-ajustes" viewBox="0 0 24 24"><path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.6"/><circle cx="9" cy="17" r="2.6"/></symbol>
   <symbol id="i-controles" viewBox="0 0 24 24"><rect x="9" y="4.5" width="6" height="6" rx="1.2"/><rect x="1.5" y="13" width="6" height="6" rx="1.2"/><rect x="9" y="13" width="6" height="6" rx="1.2"/><rect x="16.5" y="13" width="6" height="6" rx="1.2"/></symbol>
@@ -79,14 +80,7 @@
     <h1>San Martín <span>de los Andes</span></h1>
     <p id="estado">Cargando el terreno…</p>
     <div class="modos" id="elegir" hidden>
-      <button data-modo="caminar"><svg class="ic" aria-hidden="true"><use href="#i-caminar"/></svg><b>Caminar</b><span>Desde la entrada al centro</span></button>
-      <button data-modo="volar"><svg class="ic" aria-hidden="true"><use href="#i-volar"/></svg><b>Volar</b><span>Traje de vuelo, desde el mismo lugar</span></button>
-      <button data-modo="auto"><svg class="ic" aria-hidden="true"><use href="#i-auto"/></svg><b>Manejar</b><span>Un auto, por las calles del pueblo</span></button>
-      <button data-modo="bici"><svg class="ic" aria-hidden="true"><use href="#i-bici"/></svg><b>Bici</b><span>Pedaleando por el pueblo</span></button>
-      <button data-modo="lancha"><svg class="ic" aria-hidden="true"><use href="#i-lancha"/></svg><b>Lancha</b><span>Navegando por el lago Lácar</span></button>
-      <button data-modo="salto"><svg class="ic" aria-hidden="true"><use href="#i-salto"/></svg><b>Paracaídas</b><span>Saltando desde un avión</span></button>
-      <button data-modo="escoba"><svg class="ic" aria-hidden="true"><use href="#i-escoba"/></svg><b>Escoba</b><span>Volando en escoba por el pueblo</span></button>
-      <button data-modo="hipogrifo"><svg class="ic" aria-hidden="true"><use href="#i-hipogrifo"/></svg><b>Hipogrifo</b><span>Montado, por tierra y por aire</span></button>
+      <button data-modo="salto"><svg class="ic" aria-hidden="true"><use href="#i-salto"/></svg><b>Iniciar</b><span>Caés en paracaídas en la plaza San Martín</span></button>
       <button id="bAjustes0" hidden><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg>Ajustes gráficos</button>
       <button id="bPantalla0" hidden><svg class="ic" aria-hidden="true"><use href="#i-pantalla"/></svg>Pantalla completa</button>
       <button id="igual" hidden>Tarda más de lo normal: entrar igual</button>
@@ -102,7 +96,7 @@
   <span id="dCuadros" hidden></span>
   <div id="mach" aria-hidden="true"><b>Mach 1</b></div>
   <div id="menu" class="tabla">
-    <button id="bDios" title="Modo dios (P)" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-dios"/></svg><span>Modo dios</span><kbd>P</kbd></button><button id="bMapa" title="Mapa (M)"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Mapa</span><kbd>M</kbd></button><button id="bAjustes" title="Ajustes gráficos (G)"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span><kbd>G</kbd></button><button id="bAyuda" title="Controles (H)"><svg class="ic" aria-hidden="true"><use href="#i-controles"/></svg><span>Controles</span><kbd>H</kbd></button><button id="bPantalla" title="Pantalla completa" aria-pressed="false" hidden><svg class="ic" aria-hidden="true"><use href="#i-pantalla"/></svg><span>Pantalla completa</span></button><button id="bAcerca" title="Acerca de"><svg class="ic" aria-hidden="true"><use href="#i-acerca"/></svg><span>Acerca de</span></button>
+    <button id="bDios" title="Modo dios (P)" aria-pressed="false"><svg class="ic" aria-hidden="true"><use href="#i-dios"/></svg><span>Modo dios</span><kbd>P</kbd></button><button id="bObjetos" title="Objetos (O)"><svg class="ic" aria-hidden="true"><use href="#i-objetos"/></svg><span>Objetos</span><b id="nObjetos">0/8</b><kbd>O</kbd></button><button id="bMapa" title="Mapa (M)"><svg class="ic" aria-hidden="true"><use href="#i-mapa"/></svg><span>Mapa</span><kbd>M</kbd></button><button id="bAjustes" title="Ajustes gráficos (G)"><svg class="ic" aria-hidden="true"><use href="#i-ajustes"/></svg><span>Ajustes</span><kbd>G</kbd></button><button id="bAyuda" title="Controles (H)"><svg class="ic" aria-hidden="true"><use href="#i-controles"/></svg><span>Controles</span><kbd>H</kbd></button><button id="bPantalla" title="Pantalla completa" aria-pressed="false" hidden><svg class="ic" aria-hidden="true"><use href="#i-pantalla"/></svg><span>Pantalla completa</span></button><button id="bAcerca" title="Acerca de"><svg class="ic" aria-hidden="true"><use href="#i-acerca"/></svg><span>Acerca de</span></button>
   </div>
   <div id="dios" class="tabla" role="group" aria-label="Modo dios" hidden></div>
   <div id="poderesParca" class="tabla" role="group" aria-label="Poderes de la parca"></div><i id="punto" aria-hidden="true"></i>
@@ -121,6 +115,7 @@
 
 <dialog id="dAjustes" aria-labelledby="tAjustes"><header><h2 id="tAjustes">Ajustes gráficos</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
   <div id="controlesAjustes"></div>
+  <button id="bReiniciar">Reiniciar objetos encontrados</button>
 </dialog>
 
 <dialog id="dMapa" data-mapa="skyrim" aria-label="Mapa">
@@ -131,6 +126,12 @@
     <details><summary>Ir a coordenadas</summary><form id="ir"><label for="irA">Coordenadas o enlace de Street View</label><input id="irA" placeholder="-40.1575, -71.3535" autocomplete="off"><button>Ir</button></form></details></div>
   <section id="mFicha" hidden><p id="fTipo"></p><h3 id="fNombre"></h3><div><button id="fIr">Ir a este lugar</button><button id="fCerrar">Cerrar</button></div></section>
   <p id="mCargando">Dibujando el mapa…</p>
+</dialog>
+
+<dialog id="dObjetos" aria-labelledby="tObjetos"><header><h2 id="tObjetos">Objetos</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
+  <p id="cuantos"></p>
+  <p class="nota">Cada forma de recorrer el pueblo está en algún lado, marcada con una luz. Pasá caminando y queda para siempre.</p>
+  <ul id="listaObjetos"></ul>
 </dialog>
 
 <dialog id="dAyuda"><header><h2>Controles</h2><button data-cerrar aria-label="Cerrar"><svg class="ic" aria-hidden="true"><use href="#i-cerrar"/></svg></button></header>
@@ -146,7 +147,8 @@
     <dt>Velocidad</dt><dd>Cuanto más alto, más rápido se puede ir. Rozando el piso entre edificios, hasta 100 km/h. Arriba de unos 1.200 m, con <kbd>Shift</kbd>, se rompe la barrera del sonido</dd>
     <dt><kbd>V</kbd></dt><dd>Volando: sacar o poner la velocidad máxima. Sin ella, con <kbd>Shift</kbd> se acelera sin parar. También está en Ajustes</dd>
     <dt>Vuelo</dt><dd>La cámara sigue al traje desde atrás. Para volar en primera persona, apagá «Personaje y cámara exterior» en Ajustes</dd>
-    <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd><kbd>6</kbd><kbd>7</kbd><kbd>8</kbd><kbd>9</kbd></dt><dd>Caminar, volar con el traje, volar como la parca, manejar, andar en bici, navegar, tirarse en paracaídas, volar en escoba, montar el hipogrifo</dd>
+    <dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd><kbd>5</kbd><kbd>6</kbd><kbd>7</kbd><kbd>8</kbd><kbd>9</kbd></dt><dd>Caminar, volar con el traje, volar como la parca, manejar, andar en bici, navegar, tirarse en paracaídas, volar en escoba, montar el hipogrifo. Salvo caminar, cada uno anda después de encontrarlo en el mapa</dd>
+    <dt><kbd>O</kbd></dt><dd>Objetos: lo que encontraste y las pistas de lo que falta</dd>
     <dt>En el hipogrifo</dt><dd>En tierra <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> camina y con <kbd>Shift</kbd> galopa. <kbd>Espacio</kbd> despega; volando, <kbd>W</kbd> va hacia donde mirás, <kbd>Espacio</kbd> sube, <kbd>Q</kbd> baja y <kbd>Shift</kbd> va rápido. <kbd>F</kbd> aterriza. <kbd>1</kbd> aterriza y te bajás</dd>
     <dt>En paracaídas</dt><dd><kbd>Espacio</kbd> salta del avión y después abre el paracaídas (solo se abre cerca del piso). <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> y el mouse dirigen, <kbd>Shift</kbd> o <kbd>Q</kbd> bajan más rápido y <kbd>R</kbd> te sube de nuevo al avión</dd>
     <dt>En la escoba</dt><dd><kbd>W</kbd> va hacia donde mirás (para arriba o para abajo también), <kbd>A</kbd><kbd>D</kbd> se corren, <kbd>S</kbd> frena, <kbd>Espacio</kbd> sube, <kbd>Q</kbd> baja y <kbd>Shift</kbd> va rápido. <kbd>F</kbd> aterriza; con <kbd>Espacio</kbd> despega de nuevo. <kbd>1</kbd> aterriza y te bajás</dd>
@@ -163,6 +165,7 @@
   </dl>
   <p class="teclas">En el celular: palanca a la izquierda, arrastrar el dedo por la vista para mirar.</p>
   <dl class="dedos">
+    <dt>Objetos</dt><dd>El botón del regalo, arriba: pistas de lo que falta, y lo encontrado para usarlo</dd>
     <dt>Palanca</dt><dd>Moverse. Si pasás el dedo del borde: correr o volar rápido</dd>
     <dt>Un dedo en la vista</dt><dd>Mirar. Se puede a la vez que la palanca</dd>
     <dt>Flechas</dt><dd>Caminando, saltar. Volando, subir y bajar</dd>
