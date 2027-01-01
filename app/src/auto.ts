@@ -22,6 +22,8 @@ export type Suceso<R> = { que: 'choque' | 'cordon' | 'caida'; fuerza: number; x:
 const G = 9.81, MASA_COMUN = 1250;
 const AGARRE: Record<Superficie, number> = { asfalto: 1.3, vereda: 1.2, tierra: 0.92, pasto: 0.78 };
 const RUEDA_LIBRE: Record<Superficie, number> = { asfalto: 0.14, vereda: 0.16, tierra: 0.3, pasto: 0.75 };
+// Ayudas de juego: las cubiertas agarran de costado más que las de verdad, el auto sigue a las ruedas al doblar y frena como con ABS
+const COSTADO = 1.2, SIGUE = 5, FRENADA = 1.18;
 const PASO = 1 / 120, ONDA = 2; // ONDA: metros adelante y atrás de cada rueda que se promedian en asfalto
 const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), hacia = (v: number, a: number, p: number) => (v < a ? Math.min(a, v + p) : Math.max(a, v - p));
 /** Fuerza de costado de una cubierta según cuánto patina, de 0 a 1: pasado el límite baja poco, y por eso el derrape se puede llevar. */
@@ -40,6 +42,7 @@ export class Auto<R extends Rompible = Rompible> {
   /** Ángulo de las ruedas de adelante, a la derecha. */ dobla = 0;
   ruedas = [0, 1, 2, 3].map(() => ({ sube: 0, piso: 0, aprieta: 0, carga: 0, gira: 0, patina: 0, superficie: 'asfalto' as Superficie }));
   cambio = 0; vueltas = 0; private corte = 0; marcha: 1 | -1 = 1;
+  /** El pedal de freno se viene pisando desde que el auto andaba, y cuánto hace que está parado así: para que frenar no ponga la marcha atrás sin querer. */ private pisado = false; private parado = 0;
   /** Para el sonido y las luces. */ gas = 0; frenando = false; mano = false;
   /** Metros de agua sobre el piso. */ agua = 0;
   sucesos: Suceso<R>[] = []; private resto = 0; private cuenta = 0; private enAire = 0; private golpeado = 0;
@@ -56,7 +59,7 @@ export class Auto<R extends Rompible = Rompible> {
 
   poner(x: number, z: number, giro: number) {
     const { A, B, T, HUNDIDO, RALENTI, esquinas } = this.k;
-    Object.assign(this, { x, z, giro, vx: 0, vy: 0, vz: 0, vira: 0, vc: 0, vr: 0, dobla: 0, cambio: 0, vueltas: RALENTI, marcha: 1, gas: 0, frenando: false, resto: 0, enAire: 0, agua: 0, corte: 0 });
+    Object.assign(this, { x, z, giro, vx: 0, vy: 0, vz: 0, vira: 0, vc: 0, vr: 0, dobla: 0, cambio: 0, vueltas: RALENTI, marcha: 1, gas: 0, frenando: false, resto: 0, enAire: 0, agua: 0, corte: 0, pisado: false, parado: 0 });
     const h = esquinas.map(([l, d], i) => { const [a, b] = this.punto(l, d), r = this.ruedas[i]; r.superficie = this.l.superficie(a, b); r.aprieta = HUNDIDO; r.patina = 0; r.sube = 0; return (r.piso = this.l.suelo(a, b)); });
     this.y = (h[0] + h[1] + h[2] + h[3]) / 4; this.cabeceo = (h[0] + h[1] - h[2] - h[3]) / 2 / (A + B); this.rolido = (h[1] + h[3] - h[0] - h[2]) / 4 / T;
   }
@@ -88,23 +91,26 @@ export class Auto<R extends Rompible = Rompible> {
     if (pisa) { if (this.enAire > 0.28) this.sucesos.push({ que: 'caida', fuerza: lim(-antesVy / 6, 0.15, 1), x: this.x, z: this.z }); this.enAire = 0; } else this.enAire += h;
     // ---- cubiertas
     const Nd = N[0] + N[1], Nt = N[2] + N[3], moja = 1 - 0.16 * l.mojado(), mu = (a: number, b: number) => (agarre[this.ruedas[a].superficie] + agarre[this.ruedas[b].superficie]) / 2 * moja, mud = mu(0, 1), mut = mu(2, 3);
-    if (va < 0.8) { if (m.freno > 0.1 && m.gas < 0.1) this.marcha = -1; else if (m.gas > 0.1) this.marcha = 1; }
-    if (this.marcha < 0 && v > 1.2) this.marcha = 1; if (this.marcha > 0 && v < -1.2 && m.gas < 0.1) this.marcha = -1;
+    // Marcha atrás: pisando el freno ya parado, o dejándolo apretado un rato después de frenar
+    if (m.freno <= 0.1) { this.pisado = false; this.parado = 0; } else if (this.marcha > 0 && va >= 0.8) this.pisado = true;
+    if (va < 0.8) { if (m.freno > 0.1 && m.gas < 0.1) { if (!this.pisado || (this.parado += h) > 0.8) this.marcha = -1; } else if (m.gas > 0.1) this.marcha = 1; }
+    if (this.marcha < 0 && v > 1.2) this.marcha = 1; if (this.marcha > 0 && v < -1.2 && m.gas < 0.1 && m.freno <= 0.1) this.marcha = -1;
     const atras = this.marcha < 0, pedal = atras ? m.freno : m.gas, freno = atras ? m.gas : m.freno; this.gas = pedal; this.frenando = freno > 0.05; this.mano = m.mano;
     this.engranar(v, pedal, m.mano, pisa > 0, h);
     let empuja = 0;
     if (atras) empuja = v > -REVERSA ? -pedal * 5200 * PESO : 0;
     else if (this.corte <= 0 && this.vueltas < CORTE) { const w = this.vueltas / CORTE; empuja = (pedal * PAR * CAMBIOS[this.cambio] / RUEDA) * (0.62 + 1.25 * w - 0.95 * w * w) * 0.9; if (pedal < 0.05 && v > 1) empuja = -Math.min(900, 55 * v); }
-    const frena = freno * 1.2 * MASA * G * -Math.sign(v) * Math.min(1, va / 0.6), tope = (f: number, n: number, k: number) => lim(f, -n * k, n * k);
-    let Ld = tope(empuja * ADELANTE + frena * 0.62, Nd, mud * 0.94), Lt = tope(empuja * (1 - ADELANTE) + frena * 0.38, Nt, mut * 0.94);
+    // El freno reparte según el peso que tiene cada eje: así usa todo el agarre sin bloquear ninguno
+    const frena = freno * FRENADA * -Math.sign(v) * Math.min(1, va / 0.6), tope = (f: number, n: number, k: number) => lim(f, -n * k, n * k);
+    let Ld = tope(empuja * ADELANTE, Nd, mud * 0.94) + frena * mud * Nd, Lt = tope(empuja * (1 - ADELANTE), Nt, mut * 0.94) + frena * mut * Nt;
     if (m.mano) Lt = -Math.sign(v) * 0.6 * mut * Nt * Math.min(1, va / 0.8);
     // Dirección: a más velocidad, menos ángulo, y las ruedas buscan solas hacia dónde va el auto: ayuda a contravolantear
-    const resbala = va > 4 && v > 0 ? Math.atan2(d, v) : 0, maximo = Math.min(0.6, Math.atan(((A + B) * mud * G) / Math.max(1, v * v)) + 0.085), meta = lim(m.volante * maximo + lim(resbala * 0.75, -0.5, 0.5), -0.68, 0.68);
-    this.dobla = hacia(this.dobla, meta, (Math.abs(m.volante) < 0.05 ? 4.2 : 3.2 - Math.min(1.5, va / 22)) * h);
+    const resbala = va > 4 && v > 0 ? Math.atan2(d, v) : 0, maximo = Math.min(0.72, Math.atan(((A + B) * mud * COSTADO * G) / Math.max(1, v * v)) + 0.1), meta = lim(m.volante * maximo + lim(resbala * 0.75, -0.5, 0.5), -0.68, 0.68);
+    this.dobla = hacia(this.dobla, meta, (Math.abs(m.volante) < 0.05 ? 7 : 5.5 - Math.min(2, va / 18)) * h);
     const cd = Math.cos(this.dobla), sd = Math.sin(this.dobla), piso = 2.2, ld = d + this.vira * A, lt = d - this.vira * B;
     const ad = Math.atan2(-(ld * cd - v * sd), Math.max(piso, Math.abs(v * cd + ld * sd))), at = Math.atan2(-lt, Math.max(piso, va));
-    const queda = (f: number, n: number, k: number) => Math.sqrt(Math.max(0.12, 1 - (f / Math.max(1, n * k)) ** 2));
-    const Cd = mud * Nd * cubierta(ad, 9) * queda(Ld, Nd, mud), Ct = mut * Nt * cubierta(at, 11) * (m.mano ? 0.42 : queda(Lt, Nt, mut) * 0.35 + 0.65); // atrás queda más: acelerar de más no lo da vuelta solo
+    const queda = (f: number, n: number, k: number) => Math.sqrt(Math.max(freno > 0.05 ? 0.55 : 0.12, 1 - (f / Math.max(1, n * k)) ** 2));
+    const Cd = mud * COSTADO * Nd * cubierta(ad, 9) * queda(Ld, Nd, mud), Ct = mut * COSTADO * Nt * cubierta(at, 11) * (m.mano ? 0.42 : queda(Lt, Nt, mut) * 0.35 + 0.65); // atrás queda más: acelerar de más no lo da vuelta solo
     let largo = Ld * cd - Cd * sd + Lt, lado = Cd * cd + Ld * sd + Ct;
     // ---- resistencias y cuesta
     let roza = 0; for (const r of this.ruedas) roza += r.carga * RUEDA_LIBRE[r.superficie] * 0.12;
@@ -115,6 +121,9 @@ export class Auto<R extends Rompible = Rompible> {
     this.vx += ((-s * largo + c * lado) / MASA) * h; this.vz += ((-c * largo - s * lado) / MASA) * h; this.vy += vertical * h;
     this.vira += (((Cd * cd + Ld * sd) * A - Ct * B) / GIRA) * h; this.vira *= Math.exp(-h * (pisa ? 0.9 : 0.15));
     if (pisa && !m.mano && freno > 0.05 && Math.abs(resbala) > 0.06) this.vira += (lim(resbala, -0.6, 0.6) * 14 - this.vira * 2.5) * freno * h; // estabilidad: frenar de costado endereza en vez de hacer un trompo. Con el freno de mano no se mete
+    if (pisa && !m.mano && va > 0.5 && Math.abs(m.volante) > 0.05 && Math.abs(resbala) < 0.35) { // el giro va hacia el que piden las ruedas, hasta donde da el agarre; derrapando no se mete
+      const puede = (mud * COSTADO * G) / va, pide = lim((v * Math.tan(this.dobla)) / (A + B), -puede, puede); this.vira += (pide - this.vira) * (1 - Math.exp(-h * SIGUE * Math.min(1, Math.abs(m.volante))));
+    }
     this.vira = lim(this.vira, -3.6, 3.6);
     this.vc += (tc / CABECEA) * h; this.vr += (tr / ROLA) * h; const quieto = Math.exp(-h * (pisa ? 1.5 : 0.8)); this.vc *= quieto; this.vr *= quieto; if (!pisa) { this.vc -= this.cabeceo * 5 * h; this.vr -= this.rolido * 5 * h; } // en el aire se endereza un poco: es un juego
     // Estacionado no se va cuesta abajo ni tiembla

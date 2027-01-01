@@ -39,11 +39,11 @@ export class Controles {
 
   /** Manejando: teclado, joystick (gatillos, palanca izquierda, A freno de mano, Y cámara) o los botones de la pantalla táctil. */
   conducir(dt: number): Mando {
-    const t = (...k: string[]) => +k.some((c) => this.teclas.has(c)), m = { gas: Math.max(t('KeyW', 'ArrowUp'), +(this.vertical > 0)), freno: Math.max(t('KeyS', 'ArrowDown'), +(this.vertical < 0)), volante: t('KeyD', 'ArrowRight') - t('KeyA', 'ArrowLeft') + this.palanca.x, mano: !!t('Space') || this.palanca.y > 0.75 };
+    const t = (...k: string[]) => +k.some((c) => this.teclas.has(c)), m = { gas: Math.max(t('KeyW', 'ArrowUp'), +(this.vertical > 0)), freno: Math.max(t('KeyS', 'ArrowDown'), +(this.vertical < 0)), volante: t('KeyD', 'ArrowRight') - t('KeyA', 'ArrowLeft') + this.palanca.x * 1.4, mano: !!t('Space') || this.palanca.y > 0.8 };
     const j = navigator.getGamepads?.().find((g) => g?.connected && g.mapping === 'standard');
     if (j) {
       const eje = (v: number) => (Math.abs(v) < 0.12 ? 0 : (v - Math.sign(v) * 0.12) / 0.88), b = (i: number) => j.buttons[i]?.value ?? 0; const x = eje(j.axes[0] ?? 0);
-      m.gas = Math.max(m.gas, b(7)); m.freno = Math.max(m.freno, b(6)); m.volante += Math.sign(x) * Math.abs(x) ** 1.35; m.mano ||= b(0) > 0.5; const mx = eje(j.axes[2] ?? 0), my = eje(j.axes[3] ?? 0); if (mx || my) this.desvio?.(mx * dt * 2.6, my * dt * 1.6);
+      m.gas = Math.max(m.gas, b(7)); m.freno = Math.max(m.freno, b(6)); m.volante += Math.sign(x) * Math.abs(x) ** 1.15; m.mano ||= b(0) > 0.5; const mx = eje(j.axes[2] ?? 0), my = eje(j.axes[3] ?? 0); if (mx || my) this.desvio?.(mx * dt * 2.6, my * dt * 1.6);
       for (const [i, k] of [[3, 'KeyE'], [8, 'KeyR']] as const) { const va = b(i) > 0.5; if (va && !this.botones[i]) this.alTeclear(k); this.botones[i] = va; }
     }
     m.volante = Math.max(-1, Math.min(1, m.volante)); return m;

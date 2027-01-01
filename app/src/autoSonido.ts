@@ -6,20 +6,20 @@ export class SonidoAuto {
     try {
       const c = (this.c = new AudioContext()), n = c.sampleRate * 2, b = (this.ruido = c.createBuffer(1, n, c.sampleRate)), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
       this.sale = c.createGain(); this.sale.gain.value = 0; this.sale.connect(c.createDynamicsCompressor()).connect(c.destination);
-      const curva = new Float32Array(257); for (let i = 0; i < 257; i++) curva[i] = Math.tanh(((i - 128) / 128) * 2.4); const raspa = c.createWaveShaper(); raspa.curve = curva;
-      this.filtro = c.createBiquadFilter(); this.filtro.type = 'lowpass'; this.filtro.Q.value = 1.2; this.gMotor = c.createGain(); this.gMotor.gain.value = 0;
-      ([['sawtooth', 0.34], ['square', 0.2], ['sawtooth', 0.16], ['triangle', 0.5]] as const).forEach(([tipo, fuerza]) => { const o = c.createOscillator(), g = c.createGain(); o.type = tipo; g.gain.value = fuerza; o.connect(g).connect(raspa); o.start(); this.motor.push(o); });
-      raspa.connect(this.filtro).connect(this.gMotor).connect(this.sale);
+      // Un zumbido parejo y bajo: ondas suaves, sin distorsión y sin nada por debajo de los 60 Hz (eso era lo que sonaba a explosiones sueltas)
+      this.filtro = c.createBiquadFilter(); this.filtro.type = 'lowpass'; this.filtro.Q.value = 0.4; this.gMotor = c.createGain(); this.gMotor.gain.value = 0;
+      ([['triangle', 0.5], ['sine', 0.3], ['sine', 0.14], ['sine', 0.3]] as const).forEach(([tipo, fuerza]) => { const o = c.createOscillator(), g = c.createGain(); o.type = tipo; g.gain.value = fuerza; o.connect(g).connect(this.filtro!); o.start(); this.motor.push(o); });
+      this.filtro.connect(this.gMotor).connect(this.sale);
       const siseo = (tipo: BiquadFilterType, q: number) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; s.loop = true; f.type = tipo; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.sale!); s.start(); return [f, g] as const; };
-      [this.fGoma, this.gGoma] = siseo('bandpass', 7); [this.fPiso, this.gPiso] = siseo('lowpass', 0.5);
+      [this.fGoma, this.gGoma] = siseo('bandpass', 3); [this.fPiso, this.gPiso] = siseo('lowpass', 0.5);
     } catch { this.c = undefined; }
   }
   /** `patina` 0 a 1; `suelto`: el piso es tierra o pasto. */
   paso(si: boolean, vueltas: number, gas: number, vel: number, patina: number, suelto: boolean, pisa: boolean, corte = 7200, de = { tono: 1, fuerza: 1 }) {
     const { c } = this; if (!c || !this.sale) return; const t = c.currentTime, ir = (p: AudioParam, v: number, k = 0.04) => p.setTargetAtTime(v, t, k);
-    ir(this.sale.gain, si && this.activo ? 0.42 : 0, 0.08); if (!si || !this.activo) return; const f = (vueltas / 30) * de.tono; // cuatro cilindros: dos explosiones por vuelta
-    [1, 0.5, 1.505, 0.25].forEach((k, i) => ir(this.motor[i].frequency, f * k, 0.02)); ir(this.filtro!.frequency, 260 + vueltas * 0.22 + gas * 1500); ir(this.gMotor!.gain, (0.17 + 0.23 * gas + (vueltas / corte) * 0.12) * de.fuerza);
-    ir(this.gGoma!.gain, pisa ? patina ** 1.4 * (suelto ? 0.35 : 0.95) : 0, 0.05); ir(this.fGoma!.frequency, suelto ? 420 : 780 + 260 * patina + Math.sin(t * 31) * 25); this.fGoma!.Q.value = suelto ? 0.7 : 9;
+    ir(this.sale.gain, si && this.activo ? 0.42 : 0, 0.08); if (!si || !this.activo) return; const f = (70 + Math.max(0, vueltas - 950) * 0.018) * de.tono; // de 70 Hz en ralentí a unos 180 al corte
+    [1, 2.003, 3, 1.006].forEach((k, i) => ir(this.motor[i].frequency, f * k, 0.09)); ir(this.filtro!.frequency, 320 + vueltas * 0.07 + gas * 250, 0.1); ir(this.gMotor!.gain, (0.09 + 0.07 * gas + (vueltas / corte) * 0.05) * de.fuerza, 0.12); // los cambios se oyen como una bajada suave, no a los saltos
+    ir(this.gGoma!.gain, pisa ? patina ** 2 * (suelto ? 0.22 : 0.3) : 0, 0.05); ir(this.fGoma!.frequency, suelto ? 420 : 780 + 260 * patina); this.fGoma!.Q.value = suelto ? 0.7 : 3;
     ir(this.gPiso!.gain, pisa ? Math.min(0.5, (vel / 45) * (suelto ? 0.9 : 0.4)) : Math.min(0.16, vel / 200)); ir(this.fPiso!.frequency, (suelto ? 320 : 480) + vel * 22);
   }
   /** Un golpe: `agudo` alto suena a chapa, bajo a goma o cubierta contra el cordón. */

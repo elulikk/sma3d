@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.145.0",
+    "fecha": "2027-01-01",
+    "titulo": "Mejor al volante",
+    "cambios": [
+      "El auto dobla bastante más fácil, despacio y rápido, con el teclado, el joystick y la pantalla táctil.",
+      "Frena en menos distancia y se puede doblar mientras se frena.",
+      "La marcha atrás ya no entra sola al frenar: hay que volver a pisar el freno, o dejarlo apretado un momento.",
+      "Sonido del motor nuevo, más suave y discreto, y las gomas chillan menos."
+    ]
+  },
+  {
     "version": "0.144.0",
     "fecha": "2027-01-01",
     "titulo": "Parada de taxi y cebras limpias",
