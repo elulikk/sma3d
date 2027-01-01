@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.146.0",
+    "fecha": "2027-01-01",
+    "titulo": "Manejo de jueguito",
+    "cambios": [
+      "El auto ahora es mucho más fácil: dobla como sobre rieles y ya no derrapa ni se va de costado.",
+      "Frena casi en seco. El freno de mano sigue sirviendo para derrapar a propósito."
+    ]
+  },
+  {
     "version": "0.145.0",
     "fecha": "2027-01-01",
     "titulo": "Mejor al volante",

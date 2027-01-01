@@ -12,22 +12,23 @@ describe('auto', () => {
     const a = nuevo(); let cien = 0, t = 0; correr(a, { gas: 1 }, 12, () => { t += 1 / 60; if (!cien && a.vel > 27.8) cien = t; });
     expect(cien).toBeGreaterThan(2.5); expect(cien).toBeLessThan(6); expect(Math.abs(a.x)).toBeLessThan(0.1); expect(a.z).toBeLessThan(-200); expect(a.cambio).toBeGreaterThan(2); expect(a.vel).toBeLessThan(75);
   });
-  it('frena de 100 a 0 en menos de 45 m y después va marcha atrás', () => {
-    const a = nuevo(); a.vz = -27.8; let z = 0; correr(a, { freno: 1 }, 5, () => { if (!z && a.avance <= 0.3) z = a.z; }); expect(-z).toBeLessThan(45); expect(-z).toBeGreaterThan(20); expect(a.avance).toBeLessThan(-3);
+  it('clava los frenos: de 100 a 0 en menos de 16 m, y después va marcha atrás', () => {
+    const a = nuevo(); a.vz = -27.8; let z = 0; correr(a, { freno: 1 }, 5, () => { if (!z && a.avance <= 0.3) z = a.z; }); expect(-z).toBeLessThan(16); expect(-z).toBeGreaterThan(8); expect(a.avance).toBeLessThan(-3);
   });
   it('a la derecha dobla a la derecha, a cualquier velocidad, sin darse vuelta', () => {
     for (const v of [5, 14, 28, 45]) { const a = nuevo(); a.vz = -v; let peor = 0; correr(a, { volante: 1, gas: 0.4 }, 1.5, () => { peor = Math.max(peor, Math.abs(Math.atan2(a.deriva, a.avance))); }); expect(a.giro, `${v}`).toBeLessThan(-0.15); expect(a.x).toBeGreaterThan(0.5); expect(peor, `${v}`).toBeLessThan(0.45); }
   });
   it('marcha atrás con el volante a la derecha, la cola va a la derecha', () => { const a = nuevo(); correr(a, { freno: 1, volante: 1 }, 2); expect(a.z).toBeGreaterThan(2); expect(a.giro).toBeGreaterThan(0.2); });
+  it('doblando a fondo no derrapa', () => { for (const v of [14, 28, 45]) { const a = nuevo(); a.vz = -v; let peor = 0; correr(a, { volante: 1, gas: 0.6 }, 2, () => { peor = Math.max(peor, Math.abs(Math.atan2(a.deriva, a.avance))); }); expect(peor, `${v}`).toBeLessThan(0.1); expect(a.vel, `${v}`).toBeGreaterThan(v * 0.85); } });
   it('con el freno de mano derrapa, y soltándolo se recupera', () => {
     const a = nuevo(); a.vz = -20; let ang = 0; correr(a, { mano: true, volante: 1 }, 0.7, () => { ang = Math.max(ang, Math.abs(Math.atan2(a.deriva, a.avance))); }); expect(ang).toBeGreaterThan(0.3);
     correr(a, { gas: 0.5 }, 2.5); expect(Math.abs(Math.atan2(a.deriva, a.avance))).toBeLessThan(0.12); expect(a.vel).toBeGreaterThan(5);
   });
   it('frenando no se pone marcha atrás de golpe: hay que volver a pisar, o dejarlo apretado un rato', () => {
-    const a = nuevo(); a.vz = -10; let parado = 0; correr(a, { freno: 1 }, 1.2, () => { parado = a.marcha; }); expect(parado).toBe(1); expect(Math.abs(a.avance)).toBeLessThan(0.5);
+    const a = nuevo(); a.vz = -10; let parado = 0; correr(a, { freno: 1 }, 0.9, () => { parado = a.marcha; }); expect(parado).toBe(1); expect(Math.abs(a.avance)).toBeLessThan(0.5);
     correr(a, {}, 0.2); correr(a, { freno: 1 }, 1); expect(a.avance).toBeLessThan(-1);
   });
-  it('en la tierra agarra menos', () => { const d = (s: 'asfalto' | 'pasto') => { const a = nuevo({ superficie: () => s }); a.vz = -20; correr(a, { freno: 1 }, 1); return a.vel; }; expect(d('pasto')).toBeGreaterThan(d('asfalto') + 2); });
+  it('en la tierra agarra menos', () => { const d = (s: 'asfalto' | 'pasto') => { const a = nuevo({ superficie: () => s }); a.vz = -20; correr(a, { freno: 1 }, 0.5); return a.vel; }; expect(d('pasto')).toBeGreaterThan(d('asfalto') + 2); });
   it('el cordón lo hace saltar y casi no lo frena', () => {
     const a = nuevo({ suelo: (_, z) => (z < -10 ? 0.15 : 0) }); a.vz = -14; let alto = 0, cabecea = 0, avisos = 0; correr(a, { gas: 0.2 }, 1.6, () => { alto = Math.max(alto, a.y - (a.z < -10 ? 0.15 : 0)); cabecea = Math.max(cabecea, Math.abs(a.cabeceo)); avisos += a.sucesos.filter((s) => s.que === 'cordon').length; });
     expect(cabecea).toBeGreaterThan(0.03); expect(cabecea).toBeLessThan(0.3); expect(alto).toBeGreaterThan(0.02); expect(alto).toBeLessThan(0.6); expect(avisos).toBeGreaterThanOrEqual(2); expect(a.vel).toBeGreaterThan(11);

@@ -22,8 +22,8 @@ export type Suceso<R> = { que: 'choque' | 'cordon' | 'caida'; fuerza: number; x:
 const G = 9.81, MASA_COMUN = 1250;
 const AGARRE: Record<Superficie, number> = { asfalto: 1.3, vereda: 1.2, tierra: 0.92, pasto: 0.78 };
 const RUEDA_LIBRE: Record<Superficie, number> = { asfalto: 0.14, vereda: 0.16, tierra: 0.3, pasto: 0.75 };
-// Ayudas de juego: las cubiertas agarran de costado más que las de verdad, el auto sigue a las ruedas al doblar y frena como con ABS
-const COSTADO = 1.2, SIGUE = 5, FRENADA = 1.18;
+// Manejo de jueguito, casi con trampa: dobla como sobre rieles (GIRO, en g), no se va de costado (PEGADO) y clava los frenos (CLAVA, m/s² que se suman a las cubiertas)
+const COSTADO = 1.2, SIGUE = 12, FRENADA = 1.18, GIRO = 2.4, PEGADO = 14, CLAVA = 17;
 const PASO = 1 / 120, ONDA = 2; // ONDA: metros adelante y atrás de cada rueda que se promedian en asfalto
 const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v)), hacia = (v: number, a: number, p: number) => (v < a ? Math.min(a, v + p) : Math.max(a, v - p));
 /** Fuerza de costado de una cubierta según cuánto patina, de 0 a 1: pasado el límite baja poco, y por eso el derrape se puede llevar. */
@@ -105,8 +105,8 @@ export class Auto<R extends Rompible = Rompible> {
     let Ld = tope(empuja * ADELANTE, Nd, mud * 0.94) + frena * mud * Nd, Lt = tope(empuja * (1 - ADELANTE), Nt, mut * 0.94) + frena * mut * Nt;
     if (m.mano) Lt = -Math.sign(v) * 0.6 * mut * Nt * Math.min(1, va / 0.8);
     // Dirección: a más velocidad, menos ángulo, y las ruedas buscan solas hacia dónde va el auto: ayuda a contravolantear
-    const resbala = va > 4 && v > 0 ? Math.atan2(d, v) : 0, maximo = Math.min(0.72, Math.atan(((A + B) * mud * COSTADO * G) / Math.max(1, v * v)) + 0.1), meta = lim(m.volante * maximo + lim(resbala * 0.75, -0.5, 0.5), -0.68, 0.68);
-    this.dobla = hacia(this.dobla, meta, (Math.abs(m.volante) < 0.05 ? 7 : 5.5 - Math.min(2, va / 18)) * h);
+    const resbala = va > 4 && v > 0 ? Math.atan2(d, v) : 0, maximo = Math.min(0.72, Math.atan(((A + B) * GIRO * G) / Math.max(1, v * v))), meta = lim(m.volante * maximo + lim((m.mano ? resbala * 0.75 : 0), -0.5, 0.5), -0.72, 0.72);
+    this.dobla = hacia(this.dobla, meta, (Math.abs(m.volante) < 0.05 ? 9 : 7) * h);
     const cd = Math.cos(this.dobla), sd = Math.sin(this.dobla), piso = 2.2, ld = d + this.vira * A, lt = d - this.vira * B;
     const ad = Math.atan2(-(ld * cd - v * sd), Math.max(piso, Math.abs(v * cd + ld * sd))), at = Math.atan2(-lt, Math.max(piso, va));
     const queda = (f: number, n: number, k: number) => Math.sqrt(Math.max(freno > 0.05 ? 0.55 : 0.12, 1 - (f / Math.max(1, n * k)) ** 2));
@@ -120,10 +120,7 @@ export class Auto<R extends Rompible = Rompible> {
     const vertical = Fy / MASA - G; tc += largo * ALTO * (pisa ? 1 : 0); tr += lado * ALTO * (pisa ? 0.7 : 0);
     this.vx += ((-s * largo + c * lado) / MASA) * h; this.vz += ((-c * largo - s * lado) / MASA) * h; this.vy += vertical * h;
     this.vira += (((Cd * cd + Ld * sd) * A - Ct * B) / GIRA) * h; this.vira *= Math.exp(-h * (pisa ? 0.9 : 0.15));
-    if (pisa && !m.mano && freno > 0.05 && Math.abs(resbala) > 0.06) this.vira += (lim(resbala, -0.6, 0.6) * 14 - this.vira * 2.5) * freno * h; // estabilidad: frenar de costado endereza en vez de hacer un trompo. Con el freno de mano no se mete
-    if (pisa && !m.mano && va > 0.5 && Math.abs(m.volante) > 0.05 && Math.abs(resbala) < 0.35) { // el giro va hacia el que piden las ruedas, hasta donde da el agarre; derrapando no se mete
-      const puede = (mud * COSTADO * G) / va, pide = lim((v * Math.tan(this.dobla)) / (A + B), -puede, puede); this.vira += (pide - this.vira) * (1 - Math.exp(-h * SIGUE * Math.min(1, Math.abs(m.volante))));
-    }
+    if (pisa && !m.mano) this.ayudar(v, freno, mud, h);
     this.vira = lim(this.vira, -3.6, 3.6);
     this.vc += (tc / CABECEA) * h; this.vr += (tr / ROLA) * h; const quieto = Math.exp(-h * (pisa ? 1.5 : 0.8)); this.vc *= quieto; this.vr *= quieto; if (!pisa) { this.vc -= this.cabeceo * 5 * h; this.vr -= this.rolido * 5 * h; } // en el aire se endereza un poco: es un juego
     // Estacionado no se va cuesta abajo ni tiembla
@@ -138,6 +135,17 @@ export class Auto<R extends Rompible = Rompible> {
     });
     if (!l.adentro(this.x, this.z)) { this.x = x0; this.z = z0; this.vx *= -0.2; this.vz *= -0.2; }
     this.chocar(x0, z0);
+  }
+
+  /** Las trampas, con las ruedas en el piso y sin freno de mano: gira justo lo que piden las ruedas, la velocidad sigue a la trompa y el freno clava. */
+  private ayudar(v: number, freno: number, mu: number, h: number) {
+    const { A, B } = this.k, firme = Math.min(1, mu / AGARRE.asfalto), va = Math.abs(v), puede = (GIRO * G * firme) / Math.max(1, va), pide = lim((v * Math.tan(this.dobla)) / (A + B), -puede, puede);
+    this.vira += (pide - this.vira) * (1 - Math.exp(-h * SIGUE));
+    const s = Math.sin(this.giro), c = Math.cos(this.giro); let largo = this.avance, lado = this.deriva; const antes = Math.hypot(largo, lado), queda = lado * Math.exp(-h * PEGADO * firme);
+    if (Math.abs(lado) < Math.abs(largo) * 0.6) largo = Math.sign(largo) * Math.sqrt(Math.max(0, antes * antes - queda * queda)); // doblando no se pierde velocidad; de un golpe de costado, sí
+    lado = queda;
+    if (freno > 0.05) { const vel = Math.hypot(largo, lado), k = vel > 0 ? Math.max(0, vel - freno * CLAVA * firme * h) / vel : 0; largo *= k; lado *= k; }
+    this.vx = -s * largo + c * lado; this.vz = -c * largo - s * lado;
   }
 
   private engranar(v: number, gas: number, mano: boolean, pisa: boolean, h: number) {
