@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.156.0",
+    "fecha": "2027-01-01",
+    "titulo": "El hipogrifo",
+    "cambios": [
+      "Ahora se puede montar un hipogrifo, mitad águila y mitad caballo: elegí «Hipogrifo» al entrar, o tocá la tecla 9.",
+      "En tierra camina con WASD y galopa con Shift. Con Espacio despega batiendo las alas.",
+      "Volando, W va para donde mirás, Espacio sube, Q baja y con Shift va mucho más rápido. F aterriza.",
+      "Con 1 (o «Caminar») baja solo, te bajás y te espera ahí, con las alas plegadas.",
+      "En el celular: la palanca camina, la flecha de arriba despega y el dedo en la vista apunta."
+    ]
+  },
+  {
     "version": "0.155.0",
     "fecha": "2027-01-01",
     "titulo": "A volar en escoba",

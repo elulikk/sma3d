@@ -75,6 +75,11 @@ def main():
     destino = SALIDA / 'escoba-sale.mp3'
     ffmpeg(['-i', str(original(877983, cache)), '-af', 'highpass=f=80,loudnorm=I=-18:TP=-2', '-ac', '1', '-ar', str(HZ), '-b:a', '64k', str(destino)])
     print(f'escoba-sale: {destino.stat().st_size // 1024} KB')
+    # El hipogrifo (hipogrifoVista.ts): dos aletazos y el chillido de un águila
+    for nombre, numero in (('aletazo1', 389634), ('aletazo2', 389633), ('chillido', 697363)):
+        destino = SALIDA / f'{nombre}.mp3'
+        ffmpeg(['-i', str(original(numero, cache)), '-af', 'highpass=f=60,loudnorm=I=-18:TP=-2', '-ac', '1', '-ar', str(HZ), '-b:a', '64k', str(destino)])
+        print(f'{nombre}: {destino.stat().st_size // 1024} KB')
 
 
 if __name__ == '__main__':

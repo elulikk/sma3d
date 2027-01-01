@@ -14,12 +14,12 @@ export const VUELO = { vel: 18, rapido: 45, /** Metros que sube sola al montarse
 export class Escoba {
   x = 0; y = 0; z = 0; /** `y`: donde quedan los pies parado en el piso. */ vx = 0; vy = 0; vz = 0;
   /** Hacia dónde apunta, con la misma medida que `Jugador.giro`. */ rumbo = 0;
-  enPiso = false; /** Bajando sola hasta posarse. */ bajando = false; private sube?: number;
+  enPiso = false; /** Bajando sola hasta posarse. */ bajando = false; protected sube?: number;
 
-  constructor(private terreno: Terreno) {}
+  constructor(protected terreno: Terreno) {}
 
   get vel() { return Math.hypot(this.vx, this.vy, this.vz); }
-  private sobreAgua(x: number, z: number) { return this.terreno.agua(x, z) > this.terreno.suelo(x, z) + 0.05; }
+  protected sobreAgua(x: number, z: number) { return this.terreno.agua(x, z) > this.terreno.suelo(x, z) + 0.05; }
   /** Lo más bajo que puede ir en un punto. */
   piso(x = this.x, z = this.z) {
     const t = this.terreno, s = t.suelo(x, z);

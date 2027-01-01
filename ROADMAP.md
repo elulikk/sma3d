@@ -534,7 +534,12 @@ Sobre Elordi, frente a Pampero (`DARSENAS` en `herramientas/zona.py`). Largo y h
 ### Escoba voladora (v0.155, hecho)
 
 - [x] Física propia (`app/src/escoba.ts`, con test) y vista (`escobaVista.ts`): despega, vuela, pasa sobre las casas y aterriza.
-- Sigue el hipogrifo.
+
+### Hipogrifo (v0.156, hecho)
+
+- [x] Física (`app/src/hipogrifo.ts`, extiende la escoba, con test): camina, galopa, despega, vuela y aterriza.
+- [x] Diseño propio (`app/src/hipogrifoModelo.ts`): «White Horse» de Quaternius (CC0) repintado, con cabeza de águila, golilla y alas de plumas hechas por código.
+- Sin sonido de cascos; si se quiere, que sea grabación CC0.
 
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.

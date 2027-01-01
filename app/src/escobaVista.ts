@@ -18,7 +18,7 @@ interface Casa extends Terreno { /** Para la cámara: ni casas ni cercos. */ lib
 
 /** La escoba dibujada, con quien la monta, la cámara y los sonidos. */
 export class EscobaVista {
-  readonly grupo = new T.Group(); readonly escoba: Escoba; activo = true;
+  readonly grupo = new T.Group(); readonly vuelo: Escoba; activo = true;
   /** Si alguien va montado. */ arriba = false; /** Pidió bajarse estando en el aire: primero aterriza. */ bajarse = false;
   private vuela = new T.Group(); private marco = new T.Group(); private sombra: T.Mesh<T.PlaneGeometry, T.MeshBasicMaterial>;
   private postura: Postura = { asiento: new T.Vector3(0, ALTO_PALO + 0.07, -0.02), puno: PARADO.puno.clone(), rodilla: [0.5, 1] };
@@ -28,7 +28,7 @@ export class EscobaVista {
   private c?: AudioContext; private viento?: GainNode; private silbido?: AudioBufferSourceNode; private sale?: AudioBuffer;
 
   constructor(private casa: Casa) {
-    this.escoba = new Escoba(casa);
+    this.vuelo = new Escoba(casa);
     this.grupo.rotation.order = 'YXZ'; this.grupo.visible = false; this.grupo.add(this.vuela);
     // Se inclina alrededor del palo, no de los pies
     this.vuela.position.y = ALTO_PALO; this.marco.position.y = -ALTO_PALO; this.vuela.add(this.marco);
@@ -62,26 +62,26 @@ export class EscobaVista {
   /** Se monta en (x, y de los pies, z). Si la dejó cerca, va hasta ella. */
   subir(x: number, y: number, z: number, rumbo: number) {
     this.abrirSonido(); void this.cargar();
-    const e = this.escoba; if (this.puesta && Math.hypot(e.x - x, e.z - z) < 45 && y - this.casa.suelo(x, z) < 6) { x = e.x; y = e.y; z = e.z; }
+    const e = this.vuelo; if (this.puesta && Math.hypot(e.x - x, e.z - z) < 45 && y - this.casa.suelo(x, z) < 6) { x = e.x; y = e.y; z = e.z; }
     e.montar(x, y, z, rumbo); this.arriba = this.puesta = true; this.bajarse = false; this.ladeo = this.pica = 0; this.antes = rumbo; this.camara.saltar(); this.camara.lejos = 4.6; this.sonar();
   }
   /** A otro lado (viajando por el mapa). */
-  traer(x: number, z: number, rumbo: number) { this.escoba.montar(x, this.casa.suelo(x, z) + 40, z, rumbo); this.camara.saltar(); }
+  traer(x: number, z: number, rumbo: number) { this.vuelo.montar(x, this.casa.suelo(x, z) + 40, z, rumbo); this.camara.saltar(); }
   /** Se baja: queda flotando ahí abajo. */
   bajar() {
-    this.arriba = this.bajarse = false; this.callar(); const e = this.escoba; e.vx = e.vy = e.vz = 0; e.enPiso = true; e.bajando = false; e.y = e.piso(); this.dejada = 0;
+    this.arriba = this.bajarse = false; this.callar(); const e = this.vuelo; e.vx = e.vy = e.vz = 0; e.enPiso = true; e.bajando = false; e.y = e.piso(); this.dejada = 0;
   }
 
   /** Un cuadro volando. */
   paso(m: Entrada, j: Jugador, dt: number) {
-    const e = this.escoba, estaba = e.enPiso;
+    const e = this.vuelo, estaba = e.enPiso;
     e.paso(m, j.giro, j.cabeceo, dt); if (estaba && !e.enPiso) this.sonar();
     j.x = e.x; j.y = e.y + 1.5; j.z = e.z; j.vel = e.vel;
   }
 
   /** Lo que se ve y se oye, montado o no. */
   siempre(dt: number, t: number) {
-    const e = this.escoba; this.grupo.visible = this.hay && this.puesta; this.sombra.visible = false;
+    const e = this.vuelo; this.grupo.visible = this.hay && this.puesta; this.sombra.visible = false;
     this.soplar(this.arriba && !e.enPiso ? e.vel : 0);
     if (!this.grupo.visible) return;
     const k = 1 - Math.exp(-dt * 7), vuela = this.arriba && !e.enPiso;
@@ -107,7 +107,7 @@ export class EscobaVista {
 
   /** La cámara, atrás de quien vuela. */
   seguir(c: T.PerspectiveCamera, j: Jugador, dt: number) {
-    const e = this.escoba, alto = e.alto;
+    const e = this.vuelo, alto = e.alto;
     this.camara.seguir(c, { x: e.x, y: e.y + 1.95, z: e.z, giro: j.giro, cabeceo: j.cabeceo }, dt, (x, y, z) => (alto > 30 ? y > this.casa.suelo(x, z) + 0.5 : this.casa.libre(x, y, z)));
   }
 
