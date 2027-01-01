@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.166.0",
+    "fecha": "2027-01-01",
+    "titulo": "Sin costuras a lo lejos",
+    "cambios": [
+      "El terreno de más allá del mapa ya no cambia de golpe a colores lisos: la foto se va fundiendo, y desde lo alto no se nota dónde termina.",
+      "Se fue la raya blanca fina que aparecía al oeste, al norte del lago."
+    ]
+  },
+  {
     "version": "0.165.0",
     "fecha": "2027-01-01",
     "titulo": "Sin botón de modo dios",

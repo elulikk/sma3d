@@ -74,8 +74,31 @@ export function colorDe(x: number, h: number, cuesta: number, r: number, en = ne
 const PISTA: [number, number][] = [aLocal(-40.0782022, -71.1470147), aLocal(-40.0711464, -71.1237117)];
 const PLATAFORMA = aLocal(-40.0809, -71.1422), TERMINAL = aLocal(-40.0811, -71.143);
 
+/**
+ * La foto del mapa no se corta en el borde: afuera sigue espejada y se va fundiendo con el color liso en unos kilómetros. Más allá, el color
+ * se motea con las luces y sombras de un rincón agreste de la misma foto (sin pueblo, así no aparecen calles fantasma).
+ */
+function conFoto(m: T.Material, foto: T.Texture, relieve: Relieve) {
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, { tSat: { value: foto }, zona: { value: new T.Vector3(relieve.x0, relieve.z0, relieve.lado) } });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLejos;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvLejos = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLejos; uniform sampler2D tSat; uniform vec3 zona;').replace('#include <color_fragment>', `#include <color_fragment>
+      if (diffuseColor.b < diffuseColor.g) { // los lagos quedan como están
+        vec2 p = vLejos.xz - zona.xy;
+        float afuera = length(max(max(-p, p - zona.z), 0.));
+        vec2 monte = (1. - abs(mod(p / 5200., 2.) - 1.)) * .22;
+        float detalle = dot(texture2D(tSat, monte).rgb, vec3(.3, .5, .2)) / max(.01, dot(textureLod(tSat, monte, 7.).rgb, vec3(.3, .5, .2)));
+        diffuseColor.rgb *= mix(1., clamp(detalle, .5, 1.7), .6);
+        vec3 c = texture2D(tSat, 1. - abs(mod(p / zona.z, 2.) - 1.)).rgb;
+        c = mix(c, texture2D(tSat, monte).rgb, 1. - smoothstep(.003, .009, c.g)); // donde el espejo cae en el lago (casi negro), monte de verdad: el agua no se pinta en la tierra
+        c = c * 1.5 / (1. + c * 1.5) + .01; c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, .68) * vec3(1., .96, .97); // los mismos retoques que el terreno
+        diffuseColor.rgb = mix(diffuseColor.rgb, c, 1. - smoothstep(200., 7000., afuera));
+      }`);
+  };
+}
+
 /** `horizonte` y `agua` (el material del lago) suman, si llegaron, el lago hasta Hua Hum, el aeropuerto y las montañas hasta unos 200 km. */
-export function crearCordillera(datos: Uint8Array, relieve: Relieve, horizonte?: Uint8Array, agua?: T.Material): T.Group {
+export function crearCordillera(datos: Uint8Array, relieve: Relieve, horizonte?: Uint8Array, agua?: T.Material, foto?: T.Texture): T.Group {
   const { n, h } = abrirCordillera(datos), x0 = relieve.x0 - AFUERA, z0 = relieve.z0 - AFUERA, x1 = relieve.x0 + relieve.lado, z1 = relieve.z0 + relieve.lado, d = AFUERA / CELDA, m = n - 1 - d;
   if (Math.abs((n - 1) * CELDA - relieve.lado - 2 * AFUERA) > 1) throw new Error('cordillera.z es de otro mapa');
   const extra = horizonte && abrirHorizonte(horizonte), enFino = new Set(extra?.finas.map((c) => c.j * (n - 1) + c.i));
@@ -94,7 +117,7 @@ export function crearCordillera(datos: Uint8Array, relieve: Relieve, horizonte?:
   for (let i = d; i < m; i++) for (const [a, b, ci, cj] of [[d * n + i, d * n + i + 1, i, d - 1], [m * n + i, m * n + i + 1, i, m], [i * n + d, (i + 1) * n + d, d - 1, i], [i * n + m, (i + 1) * n + m, m, i]])
     if (!enFino.has(cj * (n - 1) + ci)) falda.push(a, b, abajo(a), b, abajo(b), abajo(a)); // las celdas finas traen su propia pollera
   const entera = new T.BufferGeometry(), P = new T.Float32BufferAttribute(p, 3), Q = new T.Float32BufferAttribute(q, 3), grupo = new T.Group(), material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }), todo: number[] = [];
-  marcar(material, 'DANO_SUELO'); (material.defines ??= {}).CORDILLERA = '';
+  marcar(material, 'DANO_SUELO'); (material.defines ??= {}).CORDILLERA = ''; if (foto) conFoto(material, foto, relieve);
   const soleado = new T.Float32BufferAttribute(new Float32Array(p.length / 3).fill(1), 1), grilla: Grilla = { n, h, x0, z0 };
   grupo.userData.grilla = grilla; grupo.userData.sombrear = sombreador(grilla, (i, j) => i > d && i < m && j > d && j < m, soleado);
   const bloques: number[][] = [];
@@ -124,17 +147,17 @@ export function crearCordillera(datos: Uint8Array, relieve: Relieve, horizonte?:
     for (let b = 0; b < POR_LADO; b++) for (let a = 0; a < POR_LADO; a++) {
       const u = i * FINAS + a, v = j * FINAS + b, clave = v * (n * FINAS) + u; let k = puntos.get(clave);
       if (k === undefined) {
-        const x = x0 + u * paso, z = z0 + v * paso, mojado = (lago >> (b * POR_LADO + a)) & 1; let y = mojado ? COTA_LAGO - 60 : alto[b * POR_LADO + a];
+        const x = x0 + u * paso, z = z0 + v * paso, mojado = (lago >> (b * POR_LADO + a)) & 1; let y = mojado ? COTA_LAGO - 60 : alto[b * POR_LADO + a], hecha: number | undefined; // `hecha`: la altura que ya tiene la malla de 600 m, curvatura incluida
         const vecino = a === 0 ? [i - 1, j] : a === FINAS ? [i + 1, j] : b === 0 ? [i, j - 1] : b === FINAS ? [i, j + 1] : null, porLado = a === 0 || a === FINAS;
         const esquina = a % FINAS === 0 && b % FINAS === 0, ci = i + a / FINAS, cj = j + b / FINAS;
-        if (esquina && [[ci - 1, cj - 1], [ci, cj - 1], [ci - 1, cj], [ci, cj]].some(([p, q]) => grueso(p, q))) y = h[cj * n + ci]; // esquina compartida con la malla de 600 m
+        if (esquina && [[ci - 1, cj - 1], [ci, cj - 1], [ci - 1, cj], [ci, cj]].some(([p, q]) => grueso(p, q))) hecha = pos[(cj * n + ci) * 3 + 1]; // esquina compartida con la malla de 600 m
         if (x >= relieve.x0 - 1 && x <= x1 + 1 && z >= relieve.z0 - 1 && z <= z1 + 1) y = mojado ? Math.min(relieve.base(x, z), COTA_LAGO - 2) : relieve.base(x, z); // contra el borde del mapa
         else if (vecino && (porLado ? b > 0 && b < FINAS : a > 0 && a < FINAS) && grueso(vecino[0], vecino[1])) { // al lado de una celda gruesa: la misma recta, sin rendijas
           const q = porLado ? i + a / FINAS : j + b / FINAS, e = porLado ? b / FINAS : a / FINAS;
-          y = porLado ? h[j * n + q] * (1 - e) + h[(j + 1) * n + q] * e : h[q * n + i] * (1 - e) + h[q * n + i + 1] * e;
+          const [p0, p1] = porLado ? [j * n + q, (j + 1) * n + q] : [q * n + i, q * n + i + 1]; hecha = pos[p0 * 3 + 1] * (1 - e) + pos[p1 * 3 + 1] * e;
         }
-        k = fp.length / 3; puntos.set(clave, k); fp.push(x, y - caida(x, z), z); de.push(Math.min(n - 1, Math.round(u / FINAS)) + Math.min(n - 1, Math.round(v / FINAS)) * n);
-        colorDe(x, y, 0, azar(u, v) - 0.5, c); c.toArray(fc, fc.length);
+        k = fp.length / 3; puntos.set(clave, k); fp.push(x, hecha ?? y - caida(x, z), z); de.push(Math.min(n - 1, Math.round(u / FINAS)) + Math.min(n - 1, Math.round(v / FINAS)) * n);
+        colorDe(x, hecha ?? y, 0, azar(u, v) - 0.5, c); c.toArray(fc, fc.length);
       }
       indice.push(k);
     }
@@ -189,6 +212,6 @@ export function crearCordillera(datos: Uint8Array, relieve: Relieve, horizonte?:
     ei.push(v + 4, v + 6, v + 5, v + 4, v + 7, v + 6);
   };
   caja(TERMINAL[0], TERMINAL[1], 35, 14, 9, 0xb9ada0); for (const q of [150, 200]) caja(TERMINAL[0] - ux * q, TERMINAL[1] - uz * q, 18, 15, 8, 0x8d969c);
-  sumar(pp, pc, pi, null, vias, 7); sumar(ep, ec, ei, null);
+  sumar(pp, pc, pi, null, vias, 7); sumar(ep, ec, ei, null, vias, 7); // con `vias`, que no lleva la foto
   return grupo;
 }
