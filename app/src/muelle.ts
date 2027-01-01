@@ -99,6 +99,23 @@ function lancha(g: Piezas, { x, z, giro, largo, ancho, casco, cabina, techo = BL
 
 const arbusto = (g: Piezas, x: number, y: number, z: number, r: number, color: number, alto = 0.85) => g.suma('pintado', new T.IcosahedronGeometry(r, 1).scale(1, alto, 1).translate(x, y + r * alto * 0.75, z), color);
 
+/** Los que están amarrados o fondeados frente al muelle. */
+const FLOTA: Barco[] = [
+  { x: 4.1, z: 23.5, giro: 0, largo: 15.5, ancho: 4, casco: BLANCO, cabina: [0.12, 0.78, 1.9] }, { x: -25.1, z: 42.2, giro: Math.PI, largo: 16.5, ancho: 4.2, casco: BLANCO, cabina: [0.1, 0.72, 2.1], borda: 1.15 },
+  { x: -3.3, z: 13, giro: Math.PI, largo: 8.5, ancho: 2.7, casco: 0xe6e5df }, { x: -3.6, z: 28.5, giro: Math.PI, largo: 9, ancho: 3, casco: BLANCO, cabina: [0.35, 0.68, 1.5], techo: 0xd2502c }, { x: -8.4, z: 26, giro: Math.PI - 0.25, largo: 5.6, ancho: 2.1, casco: 0xc5372b, borda: 0.6 },
+  { x: 16, z: 45, giro: 0.6, largo: 6.5, ancho: 2.2, casco: BLANCO, cabina: [0.45, 0.7, 0.8], borda: 0.8 }, { x: -42, z: 34, giro: 1.1, largo: 7.5, ancho: 2.4, casco: BLANCO, cabina: [0.4, 0.68, 0.7], borda: 0.8 },
+];
+
+/** Dónde espera la lancha en la que se navega (lancha.ts): al lado de la pasarela, con la proa al lago. */
+export const amarre = () => { const [x, n] = aMundo(MUELLE, 5, 12), [bx, bn] = aMundo(MUELLE, 5, 13); return { x, z: -n, giro: Math.atan2(x - bx, bn - n) }; };
+/** Lo que no deja pasar a una lancha: las tablas del muelle y los barcos. */
+export function estorbaEnElAgua(x: number, z: number): boolean {
+  if (Math.abs(x - MUELLE.en[0]) > 80 || Math.abs(z + MUELLE.en[1]) > 80) return false;
+  const [a, b] = aca(x, z);
+  if (TABLEROS.some(([x0, x1, z0, z1]) => a >= x0 && a <= x1 && b >= z0 && b <= z1) || (a > -19.3 && a < -3.1 && b > 1 && b < 4.1)) return true;
+  return FLOTA.some((q) => { const u = a - q.x, v = b - q.z, c = Math.cos(q.giro), s = Math.sin(q.giro); return Math.abs(u * c - v * s) < q.ancho / 2 && Math.abs(u * s + v * c) < q.largo / 2; });
+}
+
 export function muelle(suelo: Suelo): Obra {
   const g = new Piezas(), f = new Piezas(), Y = TABLA, piso: Suelo = (x, z) => Math.max(suelo(x, z), SECO);
   // entablonados: losa de tirantes, tablas atravesadas y pilotes hasta el fondo
@@ -153,13 +170,8 @@ export function muelle(suelo: Suelo): Obra {
   for (let x = -58; x < 24; x += 3.6) { const z = -36.6 - (x < -30 ? (x + 30) * 0.075 : 0), y = piso(x, z); caja(g, 0x54301c, 0.2, 0.75, 0.2, x, y, z); }
 
   // barcos amarrados y el que está en seco, sobre los rieles del varadero
-  const flota: Barco[] = [
-    { x: 4.1, z: 23.5, giro: 0, largo: 15.5, ancho: 4, casco: BLANCO, cabina: [0.12, 0.78, 1.9] }, { x: -25.1, z: 42.2, giro: Math.PI, largo: 16.5, ancho: 4.2, casco: BLANCO, cabina: [0.1, 0.72, 2.1], borda: 1.15 },
-    { x: -3.3, z: 13, giro: Math.PI, largo: 8.5, ancho: 2.7, casco: 0xe6e5df }, { x: -3.6, z: 28.5, giro: Math.PI, largo: 9, ancho: 3, casco: BLANCO, cabina: [0.35, 0.68, 1.5], techo: 0xd2502c }, { x: -8.4, z: 26, giro: Math.PI - 0.25, largo: 5.6, ancho: 2.1, casco: 0xc5372b, borda: 0.6 },
-    { x: 16, z: 45, giro: 0.6, largo: 6.5, ancho: 2.2, casco: BLANCO, cabina: [0.45, 0.7, 0.8], borda: 0.8 }, { x: -42, z: 34, giro: 1.1, largo: 7.5, ancho: 2.4, casco: BLANCO, cabina: [0.4, 0.68, 0.7], borda: 0.8 },
-  ];
-  for (const b of flota) lancha(g, b);
-  for (const b of flota.slice(5)) { barra(g, ACERO, [b.x, 0.7, b.z], [b.x, 10, b.z], 0.08); barra(g, ACERO, [b.x, 1.6, b.z], [b.x - Math.sin(b.giro) * 2.8, 1.6, b.z - Math.cos(b.giro) * 2.8], 0.12); }
+  for (const b of FLOTA) lancha(g, b);
+  for (const b of FLOTA.slice(5)) { barra(g, ACERO, [b.x, 0.7, b.z], [b.x, 10, b.z], 0.08); barra(g, ACERO, [b.x, 1.6, b.z], [b.x - Math.sin(b.giro) * 2.8, 1.6, b.z - Math.cos(b.giro) * 2.8], 0.12); }
   { const x = 19.5, y = Math.max(suelo(x, -9), suelo(x, -2)) + 1.5; lancha(g, { x, z: -5.5, y, giro: Math.PI, largo: 13, ancho: 3.6, casco: 0x2f6b48, cabina: [0.12, 0.74, 1.7] }); for (const z of [-10, -5.5, -1.5]) { const b = suelo(x, z); caja(g, 0x5b4a39, 3, 0.25, 0.3, x, y - 0.72, z); for (const s of [-1, 1]) caja(g, 0x5b4a39, 0.24, y - 0.6 - b, 0.24, x + s * 1.2, b, z); }
     for (const s of [-1, 1]) for (let z = -15; z < 9; z += 2) barra(g, 0x6b4a35, [x + s * 1.2, suelo(x + s * 1.2, z) + 0.12, z], [x + s * 1.2, suelo(x + s * 1.2, z + 2) + 0.12, z + 2], 0.12); }
   return { gruesa: g, fina: f };

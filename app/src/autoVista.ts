@@ -62,6 +62,9 @@ export type Vista = 'atras' | 'lejos' | 'capot';
 export const VISTAS: [Vista, string][] = [['atras', 'Desde atrás'], ['lejos', 'Más lejos'], ['capot', 'Desde el capot']];
 const difer = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
+/** Lo que la cámara necesita saber de lo que sigue: un auto (auto.ts) o la lancha (lancha.ts). */
+export interface Seguido extends Pick<Auto, 'x' | 'y' | 'z' | 'giro' | 'vx' | 'vz' | 'vel' | 'avance' | 'vira' | 'marcha' | 'cabeceo' | 'rolido' | 'punto'> { ficha: { camara: Vehiculo['camara'] }; ruedas: { superficie: string }[] }
+
 /** Cámara de carrera: sigue con retraso hacia dónde va el auto, se aleja al acelerar, se abre con la velocidad y sacude con los golpes. */
 export class CamaraAuto {
   cual: Vista = 'atras'; campo = 66; private rumbo = 0; private alto = 0; private dist = 6; private golpe = 0; private t = 0; private nueva = true; private vAntes = 0; private tira = 0;
@@ -69,7 +72,7 @@ export class CamaraAuto {
   mover(dx: number, dy: number) { const m = this.mira; m.giro -= dx; m.cabeceo = Math.max(-0.35, Math.min(0.9, m.cabeceo + dy)); m.hace = 0; }
   sacudir(f: number) { this.golpe = Math.min(1, this.golpe + f); }
   saltar() { this.nueva = true; this.golpe = 0; Object.assign(this.mira, { giro: 0, cabeceo: 0, hace: 9 }); }
-  seguir(c: T.PerspectiveCamera, a: Auto, dt: number, sacudon: number, libre: (x: number, z: number) => boolean, piso: (x: number, z: number) => number) {
+  seguir(c: T.PerspectiveCamera, a: Seguido, dt: number, sacudon: number, libre: (x: number, z: number) => boolean, piso: (x: number, z: number) => number) {
     this.t += dt; const { mira } = this, vel = a.vel, v = a.avance, de = a.ficha.camara; mira.hace += dt; if (mira.hace > 1.4 && vel > 3) { const k = Math.exp(-dt * 3.2); mira.giro = difer(mira.giro, 0) * k; mira.cabeceo *= k; }
     // Mira entre la trompa y hacia dónde va de verdad: derrapando se ve el auto de costado
     const va = vel > 4 && v > 0 ? difer(Math.atan2(-a.vx, -a.vz), a.giro) : 0, meta = a.giro + Math.max(-0.7, Math.min(0.7, va * 0.62)) + (v < -2 && a.marcha < 0 ? 0 : 0);

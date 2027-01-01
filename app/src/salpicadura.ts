@@ -57,7 +57,7 @@ export class Salpicadura {
     this.malla.frustumCulled = false; this.malla.renderOrder = 1060; this.malla.visible = false;
   }
   /** Una vez por cuadro. `cota`: la del agua bajo el traje, o -Infinity. `pixel`: metros que abarca un píxel a un metro. */
-  paso(dt: number, t: number, j: { x: number; y: number; z: number; vel: number }, cota: number, pixel: number, volando: boolean) {
+  paso(dt: number, t: number, j: { x: number; y: number; z: number; vel: number }, cota: number, pixel: number, volando: boolean, { gotas = 1, arrastre = 1 } = {}) {
     const u = SALPICA_U, r = u.rastro.value, f = this.activa && volando && cota > -1e6 ? fuerzaDe(j.y - cota, j.vel) : 0, corre = this.hay ? Math.hypot(j.x - this.x, j.z - this.z) : 0;
     if (!this.hay || corre > 30 + 1200 * dt) { for (const q of r) q.w = 0; this.x = j.x; this.z = j.z; this.hay = true; } // un viaje por el mapa no deja estela
     if (f > 0) this.ultima = t; const vivo = t - this.ultima < DURA + VIVE && t >= this.ultima; this.malla.visible = vivo && this.activa;
@@ -67,9 +67,9 @@ export class Salpicadura {
     r[0].set(j.x, j.z, t, f); let largo = 0; for (const q of r) if (q.w > 0) largo = Math.max(largo, Math.hypot(q.x - j.x, q.y - j.z)); u.moja.value.set(Math.max(t, 1e-3), j.x, j.z, largo + 12);
     if (f > 0) {
       const s = Math.min(1, j.vel / 60), vx = (j.x - this.x) / dt, vz = (j.z - this.z) / dt, l = Math.hypot(vx, vz), ax = l > 0.5 ? vx / l : 0, az = l > 0.5 ? vz / l : 1, azar = Math.random;
-      this.debe = Math.min(90, this.debe + f * (140 + 1250 * s) * dt);
+      this.debe = Math.min(90, this.debe + f * (140 + 1250 * s) * dt * gotas);
       for (; this.debe >= 1; this.debe--) {
-        const i = (this.n = (this.n + 1) % GOTAS) * 4, k = azar(), lado = azar() < 0.5 ? -1 : 1, a = azar() * Math.PI * 2, abre = lado * (1 + azar() * (1.5 + 5.5 * s)) * f, sube = (1.6 + azar() * azar() * (3 + 7.5 * s)) * f, arrastra = l * (0.78 + 0.3 * azar()) // casi todas van un rato con el traje: si quedaran donde nacen, a esta velocidad no se verían
+        const i = (this.n = (this.n + 1) % GOTAS) * 4, k = azar(), lado = azar() < 0.5 ? -1 : 1, a = azar() * Math.PI * 2, abre = lado * (1 + azar() * (1.5 + 5.5 * s)) * f, sube = (1.6 + azar() * azar() * (3 + 7.5 * s)) * f, arrastra = l * (0.78 + 0.3 * azar()) * arrastre // casi todas van un rato con el traje: si quedaran donde nacen, a esta velocidad no se verían
          , quieto = 1 - s;
         this.o.set([this.x + (j.x - this.x) * k + az * lado * 0.35, cota + 0.05, this.z + (j.z - this.z) * k - ax * lado * 0.35, t - dt * (1 - k)], i);
         this.v.set([az * abre * s + ax * arrastra + Math.cos(a) * 3 * quieto * f, sube, -ax * abre * s + az * arrastra + Math.sin(a) * 3 * quieto * f, azar()], i);

@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.153.0",
+    "fecha": "2027-01-01",
+    "titulo": "Al agua",
+    "cambios": [
+      "Ahora se puede navegar en lancha por el lago Lácar: elegí «Lancha» al entrar, o tocá la tecla 6. Espera al lado del muelle, y si estás en la costa se arrima.",
+      "Es fácil a propósito: W acelera, Shift va a fondo, S frena y A y D doblan, hasta quieta. Contra la costa o el muelle rebota, sin romperse. En el celular, las flechas y la palanca.",
+      "Deja estela, se mece con el agua, suena el motor fuera de borda y se ve a la persona al volante.",
+      "Con 1 (o «Caminar») te bajás en la costa más cercana. E cambia la cámara y R la vuelve al muelle."
+    ]
+  },
+  {
     "version": "0.152.0",
     "fecha": "2027-01-01",
     "titulo": "Frenos a fondo",

@@ -25,6 +25,7 @@ CAPAS = {
     'arroyo': (608141, 5, 40, 'highpass=f=150'),            # EminYILDIRIM, río
     'lluvia': (574864, 6, 40, 'highpass=f=100,lowpass=f=9000'),    # TRP
     'pueblo': (119934, 2, 38, 'highpass=f=90'),             # ftpalad, plaza de pueblo
+    'lancha': (637744, 30, 20, 'highpass=f=50,lowpass=f=7000'),   # kyles, fuera de borda a fondo (lo usa lanchaVista.ts)
 }
 
 

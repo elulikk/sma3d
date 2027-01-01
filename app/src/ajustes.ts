@@ -118,7 +118,7 @@ export const CONTROLES: Control[] = [
   { clave: 'propulsores', grupo: 'Vuelo', nombre: 'Propulsores con halo y estela', ayuda: 'Si no, una llama simple', tipo: 'si' },
   { clave: 'campoVelocidad', grupo: 'Vuelo', nombre: 'Abrir el campo visual al ir rápido', ayuda: 'Apagalo si te marea', tipo: 'si' },
   { clave: 'velocidadLibre', grupo: 'Vuelo', nombre: 'Sin velocidad máxima', ayuda: 'Ni por la altura ni por los edificios. Tecla V', tipo: 'si' },
-  { clave: 'sonidoAuto', grupo: 'Auto', nombre: 'Sonido del auto', ayuda: 'Motor, gomas y golpes', tipo: 'si' },
+  { clave: 'sonidoAuto', grupo: 'Auto', nombre: 'Sonido de los motores', ayuda: 'Auto (motor, gomas y golpes) y lancha', tipo: 'si' },
   { clave: 'sonidoVuelo', grupo: 'Vuelo', nombre: 'Estampido', ayuda: 'El trueno al romper la barrera del sonido', tipo: 'si' },
   { clave: 'cordillera', grupo: 'Paisaje', nombre: 'Cordillera a lo lejos', ayuda: 'El Lanín y los cerros de más allá del mapa', tipo: 'si' },
   { clave: 'reflejos', grupo: 'Efectos', nombre: 'Reflejos', tipo: 'si' },

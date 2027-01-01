@@ -28,10 +28,14 @@ export function alcanzar(raiz: T.Object3D, medio: T.Object3D, fin: T.Object3D, m
   volcar(raiz, b.sub(a), e.sub(a)); medio.getWorldPosition(b); fin.getWorldPosition(c); volcar(medio, c.sub(b), d.copy(meta).sub(b));
 }
 
-/** El que pedalea: la misma persona de la tercera persona, con los huesos acomodados a mano (no tiene animación de sentado). */
-class Jinete {
+/** Dónde va sentado y agarrado, y para dónde doblan las rodillas ([arriba, adelante]); por omisión, en la bici. */
+export interface Postura { asiento: T.Vector3; puno: T.Vector3; rodilla: [number, number] }
+const EN_BICI: Postura = { asiento: ASIENTO, puno: PUNO, rodilla: [0.2, 1] };
+
+/** El que va sentado: la misma persona de la tercera persona, con los huesos acomodados a mano (no tiene animación de sentado). Lo usan la bici y la lancha. */
+export class Jinete {
   readonly persona = new Personaje(); private base: [T.Object3D, T.Vector3, T.Quaternion][] = []; private huesos!: Record<string, T.Object3D>; private pie = new Map<string, T.Vector3>();
-  constructor(private marco: T.Group) { marco.add(this.persona.grupo); this.persona.grupo.visible = false; }
+  constructor(private marco: T.Group, private postura: Postura = EN_BICI) { marco.add(this.persona.grupo); this.persona.grupo.visible = false; }
   cargar() { return this.persona.cargar().then(() => this.preparar()); }
   private preparar() {
     const p = this.persona, h = (n: string) => p.hueso(n)!; p.sinSombra(); p.rumbo = -Math.PI; p.poner(0, 0, 0); p.animar(0, 0);
@@ -47,14 +51,14 @@ class Jinete {
     g.position.set(0, 0, 0); marco.updateMatrixWorld(true);
     const m = marco.matrixWorld, giro = marco.getWorldQuaternion(new T.Quaternion()), lado = new T.Vector3(1, 0, 0).applyQuaternion(giro), dir = (x: number, y: number, z: number) => new T.Vector3(x, y, z).applyQuaternion(giro);
     const cadera = marco.worldToLocal(h.Hips.getWorldPosition(new T.Vector3())); // medida con la persona todavía en el origen
-    g.position.copy(ASIENTO).addScaledVector(BAJADO, parado).sub(cadera); g.updateMatrixWorld(true);
+    g.position.copy(this.postura.asiento).addScaledVector(BAJADO, parado).sub(cadera); g.updateMatrixWorld(true);
     const inclinar = (o: T.Object3D, cuanto: number) => { o.parent!.getWorldQuaternion(r); s.copy(r).invert(); q.setFromAxisAngle(lado, cuanto); o.quaternion.premultiply(r).premultiply(q).premultiply(s); o.updateMatrixWorld(true); };
     inclinar(h.Abdomen, echado * 0.6); inclinar(h.Torso, echado * 0.4); inclinar(h.Head, -echado * 0.75);
     (['L', 'R'] as const).forEach((l, i) => {
-      const k = i ? -1 : 1, mano = new T.Vector3(PUNO.x * k, PUNO.y, PUNO.z).applyMatrix4(m);
+      const k = i ? -1 : 1, { puno, rodilla } = this.postura, mano = new T.Vector3(puno.x * k, puno.y, puno.z).applyMatrix4(m);
       alcanzar(h[`UpperArm${l}`], h[`LowerArm${l}`], h[`Wrist${l}`], mano, dir(k * 0.7, -0.6, -0.3));
       const tobillo = new T.Vector3().copy(pies[i]); tobillo.y += TOBILLO; tobillo.z -= 0.05;
-      alcanzar(h[`UpperLeg${l}`], h[`LowerLeg${l}`], h[`LowerLeg${l}_end`], tobillo.clone().applyMatrix4(m), dir(k * 0.12, 0.2, 1));
+      alcanzar(h[`UpperLeg${l}`], h[`LowerLeg${l}`], h[`LowerLeg${l}_end`], tobillo.clone().applyMatrix4(m), dir(k * 0.12, ...rodilla));
       const f = h[`Foot${l}`]; f.position.copy(tobillo.add(this.pie.get(l)!).applyMatrix4(m)); f.parent!.worldToLocal(f.position); f.updateMatrixWorld(true);
     });
   }

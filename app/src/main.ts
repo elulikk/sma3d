@@ -53,7 +53,8 @@ import { Chunks, bajarChunk, cargarLejos, type IndiceChunks } from './chunks';
 import { Carteles, type DatosCarteles } from './carteles';
 import { crearHitos } from './hitos';
 import { chocaCostanera } from './costanera';
-import { chocaMuelle, tablas } from './muelle';
+import { amarre, chocaMuelle, estorbaEnElAgua, tablas } from './muelle';
+import { Barco } from './lanchaVista';
 import { atrio } from './parroquia';
 import { contornos, crearSingulares } from './singulares';
 import { crearIslita } from './islita';
@@ -278,7 +279,7 @@ async function iniciar() {
     tumbar: (x, z, dx, dz, v) => { const t = arboles?.troncos(x, z, 2.5).find((q) => !roto(q.x, q.z) && Math.hypot(q.x - x, q.z - z) < q.r + 0.8); return !!t && derrumbe.arbol(t, dx, dz, v); },
   };
   // Cada uno queda donde se lo dejó; `manejo` es el último al que se subió
-  const autoManejo = new Manejo(casa), biciManejo = new Manejo(casa, VEHICULOS.bici), vehiculos = [autoManejo, biciManejo]; let manejo = autoManejo;
+  const autoManejo = new Manejo(casa), biciManejo = new Manejo(casa, VEHICULOS.bici), vehiculos = [autoManejo, biciManejo]; let manejo: Manejo | Barco = autoManejo;
   for (const v of vehiculos) { v.apartar = (x, z, vx, vz) => derrumbe.escombros.apartar(x, z, vx, vz); escena.add(v.grupo); intocable(v.vista.suelto); }
   escena.add(derrumbe.escombros.malla, derrumbe.caidos.grupo); ajustes.registrar('sonidoAuto', (si) => { autoManejo.sonido.activo = si; if (!si) autoManejo.callar(); }); ajustes.registrar('salpicaduras', (si) => { for (const v of vehiculos) v.detalle = si ? 1 : 0.35; }); document.addEventListener('visibilitychange', () => { if (document.hidden) manejo.callar(); });
   // ---------- caminar en tercera persona (personaje.ts y camaraPie.ts)
@@ -351,7 +352,7 @@ async function iniciar() {
   let despega = 1; // de 0 a 1: al echar a volar, la cámara sale de los ojos y se va atrás del traje
   const elegir = (m: Modo, estilo: Estilo = 'traje') => {
     if (enVehiculo(m) && document.body.dataset.modo === m && j.modo === m) return;
-    if (enVehiculo(document.body.dataset.modo) && document.body.dataset.modo !== m) { const giro = manejo.auto.giro, [x, z] = manejo.bajar(); if (relieve.adentro(x, z, 30)) { j.x = x; j.z = z; j.giro = giro; } control.desvio = undefined; }
+    if (enVehiculo(document.body.dataset.modo) && document.body.dataset.modo !== m) { const giro = manejo.auto.giro, [x, z] = manejo.bajar(m === 'volar'); if (relieve.adentro(x, z, 30)) { j.x = x; j.z = z; j.giro = giro; } control.desvio = undefined; }
     const otro = m === 'volar' && estilo !== j.estilo, seguia = otro && j.modo === 'volar', { x: vx, y: vy, z: vz } = j.velocidad;
     if (m === 'volar') { j.estilo = estilo; if (otro) { aterrizaje = undefined; for (const q of todosTrajes) q.grupo.visible = false; trajes.parca.estado.humo.olvidar(); trajeVuelo = trajes[estilo]; trajeVuelo.volver(); } }
     if (m === 'volar' && j.modo !== m && jugando) { despega = 0; trajeVuelo.volver(); }
@@ -360,8 +361,9 @@ async function iniciar() {
     document.querySelectorAll<HTMLElement>('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m && (m !== 'volar' || (b.dataset.estilo ?? 'traje') === estilo))));
     document.body.dataset.modo = m; document.body.dataset.estilo = m === 'volar' ? estilo : ''; dios?.empuniar(m === 'volar' && estilo === 'parca');
     if (enVehiculo(m)) {
-      manejo = m === 'bici' ? biciManejo : autoManejo; const tactil = matchMedia('(pointer: coarse)').matches;
-      if (!manejo.puesto) avisar(tactil ? 'Flechas: avanzar y frenar · Palanca: doblar' + (m === 'bici' ? ' (hasta el borde, apurás)' : '') : m === 'bici' ? 'W pedalea · Shift apura · S frena · E cámara · R vuelve a la calle' : 'W acelera · S frena · Espacio, freno de mano · E cámara · R vuelve a la calle');
+      manejo = m === 'bici' ? biciManejo : m === 'lancha' ? barco : autoManejo; const tactil = matchMedia('(pointer: coarse)').matches;
+      if (m === 'lancha') { if (!lanchaExplicada) { lanchaExplicada = true; avisar(tactil ? 'Flechas: avanzar y frenar · Palanca: doblar (hasta el borde, a fondo) · «Caminar» para bajarte' : 'W acelera · Shift a fondo · S frena · E cámara · R vuelve al muelle · 1 te bajás'); } }
+      else if (!manejo.puesto) avisar(tactil ? 'Flechas: avanzar y frenar · Palanca: doblar' + (m === 'bici' ? ' (hasta el borde, apurás)' : '') : m === 'bici' ? 'W pedalea · Shift apura · S frena · E cámara · R vuelve a la calle' : 'W acelera · S frena · Espacio, freno de mano · E cámara · R vuelve a la calle');
       if (m === 'auto') { if (dios) dios.dano.golpes = true; if (derrumbe.rotura.prender(render) && jugando) { carga.que = 'el auto'; carga.cambio(['sombras']); } }
       manejo.subir(j.x, j.z, j.giro); control.desvio = (dx, dy) => { manejo.camara.mover(dx, dy); return true; };
     }
@@ -374,6 +376,14 @@ async function iniciar() {
   const leviatan = new Leviatan(new Honduras(Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs), (x, z) => relieve.altura(x, z) < lacar.cota - HONDO && cotaAgua([lacar], x, z) > 0), lacar.cota);
   leviatan.seguido = new URLSearchParams(location.search).has('serpiente'); if (leviatan.seguido) leviatan.falta = 0;
   escena.add(leviatan.grupo);
+  // La lancha del lago (lancha.ts y lanchaVista.ts): espera en el muelle
+  const barco = new Barco({
+    cota: lacar.cota, amarre: amarre(), avisar, libre: (x, z) => !chunks.edificioEn(x, z, 0.25), piso: (x, z) => Math.max(relieve.altura(x, z) + subido(x, z), cotaAgua([lacar], x, z)),
+    navega: (x, z) => relieve.adentro(x, z, 30) && relieve.altura(x, z) < lacar.cota - 0.3 && cotaAgua([lacar], x, z) > 0 && !estorbaEnElAgua(x, z),
+    tierra: (x, z) => relieve.adentro(x, z, 30) && (tablas(x, z) !== null || relieve.altura(x, z) > lacar.cota + 0.1) && !casa.pared(x, z, x, z),
+  });
+  escena.add(barco.grupo); intocable(barco.grupo); ajustes.registrar('sonidoAuto', (si) => { barco.activo = si; if (!si) barco.callar(); });
+  let lanchaExplicada = false;
   const colocar = (m: Modo) => {
     jugando = true;
     j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' || hechas.inicio ? salida.cabeceo : 0.02;
@@ -449,7 +459,7 @@ async function iniciar() {
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
     if (dios?.tecla(k)) return;
-    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'Digit4') elegir('auto'); else if (k === 'Digit5') elegir('bici'); else if (k === 'KeyF') aterrizar(); else if (enVehiculo(j.modo) && k === 'KeyE') avisar(`Cámara: ${manejo.otraVista().toLowerCase()}`); else if (enVehiculo(j.modo) && k === 'KeyR') manejo.enderezar(); else if (j.modo === 'caminar' && k === 'KeyE') otraCamara();
+    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'Digit4') elegir('auto'); else if (k === 'Digit5') elegir('bici'); else if (k === 'Digit6') elegir('lancha'); else if (k === 'KeyF') aterrizar(); else if (enVehiculo(j.modo) && k === 'KeyE') avisar(`Cámara: ${manejo.otraVista().toLowerCase()}`); else if (enVehiculo(j.modo) && k === 'KeyR') manejo.enderezar(); else if (j.modo === 'caminar' && k === 'KeyE') otraCamara();
     else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyG') abrir('dAjustes'); else if (k === 'KeyC') copiar();
     else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres); else if (k === 'KeyP') dios?.alternar();
     else if (k === 'KeyV') { ajustes.poner('velocidadLibre', !ajustes.valores.velocidadLibre); avisar(ajustes.valores.velocidadLibre ? 'Sin velocidad máxima: con Shift seguís acelerando' : 'Velocidad máxima según la altura'); }
@@ -571,7 +581,9 @@ async function iniciar() {
       if ((faltaEscuchar -= dt) < 0) { faltaEscuchar = 0.4; lejosAgua = distanciaAlAgua(j.x, j.z, (x, z) => bajoElLago(mundo.lagos, relieve, x, z)); lejosArroyo = distanciaAlArroyo(j.x, j.z, datosArroyos.cauces); }
       ambiente.paso(mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' }));
     }
-    for (const v of vehiculos) v.siempre(dt, pixel); derrumbe.escombros.paso(dt); derrumbe.caidos.paso(dt); derrumbe.rotura.seguir(j.x, j.z, j.y); salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
+    for (const v of vehiculos) v.siempre(dt, pixel); if (jugando) barco.siempre(dt, j.x, j.z, j.modo === 'caminar'); derrumbe.escombros.paso(dt); derrumbe.caidos.paso(dt); derrumbe.rotura.seguir(j.x, j.z, j.y); const estela = j.modo === 'lancha' ? barco.estela : null;
+    if (j.modo === 'lancha') salpica.paso(dt, t, estela ?? j, estela ? lacar.cota : -Infinity, pixel, !!estela, { gotas: 0.35, arrastre: 0.25 });
+    else salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
     const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : personaje.grupo.visible ? 0.15 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld(); if (control.suelto !== dios!.abierto) control.suelto = dios!.abierto; if (!carga.tapado) dios!.paso(dt);
@@ -593,7 +605,7 @@ async function iniciar() {
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     if (jugando) leviatan.paso(dt, t, { x: j.x, z: j.z, alto });
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
@@ -630,7 +642,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { personaje, camaraPie, ambiente, manejo: autoManejo, biciManejo, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { personaje, camaraPie, ambiente, manejo: autoManejo, biciManejo, barco, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }

@@ -666,3 +666,8 @@ Hora del día, estaciones (otoño de lengas, nieve), sonido, autos, gente.
 - La tecla M abre el pueblo en ángulo, en dos estilos (Skyrim y dibujado). Se baja y se arma al abrirlo, con lienzo propio; mientras está abierto el juego no dibuja. En el celular se libera al cerrarlo.
 - Cada lugar nuevo que se modele se suma a mano en `mapaLugares.ts`.
 - Las casas son los volúmenes de lejos, no los modelos detallados.
+
+### Lancha (v0.153, hecho)
+- Física arcade en `app/src/lancha.ts` (sin three, con pruebas) y dibujo, sonido y subir/bajar en `app/src/lanchaVista.ts`; amarre y obstáculos del muelle en `muelle.ts`.
+- Modelo «Boat» de Poly by Google (CC BY 3.0), https://poly.pizza/m/8vekojz4Abf, sin modificar en `texturas/auto/lancha.glb`; motor: grabación CC0 de kyles (freesound 637744), en `herramientas/sonidos.py`.
+- Solo el lago Lácar. La estela es la de `salpicadura.ts`, y `Jinete` (biciVista.ts) sirve para sentar al personaje en otra cosa.

@@ -1,13 +1,13 @@
 import { cotaAgua, type Lago, type Relieve } from './relieve';
 import { ACELERA, objetivo, topeDe } from './velocidad';
 
-export type Modo = 'caminar' | 'volar' | 'auto' | 'bici';
-/** Los modos en los que lo lleva un vehículo (manejo.ts). */
-export const enVehiculo = (m: Modo | string | undefined) => m === 'auto' || m === 'bici';
+export type Modo = 'caminar' | 'volar' | 'auto' | 'bici' | 'lancha';
+/** Los modos en los que lo lleva un vehículo (manejo.ts o, en el agua, lanchaVista.ts). */
+export const enVehiculo = (m: Modo | string | undefined) => m === 'auto' || m === 'bici' || m === 'lancha';
 /** Con qué se vuela. */
 export type Estilo = 'traje' | 'parca';
 export interface Entrada { adelante: number; costado: number; vertical: number; rapido: boolean; saltar: boolean }
-export const OJOS = { caminar: 1.55, volar: 0, auto: 1.2, bici: 1.5 };
+export const OJOS = { caminar: 1.55, volar: 0, auto: 1.2, bici: 1.5, lancha: 1.2 };
 /** Al echar a volar desde el piso: hasta qué altura sube solo y en cuántos segundos. */
 export const DESPEGUE = { alto: 3.3, dura: 0.9, /** Segundos hasta tomar toda la velocidad. */ toma: 2.8 };
 export const suave = (t: number) => { const k = Math.min(1, Math.max(0, t)); return k * k * (3 - 2 * k); };
@@ -61,7 +61,7 @@ export class Jugador {
       const piso = this.base(), h = this.y - piso; this.sube = this.brio = 1;
       if (h < DESPEGUE.alto) { this.sube = this.brio = 0; this.desde = Math.max(h, 1); this.y = piso + this.desde; }
     }
-    else { this.salir(); this.subida = this.escalonDe(this.x, this.z); this.ojos = OJOS[m]; this.y = this.suelo() + this.ojos; this.enSuelo = true; }
+    else if (m !== 'lancha') { this.salir(); this.subida = this.escalonDe(this.x, this.z); this.ojos = OJOS[m]; this.y = this.suelo() + this.ojos; this.enSuelo = true; }
   }
 
   /** Mueve a un punto; devuelve false si queda fuera del mapa. */
