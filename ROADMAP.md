@@ -503,6 +503,9 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 ### La bajada al lago (v0.132, hecho)
 - Las rutas no pasan del 13 % (`tender` en `14_caminos.py`): mitad larga corte, algo de relleno. Las calles del pueblo no cambian.
 
+### Travesía y el local de al lado (hecho)
+San Martín 999 esquina Elordi (`travesia.ts`). Medidas estimadas por capturas; fondos y costados supuestos.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.141.0",
+    "fecha": "2027-01-01",
+    "titulo": "Travesía y su vecino",
+    "cambios": [
+      "Travesía, en San Martín y Elordi, ya tiene su frente de tablas con la puerta en la esquina.",
+      "El local de al lado, el del cartel de Nuts, con sus buhardillas, su alero y los canteros."
+    ]
+  },
+  {
     "version": "0.140.0",
     "fecha": "2026-12-27",
     "titulo": "Árboles al piso",
