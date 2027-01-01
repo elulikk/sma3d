@@ -1,4 +1,6 @@
 [
+  {"nombre": "Kiosco de San Martín y Pérez", "nivel": 9, "ids": ["815953961"], "nota": "cuadra779d.ts, de capturas de calle; el fondo es simple"},
+  {"nombre": "El edificio del mural (Pantera)", "nivel": 9, "ids": ["815953960"], "nota": "cuadra779c.ts, de capturas de calle; el mural es un dibujo propio"},
   {"nombre": "Tío Paco", "nivel": 9, "ids": ["815953956"], "nota": "cuadra779.ts, de capturas de calle; medidas a ojo"},
   {"nombre": "Annaviva y Open Sports", "nivel": 9, "ids": ["815953957"], "nota": "cuadra779.ts"},
   {"nombre": "Farmacia Lácar del Centro", "nivel": 9, "ids": ["815953958"], "nota": "cuadra779.ts"},

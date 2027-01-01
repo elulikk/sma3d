@@ -12,28 +12,30 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | Nivel | Cuántos |
 |---|---|
 | 10 | 1 |
-| 9 | 8 |
-| 8 | 6 |
+| 9 | 11 |
+| 8 | 5 |
 | 7 | 15 |
 | 6 | 14 |
-| 5 | 31 |
+| 5 | 30 |
 | 4 | 1 |
 | 3 | 41 |
-| 2 | 320 |
+| 2 | 319 |
 
 | Nivel | Edificio | Dónde | Notas |
 |---|---|---|---|
 | 10 | Dublin (Torres del Parque) | Emilio Frei (E -13, N -68) | la vara |
 | 9 | Complejo Elordi y Villegas |  |  |
 | 9 | Casa de piedra (Registro Civil) | Arturo Illia (E 190, N 72) | cuadra779enfrente.ts |
-| 9 | Farmacia Lácar del Centro | Brigadier General Juan Manuel de Rosas (E 174, N 21) | cuadra779.ts |
-| 9 | Annaviva y Open Sports | Brigadier General Juan Manuel de Rosas (E 192, N 33) | cuadra779.ts |
-| 9 | Tío Paco | Brigadier General Juan Manuel de Rosas (E 208, N 42) | cuadra779.ts, de capturas de calle; medidas a ojo |
+| 9 | El edificio del mural (Pantera) | Brigadier General Juan Manuel de Rosas (E 141, N 5) | cuadra779c.ts, de capturas de calle; el mural es un dibujo propio |
+| 9 | PST, Kplay y Tierra Sureña | Brigadier General Juan Manuel de Rosas (E 157, N 16) | cuadra779b.ts |
+| 9 | Farmacia Lácar del Centro | Brigadier General Juan Manuel de Rosas (E 175, N 20) | cuadra779.ts |
+| 9 | Annaviva y Open Sports | Brigadier General Juan Manuel de Rosas (E 193, N 31) | cuadra779.ts |
+| 9 | Tío Paco | Brigadier General Juan Manuel de Rosas (E 208, N 40) | cuadra779.ts, de capturas de calle; medidas a ojo |
 | 9 | Mamuschka | Manuel Belgrano (E 308, N 120) |  |
 | 9 | El Regional | Manuel Belgrano (E 337, N 129) |  |
 | 9 | Vieja Deli | Miguel A. Camino (E -442, N -375) | aprobada por el usuario |
+| 9 | Kiosco de San Martín y Pérez | Teniente Coronel Pérez (E 133, N -13) | cuadra779d.ts, de capturas de calle; el fondo es simple |
 | 8 | El turquesa del 775 | Arturo Illia (E 165, N 61) | cuadra779enfrente.ts; cartel sin leer |
-| 8 | PST y la casa de al lado | Brigadier General Juan Manuel de Rosas (E 158, N 19) | cuadra779.ts; faltan fotos de frente |
 | 8 | Jumbo Express | Eduardo Elordi (E 373, N 284) |  |
 | 8 | Tienda Elordi | Eduardo Elordi (E 400, N 295) |  |
 | 8 | Spirit Patagonia | Eduardo Elordi (E 417, N 170) |  |
@@ -91,7 +93,6 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 5 | Sin nombre (815953942) | Manuel Belgrano (E 362, N 101) |  |
 | 5 | Complejo blanco de la subida al cementerio | Perito Moreno (E 831, N 561) | de capturas de calle |
 | 5 | Paseo del Solar | Proveedores (E 379, N 99) |  |
-| 5 | Sin nombre (815953961) | Teniente Coronel Pérez (E 133, N -12) |  |
 | 5 | Sin nombre (815953965) | Teniente Coronel Pérez (E 97, N -15) |  |
 | 5 | Sin nombre (4000008879) | Teniente General Roca (E 629, N 409) |  |
 | 5 | Bomberos Voluntarios | Teniente General Roca (E 640, N 365) |  |
@@ -216,7 +217,6 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 2 | Sin nombre (1377033119) | Bernardino Rivadavia (E 93, N -223) |  |
 | 2 | Sin nombre (1368703240) | Bernardino Rivadavia (E 94, N -325) |  |
 | 2 | Sin nombre (1375890896) | Brigadier General Juan Manuel de Rosas (E 116, N 170) |  |
-| 2 | La Posta Criolla | Brigadier General Juan Manuel de Rosas (E 143, N 7) |  |
 | 2 | Sin nombre (836899954) | Brigadier General Juan Manuel de Rosas (E 215, N 7) |  |
 | 2 | Sin nombre (815953954) | Brigadier General Juan Manuel de Rosas (E 240, N 43) |  |
 | 2 | Farmacia ISSN | Brigadier General Juan Manuel de Rosas (E 76, N 160) |  |

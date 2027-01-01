@@ -11,6 +11,8 @@ import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { CUADRA, cartelesCuadra779, cuadra779 } from './cuadra779';
 import { cuadra779enfrente, pintadaArteMapuche } from './cuadra779enfrente';
 import { cartelesCuadra779b, cuadra779b } from './cuadra779b';
+import { cartelesCuadra779c, cuadra779c } from './cuadra779c';
+import { cartelesCuadra779d, cuadra779d } from './cuadra779d';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { CASO, caso, cartelesCaso } from './caso';
@@ -426,6 +428,8 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesCuadra779(o.y));
     sumar(g, e, 4000); g.add(conFotos(e, materiales, granito), pintadaArteMapuche(suelo));
     const m = cuadra779b(suelo); sumar(g, m, 4000); g.add(conFotos(m, materiales, granito), cartelesCuadra779b(m.y, suelo));
+    const n = cuadra779c(suelo); sumar(g, n, 4000); g.add(conFotos(n, materiales, granito), cartelesCuadra779c(n.y, suelo));
+    const k = cuadra779d(suelo); sumar(g, k, 4000); g.add(conFotos(k, materiales, granito), cartelesCuadra779d(k.y, suelo));
   }
   {
     const { g, suelo } = lugar(REGIONAL, altura(REGIONAL.en[0], -REGIONAL.en[1])), o = regional(suelo);
