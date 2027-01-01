@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.147.0",
+    "fecha": "2027-01-01",
+    "titulo": "El pueblo se escucha",
+    "cambios": [
+      "Sonido ambiente: pájaros de día, grillos de noche, viento en la altura, el agua cerca del lago y de los arroyos, la lluvia y el murmullo del centro.",
+      "Suena bajito y cambia de a poco según dónde estés. En Ajustes → Ambiente → «Sonido ambiente» se le baja el volumen o se apaga."
+    ]
+  },
+  {
     "version": "0.146.0",
     "fecha": "2027-01-01",
     "titulo": "Manejo de jueguito",

@@ -50,13 +50,14 @@ export interface Valores {
   /** Volar sin velocidad máxima (tecla V). */ velocidadLibre: boolean;
   /** Estampido al romper la barrera del sonido. */ sonidoVuelo: boolean;
   /** Motor, gomas y golpes. */ sonidoAuto: boolean;
+  /** Volumen de los sonidos del lugar, 0 a 1 (ambienteSonido.ts). */ sonidoAmbiente: number;
   /** Cerros y volcanes de más allá del mapa. */ cordillera: boolean;
   /** Nombres de cerros y barrios. */ nombres: boolean;
   /** Contador de cuadros por segundo. */ cuadros: boolean;
 }
 export type Clave = keyof Valores;
 export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra' | 'automatica' | 'propia';
-type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'velocidadLibre' | 'sonidoVuelo' | 'sonidoAuto' | 'cordillera' | 'nombres' | 'cuadros'>;
+type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'velocidadLibre' | 'sonidoVuelo' | 'sonidoAuto' | 'sonidoAmbiente' | 'cordillera' | 'nombres' | 'cuadros'>;
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
@@ -84,7 +85,7 @@ const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superul
     edificios: 480, edificiosLejanos: true, detalleCasas: true, arboles: 1.6, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
-const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, velocidadLibre: false, sonidoVuelo: true, sonidoAuto: true, cordillera: true, nombres: true, cuadros: false };
+const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, velocidadLibre: false, sonidoVuelo: true, sonidoAuto: true, sonidoAmbiente: 0.5, cordillera: true, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
 export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
@@ -142,6 +143,7 @@ export const CONTROLES: Control[] = [
   { clave: 'clima', grupo: 'Ambiente', nombre: 'Clima', ayuda: 'Cambiante pasa de uno a otro cada varios minutos', tipo: 'opciones', opciones: [['despejado', 'Despejado'], ['nublado', 'Nublado'], ['lluvia', 'Lluvia'], ['cambiante', 'Cambiante']] },
   { clave: 'efectosClima', grupo: 'Ambiente', nombre: 'Efectos del clima', ayuda: 'Completos: piso que refleja y charcos. En «No» queda siempre despejado', tipo: 'opciones', opciones: [[0, 'No'], [1, 'Simples'], [2, 'Completos']] },
   { clave: 'viento', grupo: 'Ambiente', nombre: 'Viento', ayuda: 'En árboles, arbustos, pasto y lago', tipo: 'rango', min: 0, max: 2, paso: 0.1, decir: porciento },
+  { clave: 'sonidoAmbiente', grupo: 'Ambiente', nombre: 'Sonido ambiente', ayuda: 'Pájaros, grillos, viento, agua, lluvia y el centro. En «No», silencio', tipo: 'rango', min: 0, max: 1, paso: 0.05, decir: porciento },
   { clave: 'pajaros', grupo: 'Ambiente', nombre: 'Pájaros', ayuda: 'Pocos y de vez en cuando; con lluvia, casi ninguno', tipo: 'si' },
   { clave: 'modoHora', grupo: 'Hora', nombre: 'Hora del día', ayuda: 'Real: la de San Martín ahora. «Fija» es la tarde de siempre', tipo: 'opciones', opciones: [['fija', 'Fija'], ['mano', 'A mano'], ['real', 'Real'], ['acelerado', 'Acelerada']] },
   { clave: 'horaDelDia', grupo: 'Hora', nombre: 'Elegir la hora', tipo: 'rango', min: 0, max: 24, paso: 0.25, decir: (v) => `${Math.floor(v) % 24}:${String(Math.round((v % 1) * 60)).padStart(2, '0')}` },

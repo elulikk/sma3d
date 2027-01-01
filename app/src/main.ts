@@ -9,6 +9,7 @@ import { viento } from './viento';
 import { HORA_U, hora } from './hora';
 import { enHoras } from './sol';
 import { Pajaros } from './pajaros';
+import { SonidoAmbiente, distanciaAlAgua, distanciaAlArroyo, mezcla } from './ambienteSonido';
 import { CLASE } from './suelos';
 import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
@@ -290,6 +291,12 @@ async function iniciar() {
   });
   intocable(pajaros.grupo); for (const f of figuras) intocable(f);
   escena.add(pajaros.grupo); ajustes.registrar('pajaros', (si) => { pajaros.activos = si; });
+  // Los sonidos del lugar (ambienteSonido.ts): empiezan con el primer clic o tecla ya adentro del juego
+  const ambiente = new SonidoAmbiente((capa) => `./sonidos/${capa}.mp3?v=${__VERSION__}`);
+  ajustes.registrar('sonidoAmbiente', (v) => { ambiente.volumen = v; });
+  for (const que of ['pointerdown', 'keydown']) addEventListener(que, () => { if (jugando) ambiente.abrir(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) ambiente.pausar(); else if (jugando) ambiente.abrir(); });
+  let lejosAgua = Infinity, lejosArroyo = Infinity, faltaEscuchar = 0;
   const comienzo = hechas.inicio ?? INICIO, salida = { x: comienzo.en[0], z: -comienzo.en[1], giro: comienzo.giro, cabeceo: comienzo.cabeceo, alto: comienzo.alto }; // lo primero que se ve; se elige con el editor
   carga.proponer(hechas.inicio);
   let jugando = false;
@@ -518,6 +525,11 @@ async function iniciar() {
     }
     const alto = Math.max(0, j.sobreSuelo());
     hora.paso(dt, j.x, j.suelo() + 1.7, j.z); clima.paso(dt); viento.paso(dt); motor.nublar(clima.sol); const pixel = (2 * Math.tan(T.MathUtils.degToRad(camara.fov / 2))) / render.domElement.height; lluvia.actualizar(dt, alto, pixel);
+    if (jugando) {
+      // Dónde está el agua se mira cada tanto: cuesta más que el resto
+      if ((faltaEscuchar -= dt) < 0) { faltaEscuchar = 0.4; lejosAgua = distanciaAlAgua(j.x, j.z, (x, z) => bajoElLago(mundo.lagos, relieve, x, z)); lejosArroyo = distanciaAlArroyo(j.x, j.z, datosArroyos.cauces); }
+      ambiente.paso(mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' }));
+    }
     manejo.siempre(dt, pixel); derrumbe.escombros.paso(dt); derrumbe.caidos.paso(dt); derrumbe.rotura.seguir(j.x, j.z, j.y); salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
     const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
@@ -577,7 +589,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { manejo, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { ambiente, manejo, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }
