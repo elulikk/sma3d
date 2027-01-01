@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.155.0",
+    "fecha": "2027-01-01",
+    "titulo": "A volar en escoba",
+    "cambios": [
+      "Ahora hay una escoba voladora: elegí «Escoba» al entrar, o tocá la tecla 8. Despega sola y vas montado, visto de atrás.",
+      "W va para donde mirás, Espacio sube, Q baja, A y D se corren y con Shift va mucho más rápido. Si hay una casa adelante, la pasa por arriba.",
+      "F aterriza y con Espacio despega de nuevo. Con 1 (o «Caminar») baja sola, te bajás y la escoba queda flotando ahí.",
+      "En el celular: la palanca mueve, el dedo en la vista apunta y las flechas suben y bajan.",
+      "Arreglado: el botón «¡Saltar!» del paracaídas aparecía en otros modos."
+    ]
+  },
+  {
     "version": "0.154.0",
     "fecha": "2027-01-01",
     "titulo": "¡Salten!",

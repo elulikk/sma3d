@@ -18,7 +18,7 @@ export const PLANEO = { vel: 11, baja: 6, rapido: 18, bajaRapido: 8, frenado: 4.
 const hacia = (de: number, a: number, k: number) => de + (a - de) * k;
 
 export class Salto {
-  fase: Fase = 'avion'; x = 0; y = 0; z = 0; vx = 0; vy = 0; vz = 0;
+  fase: Fase = 'piso'; x = 0; y = 0; z = 0; vx = 0; vy = 0; vz = 0;
   /** Hacia dónde mira el que salta, con la misma medida que `Jugador.giro`. */ rumbo = 0;
   /** Segundos en la fase. */ t = 0;
   readonly avion = { x: 0, y: 0, z: 0, rumbo: 0, recorrido: 0 };

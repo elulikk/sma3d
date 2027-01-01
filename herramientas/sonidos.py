@@ -27,6 +27,7 @@ CAPAS = {
     'pueblo': (119934, 2, 38, 'highpass=f=90'),             # ftpalad, plaza de pueblo
     'avion': (437922, 10, 14, 'highpass=f=50,lowpass=f=6000'),   # jet por dentro (lo usa saltoVista.ts)
     'lancha': (637744, 30, 20, 'highpass=f=50,lowpass=f=7000'),   # kyles, fuera de borda a fondo (lo usa lanchaVista.ts)
+    'escoba': (676854, 2, 16, 'highpass=f=150,lowpass=f=8000'),  # darrenpasemko, viento (lo usa escobaVista.ts)
 }
 
 
@@ -70,6 +71,10 @@ def main():
     destino = SALIDA / 'paracaidas.mp3'
     ffmpeg(['-t', '1.9', '-i', str(original(620310, cache)), '-af', 'highpass=f=60,afade=t=out:st=1.4:d=0.5,loudnorm=I=-18:TP=-2', '-ac', '1', '-ar', str(HZ), '-b:a', '64k', str(destino)])
     print(f'paracaidas: {destino.stat().st_size // 1024} KB')
+    # El remolino de la escoba al despegar, de Qvantor (escobaVista.ts)
+    destino = SALIDA / 'escoba-sale.mp3'
+    ffmpeg(['-i', str(original(877983, cache)), '-af', 'highpass=f=80,loudnorm=I=-18:TP=-2', '-ac', '1', '-ar', str(HZ), '-b:a', '64k', str(destino)])
+    print(f'escoba-sale: {destino.stat().st_size // 1024} KB')
 
 
 if __name__ == '__main__':
