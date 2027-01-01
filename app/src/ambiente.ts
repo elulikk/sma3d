@@ -112,7 +112,12 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
       #include <common>
       #include <fog_pars_fragment>
       ${GOTAS_GLSL}
-      float cota(vec2 p){ return textureLod(tAlt, ((p - zona.xy) / zona.z * (zona.w - 1.) + .5) / zona.w, 0.).r + 640.; }
+      bool afuera(vec2 p){ return min(p.x - zona.x, p.y - zona.y) < 0. || max(p.x - zona.x, p.y - zona.y) > zona.z; } // más allá del mapa
+      float cota(vec2 p){
+        #ifdef REFLEJO
+        if (zonaC.z > 0. && afuera(p)) return textureLod(tCor, ((p - zonaC.xy) / zonaC.z * (zonaC.w - 1.) + .5) / zonaC.w, 0.).r + 640.;
+        #endif
+        return textureLod(tAlt, ((p - zona.xy) / zona.z * (zona.w - 1.) + .5) / zona.w, 0.).r + 640.; }
       #ifdef REFLEJO
       ${NUBES_GLSL}
       // Lo que se ve en el espejo: se avanza por el rayo a pasos cada vez más largos hasta dar contra un cerro; si no hay, el cielo
@@ -144,7 +149,8 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
           for (int i = 0; i < 4; i++) { float m = (s + antes) * .5; vec3 q = w + e * m; float h = cota(q.xz); h += 9. * smoothstep(1.5, 8., h - w.y); if (h > q.y + 1.2) s = m; else antes = m; }
           vec2 p = (w + e * s).xz; vec3 n = normalize(vec3(cota(p - vec2(25., 0.)) - cota(p + vec2(25., 0.)), 50., cota(p - vec2(0., 25.)) - cota(p + vec2(0., 25.))));
           c = textureLod(tSat, (p - zona.xy) / zona.z, 1.).rgb; c = c * 1.5 / (1. + c * 1.5) + .01; c = mix(vec3(dot(c, vec3(.3, .5, .2))), c, .68);
-          c = luzAire(c * (vec3(1.3, 1.13, .9) * horaDir * horaCerro(p) * max(dot(n, sol), 0.) * (1. - climA.x) + mix(vec3(.27, .34, .43), vec3(.5, .54, .58), climA.x) * horaAmb), w.y, e * s);
+          if (afuera(p)) c = vec3(.055, .078, .045);
+          c = luzAire(c * (vec3(1.3, 1.13, .9) * horaDir * (afuera(p) ? 1. : horaCerro(p)) * max(dot(n, sol), 0.) * (1. - climA.x) + mix(vec3(.27, .34, .43), vec3(.5, .54, .58), climA.x) * horaAmb), w.y, e * s);
         } else if (!gruesa) {
           c = luzFondo(e);
           #ifdef NUBES
@@ -177,7 +183,7 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         float f = .02 + .98 * pow(1. - max(dot(n, v), 0.), 5.);
         vec3 e = reflect(-v, n);
         // El color del agua sale de la hondura: verde claro en la orilla, verde azulado, y azul casi negro en lo hondo
-        vec3 l = lecho(w.xz); float piso = max(0., w.y - cota(w.xz)), hondo = max(piso, honduraEn(l));
+        bool lejano = afuera(w.xz); vec3 l = lejano ? vec3(900., 0., 0.) : lecho(w.xz); float piso = lejano ? 40. : max(0., w.y - cota(w.xz)), hondo = max(piso, honduraEn(l));
         float camino = max(v.y, .25);
         vec3 cuerpo = mix(vec3(.052, .15, .105), vec3(.01, .07, .08), smoothstep(.8, 6., hondo));
         cuerpo = mix(cuerpo, vec3(.004, .028, .055), smoothstep(5., 40., hondo));
@@ -253,7 +259,7 @@ export function crearAgua(lagos: Lago[], ruido: T.Texture, relieve: Relieve, sat
         #include <fog_fragment>
       }`,
   });
-  const fondo = texturaFondo(lagos.reduce((a, b) => (b.area[0][0].length > a.area[0][0].length ? b : a)), (x, z) => relieve.altura(x, z)); // hondura, pared y algas del Lácar
+  const fondo = texturaFondo(lagos.reduce((a, b) => (b.area[0][0].length > a.area[0][0].length ? b : a)), (x, z) => relieve.altura(x, z), relieve.x0); // hondura, pared y algas del Lácar
   const { n, x0, z0, lado } = relieve, alturas = texturaAlturas(relieve); // el espejo y la sombra de los cerros miran la misma
   Object.assign(m.uniforms, SALPICA_U, LEVIATAN_U, { espejado: { value: 0.55 } }, VIENTO_U, CLIMA_U, HORA_U, ENTORNO_U, { r: { value: ruido }, tRui: { value: ruido }, tCor: { value: sinCordillera }, zonaC: { value: new T.Vector4() }, sol: { value: LUZ }, tAlt: { value: alturas }, tFon: { value: fondo.textura }, zonaF: { value: fondo.zona }, tSat: { value: satelite }, zona: { value: new T.Vector4(x0, z0, lado, n) }, pasos: { value: 6 } });
   const grupo = new T.Group();

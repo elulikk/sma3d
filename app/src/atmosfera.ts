@@ -88,16 +88,16 @@ export const NIEBLA_GLSL = `
 export const AIRE_GLSL = `${CIELO_GLSL}${NIEBLA_GLSL}
   // \`ojo\`: altura del que mira; \`rayo\`: de ahí al punto, en metros. Devuelve cuánto pasa de cada color.
   vec3 luzPasaAire(float ojo, vec3 rayo){
-    float d = length(rayo); d = min(d, 18000.) + max(d - 18000., 0.) * .4; float k = rayo.y / 1500., capa = exp(-max(ojo - 640., -200.) / 1500.) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
+    float d = length(rayo); d = min(d, 18000.) + max(d - 18000., 0.) * .25; float k = rayo.y / 1500., capa = exp(-max(ojo - 640., -200.) / 1500.) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
     float kb = rayo.y / 320., baja = exp(-max(ojo - 640., -60.) / 320.) * (abs(kb) < .001 ? 1. : (1. - exp(-kb)) / kb); // la bruma del fondo del valle
-    float lejos = d / 44000.; // más allá del mapa el aire se cierra más despacio, así se ve la cordillera
+    float lejos = d / 60000.; // más allá del mapa el aire se cierra más despacio, así se ven la cordillera y, apenas, las de 200 km
     float gris = 0.;
     if (climA.x > 0.) gris = d * (climA.x * climA.x * 5e-5 + climA.y * 4.2e-4) + min(d, 1600.) * .0035 * smoothstep(230., 620., ojo + rayo.y - 640.) * smoothstep(.55, 1., climA.x) * (.3 + .7 * climA.y); // y las nubes bajas se comen los cerros
-    return exp(-(min(d * capa, 60000.) * vec3(1.6, 2.8, 5.3) * 1e-5 + min(d * baja, 12000.) * 1.2e-5 + lejos * lejos * lejos + gris));
+    return exp(-(min(d * capa, 30000.) * vec3(1.6, 2.8, 5.3) * 1e-5 + min(d * baja, 12000.) * 1.2e-5 + lejos * lejos * lejos + gris));
   }
   vec3 luzAire(vec3 c, float ojo, vec3 rayo){
     vec3 v = normalize(rayo); v.y = clamp(v.y, .015, mix(.12, .6, climA.x));
-    vec3 pasa = luzPasaAire(ojo, rayo), azul = mix(vec3(.66, .89, 1.22), vec3(1.), max(climA.x, smoothstep(.22, .85, 1. - pasa.g)));
+    vec3 pasa = luzPasaAire(ojo, rayo), azul = mix(mix(vec3(.66, .89, 1.22), vec3(.9, .97, 1.06), smoothstep(.22, .85, 1. - pasa.g)), vec3(1.), climA.x); // lo más lejano queda apenas más azul que el cielo: se adivina la silueta
     return lejVelo(mix(luzFondo(normalize(v)) * .96 * azul, c, pasa), ojo, rayo);
   }`;
 

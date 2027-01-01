@@ -162,7 +162,7 @@ async function iniciar() {
   render.capabilities.getMaxAnisotropy(); // preguntarlo frena hasta que la placa termina lo que tenga: mejor ahora, que no tiene nada
   render.toneMapping = T.ACESFilmicToneMapping; render.toneMappingExposure = 1.05;
   const escena = new T.Scene();
-  const camara = new T.PerspectiveCamera(ajustes.valores.campo, 1, 0.2, 130000); camara.rotation.order = 'YXZ';
+  const camara = new T.PerspectiveCamera(ajustes.valores.campo, 1, 0.2, 280000); camara.rotation.order = 'YXZ';
   let motor: Motor;
   const portero = ponerPortero(render, escena, camara, () => motor.destino);
   motor = new Motor(render, escena); // luces, sombras, cielo y posproceso: ver render.ts
@@ -227,7 +227,8 @@ async function iniciar() {
   let cordillera: T.Group | undefined, pidiendoCordillera = false; // llega después: no demora el arranque
   ajustes.registrar('cordillera', (si) => {
     if (cordillera) { cordillera.visible = si; terreno.borde.visible = !si; reflejarCordillera(agua.material, si ? cordillera.userData.grilla : undefined); } if (!si || cordillera || pidiendoCordillera) return; pidiendoCordillera = true;
-    pedidos.seguir(traer(dato('cordillera.z')).then(async (b) => new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()))).then((b) => cola.hacer(0, () => { cordillera = crearCordillera(b, relieve); cordillera.visible = ajustes.valores.cordillera; terreno.borde.visible = !cordillera.visible; escena.add(cordillera); reflejarCordillera(agua.material, cordillera.visible ? cordillera.userData.grilla : undefined); }))
+    const abrirZ = async (b: Blob) => new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    pedidos.seguir(Promise.all([traer(dato('cordillera.z')).then(abrirZ), traer(dato('horizonte.z')).then(abrirZ).catch((e) => { console.warn('horizonte', e); return undefined; })])).then(([b, lejano]) => cola.hacer(0, () => { cordillera = crearCordillera(b, relieve, lejano, agua.material); cordillera.visible = ajustes.valores.cordillera; terreno.borde.visible = !cordillera.visible; escena.add(cordillera); reflejarCordillera(agua.material, cordillera.visible ? cordillera.userData.grilla : undefined); }))
       .catch((e) => { pidiendoCordillera = false; console.warn('cordillera', e); }); // si falta, queda el borde de siempre
   });
 
@@ -664,6 +665,8 @@ async function iniciar() {
   {
     const e = document.createElement('span'); e.textContent = 'Lago Lácar'; e.className = 'lago'; $('carteles').append(e);
     carteles.push({ e, alcance: 12000, p: new T.Vector3(-5200, 646, 600), w: 0, tapa: true, visto: -99 });
+    const a = document.createElement('span'); a.textContent = 'Aeropuerto Chapelco'; $('carteles').append(a);
+    carteles.push({ e: a, alcance: 24000, p: new T.Vector3(18600, 815, -9170), w: 0, tapa: true, visto: -99 });
   }
   const v = new T.Vector3();
   const tapado = (p: T.Vector3) => { // ¿hay un edificio o un cerro en el medio?

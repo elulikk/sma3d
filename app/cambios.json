@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.163.0",
+    "fecha": "2027-01-01",
+    "titulo": "El horizonte no se corta",
+    "cambios": [
+      "El lago Lácar llega entero hasta Hua Hum, con sus reflejos.",
+      "Hacia el este se llega a ver el aeropuerto Chapelco: la pista, la terminal y los hangares.",
+      "Más allá siguen las cordilleras hasta unos 200 km, también volando muy alto.",
+      "Es terreno muy simple: suma apenas 10 KB a la descarga."
+    ]
+  },
+  {
     "version": "0.162.0",
     "fecha": "2027-01-01",
     "titulo": "Se rompe de verdad",

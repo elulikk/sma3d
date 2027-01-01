@@ -216,7 +216,7 @@ function parchar() {
   if (!C.fog_fragment.includes(simple)) throw new Error('three cambió fog_fragment: revisar render.ts');
   C.fog_fragment = `#if ! ( ${honda} )\n${C.fog_fragment.replace(simple, `
     #ifdef FOG_EXP2
-    vec3 lejF = 1. - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * vec3(.7, 1., 1.6)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(vec3(.84, .95, 1.12), vec3(1.), lejF.g), lejF);
+    float lejD = min(vFogDepth, 12000.) + max(vFogDepth - 12000., 0.) * .12; vec3 lejF = 1. - exp(-fogDensity * fogDensity * lejD * lejD * vec3(.7, 1., 1.6)); // pasados los 12 km cierra mucho más despacio: si no, la cordillera no existe gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(vec3(.84, .95, 1.12), vec3(1.), lejF.g), lejF);
     #else
     ${simple}
     #endif`)}\n#endif`;

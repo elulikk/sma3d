@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { asoma } from '../app/src/cordillera';
+import { readFileSync } from 'node:fs';
+import { inflateSync } from 'node:zlib';
+import { abrirHorizonte, asoma } from '../app/src/cordillera';
 import { callesParaAutos, conChimenea, enCalle, focosDeCalle, humoSegun } from '../app/src/lejos';
 import type { Mundo } from '../app/src/relieve';
 
@@ -31,5 +33,17 @@ describe('lo de lejos', () => {
     expect(asoma(g, 8, 10, { x: 1, y: 0.3, z: 0 })).toBe(0);
     expect(asoma(g, 8, 10, { x: 1, y: 2, z: 0 })).toBe(1);
     expect(asoma(g, 8, 10, { x: -1, y: 0.3, z: 0 })).toBe(1);
+  });
+});
+
+describe('el horizonte', () => {
+  const h = abrirHorizonte(new Uint8Array(inflateSync(readFileSync('app/public/datos/horizonte.z'))));
+  it('trae el lago y el aeropuerto en celdas finas, con alturas de verdad', () => {
+    expect(h.finas.filter((c) => c.lago).length).toBeGreaterThan(40);
+    expect(h.finas.every((c) => c.alto.every((y) => y > 0 && y < 4000))).toBe(true);
+  });
+  it('el anillo lejano es de pocos polígonos', () => {
+    expect(h.anillo.length).toBe(h.lado * h.lado);
+    expect(h.lado).toBeLessThan(100);
   });
 });

@@ -28,11 +28,14 @@ function aPoligono(p: [number, number][], x: number, y: number): number {
  * Por celda, en (x, z = -norte): R raíz de (distancia a la costa / ALCANCE), G cuánto cae a pique, B cuántas algas.
  * La costa es la que se ve: donde el terreno sale del agua, que no siempre coincide con el contorno del mapa.
  */
-export function datosFondo(lago: Lago, altura: (x: number, z: number) => number) {
+/** `borde`: el límite oeste del mapa, donde el contorno del lago está cortado: ahí no hay costa, el agua sigue. */
+export function datosFondo(lago: Lago, altura: (x: number, z: number) => number, borde?: number) {
   const anillos = lago.area.flat();
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const a of anillos) for (let i = 0; i < a.length; i += 2) { x0 = Math.min(x0, a[i]); x1 = Math.max(x1, a[i]); z0 = Math.min(z0, -a[i + 1]); z1 = Math.max(z1, -a[i + 1]); }
   x0 -= PASO; z0 -= PASO;
+  const corte = borde !== undefined && x0 < borde + PASO ? borde + 2 * PASO : null;
+  if (corte !== null) x0 -= ALCANCE + PASO;
   const nx = Math.ceil((x1 - x0) / PASO) + 2, nz = Math.ceil((z1 - z0) / PASO) + 2, d = new Float32Array(nx * nz), cruces: number[][] = Array.from({ length: nz }, () => []);
   // por dónde cruza el contorno cada fila, para saber qué celdas son del lago
   for (const a of anillos) for (let i = 0; i < a.length; i += 2) {
@@ -43,6 +46,7 @@ export function datosFondo(lago: Lago, altura: (x: number, z: number) => number)
     fila.sort((a, b) => a - b); const z = z0 + j * PASO;
     for (let m = 0; m + 1 < fila.length; m += 2) for (let i = Math.ceil((fila[m] - x0) / PASO); x0 + i * PASO < fila[m + 1]; i++) if (altura(x0 + i * PASO, z) < lago.cota) d[j * nx + i] = ALCANCE;
   });
+  if (corte !== null) { const c = Math.ceil((corte - x0) / PASO); for (let j = 0; j < nz; j++) if (d[j * nx + c]) d.fill(ALCANCE, j * nx, j * nx + c); }
   // Dos pasadas (ida y vuelta) alcanzan para la distancia
   const lados = [[-1, 0, 1], [0, -1, 1], [-1, -1, Math.SQRT2], [1, -1, Math.SQRT2]];
   for (const s of [1, -1]) for (let n = 0; n < nx * nz; n++) {
@@ -61,8 +65,8 @@ export function datosFondo(lago: Lago, altura: (x: number, z: number) => number)
 }
 
 /** La textura y su zona: x, z de la primera celda, y 1 sobre lo que abarca en cada eje. */
-export function texturaFondo(lago: Lago, altura: (x: number, z: number) => number) {
-  const { datos, nx, nz, x0, z0 } = datosFondo(lago, altura), textura = new T.DataTexture(datos, nx, nz);
+export function texturaFondo(lago: Lago, altura: (x: number, z: number) => number, borde?: number) {
+  const { datos, nx, nz, x0, z0 } = datosFondo(lago, altura, borde), textura = new T.DataTexture(datos, nx, nz);
   textura.magFilter = textura.minFilter = T.LinearFilter; textura.needsUpdate = true;
   return { textura, zona: new T.Vector4(x0 - PASO / 2, z0 - PASO / 2, 1 / (nx * PASO), 1 / (nz * PASO)) };
 }
