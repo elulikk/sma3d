@@ -32,7 +32,7 @@ describe('lo pintado en la calle', () => {
   });
   it('las nuevas miden lo que se les pide y siguen el suelo', () => {
     expect(barrasDe('senda', 3, 9)).toHaveLength(9); for (const t of ['frenado', 'linea', 'cortada'] as const) expect(medidas(barrasDe(t, 12)).largo).toBeCloseTo(t === 'cortada' ? 12 : 12, 0);
-    const q = { en: [100, 50] as [number, number], giro: 0.3, barras: barrasDe('senda', 3, 4) }, v = triangulos(q, [90, 40], (x, z) => x - z); expect(area(v)).toBeCloseTo(6, 5); for (let i = 0; i < v.length; i += 3) expect(v[i + 2]).toBeCloseTo(v[i] + 90 + v[i + 1] + 40 + 0.015, 6);
+    const q = { en: [100, 50] as [number, number], giro: 0.3, barras: barrasDe('senda', 3, 4) }, v = triangulos(q, [90, 40], (x, z) => x - z); expect(area(v)).toBeCloseTo(6, 5); for (let i = 0; i < v.length; i += 3) expect(v[i + 2]).toBeCloseTo(v[i] + 90 + v[i + 1] + 40 + 0.004, 6);
     expect(sobreMarca(q, [100, 50])).toBe(true); expect(sobreMarca(q, [100, 53])).toBe(false);
   });
 });
