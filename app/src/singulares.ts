@@ -19,6 +19,7 @@ import { conFotos } from './maqueta';
 import { ANONIMA, MANZANA, PLAYA as PLAYA_ANONIMA, anonima, cartelesAnonima } from './anonima';
 import { CANCHAS, LACAR, cartelesLacar, lacar } from './lacar';
 import { REGIONAL, cartelesRegional, regional } from './regional';
+import { TRAVESIA, cartelesTravesia, travesia } from './travesia';
 import { BPN, bpn, cartelesBpn } from './bpn';
 import { ESCUELA, cartelesEscuela, escuela } from './escuela';
 import { PARQUES, VEREDA, parques } from './parques';
@@ -420,6 +421,10 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(REGIONAL, altura(REGIONAL.en[0], -REGIONAL.en[1])), o = regional(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesRegional(o.y));
+  }
+  {
+    const { g, suelo } = lugar(TRAVESIA, altura(TRAVESIA.en[0], -TRAVESIA.en[1])), o = travesia(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesTravesia(o.y));
   }
   {
     const { g, suelo } = lugar(BPN, altura(BPN.en[0], -BPN.en[1])), o = bpn(suelo);
