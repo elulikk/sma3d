@@ -14,6 +14,7 @@ export interface Vehiculo {
   /** `cambios`: relación total de cada uno. `adelante`: qué parte de la fuerza va a las ruedas de adelante (0 trasera, 1 delantera). `reversa`: tope en m/s. */
   motor: { par: number; corte: number; ralenti: number; cambios: number[]; adelante: number; reversa: number };
   /** `tono`: 1 es un cuatro cilindros; menos, más grave. */ sonido: { tono: number; fuerza: number };
+  /** Cuánto clava los frenos además de lo que hacen las cubiertas, en m/s²; si no está, CLAVA de auto.ts. */ clava?: number;
   /** `archivo`, en texturas/auto, trae `carroceria`, `vidrios` y `rueda`. `alReves`: mira hacia +z. `stop`: centro (de costado, alto y atrás) y tamaño de cada luz de freno; se repite del otro lado. */
   modelo: { archivo: string; alReves: boolean; stop: [number, number, number, number, number] };
   /** De dos ruedas, sin motor: empuja hasta `tope` m/s (`rapido` apurando), con `fuerza` en newtons. El dibujo es biciVista.ts. */ pedales?: { fuerza: number; tope: number; rapido: number };
@@ -26,7 +27,7 @@ export const VEHICULOS = {
   rally: {
     id: 'rally', nombre: 'Auto de rally', medidas: { delante: 1.27, detras: 1.25, trocha: 0.76, rueda: 0.34, ancho: 0.9, punta: 2.16, cola: 2.12 },
     masa: 1250, gira: 1900, cabecea: 1700, rola: 520, alto: 0.5, suspension: { resorte: 46000, amortigua: 3300, tope: 0.17 },
-    motor: { par: 430, corte: 7200, ralenti: 950, cambios: [13.4, 8.7, 6.2, 4.7, 3.75, 3.1], adelante: 0.42, reversa: 13 }, sonido: { tono: 1, fuerza: 1 },
+    motor: { par: 430, corte: 7200, ralenti: 950, cambios: [13.4, 8.7, 6.2, 4.7, 3.75, 3.1], adelante: 0.42, reversa: 13 }, sonido: { tono: 1, fuerza: 1 }, clava: 50,
     modelo: { archivo: 'rally.glb', alReves: true, stop: [0.6, 0.865, 2.13, 0.2, 0.1] }, camara: { distancia: 5.8, mira: 1.12, capot: [0.62, 1.17] },
   },
   // Los cuatro apoyos van casi en fila: la inclinación al doblar es solo dibujo (biciVista.ts)

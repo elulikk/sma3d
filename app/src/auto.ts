@@ -145,7 +145,7 @@ export class Auto<R extends Rompible = Rompible> {
     const s = Math.sin(this.giro), c = Math.cos(this.giro); let largo = this.avance, lado = this.deriva; const antes = Math.hypot(largo, lado), queda = lado * Math.exp(-h * PEGADO * firme);
     if (Math.abs(lado) < Math.abs(largo) * 0.6) largo = Math.sign(largo) * Math.sqrt(Math.max(0, antes * antes - queda * queda)); // doblando no se pierde velocidad; de un golpe de costado, sí
     lado = queda;
-    if (freno > 0.05) { const vel = Math.hypot(largo, lado), k = vel > 0 ? Math.max(0, vel - freno * CLAVA * firme * h) / vel : 0; largo *= k; lado *= k; }
+    if (freno > 0.05) { const vel = Math.hypot(largo, lado), k = vel > 0 ? Math.max(0, vel - freno * (this.ficha.clava ?? CLAVA) * firme * h) / vel : 0; largo *= k; lado *= k; }
     this.vx = -s * largo + c * lado; this.vz = -c * largo - s * lado;
   }
 

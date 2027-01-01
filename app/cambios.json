@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.152.0",
+    "fecha": "2027-01-01",
+    "titulo": "Frenos a fondo",
+    "cambios": [
+      "El auto frena todavía más: desde 100 km/h se clava en la mitad de distancia que antes."
+    ]
+  },
+  {
     "version": "0.151.0",
     "fecha": "2027-01-01",
     "titulo": "A pedalear",
