@@ -294,6 +294,8 @@ function parchar() {
     float luzSoleado = 1.;`).replace(unSol, `${unSol} directLight.color *= vLejSol;`);
 }
 
+const LUZ_TORMENTA = new T.Color(0x8fa0d8), NIEBLA_TORMENTA = new T.Color(0x14151d);
+
 export class Motor {
   readonly luz = new T.DirectionalLight(SOL_COLOR, 3.1);
   readonly pos: Posproceso; readonly entorno: Entorno;
@@ -363,9 +365,16 @@ export class Motor {
     this.luz.color.copy(SOL_COLOR); if (hora.viva && fuerza > 0) { this.luz.color.r *= d.x / fuerza; this.luz.color.g *= d.y / fuerza; this.luz.color.b *= d.z / fuerza; }
     this.luz.intensity = (simple ? 3.1 : nivel === 'maxima' ? SOL_ALTO * SOL_REAL : SOL_ALTO) * sol * fuerza * (hora.viva && !this.finos ? hora.aca : 1); // sin el mapa de los cerros, se tapa para todo a la vez
     this.pos.claridad = (1 + 0.12 * gris) * hora.claridad * OSCURO; this.render.toneMappingExposure = (simple ? 1.05 : 1.17) * hora.claridad * OSCURO; prenderFaroles(!this.pos.hace);
+    // La tormenta de la parca: casi sin sol y todo más oscuro, salvo cuando cae un relámpago
+    const { x: tor, y: rayo } = HORA_U.horaTor.value;
+    if (tor > 0) {
+      this.luz.color.lerp(LUZ_TORMENTA, tor); this.luz.intensity = this.luz.intensity * (1 - 0.9 * tor) + 0.9 * tor + 6 * rayo;
+      const baja = 1 - 0.34 * tor + 0.5 * rayo; this.pos.claridad *= baja; this.render.toneMappingExposure *= baja;
+    }
     if (!simple) return;
     this.plana.intensity = 1.85 + 1.9 * gris - 0.5 * llueve; this.plana.color.set(0xbcd6ea).lerp(TAPADO, gris * 0.7); this.plana.groundColor.set(0xc2b69c);
     this.simple.color.copy(BRUMA).lerp(TAPADO, gris).lerp(NIEBLA, lej.x * 350).multiplyScalar(1 - 0.25 * llueve); this.simple.density = 0.000072 + 0.00004 * gris + 0.0008 * llueve + lej.x * 0.11;
+    this.simple.color.lerp(NIEBLA_TORMENTA, tor);
     if (hora.viva) for (const c of [this.plana.color, this.plana.groundColor, this.simple.color]) { c.r *= a.x; c.g *= a.y; c.b *= a.z; }
   }
   /** Si cada lugar tiene su propia sombra de los cerros. */

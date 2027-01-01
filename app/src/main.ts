@@ -15,6 +15,7 @@ import { Pajaros } from './pajaros';
 import { SonidoAmbiente, distanciaAlAgua, distanciaAlArroyo, mezcla } from './ambienteSonido';
 import { CLASE } from './suelos';
 import { CLIMA_U, Lluvia, clima } from './clima';
+import { MusicaParca, tormenta } from './tormenta';
 import './estilo.css';
 import { SaltoVista } from './saltoVista';
 import { EscobaVista } from './escobaVista';
@@ -379,8 +380,11 @@ async function iniciar() {
   // Los sonidos del lugar (ambienteSonido.ts): empiezan con el primer clic o tecla ya adentro del juego
   const ambiente = new SonidoAmbiente((capa) => `./sonidos/${capa}.mp3?v=${__VERSION__}`);
   ajustes.registrar('sonidoAmbiente', (v) => { ambiente.volumen = v; });
+  const metal = new MusicaParca(`./sonidos/metal.mp3?v=${__VERSION__}`); // con la parca (tormenta.ts)
+  ajustes.registrar('musicaParca', (v) => { metal.volumen = v; });
+  tormenta.calma = matchMedia('(prefers-reduced-motion: reduce)').matches;
   for (const que of ['pointerdown', 'keydown']) addEventListener(que, () => { if (jugando) ambiente.abrir(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) ambiente.pausar(); else if (jugando) ambiente.abrir(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { ambiente.pausar(); metal.pausar(); } else if (jugando) ambiente.abrir(); });
   let lejosAgua = Infinity, lejosArroyo = Infinity, faltaEscuchar = 0;
   const salida = { ...CENTRO, giro: (hechas.inicio ?? INICIO).giro }; // siempre se entra cayendo en el centro de la plaza San Martín
   let jugando = false;
@@ -768,11 +772,14 @@ async function iniciar() {
       [j.x, j.y, j.z] = camara.position.toArray();
     }
     const alto = Math.max(0, j.sobreSuelo());
-    hora.paso(dt, j.x, j.suelo() + 1.7, j.z); clima.paso(dt); viento.paso(dt); motor.nublar(clima.sol); const pixel = (2 * Math.tan(T.MathUtils.degToRad(camara.fov / 2))) / render.domElement.height; lluvia.actualizar(dt, alto, pixel);
+    hora.paso(dt, j.x, j.suelo() + 1.7, j.z); clima.paso(dt); viento.paso(dt);
+    const parca = jugando && j.modo === 'volar' && j.estilo === 'parca'; tormenta.paso(dt, parca, hora.viva); metal.paso(dt, parca); motor.nublar(clima.sol); const pixel = (2 * Math.tan(T.MathUtils.degToRad(camara.fov / 2))) / render.domElement.height; lluvia.actualizar(dt, alto, pixel);
     if (jugando) {
       // Dónde está el agua se mira cada tanto: cuesta más que el resto
       if ((faltaEscuchar -= dt) < 0) { faltaEscuchar = 0.4; lejosAgua = distanciaAlAgua(j.x, j.z, (x, z) => bajoElLago(mundo.lagos, relieve, x, z)); lejosArroyo = distanciaAlArroyo(j.x, j.z, datosArroyos.cauces); }
-      ambiente.paso(mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.modo === 'salto' && salto.salto.fase === 'libre' ? j.vel * 2.2 : j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' || j.modo === 'salto' && salto.salto.fase === 'avion' }));
+      const suena = mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.modo === 'salto' && salto.salto.fase === 'libre' ? j.vel * 2.2 : j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' || j.modo === 'salto' && salto.salto.fase === 'avion' });
+      const tapa = 1 - tormenta.k; suena.pajaros *= tapa; suena.grillos *= tapa; suena.pueblo *= tapa; // con la parca se callan
+      ambiente.paso(suena);
     }
     for (const v of vehiculos) v.siempre(dt, pixel); if (jugando) barco.siempre(dt, j.x, j.z, j.modo === 'caminar' && ganados.tiene('lancha')); derrumbe.paso(dt, pixel); disparar(dt); bolas.paso(dt, camara.position); if (bolas.sacude > 0.02) { camara.position.x += Math.sin(t * 61) * 0.12 * bolas.sacude * sacudon; camara.position.y += Math.sin(t * 73 + 1) * 0.12 * bolas.sacude * sacudon; } derrumbe.rotura.seguir(j.x, j.z, j.y); const estela = j.modo === 'lancha' ? barco.estela : null;
     if (j.modo === 'lancha') salpica.paso(dt, t, estela ?? j, estela ? lacar.cota : -Infinity, pixel, !!estela, { gotas: 0.35, arrastre: 0.25 });

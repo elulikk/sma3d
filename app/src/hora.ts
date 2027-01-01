@@ -18,6 +18,7 @@ export const HORA_U = {
   horaDir: { value: v() }, horaAmb: { value: v() }, horaNube: { value: v() },
   horaSh: { value: fija.coefficients.map((c) => c.clone()) },
   horaCielo: { value: new T.Vector4(0, 0, 0, 0) }, // estrellas, cuánto giraron, luces prendidas, parte de las ventanas con luz
+  horaTor: { value: new T.Vector3() }, // la tormenta de la parca (tormenta.ts)
   lejA: { value: new T.Vector4() }, // niebla por metro, sombra de las nubes, reloj, calma: lo pone render.ts
 };
 
