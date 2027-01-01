@@ -83,9 +83,9 @@ export function cardon(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
   g.suma('pintado', new T.BoxGeometry(2.1, 0.07, 0.7).rotateX(0.14).translate(d, y + 3.42, 0.34), 0x3d4a50);
   for (const k of [-1, 1]) {
     barra(f, HIERRO, [d + k * 0.95, y + 2.75, 0.04], [d + k * 0.95, y + 3.36, 0.62], 0.05); barra(f, HIERRO, [d + k * 0.95, y + 2.75, 0.04], [d + k * 0.95, y + 3.4, 0.04], 0.07);
-    pega(g, HIERRO, 's', 0, d + k * 1.22, y + 2.98, 0.34, 0.12, 0.24); pega(g, 0xfff0c4, 's', 0, d + k * 1.22, y + 2.93, 0.26, 0.05, 0.18, 0.03);
+    pega(g, HIERRO, 's', 0, d + k * 1.22, y + 2.98, 0.34, 0.12, 0.24); pega(g, 0xfff0c4, 's', 0, d + k * 1.22, y + 2.93, 0.26, 0.05, 0.18, 0.03); g.luz(d + k * 1.22, y + 2.9, 0.2, 4.5);
   }
-  for (const x of [15, 19.5, 30.5, 35.5, 40]) { pega(g, HIERRO, 's', 0, x, y + 3.45, 0.34, 0.14, 0.26); pega(g, 0xfff0c4, 's', 0, x, y + 3.39, 0.26, 0.06, 0.2, 0.03); }
+  for (const x of [15, 19.5, 30.5, 35.5, 40]) { pega(g, HIERRO, 's', 0, x, y + 3.45, 0.34, 0.14, 0.26); pega(g, 0xfff0c4, 's', 0, x, y + 3.39, 0.26, 0.06, 0.2, 0.03); g.luz(x, y + 3.36, 0.2, 4.5); }
   const mata = (x: number, z: number, alto: number, r: number, color: number, flor = 0) => {
     for (let i = 0; i < 4; i++) { const a = azarDe(i, Math.round(x * 31)) * 6.28; g.suma('pintado', new T.IcosahedronGeometry(1, 1).scale(r * 0.62, r * 0.6, r * 0.62).translate(x + Math.cos(a) * r * 0.4, alto + 0.12 * (i % 2), z + Math.sin(a) * r * 0.3), new T.Color(color).multiplyScalar(0.8 + 0.4 * azarDe(i * 3, Math.round(x * 17)))); }
     if (flor) for (let i = 0; i < 9; i++) { const a = azarDe(i, Math.round(x * 13)) * 6.28; f.suma('pintado', new T.IcosahedronGeometry(0.06, 0).translate(x + Math.cos(a) * r * 0.8, alto + r * (0.2 + 0.5 * azarDe(i + 5, Math.round(x * 5))), z + Math.sin(a) * r * 0.7), flor); }

@@ -84,7 +84,7 @@ export function costado({ g, f, m, suelo, y }: { g: Piezas; f: Piezas; m: Fotos;
   planta('araucaria', 2.2, -10.6, 9.5); planta('cipres', 1.9, -5.8, 6); planta('cipres', 1.6, -20.6, 6.5); planta('cipres', 2.1, -48.6, 12.5);
   arbolPelado(g, f, barra, suelo, 3.1, -23.5, 10.5); for (const [z, alto] of [[-15, 2.2], [-33, 2.8], [-38, 2.4]]) arbolPelado(g, f, barra, suelo, 4.7, z, alto);
   g.incluir(ADORNOS['ermita-a'].modelo(), new T.Matrix4().makeRotationY(-Math.PI / 2).setPosition(1.8, suelo(1.8, -43.8) + 0.17, -43.8));
-  const yf = suelo(2.3, -46.2); g.suma('pintado', new T.CylinderGeometry(0.06, 0.09, 5.6, 8).translate(2.3, yf + 2.8, -46.2), 0x7b8083); g.suma('pintado', new T.CylinderGeometry(0.42, 0.16, 0.34, 10).translate(2.3, yf + 5.75, -46.2), 0x55595d);
+  const yf = suelo(2.3, -46.2); g.suma('pintado', new T.CylinderGeometry(0.06, 0.09, 5.6, 8).translate(2.3, yf + 2.8, -46.2), 0x7b8083); g.suma('pintado', new T.CylinderGeometry(0.42, 0.16, 0.34, 10).translate(2.3, yf + 5.75, -46.2), 0x55595d); g.luz(2.3, yf + 5.55, -46.2, 10);
 }
 
 /** Caducifolio en invierno: tronco y ramas que se abren y se vuelven a partir. */

@@ -122,7 +122,7 @@ export function anonima(terreno: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
   for (let x = -34; x <= -22; x += 2) poste(x, 15);
   for (const [x, z] of [[-57, 21], [-36, 23], [-16, 23], [-36, 36], [-58, -2], [-57, -40], [-70, 40]] as P[]) {
     const s = suelo(x, z); g.suma('pintado', new T.CylinderGeometry(0.09, 0.14, 8.4, 8).translate(x, s + 4.2, z), HIERRO);
-    for (const k of [-1, 1]) { barra(g, HIERRO, [x, s + 8.3, z], [x + k * 1.2, s + 8.45, z], 0.08); g.caja('pintado', 0.7, 0.12, 0.3, x + k * 1.4, s + 8.38, z, 0xc7cacc); }
+    for (const k of [-1, 1]) { barra(g, HIERRO, [x, s + 8.3, z], [x + k * 1.2, s + 8.45, z], 0.08); g.caja('pintado', 0.7, 0.12, 0.3, x + k * 1.4, s + 8.38, z, 0xc7cacc); } g.luz(x, s + 8.3, z, 15);
   }
   {
     const x = -67, z = -15.6, s = suelo(x, z);

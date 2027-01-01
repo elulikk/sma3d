@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.143.0",
+    "fecha": "2027-01-01",
+    "titulo": "Más real",
+    "cambios": [
+      "Calidad nueva, Superultra: luz que rebota entre las cosas, rayos de sol en el aire, materiales con brillo y desgaste, y una exposición que se acomoda como los ojos. Es para placas de video potentes.",
+      "De Media para arriba, el césped, el hormigón y el asfalto tienen textura y relieve de cerca, y las cortezas tienen grietas que toman luz y sombra.",
+      "Las copas tienen sombra entre las hojas y dejan pasar menos sol.",
+      "El pasto es más ancho y tupido, y más oscuro al pie.",
+      "Las plantas, los canteros y los cercos vivos de los edificios ahora tienen hojas.",
+      "De noche, todos los faroles del pueblo alumbran: los de la plaza, la avenida, la costanera, el muelle y Calbuco, y los que están en los edificios. Los más cercanos iluminan paredes, pasto, troncos y autos.",
+      "La luna ya no corta las paredes con sombras duras, y las ventanas prendidas se ven limpias."
+    ]
+  },
+  {
+    "version": "0.142.0",
+    "fecha": "2027-01-01",
+    "titulo": "Veredas parejas",
+    "cambios": [
+      "La baldosa de la plaza San Martín y de todas las veredas va de un solo color: se fueron los paños rojizos, grises y rosados."
+    ]
+  },
+  {
     "version": "0.141.0",
     "fecha": "2027-01-01",
     "titulo": "Travesía y su vecino",
@@ -70,8 +92,12 @@
     ]
   },
   {
-    "version": "0.133.0", "fecha": "2026-12-27", "titulo": "Objetos en alto",
-    "cambios": ["Lo que el editor deja en alto (o un poco hundido) se ve así en el juego."]
+    "version": "0.133.0",
+    "fecha": "2026-12-27",
+    "titulo": "Objetos en alto",
+    "cambios": [
+      "Lo que el editor deja en alto (o un poco hundido) se ve así en el juego."
+    ]
   },
   {
     "version": "0.132.0",

@@ -22,6 +22,8 @@ export function usarRelieve(si: boolean) {
   if (!si) for (const t of bajados) t.dispose(); // si se vuelve a prender, suben solos otra vez
 }
 export const hayRelieve = () => prendido;
+/** Una textura que también se suelta de la placa al apagar el relieve. */
+export const soltarSinRelieve = (t: T.Texture) => { bajados.push(t); };
 
 const cargador = new T.TextureLoader(), bajados: T.Texture[] = [];
 function cargarNormal(url: string, listo: () => void) {

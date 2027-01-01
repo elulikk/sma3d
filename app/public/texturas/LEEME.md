@@ -102,6 +102,9 @@ Las actuales salen de `herramientas/texturas_fotos.py`, que empareja, achica y c
 | tablas | [Wood Trunk Wall](https://polyhaven.com/a/wood_trunk_wall) | Poly Haven |
 | ventana, vidriera | — | propias |
 
+Los pisos de cerca (`suelos/piso-*.webp`, con `herramientas/pisos_detalle.py`) son de Poly Haven (CC0): césped, [Leafy Grass](https://polyhaven.com/a/leafy_grass); hormigón,
+[Gravel Embedded Concrete](https://polyhaven.com/a/gravel_embedded_concrete); asfalto, [Asphalt 04](https://polyhaven.com/a/asphalt_04).
+
 # Relieve (mapas de normales)
 
 Es opcional, textura por textura: una segunda imagen que dice para dónde mira cada punto, y con eso el sol marca juntas, tablas y piedras.

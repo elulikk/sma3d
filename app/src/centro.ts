@@ -1,5 +1,5 @@
-import { parchar } from './parches';
 import { PATIOS_GLSL } from './patios';
+import { PISOS_GLSL, PISOS_U } from './pisos';
 import * as T from 'three';
 import { marcar } from './dios/dano';
 import { seguirArbolado } from './calle';
@@ -30,18 +30,8 @@ export const texturaDe = (c: CatalogoVeredas, id: string) => (c.texturas[c.vered
 
 export const ENCIMA = { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 };
 
-/**
- * La baldosa común no es la misma en toda la cuadra: de a tramos de unos 12 m, gris rosada, rojiza o marrón, y más oscura que la imagen.
- * Las elegidas a mano en veredas.json no se tocan. El tramo sale de la textura, que corre a lo largo de la vereda en metros.
- */
-function tonos(m: T.Material, metros: number) {
-  parchar(m, 'tonos', (s) => {
-    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      { vec2 q = vec2(floor(vMapUv.x * ${metros.toFixed(2)} / 12.), floor(vMapUv.y * ${metros.toFixed(2)} / 40. + .5));
-        float k = fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453);
-        diffuseColor.rgb *= k < .4 ? vec3(.72, .62, .60) : k < .72 ? vec3(.70, .50, .43) : vec3(.62, .51, .42); }`);
-  });
-}
+/** La baldosa común va de un solo tono en todo el pueblo, más oscura que la imagen. El mismo valor usa 11_chunks.py para verla de lejos. */
+const TONO_COMUN = [0.69, 0.55, 0.49] as const;
 
 /** Materiales del piso, compartidos por todos los cuadrados: cada textura se baja una sola vez. */
 export class MaterialesSuelo {
@@ -65,7 +55,7 @@ export class MaterialesSuelo {
       const map = this.cargador.load(`./texturas/veredas/${this.catalogo.texturas[nombre].archivo}?v=${this.version}`);
       map.wrapS = map.wrapT = T.RepeatWrapping; map.colorSpace = T.SRGBColorSpace; map.anisotropy = 16;
       this.pisos.set(nombre, (m = new T.MeshLambertMaterial({ map, ...ENCIMA }))); marcar(m, 'DANO_SUELO');
-      if (nombre === 'comun') tonos(m, this.catalogo.texturas[nombre].metros);
+      if (nombre === 'comun') (m as T.MeshLambertMaterial).color.setRGB(...TONO_COMUN);
       const { relieve } = this.catalogo.texturas[nombre]; if (relieve) darRelieve(m as T.MeshLambertMaterial, `./texturas/veredas/${relieve}?v=${this.version}`);
     }
     return m;
@@ -219,15 +209,17 @@ function granulado(ruido: T.Texture, a: number[], b: number[], metros: number, q
         float g = mix(.5, texture2D(tRui, vMundo.xz / ${metros.toFixed(2)}).r, fino) * .5 + texture2D(tRui, vMundo.zx / ${(metros * 11).toFixed(2)}).g * .5;
         diffuseColor.rgb = mix(${vec(b)}, ${vec(a)}, smoothstep(.25, .75, g));`);
     if (!cordon) {
-      Object.assign(s.uniforms, { tCesped: CESPED.textura, cuantoC: CESPED.cuanto });
-      s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D tCesped; uniform float cuantoC; ${MANCHONES}${patio ? PATIOS_GLSL : ''}\nvoid main() {`)
+      Object.assign(s.uniforms, { tCesped: CESPED.textura, cuantoC: CESPED.cuanto }, PISOS_U);
+      s.fragmentShader = s.fragmentShader.replace('void main() {', `uniform sampler2D tCesped; uniform float cuantoC; ${PISOS_GLSL} ${MANCHONES}${patio ? PATIOS_GLSL : ''}\nvoid main() {`)
         .replace('#include <color_fragment>', `
-          diffuseColor.rgb = manchones(diffuseColor.rgb, vMundo.xz, fino);
+          diffuseColor.rgb = manchones(diffuseColor.rgb, vMundo.xz, fino); vec3 pisoN = vec3(0., 1., 0.);
           #ifdef CON_RELIEVE
-          if (cuantoC > 0.) diffuseColor.rgb *= mix(1., texture2D(tCesped, vMundo.xz / 1.5).r * 2., .85);
+          if (cuantoC > 0.) diffuseColor.rgb *= mix(1., texture2D(tCesped, vMundo.xz / 1.5).r * 2., .85 - .45 * cuantoP);
+          piso(0, diffuseColor.rgb, pisoN, vMundo.xz, distance(vMundo, cameraPosition), 2.3, .55, 1.);
           #endif
           ${patio ? 'diffuseColor.rgb = patios(diffuseColor.rgb, vec2(vMundo.x, -vMundo.z), fino, texture2D(tRui, vMundo.xz / 1.3).r, texture2D(tRui, vMundo.zx / 27.).g);' : ''}
-          #include <color_fragment>`);
+          #include <color_fragment>`)
+        .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(pisoN - vec3(0., 1., 0.), 0.)).xyz);');
       return;
     }
     Object.assign(s.uniforms, ASFALTO_U);

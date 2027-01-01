@@ -286,11 +286,11 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     return p;
   } },
 
-  /** Farol antiguo en un brazo de hierro contra la pared. No alumbra: es solo el objeto. */
+  /** Farol antiguo en un brazo de hierro contra la pared. */
   'farol-pared': { radio: 0, bultos: enPared, modelo: ({ color = '#26292b', base = 2.1 }: Datos = {}) => {
     const p = new Piezas(), z = -0.3; p.caja('pintado', 0.1, 0.34, 0.03, 0, base + 0.2, -0.02, color); viga(p, [0, base + 0.5, -0.03], [0, base + 0.5, z], 0.03, 0.03, color); viga(p, [0, base + 0.28, -0.03], [0, base + 0.49, z * 0.8], 0.02, 0.02, color);
     p.suma('pintado', new T.CylinderGeometry(0.11, 0.07, 0.27, 6).translate(0, base + 0.16, z), '#f3dfa6'); p.suma('pintado', new T.CylinderGeometry(0.03, 0.15, 0.12, 6).translate(0, base + 0.355, z), color); p.suma('pintado', new T.CylinderGeometry(0.08, 0.05, 0.04, 6).translate(0, base + 0.02, z), color);
-    p.caja('pintado', 0.02, 0.1, 0.02, 0, base + 0.4, z, color);
+    p.caja('pintado', 0.02, 0.1, 0.02, 0, base + 0.4, z, color); p.luz(0, base + 0.16, z, 5);
     return p;
   } },
 
@@ -393,6 +393,7 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     const p = new Piezas(); p.suma('pintado', new T.CylinderGeometry(0.035, 0.055, alto, 8).translate(0, alto / 2, 0), color); p.suma('pintado', new T.CylinderGeometry(0.11, 0.12, 0.12, 8).translate(0, 0.06, 0), color);
     p.suma('pintado', new T.CylinderGeometry(0.17, 0.12, 0.3, 4).rotateY(Math.PI / 4).translate(0, alto + 0.16, 0), '#efe4bd'); p.suma('pintado', new T.ConeGeometry(0.24, 0.17, 4).rotateY(Math.PI / 4).translate(0, alto + 0.395, 0), color);
     for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, x = Math.cos(a), z = Math.sin(a); viga(p, [x * 0.085, alto, z * 0.085], [x * 0.125, alto + 0.32, z * 0.125], 0.022, 0.022, color); }
+    p.luz(0, alto + 0.16, 0, 5.5);
     return p;
   } },
 
@@ -521,7 +522,7 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
     const p = new Piezas();
     p.caja('pintado', 0.22, alto, 0.22, 0, 0, 0, color); p.caja('pintado', 0.04, alto - 1.2, 0.02, 0.05, 0.4, -0.115, tono(color, 0.6));
     for (const [s, h] of [[-1, alto - 0.95], [1, alto - 0.7]]) { p.caja('pintado', 0.5, 0.05, 0.05, s * 0.3, h + 0.08, 0, '#303336'); p.caja('pintado', 0.34, 0.16, 0.24, s * 0.56, h, -0.02, '#3a3d40'); p.caja('pintado', 0.3, 0.02, 0.2, s * 0.56, h - 0.02, -0.02, '#e8e6d8'); }
-    p.caja('pintado', 0.14, 0.3, 0.06, 0, 1.3, -0.14, '#202224');
+    p.caja('pintado', 0.14, 0.3, 0.06, 0, 1.3, -0.14, '#202224'); p.luz(0, alto - 0.85, -0.1, 11);
     return p;
   } },
 
@@ -609,7 +610,7 @@ export const ADORNOS: Record<string, { modelo: (d?: Datos) => Piezas; radio: num
   'farol-madera': { radio: 0.16, modelo: ({ color = '#8a4e2a', alto = 4.6 }: Datos = {}) => {
     const p = new Piezas(); p.caja('pintado', 0.22, alto + 0.1, 0.22, 0, -0.1, 0, color); p.caja('pintado', 0.3, 0.14, 0.3, 0, 0, 0, tono(color, 0.7));
     for (const s of [-1, 1]) { p.caja('pintado', 0.36, 0.07, 0.07, s * 0.24, alto - 0.55, 0, '#3b3d3c'); p.caja('pintado', 0.2, 0.13, 0.16, s * 0.42, alto - 0.66, 0, '#dcd9cc'); }
-    p.suma('pintado', new T.CylinderGeometry(0.55, 0.18, 0.18, 10).translate(0, alto + 0.09, 0), '#57594f'); p.suma('pintado', new T.CylinderGeometry(0.6, 0.6, 0.04, 10).translate(0, alto + 0.2, 0), '#7d7f73');
+    p.suma('pintado', new T.CylinderGeometry(0.55, 0.18, 0.18, 10).translate(0, alto + 0.09, 0), '#57594f'); p.suma('pintado', new T.CylinderGeometry(0.6, 0.6, 0.04, 10).translate(0, alto + 0.2, 0), '#7d7f73'); p.luz(0, alto - 0.68, 0, 9);
     return p;
   } },
 

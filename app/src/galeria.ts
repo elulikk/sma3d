@@ -116,7 +116,7 @@ function patio(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
   /** Farol de hierro de dos brazos, al borde del alero de Vitale. */
   for (const [x, z] of [[14.7, -3.6], [14.7, -11]]) {
     const h = suelo(x, z) + SUBE; g.suma('pintado', new T.CylinderGeometry(0.045, 0.07, 3, 8).translate(x, h + 1.5, z), 0x23272a); g.caja('pintado', 0.8, 0.05, 0.05, x, h + 2.85, z, 0x23272a);
-    for (const s of [-1, 1]) { g.caja('pintado', 0.2, 0.26, 0.2, x + s * 0.4, h + 2.9, z, 0xf2e6c0); g.suma('pintado', new T.ConeGeometry(0.19, 0.14, 4).translate(x + s * 0.4, h + 3.23, z), 0x23272a); }
+    for (const s of [-1, 1]) { g.caja('pintado', 0.2, 0.26, 0.2, x + s * 0.4, h + 2.9, z, 0xf2e6c0); g.suma('pintado', new T.ConeGeometry(0.19, 0.14, 4).translate(x + s * 0.4, h + 3.23, z), 0x23272a); } g.luz(x, h + 3, z, 6.5);
   }
   // la cartelera con techito junto al cordón (el plano turístico)
   { const x = 19.8, z = 3.4, h = suelo(x, z) + SUBE; for (const s of [-1, 1]) g.caja('pintado', 0.1, 2.5, 0.1, x + s * 0.6, h, z, 0x7a5334); g.caja('pintado', 1.15, 1.7, 0.08, x, h + 0.6, z, 0x24527a); f.caja('pintado', 0.95, 0.75, 0.1, x, h + 1.35, z, 0xbcd4d0); f.caja('pintado', 0.95, 0.35, 0.1, x, h + 0.8, z, 0xe9e8e2); g.caja('pintado', 1.55, 0.1, 0.5, x, h + 2.45, z, 0xd9d4c4); }

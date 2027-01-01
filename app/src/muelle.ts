@@ -149,7 +149,7 @@ export function muelle(suelo: Suelo): Obra {
   { const x = -23.6, z = -26.4, y = piso(x, z) + 0.1; g.suma('pintado', new T.CylinderGeometry(0.05, 0.09, 9, 8).translate(x, y + 4.5, z), 0xf0f0ec); caja(g, 0xb7b1a3, 1, 0.45, 1, x, y, z); for (const [k, c] of [0x74acdf, 0xffffff, 0x74acdf].entries()) caja(g, c, 1.5, 0.3, 0.03, x + 0.82, y + 8.5 - k * 0.3, z); }
   { const x = -16, z = -21, y = piso(x, z) + 0.08; for (const a of [-1, 1]) for (const b of [-1, 1]) caja(g, TIRANTE, 0.16, 2.3, 0.16, x + a, y, z + b); cuatroAguas(g, 3.3, 3.3, 1.2, x, y + 2.3, z, 0x5f5a52); caja(g, 0x8a6a48, 1.5, 0.9, 0.08, x, y + 0.9, z); }
   for (const [x, z] of [[-4.6, -28.8], [6, -28.8], [-36, -27.4], [-50, -26]]) { const y = piso(x, z) + 0.08; caja(g, 0xb8692e, 1.8, 0.07, 0.45, x, y + 0.42, z); caja(g, 0xb8692e, 1.8, 0.4, 0.06, x, y + 0.6, z + 0.24); for (const s of [-1, 1]) caja(g, 0x4a3524, 0.1, 0.45, 0.42, x + s * 0.75, y, z); }
-  for (const [x, z] of [[13.8, -25], [-5.6, -14.4], [-32, -26.2], [-54, -24.8]]) { const y = piso(x, z); g.suma('pintado', new T.CylinderGeometry(0.06, 0.1, 7.5, 8).translate(x, y + 3.75, z), 0x7f8468); caja(g, 0xd5d8d6, 0.75, 0.16, 0.28, x + 0.25, y + 7.5, z); }
+  for (const [x, z] of [[13.8, -25], [-5.6, -14.4], [-32, -26.2], [-54, -24.8]]) { const y = piso(x, z); g.suma('pintado', new T.CylinderGeometry(0.06, 0.1, 7.5, 8).translate(x, y + 3.75, z), 0x7f8468); caja(g, 0xd5d8d6, 0.75, 0.16, 0.28, x + 0.25, y + 7.5, z); g.luz(x + 0.35, y + 7.42, z, 13); }
   for (let x = -58; x < 24; x += 3.6) { const z = -36.6 - (x < -30 ? (x + 30) * 0.075 : 0), y = piso(x, z); caja(g, 0x54301c, 0.2, 0.75, 0.2, x, y, z); }
 
   // barcos amarrados y el que está en seco, sobre los rieles del varadero

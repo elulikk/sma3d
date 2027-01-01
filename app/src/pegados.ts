@@ -4,7 +4,8 @@ import type { Casa } from './casas';
 import type { Edificio } from './edificios';
 import type { Ediciones } from './ediciones';
 import type { Mudados } from './mudados';
-import { juntasDe } from './muebles';
+import { focosEn, juntasDe } from './muebles';
+import { alumbrar, type Foco } from './faroles';
 import { dondeVa, type Obra, type Pegado } from './pegado';
 import { materialDe, type Material } from './piezas';
 import { paredes, type Propias } from './propias';
@@ -58,12 +59,14 @@ export class Pegados {
     }
   }
   private armar(lista: readonly Pegado[], o: Obra): T.Group {
-    const g = new T.Group(), juntos = new Map<Material, T.BufferGeometry[]>(), m = new T.Matrix4(), arriba = new T.Vector3(0, 1, 0);
+    const g = new T.Group(), juntos = new Map<Material, T.BufferGeometry[]>(), focos: Foco[] = [], m = new T.Matrix4(), arriba = new T.Vector3(0, 1, 0);
     for (const p of lista) {
       const d = dondeVa(o, p); if (!d) continue; m.compose(new T.Vector3(d.x, d.y, d.z), new T.Quaternion().setFromAxisAngle(arriba, d.giro), new T.Vector3().setScalar(p.escala ?? 1));
-      for (const [material, forma] of juntasDe(p.tipo, p.datos)) { const q = forma.clone().applyMatrix4(m), l = juntos.get(material); l ? l.push(q) : juntos.set(material, [q]); }
+      const juntas = juntasDe(p.tipo, p.datos); focos.push(...focosEn(juntas, m));
+      for (const [material, forma] of juntas) { const q = forma.clone().applyMatrix4(m), l = juntos.get(material); l ? l.push(q) : juntos.set(material, [q]); }
     }
     for (const [material, partes] of juntos) { const malla = new T.Mesh(mergeGeometries(partes), materialDe(material, this.granito)); for (const q of partes) q.dispose(); malla.castShadow = malla.receiveShadow = true; g.add(malla); }
+    if (focos.length) g.add(...alumbrar(focos));
     return g;
   }
   private soltar(l: Lote) { if (!l.grupo) return; this.grupo.remove(l.grupo); l.grupo.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); this.alArmar(); }

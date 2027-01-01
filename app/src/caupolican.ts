@@ -70,7 +70,7 @@ export function caupolican(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y
   for (let x = 1.3; x <= 6.75; x += 0.34) caja(f, MADERA, x, 9.1, 0.05, 0.07, 1.05, 0.05);
   for (const x of [1.3, 3.1, 4.9, 6.7]) caja(g, OSCURA, x, 9.05, 0.07, 0.15, 1.35, 0.14);
   for (const x of [1.3, 6.7]) caja(g, OSCURA, x, 10.3, -0.06, 0.16, 1.55, 0.16);
-  caja(g, 0xf4e3b0, 3.97, ALTO - 0.6, -0.5, 0.16, 0.06, 0.16); // el farol del cielorraso
+  caja(g, 0xf4e3b0, 3.97, ALTO - 0.6, -0.5, 0.16, 0.06, 0.16); g.luz(3.97, ALTO - 0.64, -0.5, 4.5); // el farol del cielorraso
 
   // ---------- las tres buhardillas
   const HB = 13.75, PEND = 0.58;

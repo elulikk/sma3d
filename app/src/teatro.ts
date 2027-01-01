@@ -119,7 +119,7 @@ function jardin(g: Piezas, f: Piezas, p: Piezas, suelo: Suelo) {
   for (const x of [0.7, 6]) {
     const z = 2.7, h = suelo(x, z) + SUBE, pieza = (geo: T.BufferGeometry, alto: number, color = 0x33465c) => g.suma('pintado', geo.translate(x, h + alto, z), color);
     pieza(new T.CylinderGeometry(0.24, 0.27, 0.14, 10), 0.07, 0x9a9a94); pieza(new T.CylinderGeometry(0.09, 0.17, 0.55, 10), 0.4); pieza(new T.CylinderGeometry(0.055, 0.075, 2.85, 8), 2.05);
-    pieza(new T.CylinderGeometry(0.17, 0.1, 0.34, 6), 3.62, 0xd9d2b4); pieza(new T.ConeGeometry(0.26, 0.2, 6), 3.89); pieza(new T.SphereGeometry(0.05, 8, 6), 4.02);
+    pieza(new T.CylinderGeometry(0.17, 0.1, 0.34, 6), 3.62, 0xd9d2b4); pieza(new T.ConeGeometry(0.26, 0.2, 6), 3.89); pieza(new T.SphereGeometry(0.05, 8, 6), 4.02); g.luz(x, h + 3.62, z, 7);
   }
   // la talla de madera de la izquierda
   { const x = -7.2, z = 1.4, h = suelo(x, z) + SUBE; g.suma('pintado', new T.CylinderGeometry(0.22, 0.3, 1.1, 9).translate(x, h + 0.55, z), 0x7d5536); g.suma('pintado', new T.IcosahedronGeometry(0.34, 1).scale(1, 1.15, 0.9).translate(x, h + 1.4, z), 0x8a603c); g.suma('pintado', new T.IcosahedronGeometry(0.23, 1).translate(x + 0.04, h + 1.95, z + 0.05), 0x946a44); }

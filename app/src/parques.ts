@@ -90,7 +90,7 @@ export function parques(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: n
   // ---------- el farol curvo del poste calado de la esquina (el poste es un mueble del pueblo)
   const P: [number, number] = [-2.9, 9], h = suelo(...P) + 7.2, brazo: T.Vector3Tuple[] = [[P[0], h, P[1]], [P[0] - 0.55, h + 0.75, P[1] + 0.55], [P[0] - 1.4, h + 1, P[1] + 1.4]];
   barra(g, 0x8d9092, brazo[0], brazo[1], 0.07); barra(g, 0x8d9092, brazo[1], brazo[2], 0.07);
-  g.suma('pintado', new T.BoxGeometry(0.32, 0.16, 0.75).rotateY(-Math.PI / 4).translate(P[0] - 1.6, h + 1, P[1] + 1.6), 0xc7cacc);
+  g.suma('pintado', new T.BoxGeometry(0.32, 0.16, 0.75).rotateY(-Math.PI / 4).translate(P[0] - 1.6, h + 1, P[1] + 1.6), 0xc7cacc); g.luz(P[0] - 1.6, h + 0.88, P[1] + 1.6, 13);
 
   const p = new Piezas(); vereda(g, f, p, suelo);
   return { gruesa: g, fina: f, piso: p, fotos: m, y };

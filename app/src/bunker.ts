@@ -115,7 +115,7 @@ export function bunker(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: nu
   for (const u of [10.85, 12.25]) barra(g, 0x4a3222, SARMIENTO.punto(u, y + 2.35, 0.05), SARMIENTO.punto(u, y + 2.75, 0.65), 0.07);
   pon(g, MARCO, SARMIENTO, 10.35, 5.0, 0.8, 1.05, 0.07); pon(g, 0x2a6a44, SARMIENTO, 10.35, 5.08, 0.64, 0.9, 0.1);
   pon(g, 0xd9d8d2, SARMIENTO, 0.75, 4.95, 0.55, 0.75, 0.3); for (let i = 0; i < 7; i++) pon(f, 0x8b8d8a, SARMIENTO, 0.75, 5.02 + i * 0.09, 0.42, 0.025, 0.012, 0.3);
-  for (const [p, u] of [[SM, 7.25], [SARMIENTO, 8.75]] as const) { pon(g, HIERRO, p, u, 2.55, 0.14, 0.24, 0.18); pon(f, 0xf2d79a, p, u, 2.6, 0.09, 0.14, 0.2); }
+  for (const [p, u] of [[SM, 7.25], [SARMIENTO, 8.75]] as const) { pon(g, HIERRO, p, u, 2.55, 0.14, 0.24, 0.18); pon(f, 0xf2d79a, p, u, 2.6, 0.09, 0.14, 0.2); g.luz(...p.punto(u, y + 2.65, 0.3), 5); }
   // bajada de agua
   pon(g, 0x14361f, SARMIENTO, 12.6, 0, 0.11, ALTO, 0.12);
 

@@ -41,7 +41,7 @@ export function posteLed(p: Piezas, lugar = new T.Matrix4()) {
   const g = new Piezas(), GRIS = 0xa9aeb2;
   g.suma('pintado', new T.CylinderGeometry(0.075, 0.075, 3.4, 8).translate(0, 1.7, 0), GRIS); g.suma('pintado', new T.CylinderGeometry(0.05, 0.05, 3.7, 8).translate(0, 5.2, 0), 0xb6bbbf);
   g.suma('pintado', new T.CylinderGeometry(0.085, 0.085, 0.08, 8).translate(0, 3.4, 0), 0x8e9497);
-  g.caja('pintado', 0.05, 0.05, 1.5, 0, 6.98, 0.72, 0xb6bbbf); g.caja('pintado', 0.24, 0.06, 0.55, 0, 6.94, 1.55, 0xd3d6d8);
+  g.caja('pintado', 0.05, 0.05, 1.5, 0, 6.98, 0.72, 0xb6bbbf); g.caja('pintado', 0.24, 0.06, 0.55, 0, 6.94, 1.55, 0xd3d6d8); g.luz(0, 6.88, 1.55, 13);
   p.incluir(g, lugar);
 }
 
@@ -116,7 +116,7 @@ export function calbuco(suelo: Suelo): Obra {
   for (const [[x, y], rumbo] of POSTES) posteLed(g, new T.Matrix4().makeRotationY(Math.PI - (rumbo * Math.PI) / 180).setPosition(X(x), alto(x, y) - 0.05, Z(y)));
   for (const [[x, y], rumbo] of CURVOS) { // caño rojizo que se curva arriba
     const r = (rumbo * Math.PI) / 180, h = alto(x, y), en3 = (d: number, a: number) => new T.Vector3(X(x) + Math.sin(r) * d, h + a, Z(y) - Math.cos(r) * d);
-    g.suma('pintado', new T.TubeGeometry(new T.CatmullRomCurve3([en3(0, -0.1), en3(0, 3), en3(0, 6), en3(0.25, 6.7), en3(1, 7.05), en3(2, 7.1)]), 18, 0.06, 6), 0x8a5a4a); const c = en3(2.2, 7.02); g.suma('pintado', new T.BoxGeometry(0.22, 0.12, 0.5).rotateY(-r).translate(c.x, c.y, c.z), 0xd8d8d2);
+    g.suma('pintado', new T.TubeGeometry(new T.CatmullRomCurve3([en3(0, -0.1), en3(0, 3), en3(0, 6), en3(0.25, 6.7), en3(1, 7.05), en3(2, 7.1)]), 18, 0.06, 6), 0x8a5a4a); const c = en3(2.2, 7.02); g.suma('pintado', new T.BoxGeometry(0.22, 0.12, 0.5).rotateY(-r).translate(c.x, c.y, c.z), 0xd8d8d2); g.luz(c.x, c.y - 0.1, c.z, 13);
   }
 
   { // pilar de hormigón con tapa, al lado del puente, y el banco de la senda

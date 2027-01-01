@@ -512,12 +512,17 @@ it('los muebles tienen modelo y no pisan la calle', () => {
     }
   }
   expect(n).toBeGreaterThan(1000);
-  const vertices = (g: BufferGeometry) => g.attributes.position.count;
+  const vertices = (g: BufferGeometry) => g.attributes.position.count, medidos = new Map<string, { puntos: number; luces: number }>();
+  const medir = (tipo: string, datos: Parameters<(typeof MUEBLES)[string]['modelo']>[0]) => { // cada modelo se arma una sola vez
+    const clave = tipo + JSON.stringify(datos ?? null); let q = medidos.get(clave);
+    if (!q) { const p = MUEBLES[tipo].modelo(datos); medidos.set(clave, (q = { puntos: p.paraDibujar().reduce((s, [, g]) => s + vertices(g), 0), luces: p.focos.length })); }
+    return q;
+  };
   for (const d of datosChunk.values()) { // se dibuja todo lo puesto, ni más ni menos, sea repetido o juntado
-    const puesto = todoLoPuesto(d).flatMap(([tipo, ps]) => ps.flatMap((p) => MUEBLES[tipo].modelo(p[4]).juntas())).reduce((s, [, g]) => s + vertices(g), 0);
+    const puesto = todoLoPuesto(d).reduce((s, [tipo, ps]) => s + ps.reduce((n, p) => n + medir(tipo, p[4]).puntos, 0), 0);
     const mallas: Mesh[] = []; new Muebles(d, () => 0, new Texture()).grupo.traverse((o) => { if (o instanceof Mesh && o.name !== 'cables') mallas.push(o); });
     const [luces, muebles] = [true, false].map((si) => mallas.filter((m) => (m.layers.mask === 1 << CAPA_LUCES) === si));
-    expect(luces.reduce((s, m) => s + (m as InstancedMesh).count, 0)).toBe(2 * todoLoPuesto(d).reduce((s, [t, l]) => s + (t === 'farol' || t === 'farola' ? l.length : 0), 0)); // mancha y resplandor de cada uno
+    expect(luces.reduce((s, m) => s + (m as InstancedMesh).count, 0)).toBe(2 * todoLoPuesto(d).reduce((s, [t, l]) => s + l.reduce((n, p) => n + medir(t, p[4]).luces, 0), 0)); // mancha y resplandor de cada uno
     const dibujado = muebles.reduce((s, m) => s + vertices(m.geometry) * ((m as InstancedMesh).count ?? 1), 0);
     expect(dibujado).toBe(puesto);
   }

@@ -63,7 +63,8 @@ vec3 detallar(vec3 base){
       c = mix(c, marco, caja(q, o, mm + .08, px));
       vec3 vidrio = mix(vec3(.025, .04, .06), vec3(.13, .2, .28), clamp((h - o.y) / a + .5, 0., 1.));
       c = mix(c, vidrio, caja(q, o, mm, px));
-      if (horaCielo.z > 0.) { float az = azar(vec2(s * .37 + k * 3.3, piso * 1.7 + largo)); if (az < horaCielo.w) horaPrende = mix(vec3(1., .5, .18), vec3(1., .72, .42), fract(az * 57.)) * horaCielo.z * caja(q, o, mm, px) * .32; }
+      if (horaCielo.z > 0.) { float az = azar(vec2(s * .37 + k * 3.3, piso * 1.7 + floor(largo * 10.) * .1)); // redondeado: el largo llega apenas distinto a cada píxel, y la ventana salía con ruido
+        if (az < horaCielo.w) horaPrende = mix(vec3(1., .5, .18), vec3(1., .72, .42), fract(az * 57.)) * horaCielo.z * caja(q, o, mm, px) * .32; }
       c = mix(c, marco, fino * max(caja(q, o, vec2(.03, mm.y), px), caja(q, o, vec2(mm.x, .025), px) * step(1., mod(s, 7.))));
     }
     if (puerta >= 0.) {

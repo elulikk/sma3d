@@ -1,7 +1,9 @@
+import { REAL_COPAS, REAL_COPAS_PARS } from './realismo';
 import * as T from 'three';
 import { cola } from './cola';
 import { Ocupado, Ribera, sumar } from './ribera';
 import { enClaro } from './plantados';
+import { shaderConRelieve } from './normales';
 import { agrandar, anchoGigante } from './gigantes';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Relieve } from './relieve';
@@ -111,8 +113,11 @@ export class Arboles {
 
   private bajarModelos(real: boolean): Promise<Juego> {
     const cargador = new GLTFLoader(), bajadas = new Map<string, Promise<T.Object3D>>(); // dos tipos pueden usar el mismo archivo, cada uno con su color
-    const bajar = (f: string) => { let p = bajadas.get(f); if (!p) bajadas.set(f, (p = cargador.loadAsync(`./texturas/arboles/${f}?v=${this.version}`).then((g) => g.scene))); return p; };
+    const bajar = (f: string) => { let p = bajadas.get(f); if (!p) bajadas.set(f, (p = cargador.loadAsync(f.startsWith('/@fs/') ? f : `./texturas/arboles/${f}?v=${this.version}`).then((g) => g.scene))); return p; };
+    // Solo en desarrollo: `?arbol=ornamental:/@fs/ruta/modelo.glb` cambia el modelo de un tipo, para probar los que no se pueden publicar
+    const pide = import.meta.env.DEV ? new URLSearchParams(location.search).get('arbol')?.match(/^([a-z]+):(.+)$/) : null, prueba: [string, number] | null = pide ? [pide[2], this.indice.tipos.indexOf(pide[1])] : null;
     return Promise.all(this.tipos.map(async (t) => {
+      if (real && prueba?.[1] === this.tipos.indexOf(t)) t = { ...t, real: prueba[0], colorReal: '#ffffff' };
       if (real && t.real) {
         const nodos = (await bajar(t.real)).children, de = (n: string) => nodos.filter((o) => o.name.startsWith(n));
         return { cerca: de('cerca').map((o) => this.preparar(o, t, 0, true)), media: de('media').map((o, i) => this.preparar(o, t, 1, true, de('cerca')[i])) };
@@ -129,7 +134,7 @@ export class Arboles {
     const modelo: Modelo = { piezas, alto: t.alto, pie: pieDeHojas(escena, caja.max.y), radio: (radioDeHojas(igualA) ?? Math.max(caja.max.x, -caja.min.x, caja.max.z, -caja.min.z)) * k, n: 0, bultos: new Float32Array(0), lejania: new Float32Array(0) };
     escena.traverse((o) => {
       if (!(o instanceof T.Mesh)) return;
-      const m = mate(o.material as T.MeshStandardMaterial, nivel, especie(t.cerca.split('-')[0]));
+      o.geometry.computeBoundingBox(); const m = mate(o.material as T.MeshStandardMaterial, nivel, especie(t.cerca.split('-')[0]), o.geometry.boundingBox!);
       const malla = new T.InstancedMesh(o.geometry, m, 0); malla.frustumCulled = false; malla.receiveShadow = true;
       const sombra = new T.InstancedMesh(o.geometry, m, 0), pieza: Pieza = { malla, sombra, tonos: new Float32Array(0), local: new T.Matrix4() }; sombra.frustumCulled = false; sombra.castShadow = true;
       // A un mapa de sombras chico solo le tocan los árboles cercanos: están en orden, así que alcanza con dibujar los primeros
@@ -493,7 +498,8 @@ const GLSL_PODA = `
 /** El que escribe el mapa de sombras, con la misma poda. three le pone la textura y el recorte del original. */
 function sombraDe(original: T.Material) {
   const m = new T.MeshDepthMaterial(); m.defines = MADERA.test(original.name) ? {} : { FOLLAJE: '' };
-  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${GLSL_PODA}`).replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * enPie(instanceMatrix, transformed); gl_Position = projectionMatrix * mvPosition;'); };
+  m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${GLSL_PODA}`).replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * enPie(instanceMatrix, transformed); gl_Position = projectionMatrix * mvPosition;');
+    s.fragmentShader = s.fragmentShader.replace('#include <alphatest_fragment>', 'diffuseColor.a *= 2.2;\n#include <alphatest_fragment>'); }; // en la sombra las hojas se cierran: la copa deja pasar menos sol
   m.customProgramCacheKey = () => 'sombra-arbol';
   return m;
 }
@@ -520,24 +526,56 @@ export function luzDeFollaje(s: { fragmentShader: string }) {
       #endif
       #if NUM_DIR_LIGHTS > 0
       reflectedLight.directDiffuse += directLight.color * diffuseColor.rgb * vec3(1.15, 1.2, .5) * RECIPROCAL_PI * .5 * saturate(.35 - dot(normal, directLight.direction)); // a contraluz, la hoja deja pasar luz
+      if (realA.x > .5) { // mirando hacia el sol, la hoja se enciende; y la que le da la cara brilla apenas, como encerada
+        vec3 v = normalize(vViewPosition); float contra = pow(saturate(-dot(v, directLight.direction)), 3.), roce = saturate(dot(normal, normalize(v + directLight.direction)));
+        reflectedLight.directDiffuse += directLight.color * (diffuseColor.rgb * vec3(1.2, 1.15, .4) * contra * .2 + .012 * pow(roce, 12.));
+        float arriba = transformNormalByInverseViewMatrix(normal, viewMatrix).y;
+        reflectedLight.indirectDiffuse *= .8 + .28 * saturate(arriba); // adentro, más oscuro
+        #if NUM_HEMI_LIGHTS == 0
+        reflectedLight.indirectDiffuse += luzCielo(vec3(0., 1., 0.)) * RECIPROCAL_PI * diffuseColor.rgb * vec3(.55, .6, .12) * saturate(.5 - arriba); // desde abajo, el cielo se cuela a través de las hojas
+        #endif
+      }
       #endif`)
     .replace('#include <opaque_fragment>', 'float cubre = diffuseColor.a;\n#include <opaque_fragment>\ngl_FragColor.a = cubre;'); // lo que usa alphaToCoverage
+}
+
+/**
+ * Corteza con relieve: la misma foto hace de mapa de alturas (lo oscuro es grieta), así no hay otra textura que bajar. Va con el ajuste de relieve, de Media
+ * para arriba, y se apaga con la distancia.
+ */
+function relieveDeCorteza(s: { fragmentShader: string }) {
+  s.fragmentShader = s.fragmentShader
+    .replace('void main() {', `#ifdef CON_RELIEVE
+      float altoCorteza(vec2 u, vec2 dx, vec2 dy) { return sqrt(dot(textureGrad(map, u, dx, dy).rgb, vec3(.3, .55, .15))); }
+      #endif
+      void main() {`)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      #ifdef CON_RELIEVE
+      { float va = 1. - smoothstep(14., 32., length(vViewPosition));
+        if (va > 0.) {
+          vec2 dx = dFdx(vMapUv), dy = dFdy(vMapUv); float h = altoCorteza(vMapUv, dx, dy), medio = sqrt(dot(textureLod(map, vMapUv, 5.).rgb, vec3(.3, .55, .15)));
+          vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1) * faceDirection;
+          vec3 sube = sign(det) * ((altoCorteza(vMapUv + dx, dx, dy) - h) * r1 + (altoCorteza(vMapUv + dy, dx, dy) - h) * r2) * .075 * va;
+          vec3 nueva = abs(det) * normal - sube; float l = dot(nueva, nueva); if (l > 1e-30) normal = nueva * inversesqrt(l);
+          diffuseColor.rgb *= mix(1., mix(.5, 1.12, smoothstep(.55, 1.15, h / max(.05, medio))), va); // adentro de la grieta entra menos luz
+        } }
+      #endif`);
 }
 
 /**
  * Los modelos sin mapas de relieve o brillo van con el material mate del resto de la app: más barato y sin velo blanco a contraluz.
  * nivel: 0 = cerca, 1 = media distancia. Con recorte (hojas) suma lo que hace falta para que el follaje se vea lleno, suave y sin titilar.
  */
-function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3): T.MeshStandardMaterial | T.MeshLambertMaterial {
+function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3, copa: T.Box3): T.MeshStandardMaterial | T.MeshLambertMaterial {
   const hojas = o.alphaTest > 0 && !!o.map, m = o.normalMap || o.roughnessMap || o.metalnessMap ? o.clone()
     : new T.MeshLambertMaterial({ map: o.map, color: o.color, vertexColors: o.vertexColors, flatShading: o.flatShading, alphaTest: o.alphaTest, side: o.side, name: o.name });
-  if (m.map) m.map.anisotropy = 4;
+  const corteza = nivel === 0 && !!m.map && MADERA.test(o.name); if (m.map) m.map.anisotropy = corteza ? 8 : 4;
   if (hojas) bordeDeHojas(m);
   m.defines = { ...m.defines, NIVEL: nivel, ...(hojas ? { HOJAS: '' } : {}), ...(MADERA.test(o.name) ? {} : { FOLLAJE: '' }) };
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { ojo: uOjo, alcance: uAlcance, vienSer: { value: ser } });
+    Object.assign(s.uniforms, { ojo: uOjo, alcance: uAlcance, vienSer: { value: ser }, copaC: { value: copa.getCenter(new T.Vector3()) }, copaH: { value: copa.getSize(new T.Vector3()).multiplyScalar(0.5) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        varying vec2 vParte; uniform vec3 vienSer; ${VIENTO_GLSL}
+        varying vec2 vParte; varying vec3 vCopa; uniform vec3 vienSer, copaC, copaH; ${VIENTO_GLSL}
         ${GLSL_NIVEL}
         ${GLSL_PODA}`)
       .replace('#include <project_vertex>', `
@@ -547,7 +585,7 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3): T.MeshSt
         #else
         vec3 pieArbol = vec3(0.);
         #endif
-        vec4 quieto = mvPosition;
+        vec4 quieto = mvPosition; vCopa = (transformed - copaC) / copaH;
         ${VIENTO_ARBOL}
         mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;
         float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, min(${BANDA[0]}., alcance.z * .06), dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
@@ -558,16 +596,21 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3): T.MeshSt
         #endif
         if (vParte.y <= vParte.x) gl_Position = vec4(2., 2., 2., 1.);`)
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition = modelMatrix * quieto;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vParte;\n${GLSL_RUIDO}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vParte; varying vec3 vCopa;\n${GLSL_RUIDO}`)
       .replace('#include <map_fragment>', `
         if (vParte.x > 0. || vParte.y < 1.) { float q = ruidoPantalla(); if (q < vParte.x || q >= vParte.y) discard; }
         #include <map_fragment>
         #ifdef HOJAS
         ${GLSL_RECORTE}
+        // Sombra entre las hojas: lo de adentro y lo de abajo recibe menos cielo, los gajos dejan huecos oscuros, y la hoja que en la foto está detrás se hunde más
+        vec3 gajo = vCopa * 7.; float hueco = sin(gajo.x + sin(gajo.y * 1.3)) * sin(gajo.y * 1.2 + sin(gajo.z)) * sin(gajo.z + sin(gajo.x * .9));
+        float afuera = smoothstep(.25, .95, length(vCopa * vec3(1., .9, 1.)) + hueco * .16) * (.72 + .28 * smoothstep(-.9, .5, vCopa.y)), brillo = dot(sampledDiffuseColor.rgb, vec3(.3, .55, .15)) / max(.01, dot(textureLod(map, vMapUv, 6.).rgb, vec3(.3, .55, .15))); // contra el promedio de su especie
+        float suave = realA.x > .5 ? 0. : .24; // sin los ojos que se acostumbran (nivel maxima), la misma sombra se vería negra
+        diffuseColor.rgb *= mix(.4 + suave, 1.12, afuera) * mix(.62 + suave * .8, 1.14, smoothstep(.45, 1.35, brillo));
         #endif`);
-    if (hojas) luzDeFollaje(s);
+    if (hojas) luzDeFollaje(s); else if (corteza) relieveDeCorteza(s);
   };
-  return m;
+  return corteza ? shaderConRelieve(m) : m;
 }
 
 /** Copa de lejos: dos anillos de cinco lados y la punta, 15 triángulos. `position` = (dirección x, anillo 0/1/2, dirección z). */
@@ -585,7 +628,7 @@ export function volumen(gajos = 1) {
 }
 
 function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, colores: { value: T.Color[] }) {
-  const m = new T.MeshLambertMaterial({ flatShading: true }); m.defines = { ...m.defines, DANO_PIE: 'aPos.xyz' }; // facetado, como los modelos
+  const m = new T.MeshLambertMaterial({ flatShading: true }); m.defines = { ...m.defines, DANO_PIE: 'aPos.xyz', SIN_BRILLO: '' }; // facetado, como los modelos
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       ojo: uOjo, alcance: uAlcance, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
@@ -636,13 +679,16 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, col
         suelo = colorMonte(suelo, aPos.y); // el mismo del manto
         #endif
         vCopa = mix(colorTipo[tipo] * (.66 + .68 * aDat.z) * mix(vec3(1.), vec3(1.14, 1.04, .8), fract(aDat.z * 7.13)), suelo * 1.05, .25 + .6 * smoothstep(.15, .9, lejos)) * (anillo < .5 ? .62 : anillo < 1.5 ? 1. : 1.12);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCopa; varying float vMedia; varying vec4 vMata;\n${GLSL_RUIDO}`)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vCopa; varying float vMedia; varying vec4 vMata;\n${GLSL_RUIDO}${REAL_COPAS_PARS}`)
       .replace('#include <map_fragment>', `if (vMedia > 0. && ruidoPantalla() < vMedia) discard; diffuseColor.rgb = vCopa;
         #ifdef REDONDO
+        ${REAL_COPAS} else {
         vec3 q = vMata.xyz * 1.9 + sin(vMata.zxy * 1.3); diffuseColor.rgb *= 1. + .34 * vMata.w * sin(q.x) * sin(q.y * 1.4) * sin(q.z) + .12 * vMata.w * sin(q.y * 2.9 + q.x * 2.3); // matas de hojas
         float borde = 1. - abs(dot(normalize(vNormal), normalize(vViewPosition))); vec3 h = vMata.xyz * 1.35; // de cerca, el contorno se deshilacha en ramas
         if (vMata.w > 0. && borde > .5 && sin(h.x + h.y * .6) * sin(h.y * 1.7 - h.z * .8) * sin(h.z * 1.2 + h.x * .5) > .5 - .5 * vMata.w * borde) discard;
-        #endif`);
+        }
+        #endif`)
+      .replace('#include <normal_fragment_maps>', '#ifdef REDONDO\nif (realA.x > .5) normal = normalize(normal + (viewMatrix * vec4(realBulto, 0.)).xyz);\n#endif');
   };
   return conManto(m);
 }

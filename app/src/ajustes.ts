@@ -6,7 +6,7 @@
 export interface Valores {
   /** Parte de los píxeles de la pantalla que se dibujan, 0 a 1. */ resolucion: number;
   /** Bordes suavizados. Se aplica al cargar la página. */ suavizado: boolean;
-  /** Calidad general de la iluminación. */ calidadRender: 'baja' | 'media' | 'alta';
+  /** Calidad general de la iluminación. */ calidadRender: 'baja' | 'media' | 'alta' | 'maxima';
   /** Lado del mapa de sombras en píxeles, 0 = apagadas. */ sombras: number;
   /** Metros a la redonda con sombras. */ alcanceSombras: number;
   /** Metros con edificios completos. */ edificios: number;
@@ -55,10 +55,10 @@ export interface Valores {
   /** Contador de cuadros por segundo. */ cuadros: boolean;
 }
 export type Clave = keyof Valores;
-export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'automatica' | 'propia';
+export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra' | 'automatica' | 'propia';
 type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'velocidadLibre' | 'sonidoVuelo' | 'sonidoAuto' | 'cordillera' | 'nombres' | 'cuadros'>;
 
-const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra', Calidad> = {
+const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
     resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, caminos: false, vueloTerceraPersona: false, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
     edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, arbolesUltra: false, bosqueLejano: false, orillas: false, riscos: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false, calle: false, lineasRuta: 1, alambrados: false,
@@ -78,6 +78,10 @@ const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra', Calidad> 
   ultra: {
     resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
     edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1.2, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
+  },
+  superultra: { // lo pesado va acá, sin cargarles nada a los demás
+    resolucion: 1, suavizado: true, calidadRender: 'maxima', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    edificios: 480, edificiosLejanos: true, detalleCasas: true, arboles: 1.6, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
 const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, velocidadLibre: false, sonidoVuelo: true, sonidoAuto: true, cordillera: true, nombres: true, cuadros: false };
@@ -99,7 +103,7 @@ const metros = (v: number) => (v ? `${Math.round(v)} m` : 'No'), porciento = (v:
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 export const CONTROLES: Control[] = [
   { clave: 'resolucion', grupo: 'Imagen', nombre: 'Resolución', ayuda: 'Lo que más alivia a la placa de video', tipo: 'rango', min: 0.3, max: 1, paso: 0.05, decir: porciento },
-  { clave: 'calidadRender', grupo: 'Imagen', nombre: 'Iluminación', tipo: 'opciones', opciones: [['baja', 'Simple'], ['media', 'Media'], ['alta', 'Completa']] },
+  { clave: 'calidadRender', grupo: 'Imagen', nombre: 'Iluminación', tipo: 'opciones', opciones: [['baja', 'Simple'], ['media', 'Media'], ['alta', 'Completa'], ['maxima', 'Realista']] },
   { clave: 'suavizado', grupo: 'Imagen', nombre: 'Bordes suavizados', ayuda: 'Cambia al recargar la página', tipo: 'si' },
   { clave: 'sombras', grupo: 'Efectos', nombre: 'Sombras', tipo: 'opciones', opciones: [[0, 'No'], [1024, 'Suaves'], [2048, 'Medias'], [4096, 'Nítidas']] },
   { clave: 'alcanceSombras', grupo: 'Efectos', nombre: 'Alcance de las sombras', ayuda: 'Más lejos, menos nítidas', tipo: 'rango', min: 80, max: 400, paso: 20, decir: metros },
@@ -178,7 +182,7 @@ export class Ajustes {
       for (const c of CONTROLES) { const v = limpio(c, g.valores?.[c.clave]); if (v !== undefined) Object.assign(this.v, { [c.clave]: v }); }
       if (g.preajuste === 'propia') this.preajuste = 'propia';
       else { // un preajuste vale por su nombre: si en otra versión cambian sus números, se toman los nuevos
-        let p: Exclude<Preajuste, 'propia'> = (['papa', 'baja', 'media', 'alta', 'ultra'] as const).find((n) => n === g.preajuste) ?? 'automatica';
+        let p: Exclude<Preajuste, 'propia'> = (['papa', 'baja', 'media', 'alta', 'ultra', 'superultra'] as const).find((n) => n === g.preajuste) ?? 'automatica';
         if (tactil && p === 'automatica' && g.v !== 2) p = 'baja'; // guardados de antes: era el de fábrica, no una elección
         this.preajuste = p; Object.assign(this.v, calidadDe(p, tactil, calma));
       }
