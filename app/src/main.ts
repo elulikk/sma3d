@@ -248,10 +248,15 @@ async function iniciar() {
   const traerArboles = () => {
     pidiendo = true;
     pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => bajoElLago(mundo.lagos, relieve, x, z) || arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z) || pisado(nuevos, x, -z) || esPared(x, z) || Math.hypot(x - CENTRO.x, z - CENTRO.z) < 7 || recogiblesDe(hechas).some((r) => Math.hypot(x - r.en[0], z + r.en[1]) < 3), ajustes.valores.arbolesRealistas, capa, false, new Ribera(conNuevos, datosArroyos.cauces, relieve))).then((a) => {
-      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); a.detallar(ajustes.valores.arbolesUltra); a.verOrillas(ajustes.valores.orillas); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
+      arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.fotografiar(render); alcanceArboles(); fotosArboles(); a.verLejanos(ajustes.valores.bosqueLejano); a.detallar(ajustes.valores.arbolesUltra); a.verOrillas(ajustes.valores.orillas); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
-  ajustes.registrar('arboles', (k) => { usarArbolado(k > 0); if (arboles) arboles.alcanzar(k); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
+  const alcanceArboles = () => { const v = ajustes.valores, si = v.arboles > 0; arboles?.alcanzar(si ? v.arbolesCerca : 0, si ? v.arbolesMedia : 0, si ? v.arbolesLejos : 0); };
+  // Las fotos de los árboles: más chicas en el teléfono (memoria de video) y más grandes con la luz realista
+  const conDedo = matchMedia('(pointer:coarse)').matches, fotosArboles = () => { const v = ajustes.valores; arboles?.verFotos(!v.arbolesFotos ? null : conDedo ? { celda: 64, costados: 8, alturas: 2 } : { celda: v.calidadRender === 'maxima' ? 128 : 96, costados: 8, alturas: 3 }); };
+  ajustes.registrar('arboles', (k) => { usarArbolado(k > 0); if (arboles) alcanceArboles(); else if (k && !pidiendo) traerArboles(); }); // apagados desde el arranque, ni se bajan
+  for (const c of ['arbolesCerca', 'arbolesMedia', 'arbolesLejos'] as const) ajustes.registrar(c, alcanceArboles);
+  ajustes.registrar('arbolesFotos', fotosArboles); ajustes.alCambiar((_, c) => { if (c.includes('calidadRender')) fotosArboles(); });
   ajustes.registrar('orillas', (si) => { arboles?.verOrillas(si); if (suelos.frondoso !== si) { suelos.frondoso = si; pasto.resembrar(); maleza?.resembrar(); } });
   ajustes.registrar('bosqueLejano', (si) => arboles?.verLejanos(si));
   ajustes.registrar('arbolesUltra', (si) => arboles?.detallar(si));

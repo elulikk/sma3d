@@ -58,6 +58,16 @@ describe('ajustes gráficos', () => {
     const no = () => { throw new Error('prohibido'); }, a = new Ajustes({ getItem: no, setItem: no }, false);
     a.poner('campo', 70); expect(a.valores.campo).toBe(70);
   });
+  it('las distancias de los árboles se mueven juntas con el alcance, y de a una', () => {
+    const a = new Ajustes(undefined, false); a.elegir('alta');
+    a.poner('arboles', 0.5); expect([a.valores.arbolesCerca, a.valores.arbolesMedia, a.valores.arbolesLejos]).toEqual([40, 90, 1100]);
+    a.poner('arbolesMedia', 360); expect(a.valores.arbolesMedia).toBe(360); expect(a.valores.arbolesCerca).toBe(40); expect(a.preajuste).toBe('propia');
+  });
+  it('lo guardado antes de las distancias sueltas toma las de su alcance', () => {
+    const m = { getItem: () => JSON.stringify({ v: 2, preajuste: 'propia', valores: { arboles: 1.4 } }), setItem: () => {} };
+    const v = new Ajustes(m, false).valores;
+    expect([v.arbolesCerca, v.arbolesMedia, v.arbolesLejos]).toEqual([112, 252, 3080]);
+  });
   it('registrar entrega el valor, avisa solo sus cambios y muestra el control', () => {
     const a = new Ajustes(undefined, false), pasto = vi.fn(), todo = vi.fn(); a.alRegistrar = vi.fn();
     expect(a.visibles()).toEqual([]);

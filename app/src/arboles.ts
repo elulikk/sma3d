@@ -13,6 +13,7 @@ import { VIENTO_ARBOL, VIENTO_GLSL, especie } from './viento';
 import type { Copa } from './entorno';
 import type { ArbolPuesto, Capa } from './ediciones';
 import { COLOR_MONTE, alcanceManto, conManto } from './manto';
+import { Fotos, type Toma } from './arbolesFoto';
 
 /** datos/arboles/indice.json (herramientas/10_arboles.py): qué teselas hay y cuántos árboles trae cada una. */
 export interface IndiceArboles { lado: number; celda: number; tipos: string[]; teselas: Record<string, number> }
@@ -50,14 +51,19 @@ export function leerTesela(b: Uint8Array, lado: number, celda: number): Arbolado
 const CUADRO = 250; // metros: lo que se descarta junto cuando queda fuera de la vista
 /** Metros hasta donde llega cada versión: modelo completo, modelo simple, y volumen sin textura. Después queda el color del suelo. */
 export const ALCANCE = { cerca: 80, media: 260, lejos: 2200 };
+/** Las fotos (arbolesFoto.ts) van del modelo simple hasta tantas veces esa distancia, sin pasar de esta parte del alcance lejano. */
+const FOTO_VECES = 3, FOTO_TOPE = 0.5;
+export const finFotos = (media: number, lejos: number) => (media ? Math.max(media, Math.min(media * FOTO_VECES, lejos * FOTO_TOPE)) : 0);
 const uAlcance = { value: new T.Vector3(ALCANCE.media, ALCANCE.lejos, ALCANCE.cerca) }; // los mismos números, para el sombreador
 const uOjo = { value: new T.Vector3(1e9, 0, 0) };
-const BANDA = [5, 14]; // metros a cada lado del límite cerca-media y media-lejos donde una versión se va deshaciendo en la otra
+const uFoto = { value: new T.Vector2(ALCANCE.media, 14) }; // dónde terminan las fotos (sin ellas, donde el modelo simple) y en cuántos metros se deshacen
+const uFotoSombra = { value: new T.Vector2(ALCANCE.media, 14) }; // para dar sombra, las copas lejanas arrancan donde se acaban las de los modelos
+const BANDA = [8, 14]; // metros a cada lado del límite cerca-media y media-lejos donde una versión se va deshaciendo en la otra
 const MARGEN = T.MathUtils.degToRad(5), COS_MARGEN = Math.cos(MARGEN / 2); // el giro de un cuaternión va por la mitad del ángulo
 const LLENO = 0.27; // hasta esta parte del alcance lejano se dibujan todos; después cada vez menos y más anchos
 
 /** Árboles de un cuadro de 250 m, en orden sorteado: dibujar los primeros es dibujar una muestra pareja. `limpio`: metros de tronco pelado (ver `limpioDe`). */
-interface Cuadro { x: number; z: number; y: number; n: number; pos: Float32Array; dat: Float32Array; limpio: Float32Array; malla: T.Mesh<T.InstancedBufferGeometry>; /** Hacia dónde mira cada uno, si se cambió con el editor. */ giro?: (number | undefined)[]; puestos?: ArbolPuesto[] }
+interface Cuadro { x: number; z: number; y: number; n: number; pos: Float32Array; dat: Float32Array; limpio: Float32Array; malla: T.Mesh<T.InstancedBufferGeometry>; /** Hacia dónde mira cada uno, si se cambió con el editor. */ giro?: (number | undefined)[]; puestos?: ArbolPuesto[]; foto?: T.Mesh<T.InstancedBufferGeometry> }
 /** `malla` lleva solo los que entran en la imagen (ver `recortar`); `sombra`, todos, y se dibuja solo al rehacer los mapas de sombra. `tonos`: el color de cada uno. */
 interface Pieza { malla: T.InstancedMesh; sombra: T.InstancedMesh; tonos: Float32Array; local: T.Matrix4 }
 /** `bultos`: centro y radio de cada árbol, del más cercano al más lejano. `lejania`: sus distancias al centro del reparto. `pie`: dónde empiezan las hojas, en partes del alto. */
@@ -83,7 +89,7 @@ export class Arboles {
 
   private constructor(private indice: IndiceArboles, catalogo: CatalogoArboles, private r: Relieve, private escalon: (x: number, z: number) => number, satelite: T.Texture, private version: string, private agua: (x: number, z: number) => boolean, private capa?: Capa, private editable = false, private ribera?: Ribera) {
     this.tipos = indice.tipos.map((t) => catalogo.tipos[t]);
-    alcanceManto(ALCANCE.lejos); this.grupo.add(this.sombras);
+    alcanceManto(ALCANCE.lejos); this.grupo.add(this.sombras, this.gFotos);
     this.material = materialLejano(this.tipos, satelite, r, this.uColores); this.colorear(false);
   }
 
@@ -104,7 +110,7 @@ export class Arboles {
     try {
       const j = await this.juegos.get(si)!; if (this.quiere !== si || j === this.modelos) return;
       for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) { m.n = 0; for (const { malla, sombra } of m.piezas) malla.visible = sombra.visible = false; }
-      this.modelos = j; this.cambio = true; this.colorear(si);
+      this.sinFotos(); this.modelos = j; this.repartir(); this.colorear(si);
       const m = this.material as T.MeshLambertMaterial; m.flatShading = !si; definir(m, 'REDONDO', si); m.needsUpdate = true; // las copas lejanas acompañan: redondas o facetadas
     } catch (e) { this.juegos.delete(si); throw e; }
   }
@@ -146,9 +152,60 @@ export class Arboles {
     return modelo;
   }
 
-  /** Estira o acorta todos los alcances (ajuste "Árboles", 1 = lo normal). */
-  alcanzar(k: number) {
-    Object.assign(ALCANCE, { cerca: 80 * k, media: 260 * k, lejos: 2200 * k }); uAlcance.value.set(ALCANCE.media, ALCANCE.lejos, ALCANCE.cerca); alcanceManto(ALCANCE.lejos); this.cambio = true;
+  /** Hasta dónde llega cada versión, en metros (ajustes "Árboles: …"); todo en cero, sin árboles. Cada una termina más lejos que la anterior. */
+  alcanzar(cerca: number, media: number, lejos: number) {
+    if (media) media = Math.max(media, cerca + 2 * BANDA[1]);
+    if (lejos) lejos = Math.max(lejos, media + 100);
+    Object.assign(ALCANCE, { cerca, media, lejos }); uAlcance.value.set(media, lejos, cerca); alcanceManto(lejos); this.repartir();
+  }
+
+  /** Ajuste "Árboles: fotos a lo lejos": con qué calidad se sacan, o null sin ellas. */
+  verFotos(toma: Toma | null) {
+    const clave = toma ? `${toma.celda}/${toma.costados}/${toma.alturas}` : '';
+    if (clave === this.clave) return;
+    this.clave = clave; this.toma = toma; this.sinFotos(); this.repartir();
+  }
+  /** Con qué se sacan y se dibujan las fotos. Sin esto (el editor) no hay. */
+  fotografiar(render: T.WebGLRenderer) {
+    this.render = render; render.domElement.addEventListener('webglcontextrestored', () => { this.fotos?.rehacer(); this.repartir(); });
+  }
+  private render?: T.WebGLRenderer; private toma: Toma | null = null; private clave = '';
+  private fotos?: Fotos; private gFotos = new T.Group(); // aparte: sombraBosque (render.ts) no tiene que tomarlas por copas lejanas
+
+  private sinFotos() {
+    for (const t of this.teselas.values()) if (typeof t !== 'string') for (const c of t.cuadros) this.sinFoto(c);
+    this.fotos?.soltar(); this.fotos = undefined;
+  }
+  private repartir() {
+    const { media, lejos } = ALCANCE; uFoto.value.x = this.fotos?.listo ? finFotos(media, lejos) : media; uFoto.value.y = this.fotos?.listo ? Math.max(14, uFoto.value.x * 0.08) : 14; this.cambio = true;
+    uFotoSombra.value.set(Math.min(uFoto.value.x, media * SOMBRA_VECES), 14);
+  }
+  /** Saca las fotos que falten, un modelo por vez. */
+  private revelar() {
+    const { render, toma } = this;
+    if (!render || !toma || !this.modelos.length || this.fotos?.listo) return;
+    this.fotos ??= new Fotos(this.modelos.flatMap((t, i) => t.media.map((m) => ({ ...m, varia: this.tipos[i].varia ?? 1 }))), toma, render.capabilities.maxTextureSize, { ojo: uOjo, alcance: uAlcance, foto: uFoto });
+    if (this.fotos.paso(render)) this.repartir();
+  }
+  /** Las fotos de un cuadro: comparten dónde está y cómo es cada árbol con las copas lejanas, y suman de qué modelo es la foto. */
+  private ponerFoto(c: Cuadro): T.Mesh<T.InstancedBufferGeometry> {
+    const f = this.fotos!, g = new T.InstancedBufferGeometry(), de = c.malla.geometry, desde = this.modelos.map((_, t) => this.modelos.slice(0, t).reduce((s, q) => s + q.media.length, 0)), imp = new Float32Array(c.n * 2);
+    for (let i = 0; i < c.n; i++) {
+      const o = i * 4, tipo = c.dat[o + 1], azar = c.dat[o + 2], vs = this.modelos[tipo].media;
+      imp[i * 2] = desde[tipo] + variante(vs, c.dat[o], c.pos[o + 3], azar, c.limpio[i]); imp[i * 2 + 1] = c.giro?.[i] ?? azar * Math.PI * 2;
+    }
+    g.index = f.base.index; Object.assign(g.attributes, f.base.attributes);
+    for (const a of COMPARTIDOS) g.setAttribute(a, de.attributes[a]);
+    g.setAttribute('aImp', new T.InstancedBufferAttribute(imp, 2)); g.boundingSphere = de.boundingSphere; g.instanceCount = c.n;
+    const m = new T.Mesh(g, f.material); m.matrixAutoUpdate = false; m.receiveShadow = true; this.gFotos.add(m);
+    return m;
+  }
+  /** Los atributos que comparte con las copas lejanas (y la tarjeta, con las demás fotos) se sacan antes, o se borrarían de la placa para todos. */
+  private sinFoto(c: Cuadro) {
+    if (!c.foto) return;
+    const g = c.foto.geometry; this.gFotos.remove(c.foto); c.foto = undefined;
+    g.setIndex(null); for (const a of ['position', 'normal', ...COMPARTIDOS]) g.deleteAttribute(a);
+    g.dispose();
   }
 
   /** Las copas lejanas (ajuste "Bosque lejano"). Sin ellas, tampoco se bajan los árboles de más lejos. */
@@ -164,7 +221,7 @@ export class Arboles {
 
   /** Pide y suelta teselas, y rearma lo cercano cada 20 m (60 volando). Devuelve true si cambió algo que da sombra. */
   actualizar(cam: T.Vector3): boolean {
-    uOjo.value.copy(cam);
+    uOjo.value.copy(cam); this.revelar();
     const { lado } = this.indice, { r } = this, M = ALCANCE.media, L = this.lejanos ? ALCANCE.lejos : M, suelta = M ? L + (this.lejanos ? 700 : 150) : -1, alto = cam.y - r.altura(cam.x, cam.z);
     const faltan: [number, string, number, number][] = [];
     if (alto < L) for (let j = Math.floor((cam.z - L - r.z0) / lado); j <= (cam.z + L - r.z0) / lado; j++) for (let i = Math.floor((cam.x - L - r.x0) / lado); i <= (cam.x + L - r.x0) / lado; i++) {
@@ -181,6 +238,8 @@ export class Arboles {
       for (const c of t.cuadros) {
         const d = Math.max(0, Math.hypot(cam.x - c.x, cam.y - c.y, cam.z - c.z) - CUADRO * 0.75), m = this.lejanos ? muestra(d / L) : 0;
         c.malla.visible = m > 0; c.malla.geometry.instanceCount = Math.ceil(c.n * m);
+        const conFoto = uFoto.value.x > M && d < uFoto.value.x + uFoto.value.y && d + CUADRO * 1.5 > M - BANDA[1]; // le toca a alguno de sus árboles
+        if (conFoto) (c.foto ??= this.ponerFoto(c)).visible = true; else if (c.foto) c.foto.visible = false;
       }
     }
     const p = this.uCentro.value, salto = alto > 40 ? 60 : 20, q = (v: number) => Math.round(v / salto) * salto; // volando no hace falta tan seguido
@@ -194,14 +253,14 @@ export class Arboles {
     for (const t of this.teselas.values()) if (typeof t !== 'string') for (const { pos, n, malla } of t.cuadros) {
       let movio = false;
       for (let o = 0; o < n * 4; o += 4) { const y = Math.fround(this.r.altura(pos[o], pos[o + 2]) + this.escalon(pos[o], pos[o + 2]) - 0.05); if (y !== pos[o + 1]) { pos[o + 1] = y; movio = true; } }
-      if (movio) malla.geometry.attributes.aPos.needsUpdate = true;
+      if (movio) malla.geometry.attributes.aPos.needsUpdate = true; // las fotos usan el mismo
     }
     this.cambio = true;
   }
 
   /** Libera un cuadro. La figura base la comparten todos: hay que sacarla antes, o se borraría de la placa de video para los demás. */
-  private arrancar({ malla }: Cuadro) {
-    const g = malla.geometry; this.grupo.remove(malla);
+  private arrancar(c: Cuadro) {
+    this.sinFoto(c); const { malla } = c, g = malla.geometry; this.grupo.remove(malla);
     g.setIndex(null); for (const a of Object.keys(this.base.attributes)) g.deleteAttribute(a);
     g.dispose();
   }
@@ -325,7 +384,9 @@ export class Arboles {
    * En los límites van en las dos listas: cuál se ve, y cuánto, lo decide el sombreador con la distancia de verdad (ver `GLSL_NIVEL`).
    */
   private acomodar(): boolean {
-    const p = this.uCentro.value, { cerca: C, media: M } = ALCANCE, g = this.margen, hasta = M ? M + BANDA[1] + g : 0, cerca = C + BANDA[0] + g, desde = C - BANDA[0] - g;
+    const p = this.uCentro.value, { cerca: C, media: M } = ALCANCE, g = this.margen, conFotos = uFoto.value.x > M;
+    // Con fotos el modelo simple se ve hasta más cerca, pero su sombra sigue un poco más allá: es la que ya había
+    const hasta = M ? (conFotos ? M * SOMBRA_VECES : M) + BANDA[1] + g : 0, cerca = C + BANDA[0] + g, desde = C - BANDA[0] - g;
     const listas = this.modelos.map((t) => ({ cerca: t.cerca.map(() => [] as number[]), media: t.media.map(() => [] as number[]) })), arboles: [number, Cuadro, number][] = [];
     for (const c of this.cuadrosCerca(p.x, p.z, hasta)) for (let i = 0; i < c.n * 4; i += 4) {
       const d = Math.hypot(c.pos[i] - p.x, c.pos[i + 1] - p.y, c.pos[i + 2] - p.z);
@@ -334,7 +395,7 @@ export class Arboles {
     arboles.sort((a, b) => a[0] - b[0]);
     for (const [d, { pos, dat, limpio, giro }, i] of arboles) {
       const t = listas[dat[i + 1]], datos = [pos[i], pos[i + 1], pos[i + 2], pos[i + 3], dat[i], dat[i + 2], d, limpio[i / 4], giro?.[i / 4] ?? dat[i + 2] * Math.PI * 2];
-      const cual = limpio[i / 4] ? varianteDe(this.modelos[dat[i + 1]].media, dat[i] / pos[i + 3], dat[i + 2]) : Math.floor(((dat[i + 2] * 977) % 1) * t.media.length); // las variantes son las mismas en los dos niveles
+      const cual = variante(this.modelos[dat[i + 1]].media, dat[i], pos[i + 3], dat[i + 2], limpio[i / 4]); // las variantes son las mismas en los dos niveles
       if (d < cerca) t.cerca[cual].push(...datos);
       if (d > desde) t.media[cual].push(...datos);
     }
@@ -379,10 +440,11 @@ export class Arboles {
     this.corte = [x, y, z, q.x, q.y, q.z, q.w, cam.fov, cam.aspect];
     const alto = Math.tan(T.MathUtils.degToRad(cam.fov) / 2), ay = Math.atan(alto) + MARGEN, ax = Math.atan(alto * cam.aspect) + MARGEN;
     const lados = [[Math.cos(ax), 0, -Math.sin(ax)], [-Math.cos(ax), 0, -Math.sin(ax)], [0, Math.cos(ay), -Math.sin(ay)], [0, -Math.cos(ay), -Math.sin(ay)]].map(([a, b, d]) => new T.Vector3(a, b, d).applyQuaternion(q));
+    const hastaMedia = ALCANCE.media + BANDA[1] + this.margen; // más allá solo dan sombra
     for (const t of this.modelos) for (const m of [...t.cerca, ...t.media]) {
       if (!m.n) continue;
       let n = 0;
-      for (let i = 0; i < m.n; i++) {
+      for (let i = 0; i < m.n && m.lejania[i] <= hastaMedia; i++) {
         const k = i * 4, dx = m.bultos[k] - x, dy = m.bultos[k + 1] - y, dz = m.bultos[k + 2] - z, r = m.bultos[k + 3] + 3;
         if (lados.some((l) => l.x * dx + l.y * dy + l.z * dz < -r)) continue;
         for (const { malla, sombra, tonos } of m.piezas) {
@@ -455,6 +517,10 @@ export function varianteDe(v: { radio: number; alto: number }[], copa: number, a
   if (bien.length) return bien[Math.floor(((azar * 977) % 1) * bien.length)];
   return f.reduce((mejor, q, i) => (Math.abs(Math.log(q)) < Math.abs(Math.log(f[mejor])) ? i : mejor), 0);
 }
+/** Qué variante le toca a un árbol ya plantado (la misma para el modelo y para su foto). */
+const variante = (v: Modelo[], copa: number, alto: number, azar: number, limpio: number) => (limpio ? varianteDe(v, copa / alto, azar) : Math.floor(((azar * 977) % 1) * v.length));
+const COMPARTIDOS = ['aPos', 'aDat', 'aLimpio'];
+const SOMBRA_VECES = 1.45;
 const MADERA = /corteza|tronco|bark|trunk|wood/i;
 /** Dónde empiezan las hojas de un modelo, en partes de su alto. El 1 % más bajo son puntas sueltas: al podar suben con el resto. */
 function pieDeHojas(o: T.Object3D, alto: number): number {
@@ -588,7 +654,7 @@ function mate(o: T.MeshStandardMaterial, nivel: 0 | 1, ser: T.Vector3, copa: T.B
         vec4 quieto = mvPosition; vCopa = (transformed - copaC) / copaH;
         ${VIENTO_ARBOL}
         mvPosition = modelViewMatrix * mvPosition; gl_Position = projectionMatrix * mvPosition;
-        float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, min(${BANDA[0]}., alcance.z * .06), dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
+        float dArbol = distance(pieArbol, ojo), pCerca = partido(alcance.z, min(${BANDA[0]}., alcance.z * .1), dArbol), pMedia = partido(alcance.x, ${BANDA[1]}., dArbol);
         #if NIVEL == 0
         vParte = vec2(0., pCerca);
         #else
@@ -629,13 +695,14 @@ export function volumen(gajos = 1) {
 
 function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, colores: { value: T.Color[] }) {
   const m = new T.MeshLambertMaterial({ flatShading: true }); m.defines = { ...m.defines, DANO_PIE: 'aPos.xyz', SIN_BRILLO: '' }; // facetado, como los modelos
+  m.userData.enSombra = { foto: uFotoSombra }; // ver sombraBosque en render.ts: una foto no da sombra
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
-      ojo: uOjo, alcance: uAlcance, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
+      ojo: uOjo, alcance: uAlcance, foto: uFoto, tSat: { value: satelite }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) },
       colorTipo: colores, formaTipo: { value: tipos.map((t) => new T.Vector3(t.lejos.base, t.lejos.abajo, t.lejos.arriba)) },
     });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-        attribute vec4 aPos, aDat; attribute float aLimpio; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia; varying vec4 vMata;
+        attribute vec4 aPos, aDat; attribute float aLimpio; uniform vec2 foto; uniform vec3 zona; uniform sampler2D tSat; varying float vMedia; varying vec4 vMata;
         ${GLSL_NIVEL}
         uniform vec3 colorTipo[${tipos.length}]; uniform vec3 formaTipo[${tipos.length}];
         varying vec3 vCopa;
@@ -645,7 +712,7 @@ function materialLejano(tipos: TipoArbol[], satelite: T.Texture, r: Relieve, col
         float lejos = distance(aPos.xyz, cameraPosition) / alcance.y; // alcance = media, lejos
         float parte = clamp((1. - lejos) / ${(1 - LLENO).toFixed(3)}, 0., 1.);
         float tam = smoothstep(0., .12, parte - aDat.w * .88) * min(1.6, inversesqrt(max(parte, .1))); // los que sobran se achican hasta desaparecer
-        vMedia = alcance.x > 0. ? partido(alcance.x, ${BANDA[1]}., distance(aPos.xyz, ojo)) : 0.; if (vMedia >= 1.) tam = 0.; // ahí ya está el modelo
+        vMedia = alcance.x > 0. ? partido(foto.x, foto.y, distance(aPos.xyz, ojo)) : 0.; if (vMedia >= 1.) tam = 0.; // ahí ya está el modelo o su foto
         float giro = aDat.z * 6.2832; mat2 g = mat2(cos(giro), sin(giro), -sin(giro), cos(giro));
         float gajo = floor((position.y + .5) / 4.), anillo = position.y - 4. * gajo, radio = anillo < .5 ? forma.y : anillo < 1.5 ? forma.z : 0.;
         float hombro = .62;

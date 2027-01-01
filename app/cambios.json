@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.160.0",
+    "fecha": "2027-01-01",
+    "titulo": "Árboles que no saltan",
+    "cambios": [
+      "A lo lejos cada árbol ahora se ve con su forma: después del modelo simple va una foto sacada del mismo árbol, desde varios ángulos, antes de pasar a la copa del monte.",
+      "En Ajustes, Paisaje, se eligen por separado hasta dónde llega el detalle completo, el modelo simple y las copas del monte.",
+      "Las fotos se apagan en Ajustes, «Árboles: fotos a lo lejos».",
+      "Pesa casi lo mismo que antes, en la computadora y en el celular."
+    ]
+  },
+  {
     "version": "0.159.0",
     "fecha": "2027-01-01",
     "titulo": "Armadura para volar",

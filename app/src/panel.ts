@@ -47,7 +47,7 @@ function fila(c: Control): { e: HTMLElement; poner: (v: Readonly<Valores>) => vo
       const n = v[c.clave] as number; i.value = String(n);
       o.textContent = c.clave === 'resolucion' && ajustes.preajuste === 'automatica' ? 'Se ajusta sola' : c.decir(n);
       i.setAttribute('aria-valuetext', o.textContent); i.style.setProperty('--p', `${((n - c.min) / (c.max - c.min)) * 100}%`);
-      i.disabled = c.clave === 'alcanceSombras' && !v.sombras;
+      i.disabled = (c.clave === 'alcanceSombras' && !v.sombras) || (c.clave.startsWith('arboles') && !v.arboles);
     },
   };
 }

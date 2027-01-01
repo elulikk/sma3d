@@ -415,6 +415,7 @@ function sombraBosque(grupo: T.Object3D, ojo: T.Vector3) {
       m.onBeforeCompile = (s, r) => {
         s.vertexShader = s.vertexShader.replace(/#ifdef USE_DISPLACEMENTMAP[\s\S]*?#endif/, '#include <beginnormal_vertex>');
         const fragmento = s.fragmentShader; original.onBeforeCompile(s, r); s.fragmentShader = fragmento; // del original interesa solo la forma
+        Object.assign(s.uniforms, original.userData.enSombra); // y lo que cambia cuando es para la sombra
         s.uniforms.ojoReal = u; s.vertexShader = s.vertexShader.replaceAll('cameraPosition', 'ojoReal').replace('#include <common>', '#include <common>\nuniform vec3 ojoReal;');
       };
       m.customProgramCacheKey = () => `sombra-${original.uuid}`;

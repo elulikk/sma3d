@@ -12,7 +12,11 @@ export interface Valores {
   /** Metros con edificios completos. */ edificios: number;
   /** Volúmenes de los edificios que están más allá, y las casas simples de fuera del centro. */ edificiosLejanos: boolean;
   /** Ventanas, puertas y textura en las casas simples. */ detalleCasas: boolean;
-  /** Alcance de los árboles: 0 = sin árboles, 1 = modelos hasta 260 m y copas hasta 2.200. */ arboles: number;
+  /** Alcance de los árboles: 0 = sin árboles, 1 = lo normal. Mueve juntas las tres distancias de abajo. */ arboles: number;
+  /** Metros hasta donde va cada árbol con todo su detalle. */ arbolesCerca: number;
+  /** Metros hasta donde va su modelo simple. */ arbolesMedia: number;
+  /** Metros hasta donde van las copas del monte. */ arbolesLejos: number;
+  /** Más allá del modelo simple, una foto de cada árbol antes de pasar a la copa lejana (arbolesFoto.ts). */ arbolesFotos: boolean;
   /** Con ramas y hojas; si no, los de formas simples. */ arbolesRealistas: boolean;
   /** Copas de los cerros, más allá de los modelos. */ bosqueLejano: boolean;
   /** Las copas lejanas en varios gajos: el triple de triángulos. */ arbolesUltra: boolean;
@@ -60,39 +64,43 @@ export type Clave = keyof Valores;
 export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra' | 'automatica' | 'propia';
 type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'velocidadLibre' | 'sonidoVuelo' | 'sonidoAuto' | 'sonidoAmbiente' | 'camaraPie' | 'cordillera' | 'nombres' | 'cuadros'>;
 
-const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra', Calidad> = {
+type Distancias = Pick<Valores, 'arbolesCerca' | 'arbolesMedia' | 'arbolesLejos'>;
+/** Las distancias que van con un alcance general. Sin árboles no importan: quedan en lo más chico. */
+export const distanciasArboles = (k: number): Distancias => ({ arbolesCerca: Math.max(8, Math.round(80 * k)), arbolesMedia: Math.max(18, Math.round(180 * k)), arbolesLejos: Math.max(220, Math.round(2200 * k)) });
+
+const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra', Omit<Calidad, keyof Distancias>> = {
   papa: { // todo lo que se puede apagar, apagado
     resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, caminos: false, vueloTerceraPersona: false, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
-    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesRealistas: false, arbolesUltra: false, bosqueLejano: false, orillas: false, riscos: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false, calle: false, lineasRuta: 1, alambrados: false,
+    edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesFotos: false, arbolesRealistas: false, arbolesUltra: false, bosqueLejano: false, orillas: false, riscos: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false, calle: false, lineasRuta: 1, alambrados: false,
   },
   baja: {
     resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, caminos: true, vueloTerceraPersona: true, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
-    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesRealistas: false, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true, calle: true, lineasRuta: 1, alambrados: true,
+    edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesFotos: true, arbolesRealistas: false, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true, calle: true, lineasRuta: 1, alambrados: true,
   },
   media: {
     resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesRealistas: true, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
+    edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesFotos: true, arbolesRealistas: true, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
   alta: {
     resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesRealistas: true, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
+    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesFotos: true, arbolesRealistas: true, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
   ultra: {
     resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1.2, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
+    edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1.2, arbolesFotos: true, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
   superultra: { // lo pesado va acá, sin cargarles nada a los demás
     resolucion: 1, suavizado: true, calidadRender: 'maxima', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
-    edificios: 480, edificiosLejanos: true, detalleCasas: true, arboles: 1.6, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
+    edificios: 480, edificiosLejanos: true, detalleCasas: true, arboles: 1.6, arbolesFotos: true, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
 const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, velocidadLibre: false, sonidoVuelo: true, sonidoAuto: true, sonidoAmbiente: 0.5, camaraPie: true, cordillera: true, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
 export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
-  const c = base(p, tactil); return calma ? { ...c, viento: Math.min(c.viento, 0.2), pajaros: false } : c; // el sistema pide menos movimiento
+  const b = base(p, tactil), c = { ...b, ...distanciasArboles(b.arboles) }; return calma ? { ...c, viento: Math.min(c.viento, 0.2), pajaros: false } : c; // el sistema pide menos movimiento
 };
-const base = (p: Exclude<Preajuste, 'propia'>, tactil: boolean): Calidad =>
+const base = (p: Exclude<Preajuste, 'propia'>, tactil: boolean): Omit<Calidad, keyof Distancias> =>
   p !== 'automatica' ? { ...PREAJUSTES[p] }
     : tactil ? { ...PREAJUSTES.media, resolucion: 1, calidadRender: 'baja', reflejos: false, oclusion: false, brillo: false, efectosClima: 1, efectosHora: 1 } // en el teléfono, la luz liviana
       : { ...PREAJUSTES.alta, resolucion: 1, calidadRender: 'media' };
@@ -130,7 +138,11 @@ export const CONTROLES: Control[] = [
   { clave: 'edificios', grupo: 'Paisaje', nombre: 'Edificios con detalle', ayuda: 'Hasta qué distancia', tipo: 'rango', min: 120, max: 600, paso: 20, decir: metros },
   { clave: 'edificiosLejanos', grupo: 'Paisaje', nombre: 'Edificios lejanos', ayuda: 'Volúmenes a la distancia y casas simples de los barrios', tipo: 'si' },
   { clave: 'detalleCasas', grupo: 'Paisaje', nombre: 'Ventanas y texturas en los barrios', ayuda: 'En las casas simples', tipo: 'si' },
-  { clave: 'arboles', grupo: 'Paisaje', nombre: 'Árboles', ayuda: 'En cero no se baja ninguno', tipo: 'rango', min: 0, max: 1.6, paso: 0.1, decir: (v) => metros(v * 260) },
+  { clave: 'arboles', grupo: 'Paisaje', nombre: 'Árboles', ayuda: 'Alcance general: mueve las tres distancias juntas. En «No», no se baja ninguno', tipo: 'rango', min: 0, max: 1.6, paso: 0.1, decir: porciento },
+  { clave: 'arbolesCerca', grupo: 'Paisaje', nombre: 'Árboles: todo el detalle hasta', ayuda: 'Lo que más pesa', tipo: 'rango', min: 8, max: 200, paso: 8, decir: metros },
+  { clave: 'arbolesMedia', grupo: 'Paisaje', nombre: 'Árboles: modelo simple hasta', tipo: 'rango', min: 18, max: 630, paso: 18, decir: metros },
+  { clave: 'arbolesFotos', grupo: 'Paisaje', nombre: 'Árboles: fotos a lo lejos', ayuda: 'Después del modelo, una foto de cada árbol hasta el triple de distancia: casi no se ve el cambio', tipo: 'si' },
+  { clave: 'arbolesLejos', grupo: 'Paisaje', nombre: 'Árboles: copas del monte hasta', tipo: 'rango', min: 220, max: 4400, paso: 220, decir: metros },
   { clave: 'arbolesRealistas', grupo: 'Paisaje', nombre: 'Árboles y arbustos realistas', ayuda: 'Con ramas y hojas; si no, de formas simples', tipo: 'si' },
   { clave: 'riscos', grupo: 'Paisaje', nombre: 'Riscos', ayuda: 'Paredones, moles y piedras grandes en la montaña', tipo: 'si' },
   { clave: 'orillas', grupo: 'Paisaje', nombre: 'Orillas frondosas', ayuda: 'Árboles, matas y pasto alto junto a los arroyos', tipo: 'si' },
@@ -184,7 +196,10 @@ export class Ajustes {
       const g = JSON.parse(almacen?.getItem(GUARDADO) ?? 'null');
       if (!g || typeof g !== 'object') return;
       for (const c of CONTROLES) { const v = limpio(c, g.valores?.[c.clave]); if (v !== undefined) Object.assign(this.v, { [c.clave]: v }); }
-      if (g.preajuste === 'propia') this.preajuste = 'propia';
+      if (g.preajuste === 'propia') { // guardados de antes de las distancias sueltas: las que van con su alcance general
+        this.preajuste = 'propia';
+        for (const [k, v] of Object.entries(distanciasArboles(this.v.arboles))) if (g.valores?.[k] === undefined) Object.assign(this.v, { [k]: v });
+      }
       else { // un preajuste vale por su nombre: si en otra versión cambian sus números, se toman los nuevos
         let p: Exclude<Preajuste, 'propia'> = (['papa', 'baja', 'media', 'alta', 'ultra', 'superultra'] as const).find((n) => n === g.preajuste) ?? 'automatica';
         if (tactil && p === 'automatica' && g.v !== 2) p = 'baja'; // guardados de antes: era el de fábrica, no una elección
@@ -200,7 +215,8 @@ export class Ajustes {
     const v = limpio(CONTROLES.find((c) => c.clave === clave)!, valor) as Valores[K] | undefined;
     if (v === undefined || v === this.v[clave]) return;
     if (!(clave in PERSONALES)) this.preajuste = 'propia';
-    this.v = { ...this.v, [clave]: v }; this.avisar([clave]);
+    const antes = this.v; this.v = { ...antes, [clave]: v, ...(clave === 'arboles' && v ? distanciasArboles(v as number) : {}) };
+    this.avisar((Object.keys(this.v) as Clave[]).filter((k) => antes[k] !== this.v[k]));
   }
   elegir(p: Exclude<Preajuste, 'propia'>) {
     const antes = this.v; this.preajuste = p; this.v = { ...antes, ...calidadDe(p, this.tactil, this.calma) };
