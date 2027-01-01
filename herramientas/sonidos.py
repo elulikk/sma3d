@@ -25,6 +25,7 @@ CAPAS = {
     'arroyo': (608141, 5, 40, 'highpass=f=150'),            # EminYILDIRIM, río
     'lluvia': (574864, 6, 40, 'highpass=f=100,lowpass=f=9000'),    # TRP
     'pueblo': (119934, 2, 38, 'highpass=f=90'),             # ftpalad, plaza de pueblo
+    'avion': (437922, 10, 14, 'highpass=f=50,lowpass=f=6000'),   # jet por dentro (lo usa saltoVista.ts)
     'lancha': (637744, 30, 20, 'highpass=f=50,lowpass=f=7000'),   # kyles, fuera de borda a fondo (lo usa lanchaVista.ts)
 }
 
@@ -65,6 +66,10 @@ def main():
         destino = SALIDA / f'{capa}.mp3'
         ffmpeg(['-f', 'f32le', '-ac', '1', '-ar', str(HZ), '-i', '-', '-b:a', '56k', str(destino)], todo.tobytes())
         print(f'{capa}: {len(todo) / HZ:.0f} s, {destino.stat().st_size // 1024} KB')
+    # El tirón del paracaídas al abrirse: un golpe suelto, sin vueltas (saltoVista.ts)
+    destino = SALIDA / 'paracaidas.mp3'
+    ffmpeg(['-t', '1.9', '-i', str(original(620310, cache)), '-af', 'highpass=f=60,afade=t=out:st=1.4:d=0.5,loudnorm=I=-18:TP=-2', '-ac', '1', '-ar', str(HZ), '-b:a', '64k', str(destino)])
+    print(f'paracaidas: {destino.stat().st_size // 1024} KB')
 
 
 if __name__ == '__main__':

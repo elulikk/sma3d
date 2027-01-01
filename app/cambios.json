@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.154.0",
+    "fecha": "2027-01-01",
+    "titulo": "¡Salten!",
+    "cambios": [
+      "Ahora podés tirarte en paracaídas: un avión cruza sobre el pueblo y saltás cuando quieras. Elegí «Paracaídas» al entrar, o tocá la tecla 7.",
+      "Cayendo te dirigís con WASD y el mouse (con Shift bajás más rápido). El paracaídas se abre con Espacio, o solo cerca del piso.",
+      "Planeando, W apura, S frena y A y D doblan. Al tocar el piso seguís caminando, visto de atrás. Si ibas a caer en un techo o en el agua, te corre a un lugar libre.",
+      "En el celular: el botón grande salta y abre, la palanca dirige y la flecha de abajo baja más rápido. Con R volvés al avión."
+    ]
+  },
+  {
     "version": "0.153.0",
     "fecha": "2027-01-01",
     "titulo": "Al agua",

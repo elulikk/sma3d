@@ -527,6 +527,10 @@ Sobre Elordi, frente a Pampero (`DARSENAS` en `herramientas/zona.py`). Largo y h
 ### Caminar en tercera persona (v0.149, hecho)
 - Personaje `app/src/personaje.ts` (Quaternius, CC0), reutilizable para bici, paracaídas, escoba e hipogrifo; cámara en `app/src/camaraPie.ts`.
 
+### Paracaídas (v0.154, hecho)
+
+- [x] Avión sobre el pueblo, caída libre dirigida, paracaídas y aterrizaje caminando en tercera persona.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

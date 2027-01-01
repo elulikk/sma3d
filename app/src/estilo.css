@@ -156,7 +156,7 @@ body:not([data-modo=caminar]) #tCam{display:none}
   #subebaja{position:absolute;right:max(1.4rem,env(safe-area-inset-right));bottom:7.5rem;display:grid;gap:.6rem}
   #subebaja button{display:grid;place-items:center;width:3.6rem;height:3.6rem;padding:0;touch-action:none;background:var(--vidrio);border-radius:13px;outline:1.5px solid var(--linea);outline-offset:-5px}
   #subebaja button:active{background:var(--lenga)}
-  body:not([data-modo=volar]):not([data-modo=auto]):not([data-modo=bici]):not([data-modo=lancha]) #tBaja{display:none}
+  body:not([data-modo=volar]):not([data-modo=auto]):not([data-modo=bici]):not([data-modo=lancha]):not([data-modo=salto]) #tBaja{display:none}
   body:is([data-modo=auto],[data-modo=bici],[data-modo=lancha]) #datos{max-width:calc(100% - 2*var(--borde))}
   #tablero{bottom:auto;right:50%;top:calc(max(var(--borde),env(safe-area-inset-top)) + 4.4rem);transform:translateX(50%);padding:.45rem 1rem .7rem}#tVel{font-size:1.9rem;min-width:3.6rem}
 }
@@ -236,3 +236,10 @@ body:not([data-modo=caminar]) #tCam{display:none}
 @media (pointer:coarse) and (max-width:420px) and (orientation:portrait){
   #menu{flex-direction:column}
 }
+/* El botón para saltar del avión y abrir el paracaídas */
+#bSalto{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);pointer-events:auto;white-space:nowrap;touch-action:manipulation;display:flex;align-items:center;gap:.7rem;padding:.8rem 1.8rem;font-size:1.35rem;font-weight:700;color:#fff;background:var(--lenga);border-radius:13px;outline:1.5px solid rgba(255,255,255,.6);outline-offset:-5px}
+#bSalto[hidden]{display:none}
+@media (pointer:coarse){#bSalto kbd{display:none}#bSalto{bottom:34%}}
+/* Con siete modos, en las ventanas angostas no entran los números de las teclas ni los nombres de los que no se usan */
+@media(max-width:1150px){#barraModos kbd{display:none}}
+@media(max-width:1000px){#barraModos button:not([aria-pressed=true]) span{display:none}}

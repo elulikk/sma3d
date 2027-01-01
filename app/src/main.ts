@@ -14,6 +14,7 @@ import { SonidoAmbiente, distanciaAlAgua, distanciaAlArroyo, mezcla } from './am
 import { CLASE } from './suelos';
 import { CLIMA_U, Lluvia, clima } from './clima';
 import './estilo.css';
+import { SaltoVista } from './saltoVista';
 import cambios from '../cambios.json';
 import { aGeo, aLocal, } from './geo';
 import { bajoElLago, cotaAgua, Relieve, abrirAlturas, type Mundo } from './relieve';
@@ -327,7 +328,7 @@ async function iniciar() {
   carga.proponer(hechas.inicio);
   let jugando = false;
   // Si se llegó de un salto a un lugar que todavía no estaba cargado, puede haber quedado adentro de una casa
-  chunks.alCompletar = () => { if (jugando && enVehiculo(j.modo)) { const { x, z, giro } = manejo.auto; if (chunks.edificioEn(x, z)) manejo.traer(x, z, giro); } else if (jugando && j.modo !== 'volar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
+  chunks.alCompletar = () => { if (jugando && enVehiculo(j.modo)) { const { x, z, giro } = manejo.auto; if (chunks.edificioEn(x, z)) manejo.traer(x, z, giro); } else if (jugando && j.modo === 'caminar' && chunks.edificioEn(j.x, j.z)) j.cambiar(j.modo); };
 
   let casas: Casas | undefined, pidiendoCasas = false, pidiendoLejos = false;
   const traerLejos = () => { // los volúmenes no demoran la portada: aparecen cuando llegan
@@ -352,6 +353,7 @@ async function iniciar() {
   let despega = 1; // de 0 a 1: al echar a volar, la cámara sale de los ojos y se va atrás del traje
   const elegir = (m: Modo, estilo: Estilo = 'traje') => {
     if (enVehiculo(m) && document.body.dataset.modo === m && j.modo === m) return;
+    if (document.body.dataset.modo === 'salto' && m !== 'salto') salto.terminar(salto.salto.fase !== 'piso');
     if (enVehiculo(document.body.dataset.modo) && document.body.dataset.modo !== m) { const giro = manejo.auto.giro, [x, z] = manejo.bajar(m === 'volar'); if (relieve.adentro(x, z, 30)) { j.x = x; j.z = z; j.giro = giro; } control.desvio = undefined; }
     const otro = m === 'volar' && estilo !== j.estilo, seguia = otro && j.modo === 'volar', { x: vx, y: vy, z: vz } = j.velocidad;
     if (m === 'volar') { j.estilo = estilo; if (otro) { aterrizaje = undefined; for (const q of todosTrajes) q.grupo.visible = false; trajes.parca.estado.humo.olvidar(); trajeVuelo = trajes[estilo]; trajeVuelo.volver(); } }
@@ -360,6 +362,7 @@ async function iniciar() {
     j.cambiar(m); if (seguia) j.empujar(vx, vy, vz); // cambiar de traje en el aire no frena
     document.querySelectorAll<HTMLElement>('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m && (m !== 'volar' || (b.dataset.estilo ?? 'traje') === estilo))));
     document.body.dataset.modo = m; document.body.dataset.estilo = m === 'volar' ? estilo : ''; dios?.empuniar(m === 'volar' && estilo === 'parca');
+    if (m === 'salto') { aterrizaje = undefined; saltar(); }
     if (enVehiculo(m)) {
       manejo = m === 'bici' ? biciManejo : m === 'lancha' ? barco : autoManejo; const tactil = matchMedia('(pointer: coarse)').matches;
       if (m === 'lancha') { if (!lanchaExplicada) { lanchaExplicada = true; avisar(tactil ? 'Flechas: avanzar y frenar · Palanca: doblar (hasta el borde, a fondo) · «Caminar» para bajarte' : 'W acelera · Shift a fondo · S frena · E cámara · R vuelve al muelle · 1 te bajás'); } }
@@ -384,6 +387,22 @@ async function iniciar() {
   });
   escena.add(barco.grupo); intocable(barco.grupo); ajustes.registrar('sonidoAuto', (si) => { barco.activo = si; if (!si) barco.callar(); });
   let lanchaExplicada = false;
+  // Tirarse en paracaídas (salto.ts y saltoVista.ts)
+  const piso = (x: number, z: number) => Math.max(j.suelo(x, z), cotaAgua(mundo.lagos, x, z));
+  const salto = new SaltoVista({ suelo: piso, adentro: (x, z) => relieve.adentro(x, z, 40), seguro: (x, z) => j.claro(x, z), libre: camaraLibre, avisar }, $<HTMLButtonElement>('bSalto'));
+  escena.add(salto.grupo); intocable(salto.grupo); ajustes.registrar('sonidoVuelo', (si) => { salto.activo = si; if (!si) salto.callar(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) salto.callar(); else if (document.body.dataset.modo === 'salto') salto.oir(); });
+  let saltoExplicado = false;
+  const saltar = () => {
+    salto.empezar(j, 0, 0); traerPersonaje(); // el centro del pueblo es la plaza San Martín
+    if (!saltoExplicado) { saltoExplicado = true; avisar(matchMedia('(pointer: coarse)').matches ? 'Tocá «¡Saltar!» cuando quieras · Palanca para dirigirte · Flecha abajo para bajar más rápido' : 'Espacio: saltar y abrir el paracaídas · WASD y mouse para dirigirte · Shift baja más rápido'); }
+  };
+  /** Tocó el piso: sigue caminando, visto de atrás. */
+  const llegar = () => {
+    const s = salto.salto, lejos = Math.hypot(s.x - j.x, s.z - j.z) > 12; j.x = s.x; j.z = s.z; j.giro = s.rumbo; j.cabeceo = -0.12;
+    if (!ajustes.valores.camaraPie) ajustes.poner('camaraPie', true);
+    elegir('caminar'); personaje.rumbo = s.rumbo; if (lejos) avisar('Caíste donde no se podía: te corriste a un lugar firme');
+  };
   const colocar = (m: Modo) => {
     jugando = true;
     j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' || hechas.inicio ? salida.cabeceo : 0.02;
@@ -395,6 +414,7 @@ async function iniciar() {
   let campoPegado = false; // el de una vista pegada dura hasta moverse. Con la pantalla parada, cerrarlo dejaría ver muy poco a los costados
   const campoDe = () => { // volando se abre con la velocidad; apenas toca el piso va al de caminar, mientras la cámara entra en los ojos
     const { campo, campoPie, campoVelocidad } = ajustes.valores, aPie = j.modo === 'caminar' || (aterrizaje && aterrizaje.golpe >= 0);
+    if (j.modo === 'salto') return campo + (campoVelocidad && salto.salto.fase === 'libre' ? Math.min(14, salto.salto.vel * 0.18) : 0);
     if (enVehiculo(j.modo)) return campoVelocidad ? manejo.camara.campo + campo - 68 : campo;
     return aPie && camara.aspect >= 1 ? campoPie : j.modo === 'volar' && campoVelocidad ? campoVolando(campo, j.vel) + (barrera.golpe >= 0 ? 9 * Math.exp(-barrera.golpe * 2.5) * sacudon : 0) : campo;
   };
@@ -402,7 +422,7 @@ async function iniciar() {
     const [lat, lon] = aGeo(j.x, j.z);
     return { lat, lon, rumbo: aRumbo(j.giro), inclinacion: T.MathUtils.radToDeg(j.cabeceo), ojo: j.y - j.suelo(), campo: camara.fov };
   };
-  const pisando = () => (j.modo === 'volar' ? null : chunks.veredaEn(j.x, j.z));
+  const pisando = () => (j.modo === 'volar' || j.modo === 'salto' ? null : chunks.veredaEn(j.x, j.z));
   const mirando = () => chunks.mirado(camara.position, camara.getWorldDirection(new T.Vector3()));
   const copiar = () => {
     const v = pisando(), e = mirando(), t = textoVista(vista()) + (v ? ` · vereda ${v}` : '') + (e ? ` · edificio ${e.id}${e.nombre && ` (${e.nombre})`}` : '');
@@ -452,6 +472,7 @@ async function iniciar() {
     j.giro = aGiro((f + 180) % 360); j.cabeceo = vuela ? -0.4 : 0; if (vuela) j.y = j.suelo() + 21;
   };
   const viajar = (x: number, z: number) => {
+    if (j.modo === 'salto') elegir('caminar'); // irse por el mapa corta el salto
     if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; } if (enVehiculo(j.modo)) manejo.traer(x, z, manejo.auto.giro);
     campoPegado = false; camaraPie.saltar(); personaje.rumbo = j.giro;
     $<HTMLDialogElement>('dMapa').close();
@@ -459,7 +480,7 @@ async function iniciar() {
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
     if (dios?.tecla(k)) return;
-    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'Digit4') elegir('auto'); else if (k === 'Digit5') elegir('bici'); else if (k === 'Digit6') elegir('lancha'); else if (k === 'KeyF') aterrizar(); else if (enVehiculo(j.modo) && k === 'KeyE') avisar(`Cámara: ${manejo.otraVista().toLowerCase()}`); else if (enVehiculo(j.modo) && k === 'KeyR') manejo.enderezar(); else if (j.modo === 'caminar' && k === 'KeyE') otraCamara();
+    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'Digit4') elegir('auto'); else if (k === 'Digit5') elegir('bici'); else if (k === 'Digit6') elegir('lancha'); else if (k === 'Digit7') elegir('salto'); else if (j.modo === 'salto' && k === 'KeyR') saltar(); else if (k === 'KeyF') aterrizar(); else if (enVehiculo(j.modo) && k === 'KeyE') avisar(`Cámara: ${manejo.otraVista().toLowerCase()}`); else if (enVehiculo(j.modo) && k === 'KeyR') manejo.enderezar(); else if (j.modo === 'caminar' && k === 'KeyE') otraCamara();
     else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyG') abrir('dAjustes'); else if (k === 'KeyC') copiar();
     else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres); else if (k === 'KeyP') dios?.alternar();
     else if (k === 'KeyV') { ajustes.poner('velocidadLibre', !ajustes.valores.velocidadLibre); avisar(ajustes.valores.velocidadLibre ? 'Sin velocidad máxima: con Shift seguís acelerando' : 'Velocidad máxima según la altura'); }
@@ -537,6 +558,7 @@ async function iniciar() {
       const e = control.leer(), manejando = enVehiculo(j.modo), quieto = carga.tapado || !!document.querySelector('dialog[open]');
       if (aterrizaje && !aterrizaje.vale(j)) { aterrizaje = undefined; trajeVuelo.volver(); }
       if (!quieto) { if (!aterrizaje) j.paso(e, dt); else if (aterrizaje.paso(j, dt)) { aterrizaje = undefined; trajeVuelo.volver(); elegir('caminar'); } }
+      if (j.modo === 'salto' && !quieto) { salto.paso(e, j, dt); if (salto.salto.fase === 'piso') llegar(); }
       if (manejando) { if (quieto) manejo.callar(); else manejo.paso(control.conducir(dt), dt); const a = manejo.auto; j.x = a.x; j.z = a.z; j.y = a.y + 1.2; j.giro = a.giro; j.cabeceo = 0; j.vel = a.vel; }
       if (barrera.paso(j.vel, quieto ? 0 : dt, j.modo === 'volar')) { if (ajustes.valores.sonidoVuelo) { trueno.abrir(); trueno.golpe(1, 1.9, 520, 0, 0.008); trueno.golpe(0.8, 1.4, 300, 48, 0.008); } const e = $('mach'); e.classList.remove('va'); void e.offsetWidth; e.classList.add('va'); }
       estampido.paso(dt, j.x, j.y, j.z, j.velocidad, vueloTerceraPersona ? barrera.cono : 0, vueloTerceraPersona ? barrera.golpe : -1);
@@ -564,6 +586,8 @@ async function iniciar() {
         personaje.grupo.visible = !camaraPie.encima;
       } else personaje.grupo.visible = false;
       if (manejando) manejo.seguir(camara, dt, sacudon);
+      salto.siempre(quieto ? 0 : dt, t);
+      if (j.modo === 'salto') salto.seguir(camara, j, dt);
       const ola = dios?.desastres?.aguaEn(j.x, j.z) ?? -Infinity;
       if (ola > j.suelo() + 1 && j.modo === 'caminar') { const [vx, vz] = dios!.desastres!.empuje(j.x, j.z), nx = j.x + vx * dt, nz = j.z + vz * dt; if (relieve.adentro(nx, nz, 30)) { j.x = nx; j.z = nz; } camara.position.y = Math.max(camara.position.y, ola + 0.5 + Math.sin(t * 2.1) * 0.25); camara.rotation.z += Math.sin(t * 1.7) * 0.06 * sacudon; } // la ola se lo lleva flotando
       const tiembla = (dios?.desastres?.sacude ?? 0) ** 2 * sacudon; if (tiembla > 1e-4) { camara.position.x += Math.sin(t * 61) * 0.22 * tiembla; camara.position.y += Math.sin(t * 73 + 1) * 0.22 * tiembla; camara.rotation.z += Math.sin(t * 47) * 0.014 * tiembla; camara.rotation.x += Math.sin(t * 53 + 2) * 0.01 * tiembla; }
@@ -579,12 +603,12 @@ async function iniciar() {
     if (jugando) {
       // Dónde está el agua se mira cada tanto: cuesta más que el resto
       if ((faltaEscuchar -= dt) < 0) { faltaEscuchar = 0.4; lejosAgua = distanciaAlAgua(j.x, j.z, (x, z) => bajoElLago(mundo.lagos, relieve, x, z)); lejosArroyo = distanciaAlArroyo(j.x, j.z, datosArroyos.cauces); }
-      ambiente.paso(mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' }));
+      ambiente.paso(mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.modo === 'salto' && salto.salto.fase === 'libre' ? j.vel * 2.2 : j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' || j.modo === 'salto' && salto.salto.fase === 'avion' }));
     }
     for (const v of vehiculos) v.siempre(dt, pixel); if (jugando) barco.siempre(dt, j.x, j.z, j.modo === 'caminar'); derrumbe.escombros.paso(dt); derrumbe.caidos.paso(dt); derrumbe.rotura.seguir(j.x, j.z, j.y); const estela = j.modo === 'lancha' ? barco.estela : null;
     if (j.modo === 'lancha') salpica.paso(dt, t, estela ?? j, estela ? lacar.cota : -Infinity, pixel, !!estela, { gotas: 0.35, arrastre: 0.25 });
     else salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
-    const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : personaje.grupo.visible ? 0.15 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
+    const cercano = Math.min(j.modo === 'salto' ? (salto.salto.fase === 'avion' ? 4 : 1) : trajeVuelo.grupo.visible ? 1.5 : personaje.grupo.visible ? 0.15 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld(); if (control.suelto !== dios!.abierto) control.suelto = dios!.abierto; if (!carga.tapado) dios!.paso(dt);
     vias.seguir(j.x, j.z, alto); sendas.actualizar(camara.position); pegados.actualizar(camara.position.x, camara.position.z); terreno.actualizar(camara.position);
@@ -605,7 +629,7 @@ async function iniciar() {
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     if (jugando) leviatan.paso(dt, t, { x: j.x, z: j.z, alto });
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, salto.grupo, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
@@ -622,7 +646,7 @@ async function iniciar() {
       if (hora.viva) $('dHora').textContent = `${enHoras(Math.floor(hora.hora * 60 + 1e-6) / 60)}${hora.altura > 0 && hora.aca < 0.5 ? ' · sol tras el cerro' : ''}`;
       $('dHora').hidden = !hora.viva;
       $('dVel').textContent = `${Math.round(j.vel * 3.6)} km/h${j.modo === 'volar' && j.vel > SONIDO * 0.8 ? ` · Mach ${(j.vel / SONIDO).toFixed(1).replace('.', ',')}` : ''}${j.modo === 'volar' && j.libre ? ' · sin límite' : ''}`;
-      $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : '');
+      $('dAlt').textContent = `${Math.round(j.suelo())} msnm` + (j.modo === 'volar' ? ` · ${Math.round(alto)} m de vuelo` : j.modo === 'salto' ? ` · ${Math.max(0, Math.round(salto.salto.alto))} m de altura` : '');
       const e = mirando(), v = [pisando()?.replace(/-/g, ' '), e?.nombre].filter(Boolean).join(' · ');
       $('dVereda').hidden = !v; if (v) $('dVereda').textContent = v;
       const c = vista();
@@ -642,7 +666,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { personaje, camaraPie, ambiente, manejo: autoManejo, biciManejo, barco, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { salto, personaje, camaraPie, ambiente, manejo: autoManejo, biciManejo, barco, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }

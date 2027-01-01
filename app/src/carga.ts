@@ -16,7 +16,7 @@ const ETAPAS = { bajar: [0, 0.35, 'Bajando el terreno y el pueblo'], armar: [0.3
 const PESADAS: Clave[] = ['calidadRender', 'sombras', 'agua', 'relieve', 'reflejos', 'oclusion', 'brillo', 'bruma', 'nubes', 'efectosClima', 'efectosHora', 'edificiosLejanos', 'detalleCasas', 'arbolesRealistas', 'bosqueLejano', 'arbolesUltra', 'banderines'];
 const GRACIA = 2000; // ms que se espera lo de más lejos cuando lo de alrededor ya está: después se entra y lo demás llega jugando
 const TARDA = 10000, RENDIRSE = 25000; // ms sin que avance nada: se avisa, y después se entra con lo que haya
-const ENTRANDO: Record<Modo, string> = { caminar: 'Entrás caminando', volar: 'Entrás volando', auto: 'Entrás manejando', bici: 'Entrás en bici', lancha: 'Entrás en lancha' };
+const ENTRANDO: Record<Modo, string> = { caminar: 'Entrás caminando', volar: 'Entrás volando', auto: 'Entrás manejando', bici: 'Entrás en bici', lancha: 'Entrás en lancha', salto: 'Vas a saltar del avión' };
 
 export interface Mundo3D {
   render: T.WebGLRenderer; portero: Portero;
@@ -45,7 +45,7 @@ export class Carga {
   /** Los botones de la portada andan desde el primer momento, antes de que haya nada. */
   /** El comienzo elegido con el editor: la portada lo dice, y si trae un modo, Enter entra con ese. */
   proponer(inicio?: Inicio) {
-    if (!inicio) return; document.querySelectorAll('#elegir [data-modo] span').forEach((s) => { s.textContent = 'Desde el punto de inicio'; });
+    if (!inicio) return; document.querySelectorAll('#elegir [data-modo]:not([data-modo=salto]) span').forEach((s) => { s.textContent = 'Desde el punto de inicio'; });
     const b = document.querySelector<HTMLElement>(`#elegir [data-modo=${inicio.modo ?? 'nada'}]`); if (b && !this.modo) { b.classList.add('propuesto'); b.focus({ preventScroll: true }); }
   }
   private escuchar() { document.querySelectorAll<HTMLElement>('#elegir [data-modo]').forEach((b) => (b.onclick = () => this.elegir(b.dataset.modo as Modo))); }
