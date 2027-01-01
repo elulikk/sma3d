@@ -343,15 +343,15 @@ SUELTOS = [(172.5, 50.7, 6, 1.75, ORNAMENTAL), (178, 53, 6.5, 1.75, ORNAMENTAL),
 
 # El redondel de la plaza San Martín, árbol por árbol, por capturas de calle de 2016 (solo miradas): (rumbo desde el monumento, a cuántos metros,
 # alto, radio de copa, tipo). Los huecos son los senderos y la vista de la torre. Especies y medidas a ojo.
-PLAZA_SM = [(350, 31, 24, 4, PINO), (5, 35, 22, 4, PINO), (15, 29, 16, 5, ARAUCARIA), (20, 39, 18, 5, ARAUCARIA), (50, 41, 15, 4.5, ARAUCARIA), (57, 31, 7, 2.5, ORNAMENTAL),
-            (75, 37, 23, 5, PINO), (86, 39, 24, 5, CONIFERA), (95, 37, 21, 4.5, PINO), (116, 37, 22, 5, CONIFERA), (124, 42, 20, 4.5, PINO),
-            (222, 32, 17, 5.5, ARAUCARIA), (234, 39, 15, 5, ARAUCARIA), (261, 31, 14, 7, ORNAMENTAL), (275, 39, 15, 7, ORNAMENTAL),
-            (302, 32, 19, 3, CONIFERA), (309, 31, 21, 3.2, CONIFERA), (318, 38, 22, 3.5, CONIFERA), (329, 32, 18, 5.5, ARAUCARIA), (337, 41, 16, 5, ARAUCARIA), (342, 28, 13, 6, ORNAMENTAL)]
+PLAZA_SM = [(350, 31, 24, 4, PINO), (5, 34, 22, 4, PINO), (15, 29, 16, 5, ARAUCARIA), (21, 34, 18, 5, ARAUCARIA), (50, 34, 15, 4.5, ARAUCARIA), (57, 29, 7, 2.5, ORNAMENTAL),
+            (68, 33, 23, 5, PINO), (79, 34, 24, 5, CONIFERA), (116, 32, 22, 5, CONIFERA), (125, 34, 20, 4.5, PINO),
+            (222, 29, 17, 5.5, ARAUCARIA), (234, 33, 15, 5, ARAUCARIA), (261, 30, 14, 7, ORNAMENTAL), (275, 34, 15, 7, ORNAMENTAL),
+            (302, 32, 19, 3, CONIFERA), (309, 29, 21, 3.2, CONIFERA), (317, 34, 22, 3.5, CONIFERA), (329, 31, 18, 5.5, ARAUCARIA), (337, 34, 16, 5, ARAUCARIA), (343, 28, 13, 6, ORNAMENTAL)]
 
 
 def plaza_san_martin(a):
-    """Adentro de los 44 m del monumento, solo los árboles de las fotos: salen los que detectó el mapa."""
-    e, n = 80.4, 69.7; a = a[np.hypot(a[:, 0] - e, a[:, 1] - n) > 44]
+    """Adentro de los 36 m del monumento, solo los árboles de las fotos: salen los que detectó el mapa."""
+    e, n = 80.4, 69.7; a = a[np.hypot(a[:, 0] - e, a[:, 1] - n) > 36]
     return np.r_[a, [(e + r * math.sin(math.radians(g)), n + r * math.cos(math.radians(g)), alto, copa, 0, tipo) for g, r, alto, copa, tipo in PLAZA_SM]]
 
 
