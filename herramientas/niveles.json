@@ -1,4 +1,10 @@
 [
+  {"nombre": "Tío Paco", "nivel": 9, "ids": ["815953956"], "nota": "cuadra779.ts, de capturas de calle; medidas a ojo"},
+  {"nombre": "Annaviva y Open Sports", "nivel": 9, "ids": ["815953957"], "nota": "cuadra779.ts"},
+  {"nombre": "Farmacia Lácar del Centro", "nivel": 9, "ids": ["815953958"], "nota": "cuadra779.ts"},
+  {"nombre": "PST y la casa de al lado", "nivel": 8, "ids": ["815953959"], "nota": "cuadra779.ts; faltan fotos de frente"},
+  {"nombre": "Casa de piedra (Registro Civil)", "nivel": 9, "ids": ["815953967"], "nota": "cuadra779enfrente.ts"},
+  {"nombre": "El turquesa del 775", "nivel": 8, "ids": ["451965882"], "nota": "cuadra779enfrente.ts; cartel sin leer"},
  {
   "nombre": "Dublin (Torres del Parque)",
   "nivel": 10,

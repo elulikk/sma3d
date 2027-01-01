@@ -12,22 +12,28 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | Nivel | Cuántos |
 |---|---|
 | 10 | 1 |
-| 9 | 4 |
-| 8 | 4 |
+| 9 | 8 |
+| 8 | 6 |
 | 7 | 15 |
 | 6 | 14 |
-| 5 | 35 |
+| 5 | 31 |
 | 4 | 1 |
 | 3 | 41 |
-| 2 | 322 |
+| 2 | 320 |
 
 | Nivel | Edificio | Dónde | Notas |
 |---|---|---|---|
 | 10 | Dublin (Torres del Parque) | Emilio Frei (E -13, N -68) | la vara |
 | 9 | Complejo Elordi y Villegas |  |  |
+| 9 | Casa de piedra (Registro Civil) | Arturo Illia (E 190, N 72) | cuadra779enfrente.ts |
+| 9 | Farmacia Lácar del Centro | Brigadier General Juan Manuel de Rosas (E 174, N 21) | cuadra779.ts |
+| 9 | Annaviva y Open Sports | Brigadier General Juan Manuel de Rosas (E 192, N 33) | cuadra779.ts |
+| 9 | Tío Paco | Brigadier General Juan Manuel de Rosas (E 208, N 42) | cuadra779.ts, de capturas de calle; medidas a ojo |
 | 9 | Mamuschka | Manuel Belgrano (E 308, N 120) |  |
 | 9 | El Regional | Manuel Belgrano (E 337, N 129) |  |
 | 9 | Vieja Deli | Miguel A. Camino (E -442, N -375) | aprobada por el usuario |
+| 8 | El turquesa del 775 | Arturo Illia (E 165, N 61) | cuadra779enfrente.ts; cartel sin leer |
+| 8 | PST y la casa de al lado | Brigadier General Juan Manuel de Rosas (E 158, N 19) | cuadra779.ts; faltan fotos de frente |
 | 8 | Jumbo Express | Eduardo Elordi (E 373, N 284) |  |
 | 8 | Tienda Elordi | Eduardo Elordi (E 400, N 295) |  |
 | 8 | Spirit Patagonia | Eduardo Elordi (E 417, N 170) |  |
@@ -63,17 +69,13 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 6 | Muelle y naviera | Miguel A. Camino (E -428, N -450) |  |
 | 5 | Sin nombre (836631011) | Arturo Illia (E -45, N -30) |  |
 | 5 | Artesanías Neuquinas | Arturo Illia (E 155, N 67) |  |
-| 5 | Banco Provincia de Neuquén | Arturo Illia (E 165, N 61) |  |
 | 5 | Cooperativa Telefónica | Arturo Illia (E 175, N 90) |  |
-| 5 | Registro Civil | Arturo Illia (E 190, N 72) |  |
 | 5 | Sin nombre (1432750897) | Avenida Rodolfo Koessler (E 892, N 374) |  |
 | 5 | Centro de Diagnóstico y Tratamiento | Avenida San Martín (E 751, N 310) |  |
 | 5 | Patagonia Plaza Hotel | Bernardino Rivadavia (E -100, N -39) |  |
 | 5 | Sin nombre (836631006) | Bernardino Rivadavia (E -144, N -68) |  |
 | 5 | Club Lácar | Bernardino Rivadavia (E -262, N 121) |  |
 | 5 | Sin nombre (816348647) | Bernardino Rivadavia (E -39, N -73) |  |
-| 5 | Sin nombre (815953958) | Brigadier General Juan Manuel de Rosas (E 174, N 21) |  |
-| 5 | Tío Paco | Brigadier General Juan Manuel de Rosas (E 208, N 42) |  |
 | 5 | Riche Patagonia | Brigadier General Juan Manuel de Rosas (E 234, N 55) |  |
 | 5 | Loretta II | Cacique Curruhuinca (E 852, N 367) |  |
 | 5 | Sin nombre (815761682) | Cacique Curruhuinca (E 873, N 322) |  |
@@ -215,8 +217,6 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 2 | Sin nombre (1368703240) | Bernardino Rivadavia (E 94, N -325) |  |
 | 2 | Sin nombre (1375890896) | Brigadier General Juan Manuel de Rosas (E 116, N 170) |  |
 | 2 | La Posta Criolla | Brigadier General Juan Manuel de Rosas (E 143, N 7) |  |
-| 2 | Sin nombre (815953959) | Brigadier General Juan Manuel de Rosas (E 158, N 19) |  |
-| 2 | Sin nombre (815953957) | Brigadier General Juan Manuel de Rosas (E 192, N 33) |  |
 | 2 | Sin nombre (836899954) | Brigadier General Juan Manuel de Rosas (E 215, N 7) |  |
 | 2 | Sin nombre (815953954) | Brigadier General Juan Manuel de Rosas (E 240, N 43) |  |
 | 2 | Farmacia ISSN | Brigadier General Juan Manuel de Rosas (E 76, N 160) |  |

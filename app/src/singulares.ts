@@ -8,6 +8,8 @@ import { ENTRADA } from './plazaSanMartin';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { CAUPOLICAN, cartelesCaupolican, caupolican } from './caupolican';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
+import { CUADRA, cartelesCuadra779, cuadra779 } from './cuadra779';
+import { cuadra779enfrente, pintadaArteMapuche } from './cuadra779enfrente';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { CASO, caso, cartelesCaso } from './caso';
@@ -417,6 +419,11 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   {
     const { g, suelo } = lugar(MAMUSCHKA, altura(MAMUSCHKA.en[0], -MAMUSCHKA.en[1])), o = mamuschka(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesMamuschka(o.y));
+  }
+  { // la cuadra de San Martín al 779: Tío Paco, Open Sports, la farmacia, PST y, enfrente, la casa de piedra y el turquesa
+    const { g, suelo } = lugar(CUADRA, altura(CUADRA.en[0], -CUADRA.en[1])), o = cuadra779(suelo), e = cuadra779enfrente(suelo);
+    sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesCuadra779(o.y));
+    sumar(g, e, 4000); g.add(conFotos(e, materiales, granito), pintadaArteMapuche(suelo));
   }
   {
     const { g, suelo } = lugar(REGIONAL, altura(REGIONAL.en[0], -REGIONAL.en[1])), o = regional(suelo);

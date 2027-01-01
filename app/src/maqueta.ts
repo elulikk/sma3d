@@ -67,13 +67,13 @@ export function maqueta(suelo: Suelo, estilo: Partial<typeof DE_FABRICA> = {}) {
     tri(o.cubierta, o.techo, enX ? [D, C, r, D, r, p, B, A, p, B, p, r, A, D, p, C, B, r] : [A, D, r, A, r, p, C, B, p, C, p, r, D, C, r, B, A, p]);
   };
   /** A dos aguas con sus hastiales. `eje`: hacia dónde corre la cumbrera. `que`: con qué se cierra el triángulo. */
-  const dosAguas = ([x0, x1, z0, z1]: Caja, eje: 'x' | 'z', y: number, pend: number, vuelo: number, que = 'piedra', color = '#75777a') => {
+  const dosAguas = ([x0, x1, z0, z1]: Caja, eje: 'x' | 'z', y: number, pend: number, vuelo: number, que = 'piedra', color = '#75777a', techo = o.techo) => {
     const W = eje === 'x' ? z1 - z0 : x1 - x0, L = eje === 'x' ? x1 - x0 : z1 - z0, sube = (W / 2) * pend, media = W / 2 + vuelo, falda = Math.hypot(media, media * pend), giro = Math.atan(pend), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const lugar = (q: T.BufferGeometry) => (eje === 'x' ? q.rotateY(Math.PI / 2) : q).translate(cx, y, cz);
     m.suma(que, lugar(new T.ExtrudeGeometry(new T.Shape([[-W / 2, 0], [W / 2, 0], [0, sube]].map(([u, v]) => new T.Vector2(u, v))), { depth: L, bevelEnabled: false }).translate(0, 0, -L / 2)), color);
     for (const s of [-1, 1]) {
       const faldon = (grueso: number, sobre: number, ancho = falda, largo = L + 2 * vuelo) => lugar(new T.BoxGeometry(ancho, grueso, largo).translate(0, sobre, 0).rotateZ(-s * giro).translate((s * media) / 2, sube - (media * pend) / 2 + 0.1, 0));
-      m.suma(o.cubierta, faldon(0.07, 0.11), o.techo); g.suma('pintado', faldon(0.14, 0), o.alero);
+      m.suma(o.cubierta, faldon(0.07, 0.11), techo); g.suma('pintado', faldon(0.14, 0), o.alero);
     }
     g.suma('pintado', lugar(new T.BoxGeometry(0.35, 0.1, L + 2 * vuelo + 0.04).translate(0, sube + 0.26, 0)), 0x20242a);
   };

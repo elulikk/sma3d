@@ -336,7 +336,8 @@ SUELTOS = [(172.5, 50.7, 6, 1.75, ORNAMENTAL), (178, 53, 6.5, 1.75, ORNAMENTAL),
            (497, 174, 6, 1.75, ORNAMENTAL), (115.6, 3.6, 11, 3, ORNAMENTAL), (121.5, -10, 11.5, 3, ORNAMENTAL), (126.1, -21, 10.5, 2.75, ORNAMENTAL),
            (368.5, 399.5, 10.5, 3.5, ORNAMENTAL), (381.5, 405.5, 11, 3.5, ORNAMENTAL),                 # los dos grandes de Parques, sobre Perito Moreno
            (635.5, 374.5, 10, 3, ORNAMENTAL), (642.5, 377.5, 10.5, 3, ORNAMENTAL),     # un serbal en 1061 y los caducos de 801, contra el cordón
-           (263.5, -172.5, 8, 2.75, ORNAMENTAL), (277.5, -167.5, 8, 2.75, ORNAMENTAL)]     # los dos serbales a los lados de la entrada de la Escuela 274
+           (263.5, -172.5, 8, 2.75, ORNAMENTAL), (277.5, -167.5, 8, 2.75, ORNAMENTAL),     # los dos serbales a los lados de la entrada de la Escuela 274
+           (193.7, 59.6, 8, 3, ORNAMENTAL), (186.2, 56.7, 8, 3, ORNAMENTAL), (182, 55.8, 6, 2.2, ORNAMENTAL), (177.3, 54, 6, 2.2, ORNAMENTAL)]     # frente a la casa de piedra y el turquesa del 775
 
 
 def sueltos_a_mano(a):
