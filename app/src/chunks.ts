@@ -131,10 +131,10 @@ export class Chunks {
    * Una vez por cuadro. `centro`: alrededor de qué punto se cargan; `rumbo`: hacia dónde se va, para pedir primero lo de adelante.
    * Las partes se arman en la cola común (cola.ts). Devuelve true si cambió algo que da sombra.
    */
-  actualizar(centro: { x: number; y: number; z: number }, camara: T.Vector3, rumbo = { x: 0, z: 0 }): boolean {
+  actualizar(centro: { x: number; y: number; z: number }, camara: T.Vector3, rumbo = { x: 0, z: 0 }, adelante?: { x: number; y: number; z: number }): boolean {
     let cambio = false; const { lado } = this.d, ahora = performance.now();
     for (const c of this.cuadrados) {
-      c.d = this.lejania(c, centro);
+      c.d = this.lejania(c, centro); if (adelante) c.d = Math.min(c.d, this.lejania(c, adelante)); // `adelante`: hacia dónde se va, para que llegue armado
       if (c.d > RADIO.suelta && c.estado !== 'lejos' && c.estado !== 'bajando') { cambio ||= c.estado === 'completo'; this.soltar(c); }
       const simple = c.estado !== 'completo' && (this.verLejanos || c.estado !== 'lejos');
       this.lejos?.casas.setVisibleAt(c.n, simple); this.lejos?.suelo.setVisibleAt(c.n, simple && this.lejania(c, camara) < SUELO_LEJOS);

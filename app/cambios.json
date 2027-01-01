@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.171.0",
+    "fecha": "2027-01-01",
+    "titulo": "La carga espera a que esté todo",
+    "cambios": [
+      "La pantalla de carga se va recién cuando están los árboles, las casas, las texturas y los modelos, no solo el terreno. La barra avanza según lo que falta.",
+      "Al viajar lejos por el mapa queda la imagen de antes, oscurecida, hasta que el otro lugar esté armado.",
+      "Cayendo en paracaídas o yendo rápido, lo de adelante se va armando antes de llegar.",
+      "Los vehículos que ya encontraste se bajan de antemano, y si algo todavía está llegando aparece el cartel «Cargando…».",
+      "Si la conexión no da, se puede entrar igual: ofrece un botón, y al rato entra solo."
+    ]
+  },
+  {
     "version": "0.170.1",
     "fecha": "2027-01-01",
     "titulo": "Iluminación «Simple» con reflejos",

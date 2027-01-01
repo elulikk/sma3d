@@ -124,6 +124,7 @@ Pedido del usuario: primero llenar todo en versión simple; después sumar detal
 - El centro queda a la espera de fotos propias: en Mapillary los árboles tapan casi todo lo que falta.
 
 ### Carga en etapas (v0.31, hecho)
+- (v0.171.0) La pantalla espera todo lo que se ve (`faltan` en `main.ts`: bajadas, manzanas, materiales y armado); los modelos se cuentan solos (`portero.ts`). Topes en `carga.ts`. Jugando: imagen quieta al viajar, precarga hacia adelante (`porDelante`) y cartel «Cargando…». Lo nuevo que se baje tiene que quedar contado ahí.
 - `carga.ts` (etapas), `cola.ts` (una sola cola, con unos ms por cuadro), `portero.ts` (nada se dibuja hasta tener su sombreador) y `calles.worker.ts`.
 - Queda algún cuadro de 54 a 99 ms al entrar por primera vez. Falta medir en un celular real y con internet lenta.
 

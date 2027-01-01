@@ -195,5 +195,5 @@ export function crearTrajeVuelo() {
   };
   /** Dónde está, en el mundo, la palma de esa mano. */
   const mano = (i: number, sale: T.Vector3) => { grupo.updateMatrixWorld(true); return bocas[i * 2].boca.getWorldPosition(sale); };
-  return { grupo, polvo, actualizar, disparar, mano, seguir, aterrizar, volver, propulsores, /** Para las pruebas. */ ponerModelo, /** Para las pruebas. */ estado: { pose, pesos, bocas, chorros, eje, get empuje() { return empuje; } } };
+  return { grupo, polvo, precargar: cargar, actualizar, disparar, mano, seguir, aterrizar, volver, propulsores, /** Para las pruebas. */ ponerModelo, /** Para las pruebas. */ estado: { pose, pesos, bocas, chorros, eje, get empuje() { return empuje; } } };
 }

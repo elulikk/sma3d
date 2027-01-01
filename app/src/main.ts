@@ -510,7 +510,7 @@ async function iniciar() {
   const colocar = (m: Modo) => {
     jugando = true; llegada = m === 'salto';
     j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = 0.02;
-    elegir(m);
+    elegir(m); precargar();
     if (pedida && m === 'volar' && j.ir(pedida[0], -pedida[1])) { j.y = j.suelo() + Math.max(2, pedida[2]); j.giro = pedida[3]; j.cabeceo = pedida[4]; }
     camaraPie.saltar(); personaje.rumbo = j.giro;
   };
@@ -579,10 +579,11 @@ async function iniciar() {
   const viajar = (x: number, z: number) => {
     if (llegada) { avisar('Primero aterrizá'); return false; }
     if (j.modo === 'salto') elegir('caminar'); // irse por el mapa corta el salto
+    $<HTMLDialogElement>('dMapa').close();
+    if (relieve.adentro(x, z, 30) && Math.hypot(x - j.x, z - j.z) > 200) carga.viaje(); // lejos: queda la imagen de donde estaba hasta que el otro lugar esté armado
     if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; } if (enVehiculo(j.modo)) manejo.traer(x, z, manejo.auto.giro);
     const v = montura(j.modo); if (v) { v.traer(x, z, j.giro); j.y = v.vuelo.y + OJOS[j.modo]; }
     campoPegado = false; camaraPie.saltar(); personaje.rumbo = j.giro;
-    $<HTMLDialogElement>('dMapa').close();
     return true;
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
@@ -605,8 +606,18 @@ async function iniciar() {
     else elegir(b.dataset.modo as Modo, b.dataset.estilo as Estilo | undefined);
     b.blur();
   }));
+  // Lo que ya se tiene se baja de antemano: así al subirse no aparece de a poco
+  const precargar = () => {
+    if (ganados.tiene('auto')) autoManejo.precargar();
+    if (ganados.tiene('bici')) biciManejo.precargar();
+    if (ganados.tiene('lancha')) void barco.precargar();
+    if (ganados.tiene('escoba')) void escoba.precargar();
+    if (ganados.tiene('hipogrifo')) void hipogrifo.precargar();
+    trajes.traje.precargar(); // también sin tenerlo: está flotando en la plaza, a la vista al caer
+  };
   // Los botones de arriba: solo lo que ya se tiene
   const marcarGanados = () => {
+    if (jugando) precargar();
     for (const b of document.querySelectorAll<HTMLElement>('#barraModos button')) b.hidden = !ganados.permite(b.dataset.modo as Modo, b.dataset.estilo as Estilo | undefined);
     $('nObjetos').textContent = `${ganados.cuantos}/${total()}`;
   };
@@ -720,6 +731,12 @@ async function iniciar() {
   };
   addEventListener('resize', ajustar); ajustar();
   let antes = performance.now(), t = 0, cuadro = 0, contados = 0, desde = antes;
+  // Adónde se está yendo, para tener armado el lugar antes de llegar: cayendo, el punto de llegada (desde el avión no se pide nada, por la altura); rápido, unos segundos más adelante
+  const porDelante = () => {
+    if (j.modo === 'salto' && salto.salto.fase !== 'piso') { const x = llegada ? CENTRO.x : j.x, z = llegada ? CENTRO.z : j.z; return { x, y: relieve.altura(x, z), z }; }
+    if (j.vel < 12) return undefined;
+    const d = Math.min(400, j.vel * 4); return { x: j.x - Math.sin(j.giro) * d, y: j.y, z: j.z - Math.cos(j.giro) * d };
+  };
   const dibujar = (ahora: number) => {
     if (dMapa.open && mapa) { antes = ahora; return; } // el mapa tapa todo
     const dt = Math.min(0.05, Math.max(0.001, (ahora - antes) / 1000)), ms = ahora - antes; antes = ahora; t += dt; cuadro++;
@@ -790,7 +807,7 @@ async function iniciar() {
     vias.seguir(j.x, j.z, alto); sendas.actualizar(camara.position); pegados.actualizar(camara.position.x, camara.position.z); terreno.actualizar(camara.position);
     // En la portada se va cargando la plaza, que es de donde se sale
     const plaza = !jugando && !carga.tapado, centro = jugando || !plaza ? camara.position : { x: salida.x, y: j.suelo(salida.x, salida.z), z: salida.z };
-    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) })) motor.sombrasViejas(); if (cercos.actualizar(camara.position.x, camara.position.z)) motor.sombrasViejas(); if (rutas.actualizar(camara.position)) motor.sombrasViejas();
+    if (chunks.actualizar(centro, camara.position, { x: -Math.sin(j.giro), z: -Math.cos(j.giro) }, jugando ? porDelante() : undefined)) motor.sombrasViejas(); if (cercos.actualizar(camara.position.x, camara.position.z)) motor.sombrasViejas(); if (rutas.actualizar(camara.position)) motor.sombrasViejas();
     if ((jugando && alto < 60) || carga.adelanta) { RIPIO_N.pedir(__VERSION__); CESPED.pedir(__VERSION__); pedirAsfalto(__VERSION__); pedirPisos(__VERSION__); }
     for (const h of hitos.children) acercar(h, h.position.distanceTo(camara.position) < CERCA + 25);
     singulares.actualizar(camara.position, ajustes.valores.detalleCasas); islita.actualizar(camara.position, ajustes.valores.detalleCasas);
@@ -806,7 +823,7 @@ async function iniciar() {
     if (jugando) leviatan.paso(dt, t, { x: j.x, z: j.z, alto });
     vidaLejana(dt);
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, salto.grupo, escoba.grupo, escoba.suelta, hipogrifo.grupo, hipogrifo.suelta, ...dios!.preparar, ...[humo?.objeto, ventanas, focos, autos?.objeto].filter((o) => !!o)]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, personaje.grupo, objetos.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, salto.grupo, escoba.grupo, escoba.suelta, hipogrifo.grupo, hipogrifo.suelta, ...dios!.preparar, ...[humo?.objeto, ventanas, focos, autos?.objeto].filter((o) => !!o)]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta
@@ -831,17 +848,19 @@ async function iniciar() {
       $('dCamara').textContent = `${cardinal(c.rumbo)} ${c.rumbo.toFixed(0)}° · incl. ${c.inclinacion.toFixed(0)}° · ojo ${c.ojo.toFixed(1)} m · campo ${c.campo.toFixed(0)}° · E ${j.x.toFixed(0)} N ${(-j.z).toFixed(0)}`;
     }
   };
-  const cerca = () => (jugando && !!chunks.faltan ? chunks.faltan : 0) + (arboles?.faltan ?? 0) + (jugando ? Math.ceil((pasto.cuenta().faltan + (maleza?.cuenta().faltan ?? 0)) / 20) : 0);
+  const cerca = () => (arboles?.faltan ?? 0) + (jugando ? Math.ceil((pasto.cuenta().faltan + (maleza?.cuenta().faltan ?? 0)) / 20) : 0);
   carga.enganchar({
     render, portero, dibujar, colocar,
     faltan: () => {
-      const manzanas = jugando ? chunks.faltanEn(150) : 0, cortes = terreno.caminos.faltan, programas = portero.faltan, bajando = pedidos.faltan + imagenes.faltan, cuadrados = jugando ? chunks.faltan : 0;
-      return { programas, resto: bajando + cola.faltan + cerca() + vias.faltan + cortes, cerca: manzanas + cortes + vias.faltan + portero.faltanDe([terreno.grupo, chunks.grupo, agua.grupo, cielo]),
-        que: cuadrados ? `faltan ${cuadrados} manzanas` : bajando ? 'casas, árboles y texturas' : cola.faltan ? 'casas y árboles' : programas ? `faltan ${programas} materiales` : 'pasto y plantas' };
+      const cuadrados = chunks.faltan, programas = portero.faltan, bajando = pedidos.faltan + imagenes.faltan, armando = cola.faltan + cerca() + vias.faltan + terreno.caminos.faltan;
+      return { falta: { bajadas: bajando, manzanas: cuadrados, materiales: programas, armado: armando },
+        que: cuadrados ? `faltan ${cuadrados} manzanas` : bajando ? `bajando casas, árboles, modelos y texturas (${bajando})` : armando ? 'plantando y armando' : `faltan ${programas} materiales` };
     }, sombras: () => motor.porHacer, alTerminar: (si) => { motor.tranquilo = si; },
     // Con la portada a la vista se va dejando lista la plaza, que es de donde se suele salir
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
+    // Jugando, sin tapar: lo que está por aparecer cerca o se está bajando
+    pendiente: () => (jugando ? imagenes.faltan + pedidos.faltan + chunks.faltanEn(200) : 0),
   });
   if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { objetos, ganados, escoba, hipogrifo, salto, personaje, camaraPie, ambiente, manejo: autoManejo, biciManejo, barco, derrumbe, bolas, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 

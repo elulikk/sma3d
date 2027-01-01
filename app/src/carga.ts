@@ -12,15 +12,24 @@ import type { Portero } from './portero';
  */
 const ETAPAS = { bajar: [0, 0.35, 'Bajando el terreno y el pueblo'], armar: [0.35, 0.45, 'Armando cerros y calles'], placa: [0.45, 1, 'Preparando la vista'] } as const;
 /** Los ajustes que cambian sombreadores o traen modelos: estos se preparan antes de mostrarse. */
-const PESADAS: Clave[] = ['calidadRender', 'sombras', 'agua', 'relieve', 'reflejos', 'oclusion', 'brillo', 'bruma', 'nubes', 'efectosClima', 'efectosHora', 'edificiosLejanos', 'detalleCasas', 'arbolesRealistas', 'bosqueLejano', 'arbolesUltra', 'banderines'];
-const GRACIA = 2000; // ms que se espera lo de más lejos cuando lo de alrededor ya está: después se entra y lo demás llega jugando
-const TARDA = 10000, RENDIRSE = 25000; // ms sin que avance nada: se avisa, y después se entra con lo que haya
+const PESADAS: Clave[] = ['calidadRender', 'sombras', 'agua', 'relieve', 'reflejos', 'oclusion', 'brillo', 'bruma', 'nubes', 'efectosClima', 'efectosHora', 'edificiosLejanos', 'detalleCasas', 'arbolesRealistas', 'bosqueLejano', 'arbolesUltra', 'banderines', 'arbustos', 'riscos', 'cordillera', 'caminos', 'orillas'];
+const QUIETO = 600; // ms sin nada pendiente para darlo por listo: unas bajadas piden otras (el índice, después los modelos, después las teselas)
+const RESTOS = 3500; // ms que se espera algo que se saltea o una sombra que no termina nunca, cuando todo lo demás ya está
+const TARDA = 10000, RENDIRSE = 25000; // ms sin que avance nada: se ofrece entrar igual, y después se entra solo con lo que haya
+const OFRECE = 20000; // ms en total: desde acá también se ofrece entrar igual, aunque siga avanzando
+const TOPE = { portada: 45000, entrada: 90000, jugando: 30000 }; // ms en total: pase lo que pase, se entra. En la portada y jugando no hay botón a la vista, por eso menos
+const AVISA = 700; // jugando: ms que algo tiene que estar faltando para decir «Cargando…»
+/** Cuánto pesa en la barra cada cosa que falta. */
+const PESOS = { bajadas: 0.35, manzanas: 0.25, materiales: 0.25, armado: 0.15 } as const;
+export type Falta = Record<keyof typeof PESOS, number>;
 
 export interface Mundo3D {
   render: T.WebGLRenderer; portero: Portero;
   dibujar(ahora: number): void; colocar(m: Modo): void; entrar(): void; adelantar(): void; avisar(t: string): void;
-  /** Lo que falta para poder entrar. `cerca`: lo que rodea al que mira, sin lo que no se entra; `que`: con qué anda. `sombras`: mapas por rehacer; `alTerminar`: ya se puede con ellos. */
-  faltan(): { programas: number; resto: number; cerca: number; que: string }; sombras(): number; alTerminar(si: boolean): void;
+  /** Jugando, sin tapar: cuánto hay cerca que todavía no apareció. */
+  pendiente(): number;
+  /** Lo que falta para que lo que se ve esté listo, por tipo; `que`: con qué anda. `sombras`: mapas por rehacer; `alTerminar`: ya se puede con ellos. */
+  faltan(): { falta: Falta; que: string }; sombras(): number; alTerminar(si: boolean): void;
 }
 const $ = <E extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as E;
 const espera = (ms: number) => (document.hidden ? respirar() : new Promise<void>((r) => setTimeout(r, ms)));
@@ -35,6 +44,7 @@ export class Carga {
   /** Qué se está preparando, para el cartel. */ que = 'la calidad';
   private m!: Mundo3D; private modo: Modo | null = null; private vuelta = 0; private p = 0; private nombre = ''; private dicho = 0; private revisar = false; private adentro = false;
   private quieta?: HTMLCanvasElement;
+  private viajando = false; private mirado = 0; private desdeFalta = 0;
 
   constructor() {
     $('elegir').hidden = false; this.escuchar(); $('igual').onclick = () => { this.rendirse = true; };
@@ -74,7 +84,7 @@ export class Carga {
   /** Primera vista. */
   async portada() {
     if (this.modo) return this.entrar();
-    if (!(await this.preparar()) || this.modo) return;
+    if (!(await this.preparar(undefined, TOPE.portada)) || this.modo) return;
     this.destapar(); this.adelanta = true; $('elegir').querySelector<HTMLElement>('[data-modo]')?.focus({ preventScroll: true });
     $('barraCarga').classList.add('lista'); $('estado').textContent = 'El terreno real, 24 por 24 kilómetros.';
   }
@@ -92,29 +102,43 @@ export class Carga {
     this.m.render.setAnimationLoop((t) => this.cuadro(t));
   }
   private cuadro(t: number) {
-    if (this.revisar) { this.revisar = false; if (this.hayQuePreparar()) { void this.enVivo(); return; } this.quieta?.remove(); this.quieta = undefined; }
+    if (this.revisar) { this.revisar = false; if (this.viajando || this.hayQuePreparar()) { void this.enVivo(); return; } this.quieta?.remove(); this.quieta = undefined; }
     this.m.dibujar(t);
     if (this.adelanta) this.m.adelantar();
+    if (this.adentro && t - this.mirado > 250) { this.mirado = t; this.avisarFalta(t); }
+  }
+  /** El cartel chico de «Cargando…» mientras se juega. */
+  private avisarFalta(t: number) {
+    const n = this.m.pendiente(), cartel = $('preparando'); this.desdeFalta = n ? this.desdeFalta || t : 0;
+    cartel.hidden = !(n && t - this.desdeFalta > AVISA); if (!cartel.hidden) cartel.textContent = 'Cargando…';
   }
 
   /** Dibuja con la imagen tapada hasta que no falte nada. Devuelve false si mientras tanto empezó otra preparación (se eligió otro modo). */
-  private async preparar(alAvanzar = (p: number, detalle: string) => this.etapa('placa', p, detalle)): Promise<boolean> {
-    const yo = ++this.vuelta, { m } = this, inicio = performance.now(); this.rendirse = false;
-    let quietos = 0, menos = Infinity, mas = 1, ultimo = -1e9, avance = inicio, hechos = m.portero.hechos, desde = 0; this.borrador = true;
+  private async preparar(alAvanzar = (p: number, detalle: string) => this.etapa('placa', p, detalle), tope: number = TOPE.entrada): Promise<boolean> {
+    const yo = ++this.vuelta, { m } = this, inicio = performance.now(), mas: Partial<Falta> = {}; this.rendirse = false;
+    let quietos = 0, menos = Infinity, ultimo = -1e9, avance = inicio, hechos = m.portero.hechos, listo = 0, restos = 0, vueltas = 0; this.borrador = true;
     m.dibujar(performance.now()); m.portero.recorrer();
     for (;;) {
-      await espera(quietos ? 0 : 4); if (yo !== this.vuelta) return false;
-      const ahora = performance.now(), { programas, resto, cerca, que } = m.faltan(), antes = programas * 3 + resto + (m.portero.salteados ? 1 : 0), f = antes + m.sombras();
-      desde = cerca ? 0 : desde || ahora; const basta = !!desde && ahora - desde > GRACIA; // lo de alrededor ya está: no se espera más por lo lejano
+      await espera(quietos ? 30 : 4); if (yo !== this.vuelta) return false;
+      const ahora = performance.now(), { falta, que } = m.faltan(), salteados = m.portero.salteados ? 1 : 0, sombras = m.sombras();
+      const antes = falta.bajadas + falta.manzanas + falta.materiales + falta.armado, f = antes * 2 + salteados + sombras;
       if (this.modo && this.modo !== 'volar') m.adelantar(); // el pasto y los árboles se piden desde ya, no cuando les toca crecer
-      m.alTerminar(!antes || basta);
+      m.alTerminar(!antes);
       if (f < menos || m.portero.hechos !== hechos) avance = ahora;
-      menos = f; hechos = m.portero.hechos; mas = Math.max(mas, f); alAvanzar(1 - f / mas, `: ${antes ? que : 'sombras'}`);
-      if (f && !(basta && (!m.sombras() || ahora - desde > GRACIA + 1500))) { quietos = 0; this.borrador = true; } else this.borrador = false; // los últimos, ya como se van a ver
-      if (!this.borrador && ++quietos > 3) { if (antes) m.avisar('Lo que está más lejos va a ir apareciendo'); await this.placa(); return yo === this.vuelta; }
-      if (ahora - avance > TARDA) $('igual').hidden = false;
-      if (this.rendirse || ahora - avance > RENDIRSE) { console.warn('se entra sin', m.faltan()); this.borrador = false; m.dibujar(ahora); m.avisar('Faltan algunas cosas: van a ir apareciendo'); return true; }
-      if (programas && ahora - ultimo < 120) { cola.empezar(20); m.portero.seguir(); cola.correr(); continue; } // la placa está compilando: no se la distrae
+      menos = f; hechos = m.portero.hechos;
+      // La barra: de cada tipo, cuánto se hizo de lo más que llegó a faltar. Uno que todavía no pidió nada no cuenta como hecho al principio
+      let p = 0; vueltas++;
+      for (const k of Object.keys(PESOS) as (keyof Falta)[]) { const n = falta[k], max = (mas[k] = Math.max(mas[k] ?? 0, n)); p += PESOS[k] * (max ? 1 - n / max : vueltas > 20 ? 1 : 0); }
+      alAvanzar(Math.min(0.99, p), `: ${antes ? que : 'últimos detalles'}`);
+      restos = antes ? 0 : restos || ahora; // lo que se saltea o una sombra que no termina no pueden trabar la entrada
+      const limpio = !antes && ((!salteados && !sombras) || ahora - restos > RESTOS);
+      this.borrador = antes > 0; // lo último, ya como se va a ver
+      listo = limpio ? listo || ahora : 0;
+      if (limpio && ++quietos > 3 && ahora - listo >= QUIETO) { alAvanzar(1, ''); await this.placa(); return yo === this.vuelta; }
+      if (!limpio) quietos = 0;
+      if (ahora - avance > TARDA || ahora - inicio > OFRECE) $('igual').hidden = false;
+      if (this.rendirse || ahora - avance > RENDIRSE || ahora - inicio > tope) { console.warn('se entra sin', falta); this.borrador = false; m.dibujar(ahora); m.avisar('Faltan algunas cosas: van a ir apareciendo'); return true; }
+      if (falta.materiales && ahora - ultimo < 120) { cola.empezar(20); m.portero.seguir(); cola.correr(); continue; } // la placa está compilando: no se la distrae
       m.dibujar(ahora); m.portero.recorrer(); ultimo = performance.now();
     }
   }
@@ -131,14 +155,25 @@ export class Carga {
   /** Justo antes de aplicar un cambio de ajustes: guarda la imagen de como estaba. */
   cambio(claves: Clave[]) {
     if (this.tapado || this.quieta || !claves.some((c) => PESADAS.includes(c))) return;
-    this.m.dibujar(performance.now()); const l = this.m.render.domElement, q = document.createElement('canvas'); q.width = l.width; q.height = l.height;
-    q.getContext('2d')!.drawImage(l, 0, 0); q.id = 'quieta'; l.after(q); this.quieta = q; this.revisar = true;
+    this.congelar(); this.revisar = true;
   }
-  private hayQuePreparar() { const { portero } = this.m; portero.recorrer(); const { programas, resto } = this.m.faltan(); return programas + resto > 0; }
+  /** Justo antes de saltar a otro lugar: queda la imagen de este hasta que el otro esté armado. */
+  viaje() {
+    if (this.tapado || !this.adentro) return;
+    this.congelar(); this.quieta!.classList.add('viaje'); this.viajando = this.revisar = true; this.que = 'el lugar';
+  }
+  private congelar() {
+    if (this.quieta) return;
+    this.m.dibujar(performance.now()); const l = this.m.render.domElement, q = document.createElement('canvas'); q.width = l.width; q.height = l.height;
+    q.getContext('2d')!.drawImage(l, 0, 0); q.id = 'quieta'; l.after(q); this.quieta = q;
+  }
+  private hayQuePreparar() { const { portero } = this.m; portero.recorrer(); const { falta } = this.m.faltan(); return Object.values(falta).some((n) => n > 0); }
   private async enVivo() {
     this.tapado = cola.cargando = this.m.portero.tapado = true; this.m.render.setAnimationLoop(null);
+    this.viajando = false; this.desdeFalta = 0;
     const cartel = $('preparando'), reloj = setTimeout(() => { cartel.hidden = false; }, 250); // si es un instante, ni se dice
-    const bien = await this.preparar((p) => { cartel.textContent = `Preparando ${this.que}… ${Math.round(p * 100)} %`; });
+    cartel.hidden = true; cartel.textContent = `Preparando ${this.que}…`;
+    const bien = await this.preparar((p) => { cartel.textContent = `Preparando ${this.que}… ${Math.round(p * 100)} %`; }, TOPE.jugando);
     clearTimeout(reloj); cartel.hidden = true; this.que = 'la calidad'; if (!bien) return;
     this.destapar(); const q = this.quieta; this.quieta = undefined; if (q) { q.classList.add('irse'); setTimeout(() => q.remove(), 300); }
   }

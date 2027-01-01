@@ -32,6 +32,8 @@ export class Barco {
     this.jinete = new Jinete(this.marco, { asiento: new T.Vector3(0, 0.46, 0), puno: new T.Vector3(0.13, 0.5, 0.48), rodilla: [1, 0.5] });
   }
 
+  /** Baja el modelo antes de que haga falta. */
+  precargar() { return this.cargar(); }
   private cargar() {
     return (this.pedido ??= Promise.all([new GLTFLoader().loadAsync(`./texturas/auto/lancha.glb?v=${__VERSION__}`), this.jinete.cargar()]).then(([{ scene }]) => this.armar(scene))
       .catch((e) => { this.pedido = undefined; console.warn('lancha', e); this.casa.avisar('No se pudo cargar la lancha: revisá la conexión'); }));

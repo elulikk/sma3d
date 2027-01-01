@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { cola, traer } from './cola';
 
 /**
@@ -54,8 +55,9 @@ export class Portero {
     if (esc) return n ? 'e' + n : 'e';
     const d = m as T.MeshDepthMaterial; n += (d.side as number) * 16 + (d.map ? 64 : 0) + (d.alphaMap ? 128 : 0) + (d.alphaTest > 0 ? 256 : 0); return 's' + n;
   }
-  /** Los transparentes de dos caras cambian de versión en cada cuadro: three los dibuja en dos pasadas. */
-  private version(m: T.Material) { return m.transparent && m.side === T.DoubleSide && !m.forceSinglePass ? -1 : m.version; }
+  /** Los transparentes de dos caras cambian de versión en cada cuadro: three los dibuja en dos pasadas, y mientras tanto les cambia de qué lado son. */
+  private version(m: T.Material) { if (m.transparent && m.side === T.DoubleSide && !m.forceSinglePass) this.dobles.add(m); return this.dobles.has(m) ? -1 : m.version; }
+  private dobles = new WeakSet<T.Material>();
   private listo(m: T.Material, o: T.Object3D, esc: T.Object3D | null) { const e = this.estados.get(m); return !!e && e.ver === this.version(m) && e.de.get(this.clave(m, o, esc)) === true; }
 
   private apto(mat: T.Material, obj: T.Object3D, esc: T.Object3D | null, cam: T.Camera, objetivo?: T.WebGLRenderTarget | null) {
@@ -108,12 +110,6 @@ export class Portero {
   }
   get faltan() { return this.faltas.length + this.compilando.length + this.subiendo.size; }
 
-  /** Lo que falta de unos grupos en particular. */
-  faltanDe(grupos: T.Object3D[]) {
-    const de = (o: T.Object3D | null): boolean => !!o && (grupos.includes(o) || de(o.parent));
-    let n = 0; for (const f of this.faltas) n += +de(f.obj); for (const { f } of this.compilando) n += +de(f.obj); return n;
-  }
-
   private compilar(f: Falta) {
     const { render, escena } = this, { mat, obj } = f, m = mat as any, antes = render.getRenderTarget(), eran = LADOS.map((l) => m[l]), { fog, environment } = escena, cortes = render.clippingPlanes;
     const uno = Object.create(obj, { material: { value: mat } }), falso = { traverse: (fn: (o: unknown) => void) => fn(uno), traverseVisible: () => {} };
@@ -148,6 +144,7 @@ export function ponerPortero(...[render, ...resto]: ConstructorParameters<typeof
   return (portero = new Portero(render, ...resto));
 }
 
+/** Imágenes y modelos que se están bajando. */
 export const imagenes = { faltan: 0 };
 /** Baja una imagen, la abre fuera del hilo principal y la sube a la placa cuando le toca. Recién ahí la textura la muestra. */
 export async function llenar(t: T.Texture<any>, url: string) {
@@ -159,7 +156,12 @@ export async function llenar(t: T.Texture<any>, url: string) {
     t.needsUpdate = true; await portero?.subir(t);
   } finally { bajandose.delete(t); imagenes.faltan--; }
 }
-/** Hace que todos los `TextureLoader` de la app usen `llenar`. */
+/** Hace que todos los `TextureLoader` de la app usen `llenar`, y cuenta los modelos que se están bajando: la pantalla de carga los espera. */
 export function abrirAparte() {
+  const bajar = GLTFLoader.prototype.load;
+  GLTFLoader.prototype.load = function (url, bien, avance, mal) {
+    imagenes.faltan++;
+    bajar.call(this, url, (g) => { imagenes.faltan--; bien(g); }, avance, (e) => { imagenes.faltan--; mal?.(e); });
+  };
   T.TextureLoader.prototype.load = function (url, bien, _avance, mal) { const t = new T.Texture<any>(); llenar(t, this.path + url).then(() => bien?.(t), (e) => mal?.(e)); return t; };
 }

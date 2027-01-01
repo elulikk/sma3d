@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { hayRelieve, soltarSinRelieve } from './normales';
+import { pedidos as bajadas } from './cola';
 
 /**
  * Césped, hormigón y asfalto de cerca, con relieve (Poly Haven, CC0; herramientas/pisos_detalle.py). Van con el ajuste de relieve, de Media para arriba:
@@ -12,7 +13,7 @@ const vacia = new T.DataArrayTexture(new Uint8Array(4 * NOMBRES.length).fill(128
 export const PISOS_U = { tPisos: { value: vacia as T.DataArrayTexture }, cuantoP: { value: 0 }, pisoK: { value: [0, 1, 2].map(() => new T.Vector3(1, 1, 1)) } };
 let pedidos = false;
 /** Se llama en cada cuadro cerca del piso: la primera vez, si el relieve está prendido, los baja. */
-export function pedirPisos(version: string) { if (!pedidos && hayRelieve()) { pedidos = true; cargar(version).catch((e) => console.info('sin detalle de pisos:', e)); } }
+export function pedirPisos(version: string) { if (!pedidos && hayRelieve()) { pedidos = true; bajadas.seguir(cargar(version)).catch((e) => console.info('sin detalle de pisos:', e)); } }
 
 async function cargar(version: string) {
   const imagenes = await Promise.all(NOMBRES.map(async (n) => { const r = await fetch(`./texturas/suelos/${n}?v=${version}`); if (!r.ok) throw new Error(`${n}: ${r.status}`); return createImageBitmap(await r.blob()); }));

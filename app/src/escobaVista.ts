@@ -42,6 +42,8 @@ export class EscobaVista {
 
   /** La sombra va aparte: se queda en el piso. */ get suelta() { return this.sombra; }
 
+  /** Baja el modelo antes de que haga falta. */
+  precargar() { return this.cargar(); }
   private cargar() {
     return (this.pedido ??= Promise.all([new GLTFLoader().loadAsync(`./texturas/escoba/escoba.glb?v=${__VERSION__}`), this.jinete.cargar()]).then(([{ scene }]) => this.armar(scene))
       .catch((e) => { this.pedido = undefined; console.warn('escoba', e); this.casa.avisar('No se pudo cargar la escoba: revisá la conexión'); }));

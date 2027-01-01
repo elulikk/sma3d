@@ -36,6 +36,8 @@ export class HipogrifoVista {
 
   /** La sombra va aparte: se queda en el piso. */ get suelta() { return this.sombra; }
 
+  /** Baja el modelo antes de que haga falta. */
+  precargar() { return this.cargar(); }
   private cargar() {
     return (this.pedido ??= Promise.all([new GLTFLoader().loadAsync(`./texturas/hipogrifo/caballo.glb?v=${__VERSION__}`), this.jinete.cargar()]).then(([g]) => this.armar(g.scene, g.animations))
       .catch((e) => { this.pedido = undefined; console.warn('hipogrifo', e); this.casa.avisar('No se pudo cargar el hipogrifo: revisá la conexión'); }));
