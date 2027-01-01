@@ -4,6 +4,7 @@ import { azarDe } from './suelos';
 import type { MaterialesEdificios } from './edificios';
 import { GENDARMERIA, cartelesGendarmeria, gendarmeria } from './gendarmeria';
 import { CARDON, cardon, cartelesCardon } from './cardon';
+import { plazaCentro } from './plazaCentro';
 import { ENTRADA } from './plazaSanMartin';
 import { ELORDI, cartelesElordi, elordi } from './elordi';
 import { CAUPOLICAN, cartelesCaupolican, caupolican } from './caupolican';
@@ -400,6 +401,9 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
   };
   { // la entrada de la plaza San Martín (plazaSanMartin.ts), por encima de la vereda
     const p = new Piezas(), g = new T.Group(); tendido(p, 0x77726a, (x, z) => altura(x, z), ENTRADA, 0.2, 1.5); g.add(armar(p)); grupo.add(g); piezas.push({ g, fino: new T.Group(), lejos: 3000 });
+  }
+  { // el redondel de la plaza: pisos, cantero, grada y mástiles (plazaCentro.ts)
+    const c = plazaCentro(altura), g = new T.Group(); sumar(g, c, 3000); g.add(c.pisos); grupo.add(g);
   }
   for (const e of estaciones) {
     const r = rango(pares(e.planta)), esquinas = [[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]].map(([x, z]) => aMundo(e, x, z));

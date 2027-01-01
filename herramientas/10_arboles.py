@@ -17,6 +17,7 @@ Se corre después de 8_bajar_copas.py y 9_muebles.py, y antes de 11_chunks.py, q
 """
 import json, os, shutil, sys, zlib
 from concurrent.futures import ThreadPoolExecutor
+import math
 import numpy as np
 import shapely
 from rasterio.features import rasterize
@@ -340,6 +341,20 @@ SUELTOS = [(172.5, 50.7, 6, 1.75, ORNAMENTAL), (178, 53, 6.5, 1.75, ORNAMENTAL),
            (193.7, 59.6, 8, 3, ORNAMENTAL), (186.2, 56.7, 8, 3, ORNAMENTAL), (182, 55.8, 6, 2.2, ORNAMENTAL), (177.3, 54, 6, 2.2, ORNAMENTAL)]     # frente a la casa de piedra y el turquesa del 775
 
 
+# El redondel de la plaza San Martín, árbol por árbol, por capturas de calle de 2016 (solo miradas): (rumbo desde el monumento, a cuántos metros,
+# alto, radio de copa, tipo). Los huecos son los senderos y la vista de la torre. Especies y medidas a ojo.
+PLAZA_SM = [(350, 31, 24, 4, PINO), (5, 35, 22, 4, PINO), (15, 29, 16, 5, ARAUCARIA), (20, 39, 18, 5, ARAUCARIA), (50, 41, 15, 4.5, ARAUCARIA), (57, 31, 7, 2.5, ORNAMENTAL),
+            (75, 37, 23, 5, PINO), (86, 39, 24, 5, CONIFERA), (95, 37, 21, 4.5, PINO), (116, 37, 22, 5, CONIFERA), (124, 42, 20, 4.5, PINO),
+            (222, 32, 17, 5.5, ARAUCARIA), (234, 39, 15, 5, ARAUCARIA), (261, 31, 14, 7, ORNAMENTAL), (275, 39, 15, 7, ORNAMENTAL),
+            (302, 32, 19, 3, CONIFERA), (309, 31, 21, 3.2, CONIFERA), (318, 38, 22, 3.5, CONIFERA), (329, 32, 18, 5.5, ARAUCARIA), (337, 41, 16, 5, ARAUCARIA), (342, 28, 13, 6, ORNAMENTAL)]
+
+
+def plaza_san_martin(a):
+    """Adentro de los 44 m del monumento, solo los árboles de las fotos: salen los que detectó el mapa."""
+    e, n = 80.4, 69.7; a = a[np.hypot(a[:, 0] - e, a[:, 1] - n) > 44]
+    return np.r_[a, [(e + r * math.sin(math.radians(g)), n + r * math.cos(math.radians(g)), alto, copa, 0, tipo) for g, r, alto, copa, tipo in PLAZA_SM]]
+
+
 def sueltos_a_mano(a):
     for x, y, radio in [(-116, -96, 10), (137, 61, 9), (150, 82, 6), (403.5, 285.5, 5), (388.5, 300.5, 6), (203.5, 49.4, 2.5), (163.5, 32.5, 3)]:     # el frente del 779 (sin árboles en las fotos); la esquina de San Martín y Rivadavia: vereda sin árboles grandes (estimado por las notas)
         a = a[np.hypot(a[:, 0] - x, a[:, 1] - y) > radio]
@@ -456,7 +471,7 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
         a = np.load(CRUDO / "arboles_base.npy")
     else:
         a = arbolar(); np.save(CRUDO / "arboles_base.npy", a)
-    a = sin_coniferas(sueltos_a_mano(a), centro, edificios, [pol(q) for q in centro["asfalto"]], espacios, (CONIFERA, PINO), ORNAMENTAL, azar)
+    a = sin_coniferas(plaza_san_martin(sueltos_a_mano(a)), centro, edificios, [pol(q) for q in centro["asfalto"]], espacios, (CONIFERA, PINO), ORNAMENTAL, azar)
     a = de_vereda(a, centro, prohibido, edificios + galerias + [p for _, p in faltantes()], puertas, postes_xy, azar, ORNAMENTAL, CIRUELO)
     ciudad = en(urbano, a[:, 0], a[:, 1]); q = np.nonzero(ciudad & (a[:, 5] == PINO))[0]; ciudad[q[np.unique(pinares.query(shapely.points(a[q, :2]), predicate="within")[0])]] = False      # los pinares plantados no se podan
     a = urbanos(a, centro, ciudad, espacios, [pol(q) for q in mundo["rios"]], edificios + galerias + [p for _, p in faltantes()], range(10), azar)

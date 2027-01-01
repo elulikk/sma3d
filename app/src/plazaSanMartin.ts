@@ -32,7 +32,6 @@ export const COSAS_PLAZA: Cosa[] = [
   cosa('bus', 'bus-turistico', 15, -4.2, CALLE),
   cosa('cono-1', 'cono', 20.4, -4.9, 0), cosa('cono-2', 'cono', 22, -3.6, 0),
   cosa('banco-1', 'banco', 32.5, 11, A_ROSAS), cosa('banco-2', 'banco', 44, 9, A_FREI),
-  cosa('mastil-1', 'mastil', 32.6, 24, CALLE, { alto: 9 }), cosa('mastil-2', 'mastil', 35, 26.5, CALLE, { alto: 7.5 }),
   cosa('cartel', 'cartel-poste', 31.5, 19, CALLE, { color: '#3c5a3a', fondo: '#eef0ec', banda: '#2f7a46', ancho: 0.6, alto: 1.1, base: 0.5 }),
   cosa('muro', 'murete', 24, 18, CALLE, { largo: 8, alto: 0.9, color: '#8d8f8e' }),
   cosa('caja', 'caja-electrica', 56.5, 7, CALLE, { ancho: 1.1, alto: 1.7 }),

@@ -49,7 +49,7 @@ for k in range(24):
         if k % 4 == 0:
             c = a + .075; poner("cesto", jardin + np.array([math.cos(c), math.sin(c)]) * 23.6, -d)
     elif k % 2 and libre(a, .1):
-        poner("farol", jardin + d * 23.9, -d)
+        poner("farola-led", jardin + d * 25.4, -d)
 for l in sendas:
     a, b = l[0], l[-1]; L = np.linalg.norm(b - a); t = (b - a) / L; n = np.array([t[1], -t[0]])
     poner("farol", a + t * L / 2 + n * 1.7, -n)
