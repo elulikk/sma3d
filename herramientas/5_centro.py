@@ -95,9 +95,6 @@ for m in polygonize(unary_union([l for l, _ in calles])):
             if s.area > 400 and en_detalle(s.centroid.x, s.centroid.y) and not abierta(s):
                 manzanas.append(s.simplify(0.03)); esquinas.append(q)
 
-# Dársenas: el cordón se mete en la vereda por unos metros y queda como un tercer carril. Por captura de calle (parada de taxi de la plaza Sarmiento, sobre
-# Elordi frente a Pampero): el largo y los 2,5 m de hondo son estimados. Los cuatro puntos del borde nuevo y, detrás, dos en la calzada.
-DARSENAS = [[(428.19, 194.09), (430.86, 195.23), (432.19, 198.51), (421.64, 223.36), (418.36, 224.68), (415.69, 223.55)]]
 darsenas = unary_union([Polygon(d) for d in DARSENAS])
 manzanas = [m.difference(darsenas) if m.intersects(darsenas) else m for m in manzanas]
 assert all(m.geom_type == "Polygon" for m in manzanas), "una dársena partió una manzana"
@@ -491,7 +488,7 @@ anillo = lambda a: [round(v, 2) for p in a.coords[:-1] for v in p]
 sal = {"origen": [ox, oy], "alto": ALTO, "borde": BORDE, "tierra": {k: l for k, l in enumerate(contornos) if l}, "manzanas": [anillo(m.exterior) for m in solidos], "isletas": [anillo(m.exterior) for m in isletas], "separador": anillo(separador.exterior), "lotes": [anillo(l.exterior) for l in lotes],
        "rampas": {"fondo": RAMPA["fondo"], "filo": RAMPA["filo"], "lineas": {k: [[round(v, 2) for p in l.coords for v in p] for l in lineas_de(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g)] for k, g in rampas.items()}},
        "asfalto": [[anillo(a) for a in [p.exterior, *p.interiors]] for p in getattr(asfalto, "geoms", [asfalto])],
-       "hormigon": hormigonados() + [[431.39, 196.54, 419.67, 224.15, 3.4]],
+       "hormigon": [[431.39, 196.54, 419.67, 224.15, 3.4]] + hormigonados(),     # la dársena primero: la avenida se pinta al final
        "veredas": veredas, **{k: plano(t) for k, t in capas.items()}}
 (CRUDO / "centro.json").write_text(json.dumps(sal, separators=(",", ":")), encoding="utf-8")
 

@@ -32,6 +32,10 @@ DETALLE = [(PLAZA, 1000), (ALTOS_DEL_SOL, 500)]
 SARMIENTO = 1339880962          # way de OpenStreetMap
 CANTEROS = [(440.5, 180.5), (452.5, 173.5)]     # hay un maitén en el medio de cada uno
 
+# Dársenas: el cordón se mete en la vereda por unos metros y queda como un tercer carril. Por captura de calle (parada de taxi de la plaza Sarmiento, sobre
+# Elordi frente a Pampero): el largo y los 2,5 m de hondo son estimados. Los cuatro puntos del borde nuevo y, detrás, dos en la calzada.
+DARSENAS = [[(428.19, 194.09), (430.86, 195.23), (432.19, 198.51), (421.64, 223.36), (418.36, 224.68), (415.69, 223.55)]]
+
 # Arboledas cerradas que el mapa de copas no trae (son de después de sus fotos), por fotos de calle de mayo de 2026. Dónde está cada tronco es supuesto.
 # Parques Nacionales: toda la franja sobre la avenida, desde Mariano Moreno hasta Emilio Frei.
 ARBOLEDAS = [[(1, -21), (57, 5), (46, 33), (30, 26), (-9, 6)],
