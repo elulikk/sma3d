@@ -71,6 +71,8 @@ import { DESPEGUE, Jugador, suave, type Modo } from './jugador';
 import { Controles } from './controles';
 import { Calzada } from './calzada';
 import { Manejo } from './manejo';
+import { Personaje } from './personaje';
+import { CamaraPie } from './camaraPie';
 import { Aterrizaje } from './aterrizaje';
 import { campoVolando } from './poses';
 import { crearTrajeVuelo } from './vuelo';
@@ -275,6 +277,23 @@ async function iniciar() {
     tumbar: (x, z, dx, dz, v) => { const t = arboles?.troncos(x, z, 2.5).find((q) => !roto(q.x, q.z) && Math.hypot(q.x - x, q.z - z) < q.r + 0.8); return !!t && derrumbe.arbol(t, dx, dz, v); },
   });
   manejo.apartar = (x, z, vx, vz) => derrumbe.escombros.apartar(x, z, vx, vz); escena.add(manejo.grupo, derrumbe.escombros.malla, derrumbe.caidos.grupo); intocable(manejo.vista.suelto); ajustes.registrar('sonidoAuto', (si) => { manejo.sonido.activo = si; if (!si) manejo.callar(); }); ajustes.registrar('salpicaduras', (si) => { manejo.detalle = si ? 1 : 0.35; }); document.addEventListener('visibilitychange', () => { if (document.hidden) manejo.callar(); });
+  // ---------- caminar en tercera persona (personaje.ts y camaraPie.ts)
+  const personaje = new Personaje(), camaraPie = new CamaraPie(); escena.add(personaje.grupo); let pidiendoPersonaje = false;
+  const traerPersonaje = () => {
+    if (personaje.hay || pidiendoPersonaje) return; pidiendoPersonaje = true;
+    personaje.cargar().then(() => { personaje.grupo.visible = true; portero.preparar([personaje.grupo]); personaje.grupo.visible = false; }, (e) => { console.warn('personaje', e); avisar('No se pudo cargar el personaje: revisá la conexión'); })
+      .finally(() => { pidiendoPersonaje = false; });
+  };
+  const otraCamara = () => { const si = !ajustes.valores.camaraPie; ajustes.poner('camaraPie', si); avisar(si ? 'Cámara: tercera persona' : 'Cámara: primera persona'); };
+  $('tCam').onclick = otraCamara;
+  // Dónde puede estar la cámara: sobre el piso y fuera de las casas y los cercos
+  const camaraLibre = (x: number, y: number, z: number) => {
+    const suelo = relieve.altura(x, z) + subido(x, z) + enRisco(x, z); if (y < suelo + 0.25) return false;
+    if (dios?.arrasado(x, z) || roto(x, z)) return true;
+    const e = chunks.edificioEn(x, z, 0.25); if (e && y < e.piso + e.pisos * e.alto + 1.5) return false;
+    if (propias.en(x, z, 0.25) || mudados.en(x, z, 0.25)) return y > suelo + 7;
+    return y > suelo + 1.8 || !cercos.choca(x, z, j.x, j.z);
+  };
   const vecinos = { x: Infinity, z: 0, v: 0 }, vecinos2 = { ...vecinos }; // buscar edificios alrededor cuesta: vale mientras no se mueva unos metros
   const contar = (m: typeof vecinos, x: number, z: number) => {
     if (Math.abs(x - m.x) + Math.abs(z - m.z) < 5) return m.v;
@@ -332,6 +351,7 @@ async function iniciar() {
     const otro = m === 'volar' && estilo !== j.estilo, seguia = otro && j.modo === 'volar', { x: vx, y: vy, z: vz } = j.velocidad;
     if (m === 'volar') { j.estilo = estilo; if (otro) { aterrizaje = undefined; for (const q of todosTrajes) q.grupo.visible = false; trajes.parca.estado.humo.olvidar(); trajeVuelo = trajes[estilo]; trajeVuelo.volver(); } }
     if (m === 'volar' && j.modo !== m && jugando) { despega = 0; trajeVuelo.volver(); }
+    if (m === 'caminar' && j.modo !== m) { camaraPie.saltar(); personaje.rumbo = j.giro; }
     j.cambiar(m); if (seguia) j.empujar(vx, vy, vz); // cambiar de traje en el aire no frena
     document.querySelectorAll<HTMLElement>('#barraModos button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === m && (m !== 'volar' || (b.dataset.estilo ?? 'traje') === estilo))));
     document.body.dataset.modo = m; document.body.dataset.estilo = m === 'volar' ? estilo : ''; dios?.empuniar(m === 'volar' && estilo === 'parca');
@@ -350,6 +370,7 @@ async function iniciar() {
     j.modo = m; j.x = salida.x; j.z = salida.z; j.y = j.suelo() + DESPEGUE.alto; j.giro = salida.giro; j.cabeceo = m === 'volar' || hechas.inicio ? salida.cabeceo : 0.02;
     elegir(m); if (m === 'volar' && salida.alto > DESPEGUE.alto && j.ir(salida.x, salida.z)) { j.y += salida.alto - j.sobreSuelo(); j.giro = salida.giro; j.cabeceo = salida.cabeceo; }
     if (pedida && m === 'volar' && j.ir(pedida[0], -pedida[1])) { j.y = j.suelo() + Math.max(2, pedida[2]); j.giro = pedida[3]; j.cabeceo = pedida[4]; }
+    camaraPie.saltar(); personaje.rumbo = j.giro;
   };
   const abrirCampo = (g: number) => { if (camara.fov !== g) { camara.fov = g; camara.updateProjectionMatrix(); } };
   let campoPegado = false; // el de una vista pegada dura hasta moverse. Con la pantalla parada, cerrarlo dejaría ver muy poco a los costados
@@ -413,17 +434,17 @@ async function iniciar() {
   };
   const viajar = (x: number, z: number) => {
     if (!j.ir(x, z)) { avisar('Ese punto queda fuera del mapa'); return false; } if (j.modo === 'auto') manejo.traer(x, z, manejo.auto.giro);
-    campoPegado = false;
+    campoPegado = false; camaraPie.saltar(); personaje.rumbo = j.giro;
     $<HTMLDialogElement>('dMapa').close();
     return true;
   };
   const control = new Controles($<HTMLCanvasElement>('lienzo'), j, (k) => {
     if (dios?.tecla(k)) return;
-    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'Digit4') elegir('auto'); else if (k === 'KeyF') aterrizar(); else if (j.modo === 'auto' && k === 'KeyE') avisar(`Cámara: ${manejo.otraVista().toLowerCase()}`); else if (j.modo === 'auto' && k === 'KeyR') manejo.enderezar();
+    if (k === 'Digit1') elegir('caminar'); else if (k === 'Digit2') elegir('volar'); else if (k === 'Digit3') elegir('volar', 'parca'); else if (k === 'Digit4') elegir('auto'); else if (k === 'KeyF') aterrizar(); else if (j.modo === 'auto' && k === 'KeyE') avisar(`Cámara: ${manejo.otraVista().toLowerCase()}`); else if (j.modo === 'auto' && k === 'KeyR') manejo.enderezar(); else if (j.modo === 'caminar' && k === 'KeyE') otraCamara();
     else if (k === 'KeyM') abrirMapa(); else if (k === 'KeyH') abrir('dAyuda'); else if (k === 'KeyG') abrir('dAjustes'); else if (k === 'KeyC') copiar();
     else if (k === 'KeyN') ajustes.poner('nombres', !ajustes.valores.nombres); else if (k === 'KeyP') dios?.alternar();
     else if (k === 'KeyV') { ajustes.poner('velocidadLibre', !ajustes.valores.velocidadLibre); avisar(ajustes.valores.velocidadLibre ? 'Sin velocidad máxima: con Shift seguís acelerando' : 'Velocidad máxima según la altura'); }
-  }, (e) => !!dios?.rueda(e));
+  }, (e) => { if (dios?.rueda(e)) return true; if (j.modo !== 'caminar' || !ajustes.valores.camaraPie) return false; camaraPie.acercar(e.deltaY < 0 ? 1 / 1.15 : 1.15); return true; });
   dios = new ModoDios({
     render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), boton: $('bDios'), lugar: $('dios'), barra: $('poderesParca'), enRisco,
     jugando: () => jugando && !carga.tapado, rumbo: () => Math.atan2(-Math.cos(j.giro), -Math.sin(j.giro)), sombras: () => motor.sombrasViejas(), nublar: (si) => clima.elegir(si ? 'nublado' : ajustes.valores.clima), apoyar: () => { for (const f of alCortar) f(); },
@@ -514,6 +535,15 @@ async function iniciar() {
         camara.position.set(j.x, j.y + pie, j.z);
         camara.rotation.set(j.cabeceo, j.giro, j.inclinacion);
       }
+      const aPie = j.modo === 'caminar' && ajustes.valores.camaraPie;
+      if (aPie) traerPersonaje(); else camaraPie.saltar();
+      if (aPie && personaje.hay) {
+        const paso = quieto ? 0 : dt, v = j.velocidad;
+        camaraPie.seguir(camara, j, dt, camaraLibre);
+        if (Math.hypot(v.x, v.z) > 0.4) personaje.girar(Math.atan2(-v.x, -v.z), paso); // mira para donde va
+        const pies = j.y - j.estatura; personaje.animar(j.vel, paso, !j.apoyado); personaje.poner(j.x, pies, j.z, (j.estatura + 0.19) / 1.74, j.apoyado ? pies : j.suelo());
+        personaje.grupo.visible = !camaraPie.encima;
+      } else personaje.grupo.visible = false;
       if (manejando) manejo.seguir(camara, dt, sacudon);
       const ola = dios?.desastres?.aguaEn(j.x, j.z) ?? -Infinity;
       if (ola > j.suelo() + 1 && j.modo === 'caminar') { const [vx, vz] = dios!.desastres!.empuje(j.x, j.z), nx = j.x + vx * dt, nz = j.z + vz * dt; if (relieve.adentro(nx, nz, 30)) { j.x = nx; j.z = nz; } camara.position.y = Math.max(camara.position.y, ola + 0.5 + Math.sin(t * 2.1) * 0.25); camara.rotation.z += Math.sin(t * 1.7) * 0.06 * sacudon; } // la ola se lo lleva flotando
@@ -533,7 +563,7 @@ async function iniciar() {
       ambiente.paso(mezcla({ sol: hora.viva ? hora.altura : 30, alto, msnm: j.suelo(), vel: j.vel, lluvia: CLIMA_U.climA.value.y, viento: viento.ajuste * viento.clima, lago: lejosAgua, arroyo: lejosArroyo, centro: Math.hypot(j.x, j.z), enAuto: j.modo === 'auto' }));
     }
     manejo.siempre(dt, pixel); derrumbe.escombros.paso(dt); derrumbe.caidos.paso(dt); derrumbe.rotura.seguir(j.x, j.z, j.y); salpica.paso(dt, t, j, j.modo === 'volar' && alto < 30 && cotaAgua(mundo.lagos, j.x, j.z) > j.suelo() ? cotaAgua(mundo.lagos, j.x, j.z) : -Infinity, pixel, jugando && j.modo === 'volar');
-    const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
+    const cercano = Math.min(trajeVuelo.grupo.visible ? 1.5 : personaje.grupo.visible ? 0.15 : 15, Math.max(0.1, alto * 0.12)); // el plano cercano sube con la altura: más precisión a lo lejos
     if (Math.abs(cercano - camara.near) > camara.near * 0.05) { camara.near = cercano; camara.updateProjectionMatrix(); }
     camara.updateMatrixWorld(); if (control.suelto !== dios!.abierto) control.suelto = dios!.abierto; if (!carga.tapado) dios!.paso(dt);
     vias.seguir(j.x, j.z, alto); sendas.actualizar(camara.position); pegados.actualizar(camara.position.x, camara.position.z); terreno.actualizar(camara.position);
@@ -591,7 +621,7 @@ async function iniciar() {
     adelantar: () => { portero.preparar([pasto.grupo, tapas.grupo, carteles3D.grupo, ...(maleza ? [maleza.grupo] : []), ...(arboles ? [arboles.grupo] : [])]); },
     entrar: () => { control.activo = true; antes = performance.now(); }, avisar,
   });
-  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { ambiente, manejo, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
+  if (import.meta.env.DEV || import.meta.env.MODE === 'medir') Object.assign(window, { sma: { personaje, camaraPie, ambiente, manejo, derrumbe, cercos, leviatan, dios, carga, portero, cola, vista, arroyos, chunks, carteles3D, j, trajes, barrera, elegir, render, camara, terreno, vias, rutas, escena, dibujar, relieve, tapas, usarRelieve, pasto, ajustes, graficos, motor, viento, clima, pajaros, hora, HORA_U, CLIMA_U, calidadRender, efectosRender } });
 
   await carga.portada();
 }

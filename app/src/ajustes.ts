@@ -27,6 +27,7 @@ export interface Valores {
   /** Relieve en paredes y pisos (mapas de normales), y muros y techos con foto. */ relieve: boolean;
   /** Caminos que cortan la ladera, con calzada plana y talud (caminos.ts). */ caminos: boolean;
   /** Personaje y cámara exterior al volar. */ vueloTerceraPersona: boolean;
+  /** Caminando, se ve a la persona desde atrás (camaraPie.ts). */ camaraPie: boolean;
   /** Fuego con halo y estela en manos y botas; si no, un cono liso. */ propulsores: boolean;
   /** Gotas y estela al volar al ras del lago. */ salpicaduras: boolean;
   /** Banderines de colores de los puestos de feria. */ banderines: boolean;
@@ -57,7 +58,7 @@ export interface Valores {
 }
 export type Clave = keyof Valores;
 export type Preajuste = 'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra' | 'automatica' | 'propia';
-type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'velocidadLibre' | 'sonidoVuelo' | 'sonidoAuto' | 'sonidoAmbiente' | 'cordillera' | 'nombres' | 'cuadros'>;
+type Calidad = Omit<Valores, 'clima' | 'modoHora' | 'horaDelDia' | 'mes' | 'duraDia' | 'espejoLago' | 'campo' | 'campoPie' | 'campoVelocidad' | 'velocidadLibre' | 'sonidoVuelo' | 'sonidoAuto' | 'sonidoAmbiente' | 'camaraPie' | 'cordillera' | 'nombres' | 'cuadros'>;
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra', Calidad> = {
   papa: { // todo lo que se puede apagar, apagado
@@ -85,7 +86,7 @@ const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superul
     edificios: 480, edificiosLejanos: true, detalleCasas: true, arboles: 1.6, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
-const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, velocidadLibre: false, sonidoVuelo: true, sonidoAuto: true, sonidoAmbiente: 0.5, cordillera: true, nombres: true, cuadros: false };
+const PERSONALES = { clima: 'despejado' as const, modoHora: 'fija' as const, horaDelDia: 18, mes: 12, duraDia: 10, espejoLago: 0.55, campo: 68, campoPie: 54, campoVelocidad: true, velocidadLibre: false, sonidoVuelo: true, sonidoAuto: true, sonidoAmbiente: 0.5, camaraPie: true, cordillera: true, nombres: true, cuadros: false };
 
 /** Lo que fija cada preajuste. En automática la resolución es la de partida: después la maneja el `Regulador`. */
 export const calidadDe = (p: Exclude<Preajuste, 'propia'>, tactil: boolean, calma = false): Calidad => {
@@ -111,6 +112,7 @@ export const CONTROLES: Control[] = [
   { clave: 'agua', grupo: 'Efectos', nombre: 'Agua', tipo: 'opciones', opciones: [['baja', 'Simple'], ['alta', 'Con ondas']] },
   { clave: 'relieve', grupo: 'Efectos', nombre: 'Relieve en paredes y pisos', ayuda: 'Y muros y techos con foto', tipo: 'si' },
   { clave: 'caminos', grupo: 'Paisaje', nombre: 'Caminos de montaña', ayuda: 'Cortan la ladera, con talud de tierra; si no, van pintados', tipo: 'si' },
+  { clave: 'camaraPie', grupo: 'A pie', nombre: 'Tercera persona', ayuda: 'Ver a la persona desde atrás. También con la tecla E', tipo: 'si' },
   { clave: 'vueloTerceraPersona', grupo: 'Vuelo', nombre: 'Personaje y cámara exterior', ayuda: 'Seguí al traje de vuelo desde atrás', tipo: 'si' },
   { clave: 'salpicaduras', grupo: 'Vuelo', nombre: 'Salpicaduras en el lago', ayuda: 'Al volar al ras del agua', tipo: 'si' },
   { clave: 'propulsores', grupo: 'Vuelo', nombre: 'Propulsores con halo y estela', ayuda: 'Si no, una llama simple', tipo: 'si' },

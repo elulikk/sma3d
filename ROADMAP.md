@@ -519,6 +519,9 @@ San Martín 999 esquina Elordi (`travesia.ts`). Medidas estimadas por capturas; 
 ### Dársena de taxis en la plaza Sarmiento (hecha)
 Sobre Elordi, frente a Pampero (`DARSENAS` en `herramientas/zona.py`). Largo y hondo estimados por una captura.
 
+### Caminar en tercera persona (v0.149, hecho)
+- Personaje `app/src/personaje.ts` (Quaternius, CC0), reutilizable para bici, paracaídas, escoba e hipogrifo; cámara en `app/src/camaraPie.ts`.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

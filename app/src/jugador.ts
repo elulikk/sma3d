@@ -73,6 +73,9 @@ export class Jugador {
 
   /** Sigue con esta velocidad, por ejemplo al cambiar de traje en el aire. */
   empujar(x: number, y: number, z: number) { this.vx = x; this.vy = y; this.vz = z; this.vel = Math.hypot(x, y, z); if (this.vel > 5) this.brio = 1; }
+  /** Si pisa firme, y a qué altura lleva los ojos sobre los pies (menos al agacharse). */
+  get apoyado() { return this.enSuelo; }
+  get estatura() { return this.ojos; }
   /** Metros por segundo hacia cada lado. */
   get velocidad() { return { x: this.vx, y: this.vy, z: this.vz }; }
   /** Lugar libre más cercano a un punto (o abajo): ni agua honda, ni techo, ni tronco. */

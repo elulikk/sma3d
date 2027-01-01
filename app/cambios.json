@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.149.0",
+    "fecha": "2027-01-01",
+    "titulo": "Caminar en tercera persona",
+    "cambios": [
+      "Al caminar ahora se ve a la persona desde atrás, con mochila y todo: se queda quieta, camina y corre.",
+      "La cámara no atraviesa las paredes: si te arrimás a una casa, se acerca.",
+      "Para cambiar entre primera y tercera persona: la tecla E, el botón de la cámara en el celular, o Ajustes → A pie. La rueda acerca o aleja."
+    ]
+  },
+  {
     "version": "0.148.0",
     "fecha": "2027-01-01",
     "titulo": "El suelo del pueblo, más nítido",
