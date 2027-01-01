@@ -2,7 +2,7 @@
  * El ruido de las roturas: paredes, derrumbes, madera, chapa y vidrio. Son grabaciones CC0 sueltas (herramientas/sonidos.py), chicas, que se bajan todas
  * juntas la primera vez que hacen falta. De lejos suenan más bajo, y no se amontonan: la misma no se repite enseguida y hay un tope de voces.
  */
-export const ROTURAS = ['pared', 'derrumbe', 'escombros', 'madera', 'metal', 'vidrio', 'arbol'] as const;
+export const ROTURAS = ['pared', 'derrumbe', 'escombros', 'madera', 'metal', 'vidrio', 'arbol', 'disparo', 'estallido'] as const;
 export type Ruido = (typeof ROTURAS)[number];
 declare const __VERSION__: string;
 const VOCES = 8, REPITE = 0.09;

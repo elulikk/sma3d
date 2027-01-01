@@ -58,6 +58,8 @@ GOLPES = {
     'rompe-metal': (471192, 1.5),     # chapazo
     'rompe-vidrio': (221528, 1.8),    # vidrio
     'rompe-arbol': (645349, 1.3),     # el tronco que cruje
+    'rompe-disparo': (411928, 0.7),   # un resorte (slinky) golpeado: la bola de plasma del traje
+    'rompe-estallido': (376660, 2.2), # un petardo solo
 }
 
 

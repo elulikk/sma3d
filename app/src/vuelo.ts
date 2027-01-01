@@ -159,6 +159,8 @@ export function crearTrajeVuelo() {
   let vel = 0, picada = 0, ladeo = 0, empuje = 0.1, tiempo = 0, freno = 0, giro = 0, primera = true;
   const antes = new T.Vector3(), gira = { rumbo: 0, cabeceo: 0 }, previo = { avance: 0, vel: 0, rumbo: 0 }, pesos = sinPesos(), pose = mezclar(pesos), caida = [...pose], haciaAtras = new T.Vector3();
   /** El cuerpo acompaña con un leve retraso lo que de verdad se mueve: flota, se tiende, se ladea, frena con las palmas. Ver poses.ts. */
+  /** Estira el brazo de esa mano (0 izquierda, 1 derecha) hacia donde se mira, para tirar. */
+  const tiro = [0, 0], disparar = (i: number) => { tiro[i] = 1; };
   const actualizar = (x: number, y: number, z: number, rumbo: number, cabeceo: number, balanceo: number, dt: number) => {
     const k = 1 - Math.exp(-dt * 7), dx = x - antes.x, dy = y - antes.y, dz = z - antes.z, salto = primera || Math.hypot(dx, dy, dz) > 30 + 2500 * dt; antes.set(x, y, z); tiempo += dt;
     if (salto) { gira.rumbo = previo.rumbo = rumbo; gira.cabeceo = cabeceo; previo.avance = previo.vel = freno = giro = 0; primera = false; }
@@ -175,7 +177,12 @@ export function crearTrajeVuelo() {
     gira.rumbo += Math.atan2(Math.sin(rumbo - gira.rumbo), Math.cos(rumbo - gira.rumbo)) * k; gira.cabeceo += (cabeceo - gira.cabeceo) * k;
     grupo.position.set(x, y - 1.05, z);
     picada = gira.cabeceo * pesos.avance + pose[EN.inclina]; ladeo = balanceo + pose[EN.ladeo];
-    eje.rotation.set(picada, gira.rumbo + pose[EN.torsion], ladeo); acomodar(pose); vestir(pose);
+    eje.rotation.set(picada, gira.rumbo + pose[EN.torsion], ladeo);
+    [EN.izq, EN.der].forEach((e, i) => { // el brazo que tira apunta con la mira, se tienda o no el cuerpo, y vuelve de a poco
+      const w = Math.min(1, tiro[i] * 2); tiro[i] = Math.max(0, tiro[i] - dt * 1.6); if (!w) return;
+      const b = e + EN.brazo; [Math.PI / 2 + cabeceo - picada, 0.08, 0, 1, 0].forEach((v, k) => { pose[b + k] += (v - pose[b + k]) * w; });
+    });
+    acomodar(pose); vestir(pose);
     const quiere = empujeDe(vel, Math.max(apura, freno)); empuje += (quiere - empuje) * (1 - Math.exp(-dt * (quiere > empuje ? 12 : 4)));
     if (v > 1) chorros.u.estela.value.copy(haciaAtras.set(-dx, -dy, -dz).multiplyScalar(Math.min(3.2, vel / 80) / (v * dt)));
     encender(pose, empuje, estelaDe(vel));
@@ -186,5 +193,7 @@ export function crearTrajeVuelo() {
     camara.rotation.set(j.cabeceo, j.giro, j.inclinacion * 0.35);
     camara.position.set(j.x + Math.sin(j.giro) * c * d, j.y - Math.sin(j.cabeceo) * d, j.z + Math.cos(j.giro) * c * d);
   };
-  return { grupo, polvo, actualizar, seguir, aterrizar, volver, propulsores, /** Para las pruebas. */ ponerModelo, /** Para las pruebas. */ estado: { pose, pesos, bocas, chorros, eje, get empuje() { return empuje; } } };
+  /** Dónde está, en el mundo, la palma de esa mano. */
+  const mano = (i: number, sale: T.Vector3) => { grupo.updateMatrixWorld(true); return bocas[i * 2].boca.getWorldPosition(sale); };
+  return { grupo, polvo, actualizar, disparar, mano, seguir, aterrizar, volver, propulsores, /** Para las pruebas. */ ponerModelo, /** Para las pruebas. */ estado: { pose, pesos, bocas, chorros, eje, get empuje() { return empuje; } } };
 }

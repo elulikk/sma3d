@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.164.0",
+    "fecha": "2027-01-01",
+    "titulo": "Bolas de plasma",
+    "cambios": [
+      "Con el traje de vuelo ahora podés tirar bolas de plasma: clic o tecla X (en el celular, el botón del rayo), hacia donde está la mira. Dejándolo apretado salen seguidas.",
+      "Abren boquetes a la altura donde pegan, voltean árboles, mandan a volar bancos y postes y marcan el piso. Con varias, una casa se viene abajo.",
+      "Salen de las manos, con fogonazo, estallido y escombros."
+    ]
+  },
+  {
     "version": "0.163.0",
     "fecha": "2027-01-01",
     "titulo": "El horizonte no se corta",

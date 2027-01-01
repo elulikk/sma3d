@@ -16,7 +16,7 @@ const AMORTIGUA = 1.5, AGUANTE = 9, JUNTOS = 2.8;
 const BOQUETES = 3, HOLGURA = 220, ENORME = 1400;
 /** Segundos y escalones de un derrumbe, de arriba hacia abajo. */
 const DURA = 1.4, ESCALONES = 7, ALERO = 4;
-const COMUN = new T.Color(0xcfc6b4), POLVO = new T.Color(0.5, 0.46, 0.4), CLARO = new T.Color(0.62, 0.58, 0.52), HOJA = new T.Color(0.12, 0.22, 0.06), MADERA = new T.Color(0.3, 0.2, 0.11);
+const COMUN = new T.Color(0xcfc6b4), POLVO = new T.Color(0.5, 0.46, 0.4), CLARO = new T.Color(0.62, 0.58, 0.52), HOJA = new T.Color(0.12, 0.22, 0.06), MADERA = new T.Color(0.3, 0.2, 0.11), BRASA = new T.Color(2.6, 1.5, 0.5), VIOLETA = new T.Color(1.9, 0.8, 2.8);
 const azar = <V>(l: V[]) => l[(Math.random() * l.length) | 0];
 /** De qué es cada mueble que se rompe, por su nombre. */
 const DE: [RegExp, Clase, number][] = [
@@ -70,9 +70,23 @@ export class Derrumbe {
     return { roto: true, x: px, z: pz, cayo };
   }
 
-  /** Suma un boquete al edificio; con los que hagan falta, se viene abajo entero. */
-  private contar(que: Duro, x: number, z: number): boolean {
-    if (!que.de) return false; const n = (this.boquetes.get(que.de) ?? 0) + 1; this.boquetes.set(que.de, n); if (n < BOQUETES) return false;
+  /** Un estallido en (x, y, z) que venía hacia (dx, dz): abre un boquete en lo que haya, sin importar cuánto aguante, o marca el piso. True si el edificio se vino abajo. */
+  estallido(x: number, y: number, z: number, dx: number, dz: number): boolean {
+    const que = this.duro(x, z, 0.3), base = this.piso(x, z), aca = { x, z };
+    this.nube(x, y, z, 10, 1.8); this.astillas(x, y, z, 16, BRASA, 0.07); this.astillas(x, y, z, 12, VIOLETA, 0.09); this.escombros.apartar(x, z, dx * 14, dz * 14);
+    if (!que || y > base + que.alto + 3) { if (y < base + 1) { this.rotura.marcar(x, z, this.piso, 0.5); for (let i = 0; i < 12 * this.mucho; i++) this.soltar(x, base + 0.2, z, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7, COMUN, 0.08 + Math.random() * 0.12, 'piedra'); } return false; }
+    const celdas = this.rotura.bola(x, y, z, que.blando ? 1.6 : 2.2, this.piso, (X, Z) => !!this.duro(X, Z, 0.8));
+    if (!celdas.length) return false;
+    for (let i = 0; i < Math.min(60, 20 + celdas.length) * this.mucho; i++) { const [X, Z, y0, y1] = azar(celdas), v = -2 - Math.random() * 7; this.llover(X, Z, y0 + Math.random() * (y1 - y0), dx * v, dz * v, 1, que, i % 9 === 0 ? 0.55 : 0.14 + Math.random() * 0.22); }
+    if (que.blando) { golpes.sonar('madera', 0.6, aca); return false; }
+    golpes.sonar('escombros', 0.6, aca); golpes.sonar('vidrio', 0.35, aca);
+    for (let i = 0; i < 10 * this.mucho; i++) this.soltar(x - dx * 0.4, y, z - dz * 0.4, -dx * (1 + Math.random() * 5), -dz * (1 + Math.random() * 5), COMUN, 0.07 + Math.random() * 0.08, 'vidrio');
+    return this.contar(que, x, z, 0.5);
+  }
+
+  /** Suma un boquete (o medio, si es de un estallido) al edificio; con los que hagan falta, se viene abajo entero. */
+  private contar(que: Duro, x: number, z: number, peso = 1): boolean {
+    if (!que.de) return false; const n = (this.boquetes.get(que.de) ?? 0) + peso; this.boquetes.set(que.de, n); if (n < BOQUETES) return false;
     let planta = this.plantas.get(que.de); if (planta === undefined) this.plantas.set(que.de, (planta = this.planta(que.de, x, z)));
     if (!planta) return false; const { columnas, borde, area } = planta;
     if (n < BOQUETES + Math.floor(area / HOLGURA)) return false;

@@ -52,3 +52,19 @@ describe('derrumbe entero', () => {
     const d = armarCasa(); d.trizas('parada', 0, 1, 0, 10, 0, 1); expect(d.escombros.cuantos).toBeGreaterThan(5);
   });
 });
+
+describe('bolas de plasma', () => {
+  const casa = {}, armarCasa = () => new Derrumbe(() => 0, (x, z) => (x >= 5 && x <= 13 && Math.abs(z) <= 4 ? { alto: 6, de: casa } : null));
+  it('arriba abre un boquete por el que no se pasa a pie, y abajo sí', () => {
+    const d = armarCasa(); d.estallido(5.2, 4, 0, 1, 0);
+    expect(d.rotura.hueco(5.2, 0, 4)).toBe(true); expect(d.rotura.roto(5.2, 0)).toBe(false); expect(d.escombros.cuantos).toBeGreaterThan(10);
+    d.estallido(5.2, 1, 0, 1, 0); expect(d.rotura.roto(5.2, 0)).toBe(true);
+  });
+  it('varias tiran la casa entera', () => {
+    const d = armarCasa(), l = [[-3, 1], [3, 1], [0, 3], [-2, 3], [2, 1], [0, 1]].map(([z, y]) => d.estallido(5.2, y, z, 1, 0));
+    expect(l).toEqual([false, false, false, false, false, true]);
+  });
+  it('contra el piso no rompe ninguna casa', () => {
+    const d = armarCasa(); expect(d.estallido(-20, 0.1, 0, 1, 0)).toBe(false); expect(d.rotura.roto(-20, 0)).toBe(false);
+  });
+});

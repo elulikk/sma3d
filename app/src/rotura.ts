@@ -24,13 +24,31 @@ const clave = (i: number, j: number) => (i + 32768) * 65536 + j + 32768;
 const azar = (i: number, j: number) => { const s = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return s - Math.floor(s); };
 
 export class Rotura {
-  private huecos = new Map<number, Hueco>(); private datos?: Uint16Array; private textura?: T.DataTexture; private centro: [number, number] | null = null; private base = 0; private planos = [new T.Plane(new T.Vector3(0, 1, 0), 1e7)];
+  private huecos = new Map<number, Hueco>(); /** Celdas cuyo hueco no llega al piso (un boquete arriba en la pared): por ahí no se pasa. */ private altos = new Set<number>(); private datos?: Uint16Array; private textura?: T.DataTexture; private centro: [number, number] | null = null; private base = 0; private planos = [new T.Plane(new T.Vector3(0, 1, 0), 1e7)];
   activa = false;
   /** Cambia todos los sombreadores: se llama una vez, al subirse al auto. */
   prender(render: T.WebGLRenderer) { if (this.activa) return false; this.activa = true; if (render.clippingPlanes.length) return false; render.clippingPlanes = this.planos; return true; }
 
   /** Si ahí ya se puede pasar: el boquete es lo bastante alto. */
-  roto(x: number, z: number) { if (!this.huecos.size) return false; const h = this.huecos.get(clave(Math.floor(x / CELDA), Math.floor(z / CELDA))); return !!h && h[1] - h[0] > 1.2; }
+  roto(x: number, z: number) { if (!this.huecos.size) return false; const k = clave(Math.floor(x / CELDA), Math.floor(z / CELDA)), h = this.huecos.get(k); return !!h && h[1] - h[0] > 1.2 && !this.altos.has(k); }
+  /** Si a la altura `y` ya no hay nada. */
+  hueco(x: number, z: number, y: number) { const h = this.huecos.get(clave(Math.floor(x / CELDA), Math.floor(z / CELDA))); return !!h && y > h[0] && y < h[1]; }
+
+  /** Boquete redondo de radio `r` centrado en el aire, en (x, y, z). Devuelve las celdas que cambiaron, como `abrir`. */
+  bola(x: number, y: number, z: number, r: number, piso: (x: number, z: number) => number, entra: (x: number, z: number) => boolean) {
+    const nuevas: [x: number, z: number, y0: number, y1: number][] = [], R = r + 0.6;
+    for (let i = Math.floor((x - R) / CELDA); i <= (x + R) / CELDA; i++) for (let j = Math.floor((z - R) / CELDA); j <= (z + R) / CELDA; j++) {
+      const X = (i + 0.5) * CELDA, Z = (j + 0.5) * CELDA, a = Math.hypot(X - x, Z - z), borde = r + (azar(i, j) - 0.5) * 0.9; if (a > R || !entra(X, Z)) continue;
+      const k = clave(i, j), h = this.huecos.get(k), hay = h && h[1] > h[0], suelo = piso(X, Z);
+      if (a >= borde) { if (!h) this.poner(i, j, [0, 0, 0.6, y + r]); continue; }
+      const medio = Math.sqrt(borde * borde - a * a); let y0 = y - medio + (azar(j, i) - 0.5) * 0.5, y1 = y + medio + (azar(i + 7, j) - 0.5) * 0.5;
+      if (y0 < suelo + 0.9) y0 = suelo + 0.14; if (hay) { y0 = Math.min(y0, h[0]); y1 = Math.max(y1, h[1]); }
+      if (y1 <= y0 || (hay && y0 >= h[0] && y1 <= h[1])) continue;
+      if (y0 > suelo + 0.9) this.altos.add(k); else this.altos.delete(k);
+      this.poner(i, j, [y0, y1, 0.65, y1 + 0.9]); nuevas.push([X, Z, y0, y1]);
+    }
+    this.subir(); return nuevas;
+  }
   get cuantas() { return this.huecos.size; }
 
   /**
@@ -41,9 +59,10 @@ export class Rotura {
     const nuevas: [x: number, z: number, y0: number, y1: number][] = [], R = r + 0.9;
     for (let i = Math.floor((x - R) / CELDA); i <= (x + R) / CELDA; i++) for (let j = Math.floor((z - R) / CELDA); j <= (z + R) / CELDA; j++) {
       const X = (i + 0.5) * CELDA, Z = (j + 0.5) * CELDA, d = Math.hypot(X - x, Z - z), borde = r + (azar(i, j) - 0.5) * 0.9; if (d > R || !entra(X, Z)) continue;
-      const k = clave(i, j), h = this.huecos.get(k), y0 = h && h[1] > h[0] ? h[0] : piso(X, Z) + 0.14;
+      const k = clave(i, j), h = this.huecos.get(k), arriba = this.altos.has(k), y0 = h && h[1] > h[0] && !arriba ? h[0] : piso(X, Z) + 0.14;
       if (d <= borde) {
-        const y1 = y0 + alto * (1 - 0.35 * (d / borde) ** 2) + (azar(j, i) - 0.5) * 1.1; if (h && h[1] >= y1) continue;
+        let y1 = y0 + alto * (1 - 0.35 * (d / borde) ** 2) + (azar(j, i) - 0.5) * 1.1; if (h && h[1] >= y1 && !arriba) continue;
+        if (arriba) { y1 = Math.max(y1, h![1]); this.altos.delete(k); }
         this.poner(i, j, [y0, y1, 0.45, y1 + 0.9]); nuevas.push([X, Z, y0, y1]);
       } else if (!h) this.poner(i, j, [0, 0, 0.55, y0 + alto * 0.8]); // alrededor queda rajado
     }
@@ -51,7 +70,7 @@ export class Rotura {
   }
   /** Una columna de lo que se viene abajo: de `y0` a `y1` ya no hay nada. Después hay que llamar a `subir`. */
   columna(x: number, z: number, y0: number, y1: number) {
-    const i = Math.floor(x / CELDA), j = Math.floor(z / CELDA), h = this.huecos.get(clave(i, j)), hay = h && h[1] > h[0], alto = hay ? Math.max(h[1], y1) : y1;
+    const i = Math.floor(x / CELDA), j = Math.floor(z / CELDA), h = this.huecos.get(clave(i, j)), hay = h && h[1] > h[0], alto = hay ? Math.max(h[1], y1) : y1; this.altos.delete(clave(i, j));
     this.poner(i, j, [hay ? Math.min(h[0], y0) : y0, alto, 0.5, alto + 0.9]);
   }
   /** Saca lo que está plantado justo ahí (un árbol): no quema ni raja alrededor. */
@@ -70,7 +89,7 @@ export class Rotura {
     }
     this.subir();
   }
-  borrar() { this.huecos.clear(); this.centro = null; ROTO_U.rotoZona.value.z = 0; this.textura?.dispose(); this.textura = undefined; this.datos = undefined; ROTO_U.rotoMapa.value = vacia; }
+  borrar() { this.huecos.clear(); this.altos.clear(); this.centro = null; ROTO_U.rotoZona.value.z = 0; this.textura?.dispose(); this.textura = undefined; this.datos = undefined; ROTO_U.rotoMapa.value = vacia; }
 
   /** Una vez por cuadro: si el que mira se alejó del medio de la imagen, se rehace alrededor. */
   seguir(x: number, z: number, y: number) {
