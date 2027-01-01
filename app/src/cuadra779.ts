@@ -8,8 +8,7 @@ import type { Lugar, Obra, Punto, Suelo } from './singulares';
 import { azarDe } from './suelos';
 
 // La cuadra de Av. San Martín entre Rosas y Capitán Drury, vereda de los números 779: Tío Paco en la esquina (madera, chapa roja y el mirador sobre postes),
-// la galería de Annaviva y Open Sports (balcón calado y alero de madera), el edificio de tres pisos con miradores de la Farmacia Lácar y las dos casas bajas
-// de PST. Plantas de OpenStreetMap con el frente corrido 3 m hacia adentro (la vereda real ronda los 6 m); alturas, anchos y colores salen de capturas de calle,
+// la galería de Annaviva y Open Sports (balcón calado y alero de madera), el edificio de tres pisos con miradores de la Farmacia Lácar. Plantas de OpenStreetMap con el frente corrido 3 m hacia adentro (la vereda real ronda los 6 m); alturas, anchos y colores salen de capturas de calle,
 // solo miradas, y son estimados. Origen en la ochava de Drury, mirando a la avenida: x corre hacia Rosas, z es negativa hacia adentro. El cordón está en z ≈ 2,6.
 export const CUADRA: Lugar = { en: [211.1, 51.6], frente: 337 };
 /** La línea de edificación. */
@@ -18,17 +17,16 @@ export const PLANTAS: Record<string, Punto[]> = {
   '815953956': [[14.1, F], [14.2, -17.5], [2.6, -17.7], [2.5, -5.9], [5.4, F]],
   '815953957': [[14.1, F], [35.5, F], [35.5, -19.7], [14.1, -19.9]],
   '815953958': [[35.5, F], [53.2, F], [53.5, -19.6], [49.3, -19.6], [49.3, -22.4], [35.5, -23.1]],
-  '815953959': [[53.2, F], [69.7, F], [70.1, -19], [53.5, -19.6]],
 };
 /** La puerta de Tío Paco, en la ochava: sus dos puntas. */
 export const OCHAVA: [Punto, Punto] = [[2.5, -5.9], [5.4, F]];
 
 const BLANCO = 0xf1eee6, VIDRIO = 0x2e3c46, CORTINA = 0xc4c6c0, ROJO = 0xa83a2e, VERDE = 0x2f8a72, MARCO_MADERA = 0x8a5a34, FIERRO = 0x2a2d30;
 
-export function cuadra779(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: Record<'paco' | 'os' | 'lacar' | 'pst', number> } {
+export function cuadra779(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: Record<'paco' | 'os' | 'lacar', number> } {
   const { g, f, m, piso, pega, barra, vano, cornisa, dosAguas, muro, tramo, tri } = maqueta(suelo, { alero: 0x6e452a, canto: 0x2c2f33, marco: BLANCO, vidrio: VIDRIO, techo: '#93392f' });
   const p = new Piezas();
-  const y = { paco: piso([2.5, 14.1, -17.6, F]) - 0.03, os: piso([14.1, 35.5, -19.8, F]) - 0.03, lacar: piso([35.5, 53.2, -22, F]) - 0.03, pst: piso([53.2, 69.7, -19, F]) - 0.03 };
+  const y = { paco: piso([2.5, 14.1, -17.6, F]) - 0.03, os: piso([14.1, 35.5, -19.8, F]) - 0.03, lacar: piso([35.5, 53.2, -22, F]) - 0.03 };
   /** Un prisma de planta cualquiera (para las ochavas). */
   const prisma = (que: string, color: string, planta: Punto[], y0: number, y1: number) => m.suma(que, new T.ExtrudeGeometry(new T.Shape(planta.map(([x, z]) => new T.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0, 0), color);
   const pote = (x: number, h: number, z: number, r = 0.22) => { g.suma('pintado', new T.CylinderGeometry(r, r * 0.72, r * 1.5, 10).translate(x, h, z), VERDE); f.suma('pintado', new T.CylinderGeometry(r * 1.12, r * 1.12, 0.06, 10).translate(x, h + r * 0.75, z), 0x277560); };
@@ -206,31 +204,12 @@ export function cuadra779(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
     for (const [u0, u1] of [[41.4, 46.4], [46.6, 49.4]]) { barra(f, FIERRO, [u0, b + 3.45, F + 0.75], [u1, b + 3.45, F + 0.75], 0.07); for (let x = u0; x <= u1 + 0.01; x += (u1 - u0) / 4) barra(f, FIERRO, [x, b + 3.9, F], [x, b + 3.45, F + 0.75], 0.05); }
   }
 
-  // ================= las dos casas bajas: PST y la de al lado
-  {
-    const b = y.pst;
-    // PST: madera rojiza, base de piedra y chapa oscura empinada
-    muro('madera', '#8a4a32', [53.5, 61.4, -12, F - 0.4], b - 1, b + 2.9); muro('tablas', '#5f5248', [53.5, 61.4, -19.4, -12], b - 1, b + 3);
-    dosAguas([53.5, 61.4, -12, F - 0.4], 'x', b + 2.9, 0.85, 0.4, 'tablas', '#6a5a4c', '#3a3f46'); m.bloque('chapa', '#34383e', [53.4, 61.5, -19.5, -12], b + 3, b + 3.15);
-    muro('piedra', '#b4ada0', [53.5, 56.2, F - 0.4, F], b - 0.5, b + 0.8);
-    for (const u of [54.8, 59.9]) { vano('s', F - 0.4, u, b + 0.95, 1.9, 1.35, 3); pega(g, 0xa8452e, 's', F - 0.4, u, b + 2.34, 2.15, 0.14, 0.12); for (let i = 0; i < 12; i++) pega(f, [0xd9a441, 0x8a4a2c, 0xe8e0cc, 0x6a8a5a][i % 4], 's', F - 0.4, u - 0.75 + (i % 6) * 0.3, b + 1.05 + Math.floor(i / 6) * 0.5, 0.18, 0.3, 0.02, 0.08); }
-    vano('s', F - 0.4, 57.5, b, 1.1, 2.2, 2); pega(g, 0x9a3a28, 's', F - 0.4, 56.75, b, 0.16, 2.7, 0.1); pega(g, 0x9a3a28, 's', F - 0.4, 58.25, b, 0.16, 2.7, 0.1);
-    for (const [u0, u1] of [[53.5, 56.6], [58.4, 61.4]]) { tri('chapa', '#3a3e44', [[u0, b + 3.05, F - 0.4], [u0, b + 2.55, F + 0.55], [u1, b + 2.55, F + 0.55], [u0, b + 3.05, F - 0.4], [u1, b + 2.55, F + 0.55], [u1, b + 3.05, F - 0.4]]); barra(g, 0x24272b, [u0, b + 2.55, F + 0.55], [u1, b + 2.55, F + 0.55], 0.07); }
-    // la de al lado: dos plantas de tablas grises con el hastial a la avenida
-    muro('tablas', '#7a756c', [61.7, 69.6, -18.9, F - 0.2], b - 1, b + 4.3);
-    dosAguas([61.7, 69.6, -13, F - 0.2], 'z', b + 4.3, 0.74, 0.5, 'tablas', '#7a756c', '#3a3f46'); m.bloque('chapa', '#34383e', [61.6, 69.7, -19, -13], b + 4.3, b + 4.46);
-    for (const u of [63.6, 66, 68.2]) vano('s', F - 0.2, u, b + 2.95, 1.1, 1.15, 2);
-    for (const u of [63.4, 68]) vano('s', F - 0.2, u, b + 0.55, 2, 1.75, 3);
-    vano('s', F - 0.2, 65.7, b, 1.15, 2.25, 2);
-    tri('chapa', '#3a3e44', [[61.7, b + 2.85, F - 0.2], [61.7, b + 2.45, F + 0.7], [69.6, b + 2.45, F + 0.7], [61.7, b + 2.85, F - 0.2], [69.6, b + 2.45, F + 0.7], [69.6, b + 2.85, F - 0.2]]); barra(g, 0x24272b, [61.7, b + 2.45, F + 0.7], [69.6, b + 2.45, F + 0.7], 0.07);
-  }
-
   // ================= la vereda: baldosa, canteros de rosales, canastos, farol, tótem y parada
   const L = (x0: number, x1: number, z0: number, z1: number): Pano => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const BALDOSA = 0xa89c8e;
-  for (const q of [L(5.4, 69.7, F, 2.45), [[2.5, -5.9], [5.4, F], [5.1, 2.45], [0.75, 0]] as Pano, [[0.35, -17.7], [2.6, -17.7], [2.5, -5.9], [0.75, 0]] as Pano]) tendido(p, BALDOSA, suelo, q, 0.17, 1.5);
-  for (let x = 5.4; x <= 69.7; x += 0.6) tendido(p, 0x8c8175, suelo, L(x, x + 0.025, F, 2.45), 0.173, 1.5);
-  for (let z = F + 0.6; z < 2.4; z += 0.6) tendido(p, 0x8c8175, suelo, L(5.4, 69.7, z, z + 0.025), 0.173, 2.5);
+  for (const q of [L(5.4, 101, F, 2.45), [[2.5, -5.9], [5.4, F], [5.1, 2.45], [0.75, 0]] as Pano, [[0.35, -17.7], [2.6, -17.7], [2.5, -5.9], [0.75, 0]] as Pano]) tendido(p, BALDOSA, suelo, q, 0.17, 1.5);
+  for (let x = 5.4; x <= 101; x += 0.6) tendido(p, 0x8c8175, suelo, L(x, x + 0.025, F, 2.45), 0.173, 1.5);
+  for (let z = F + 0.6; z < 2.4; z += 0.6) tendido(p, 0x8c8175, suelo, L(5.4, 101, z, z + 0.025), 0.173, 2.5);
   // canteros contra el cordón, con pasto y rosales
   for (const [x0, x1] of [[15.5, 19.5], [21.5, 26], [28, 30], [41.5, 44.5]]) {
     tendido(p, 0x5f6f38, suelo, L(x0, x1, 1.15, 2.35), 0.185, 1);
@@ -254,10 +233,6 @@ export function cuadra779(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
     x = 51.6; s = suelo(x, 2.2) + 0.17; barra(g, 0x1f4fa0, [x, s, 2.2], [x, s + 2.5, 2.2], 0.07); g.caja('pintado', 0.45, 0.65, 0.05, x, s + 1.95, 2.2, 0x6a4a34); f.caja('pintado', 0.36, 0.3, 0.06, x, s + 2.2, 2.2, 0xe8e6de);
     x = 49.9; s = suelo(x, 2.1) + 0.17; g.suma('pintado', new T.CylinderGeometry(0.26, 0.22, 0.7, 10).translate(x, s + 0.45, 2.1), 0x1b1d1f);
   }
-  { // el cartel de PST en la vereda
-    const x = 59.6, s = suelo(x, 1.9) + 0.17; for (const d of [-0.55, 0.55]) barra(g, 0x6a3c22, [x + d, s, 1.9], [x + d, s + 1.65, 1.9], 0.1);
-    g.caja('pintado', 1.15, 0.95, 0.07, x, s + 0.5, 1.9, 0x7a3f28); f.caja('pintado', 0.95, 0.6, 0.09, x, s + 0.58, 1.9, 0xe8c24a); g.caja('pintado', 1.35, 0.22, 0.24, x, s - 0.04, 1.9, 0xa8552e);
-  }
   return { gruesa: g, fina: f, piso: p, fotos: m, y };
 }
 
@@ -272,7 +247,7 @@ function calado(): T.CanvasTexture {
 }
 
 /** Letreros en letras comunes (ningún logo) y el calado del balcón. */
-export function cartelesCuadra779(y: Record<'paco' | 'os' | 'lacar' | 'pst', number>): T.Group {
+export function cartelesCuadra779(y: Record<'paco' | 'os' | 'lacar', number>): T.Group {
   const g = new T.Group();
   const hoja = (texto: string, ancho: number, alto: number, fondo: string | null, letra: string, fuente: string, x: number, h: number, z: number, giro = 0) => {
     const l = document.createElement('canvas'); l.width = 512; l.height = Math.round((512 * alto) / ancho); const c = l.getContext('2d')!;
@@ -299,8 +274,5 @@ export function cartelesCuadra779(y: Record<'paco' | 'os' | 'lacar' | 'pst', num
   hoja('KicKers  Hush Puppies', 2.7, 0.36, '#f4f3f0', '#2a2a2a', SANS, 48.3, y.lacar + 2.72, -2.89);
   hoja('30% DE DESCUENTO', 1.7, 0.5, '#d9558a', '#ffffff', SANS, 48.1, y.lacar + 1.65, -2.89);
   hoja('3 CUOTAS', 1, 0.34, '#2f55a8', '#ffffff', SANS, 49, y.lacar + 0.95, -2.88);
-  // PST
-  hoja('PST', 1.5, 0.6, '#9a5a2c', '#ffe6a8', SERIF, 57.5, y.pst + 2.75, -2.75);
-  hoja('PST', 0.85, 0.3, '#7a3f28', '#ffe6a8', SERIF, 59.6, y.pst + 1.5, 1.96);
   return g;
 }

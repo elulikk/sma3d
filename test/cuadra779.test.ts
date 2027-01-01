@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CUADRA, OCHAVA, PLANTAS, cuadra779 } from '../app/src/cuadra779';
 import { PLANTAS as ENFRENTE, cuadra779enfrente } from '../app/src/cuadra779enfrente';
+import { PLANTAS as PEREZ, cuadra779b } from '../app/src/cuadra779b';
 import { dibujado } from '../app/src/reemplazos';
 import { aMundo } from '../app/src/singulares';
 
@@ -13,12 +14,12 @@ describe('la cuadra de San Martín al 779', () => {
     expect(fe - e).toBeGreaterThan(0); expect(fn - n).toBeGreaterThan(0);
   });
   it('se arma sana, frena donde se ve y no se dibuja dos veces', () => {
-    for (const o of [cuadra779(() => 0), cuadra779enfrente(() => 0)]) {
+    for (const o of [cuadra779(() => 0), cuadra779enfrente(() => 0), cuadra779b(() => 0)]) {
       let n = 0;
       for (const p of [o.gruesa, o.fina, o.piso, o.fotos]) for (const [, g] of p.juntas()) { const a = g.getAttribute('position'); n += a.count; for (const v of a.array) if (!Number.isFinite(v)) throw new Error('posición rota'); }
       expect(n).toBeGreaterThan(3000); console.log('vértices', n);
     }
-    for (const [id, planta] of Object.entries({ ...PLANTAS, ...ENFRENTE })) {
+    for (const [id, planta] of Object.entries({ ...PLANTAS, ...ENFRENTE, ...PEREZ })) {
       expect(dibujado(id)).toBe(false); expect(fichas[id].contorno.length).toBe(planta.length);
       planta.forEach(([x, z], i) => { const [e, q] = aMundo(CUADRA, x, z); expect(Math.hypot(e - fichas[id].contorno[i][0], q - fichas[id].contorno[i][1])).toBeLessThan(0.02); });
     }

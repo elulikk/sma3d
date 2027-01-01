@@ -10,6 +10,7 @@ import { CAUPOLICAN, cartelesCaupolican, caupolican } from './caupolican';
 import { MAMUSCHKA, cartelesMamuschka, mamuschka } from './mamuschka';
 import { CUADRA, cartelesCuadra779, cuadra779 } from './cuadra779';
 import { cuadra779enfrente, pintadaArteMapuche } from './cuadra779enfrente';
+import { cartelesCuadra779b, cuadra779b } from './cuadra779b';
 import { SPIRIT, cartelesSpirit, spirit } from './spirit';
 import { JUMBO, cartelesJumbo, jumbo } from './jumbo';
 import { CASO, caso, cartelesCaso } from './caso';
@@ -424,6 +425,7 @@ export function crearSingulares(estaciones: Estacion[], altura: (x: number, z: n
     const { g, suelo } = lugar(CUADRA, altura(CUADRA.en[0], -CUADRA.en[1])), o = cuadra779(suelo), e = cuadra779enfrente(suelo);
     sumar(g, o, 4000); g.add(conFotos(o, materiales, granito), cartelesCuadra779(o.y));
     sumar(g, e, 4000); g.add(conFotos(e, materiales, granito), pintadaArteMapuche(suelo));
+    const m = cuadra779b(suelo); sumar(g, m, 4000); g.add(conFotos(m, materiales, granito), cartelesCuadra779b(m.y, suelo));
   }
   {
     const { g, suelo } = lugar(REGIONAL, altura(REGIONAL.en[0], -REGIONAL.en[1])), o = regional(suelo);
