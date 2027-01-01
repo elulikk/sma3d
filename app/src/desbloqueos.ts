@@ -1,5 +1,5 @@
 /**
- * Lo que se desbloquea: cada forma de recorrer el pueblo, salvo caminar, está como un objeto en algún lugar y se gana al encontrarlo.
+ * Lo que se desbloquea: cada forma de recorrer el pueblo, salvo caminar, se gana al juntar un pickup que la da.
  * Queda guardado en el navegador. No sabe nada de three.js, así se puede probar solo.
  */
 import type { Estilo, Modo } from './jugador';
@@ -9,20 +9,20 @@ export const CENTRO = { x: 104, z: -66 };
 
 export type Clave = 'bici' | 'auto' | 'lancha' | 'volar' | 'salto' | 'escoba' | 'parca' | 'hipogrifo';
 export interface Objeto {
-  id: Clave; nombre: string; tecla: number; modo: Modo; estilo?: Estilo; /** Dónde buscar. */ pista: string;
-  /** Dónde está (metros al este y al norte). La lancha espera en el muelle. */ en: [number, number]; /** A cuántos metros hay que pasar. */ radio: number;
+  id: Clave; nombre: string; tecla: number; modo: Modo; estilo?: Estilo;
+  /** A cuántos metros hay que pasar para juntarlo. */ radio: number;
 }
 
-/** De lo más cerca a lo más lejos. */
+/** Lo que hay para juntar. Dónde está cada pickup: recogibles.ts. */
 export const OBJETOS: Objeto[] = [
-  { id: 'bici', nombre: 'Bici', tecla: 5, modo: 'bici', pista: 'En la plaza San Martín, cerca de la entrada de la avenida', en: [100, 46], radio: 2.8 },
-  { id: 'volar', nombre: 'Traje de vuelo', tecla: 2, modo: 'volar', pista: 'Enfrente de Gendarmería', en: [286, 236], radio: 3 },
-  { id: 'escoba', nombre: 'Escoba voladora', tecla: 8, modo: 'escoba', pista: 'En la puerta del Jumbo Express, como para barrer', en: [385, 267], radio: 3 },
-  { id: 'parca', nombre: 'La parca', tecla: 3, modo: 'volar', estilo: 'parca', pista: 'Rondando el Bunker', en: [561, 212], radio: 3 },
-  { id: 'salto', nombre: 'Paracaídas', tecla: 7, modo: 'salto', pista: 'En el cuartel de Bomberos Voluntarios', en: [632, 367], radio: 3 },
-  { id: 'lancha', nombre: 'Lancha', tecla: 6, modo: 'lancha', pista: 'Amarrada en el muelle del Lácar', en: [-446, -457], radio: 9 },
-  { id: 'auto', nombre: 'Auto', tecla: 4, modo: 'auto', pista: 'Cargando nafta en la YPF del ACA', en: [909, 344], radio: 5 },
-  { id: 'hipogrifo', nombre: 'Hipogrifo', tecla: 9, modo: 'hipogrifo', pista: 'En la playa de La Islita, en la otra punta del lago: a pie por la costa o en lancha', en: [-3772, 362], radio: 5 },
+  { id: 'bici', nombre: 'Bici', tecla: 5, modo: 'bici', radio: 2.5 },
+  { id: 'volar', nombre: 'Traje de vuelo', tecla: 2, modo: 'volar', radio: 3 },
+  { id: 'escoba', nombre: 'Escoba voladora', tecla: 8, modo: 'escoba', radio: 3 },
+  { id: 'parca', nombre: 'La parca', tecla: 3, modo: 'volar', estilo: 'parca', radio: 3 },
+  { id: 'salto', nombre: 'Paracaídas', tecla: 7, modo: 'salto', radio: 3 },
+  { id: 'lancha', nombre: 'Lancha', tecla: 6, modo: 'lancha', radio: 3 },
+  { id: 'auto', nombre: 'Auto', tecla: 4, modo: 'auto', radio: 3.5 },
+  { id: 'hipogrifo', nombre: 'Hipogrifo', tecla: 9, modo: 'hipogrifo', radio: 3.5 },
 ];
 
 /** Qué objeto hace falta para un modo (caminar, ninguno). */

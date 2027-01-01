@@ -541,6 +541,10 @@ Sobre Elordi, frente a Pampero (`DARSENAS` en `herramientas/zona.py`). Largo y h
 - [x] Diseño propio (`app/src/hipogrifoModelo.ts`): «White Horse» de Quaternius (CC0) repintado, con cabeza de águila, golilla y alas de plumas hechas por código.
 - Sin sonido de cascos; si se quiere, que sea grabación CC0.
 
+### Pickups en el editor (v0.158, editor 0.29, hecho)
+- Los pickups (`ediciones.json`, `recogibles`; `app/src/recogibles.ts`) arrancan juntos en la plaza. Se editan con el botón de la estrella del editor.
+- El progreso se guarda por lo que da cada uno, no por el pickup.
+
 ### Inicio y objetos (v0.157, hecho)
 
 - [x] Un solo botón «Iniciar»: caída en paracaídas sobre la plaza San Martín (`salto.llegar`, con test).

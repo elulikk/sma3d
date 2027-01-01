@@ -73,8 +73,9 @@ import { Suelos } from './suelos';
 import { Ocupado, Ribera } from './ribera';
 import { DESPEGUE, Jugador, OJOS, enVehiculo, suave, type Modo } from './jugador';
 import { Controles } from './controles';
-import { CENTRO, Desbloqueos, OBJETOS, claveDe } from './desbloqueos';
+import { CENTRO, Desbloqueos, OBJETOS, claveDe, type Clave } from './desbloqueos';
 import { Objetos } from './objetos';
+import { recogiblesDe } from './recogibles';
 import { Calzada } from './calzada';
 import { Manejo } from './manejo';
 import { VEHICULOS } from './vehiculos';
@@ -246,7 +247,7 @@ async function iniciar() {
   let pidiendo = false;
   const traerArboles = () => {
     pidiendo = true;
-    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => bajoElLago(mundo.lagos, relieve, x, z) || arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z) || pisado(nuevos, x, -z) || esPared(x, z) || Math.hypot(x - CENTRO.x, z - CENTRO.z) < 7, ajustes.valores.arbolesRealistas, capa, false, new Ribera(conNuevos, datosArroyos.cauces, relieve))).then((a) => {
+    pedidos.seguir(Arboles.cargar(relieve, (x, z) => chunks.escalon(x, z), satelite, __VERSION__, (x, z) => bajoElLago(mundo.lagos, relieve, x, z) || arroyos.enHueco(x, z) || propias.ocupa(x, z) || mudados.ocupa(x, z) || pisado(nuevos, x, -z) || esPared(x, z) || Math.hypot(x - CENTRO.x, z - CENTRO.z) < 7 || recogiblesDe(hechas).some((r) => Math.hypot(x - r.en[0], z + r.en[1]) < 3), ajustes.valores.arbolesRealistas, capa, false, new Ribera(conNuevos, datosArroyos.cauces, relieve))).then((a) => {
       arboles = a; void a.realistas(ajustes.valores.arbolesRealistas); a.alcanzar(ajustes.valores.arboles); a.verLejanos(ajustes.valores.bosqueLejano); a.detallar(ajustes.valores.arbolesUltra); a.verOrillas(ajustes.valores.orillas); escena.add(a.grupo); motor.bosque = a.grupo; motor.soloSombra.push(a.sombras); motor.entorno.copas = (...c) => a.copas(...c); if (import.meta.env.DEV) Object.assign((window as any).sma, { arboles });
     }, (e) => { pidiendo = false; console.warn(e); avisar('No se pudieron cargar los árboles'); });
   };
@@ -355,13 +356,16 @@ async function iniciar() {
   // ---------- interfaz
   let despega = 1; // de 0 a 1: al echar a volar, la cámara sale de los ojos y se va atrás del traje
   // Lo que se encontró en el mapa (desbloqueos.ts y objetos.ts). Caminar está siempre
-  const ganados = new Desbloqueos((() => { try { return localStorage; } catch { return undefined; } })()), objetos = new Objetos((x, z) => Math.max(relieve.altura(x, z) + chunks.escalon(x, z), cotaAgua(mundo.lagos, x, z))); // el aro de la lancha, sobre el agua
+  const ganados = new Desbloqueos((() => { try { return localStorage; } catch { return undefined; } })()), objetos = new Objetos(recogiblesDe(hechas), (x, z) => Math.max(relieve.altura(x, z) + chunks.escalon(x, z), cotaAgua(mundo.lagos, x, z))); // sobre el agua, el aro flota
+  const fichaDe = (id: Clave) => OBJETOS.find((q) => q.id === id)!, enElAgua = (x: number, z: number) => cotaAgua(mundo.lagos, x, z) > relieve.altura(x, z);
+  // Cuántos se pueden tener: lo que hay en el mapa y lo ya encontrado
+  const total = () => OBJETOS.filter((o) => ganados.tiene(o.id) || objetos.sitios.some((s) => s.da === o.id)).length;
   escena.add(objetos.grupo);
   let llegada = false; // cayendo al entrar: no se cambia de modo ni se viaja hasta tocar el piso
   const elegir = (m: Modo, estilo: Estilo = 'traje') => {
     if (llegada && m !== 'salto') return void avisar('Primero aterrizá');
     const pide = claveDe(m, estilo);
-    if (pide && !llegada && !(pedida && m === 'volar') && !ganados.tiene(pide)) { const o = OBJETOS.find((q) => q.id === pide)!; return void avisar(`Todavía no encontraste: ${o.nombre}. Pista: ${o.pista}`); }
+    if (pide && !llegada && !(pedida && m === 'volar') && !ganados.tiene(pide)) return void avisar(`Todavía no encontraste: ${fichaDe(pide).nombre}. Mirá en «Objetos» dónde está`);
     if (enVehiculo(m) && document.body.dataset.modo === m && j.modo === m) return;
     if (document.body.dataset.modo === 'salto' && m !== 'salto') salto.terminar(salto.salto.fase !== 'piso');
     // De la escoba o el hipogrifo: volando con el traje sigue en el aire; si no, quedan ahí y se sigue desde abajo
@@ -417,7 +421,7 @@ async function iniciar() {
     const s = salto.salto, lejos = Math.hypot(s.x - j.x, s.z - j.z) > 12, entrando = llegada; llegada = false; j.x = s.x; j.z = s.z; j.giro = s.rumbo; j.cabeceo = -0.12;
     if (!ajustes.valores.camaraPie) ajustes.poner('camaraPie', true);
     elegir('caminar'); personaje.rumbo = s.rumbo; if (lejos) avisar('Caíste donde no se podía: te corriste a un lugar firme');
-    if (entrando) avisar(ganados.cuantos < OBJETOS.length ? `Plaza San Martín. Encontraste ${ganados.cuantos} de ${OBJETOS.length} objetos: buscá las luces, o mirá las pistas en «Objetos»${matchMedia('(pointer: coarse)').matches ? '' : ' (O)'}` : 'Plaza San Martín. Ya tenés todo: elegí arriba cómo seguir');
+    if (entrando) avisar(ganados.cuantos < total() ? `Plaza San Martín. Encontraste ${ganados.cuantos} de ${total()} objetos: juntá los que tienen luz, o miralos en «Objetos»${matchMedia('(pointer: coarse)').matches ? '' : ' (O)'}` : 'Plaza San Martín. Ya tenés todo: elegí arriba cómo seguir');
   };
   // La escoba voladora (escoba.ts y escobaVista.ts) y el hipogrifo (hipogrifo.ts y hipogrifoVista.ts)
   const casaDeVuelo = {
@@ -546,22 +550,24 @@ async function iniciar() {
   // Los botones de arriba: solo lo que ya se tiene
   const marcarGanados = () => {
     for (const b of document.querySelectorAll<HTMLElement>('#barraModos button')) b.hidden = !ganados.permite(b.dataset.modo as Modo, b.dataset.estilo as Estilo | undefined);
-    $('nObjetos').textContent = `${ganados.cuantos}/${OBJETOS.length}`;
+    $('nObjetos').textContent = `${ganados.cuantos}/${total()}`;
   };
   const abrirObjetos = () => {
     const lista = $('listaObjetos'); lista.replaceChildren();
-    for (const s of objetos.sitios) {
-      const li = document.createElement('li'), nombre = document.createElement('strong'), dato = document.createElement('span'); nombre.textContent = s.nombre;
-      if (ganados.tiene(s.id)) {
-        const b = document.createElement('button'); b.textContent = matchMedia('(pointer: coarse)').matches ? 'Usar' : `Usar (${s.tecla})`; b.onclick = () => { $<HTMLDialogElement>('dObjetos').close(); elegir(s.modo, s.estilo); };
+    for (const o of OBJETOS) {
+      const li = document.createElement('li'), nombre = document.createElement('strong'), dato = document.createElement('span'); nombre.textContent = o.nombre;
+      if (ganados.tiene(o.id)) {
+        const b = document.createElement('button'); b.textContent = matchMedia('(pointer: coarse)').matches ? 'Usar' : `Usar (${o.tecla})`; b.onclick = () => { $<HTMLDialogElement>('dObjetos').close(); elegir(o.modo, o.estilo); };
         dato.textContent = '✓ Encontrado'; li.append(nombre, dato, b);
       } else {
-        const dx = s.x - j.x, dz = s.z - j.z, d = Math.hypot(dx, dz);
-        dato.textContent = `${s.pista}. A ${d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`}, hacia el ${cardinal((T.MathUtils.radToDeg(Math.atan2(dx, -dz)) + 360) % 360)}`; li.append(nombre, dato);
+        const lejos = (s: (typeof objetos.sitios)[number]) => Math.hypot(s.x - j.x, s.z - j.z), s = objetos.sitios.filter((q) => q.da === o.id).sort((a, b) => lejos(a) - lejos(b))[0];
+        if (!s) dato.textContent = 'Por ahora no está en el mapa';
+        else { const d = lejos(s); dato.textContent = `A ${d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`}, hacia el ${cardinal((T.MathUtils.radToDeg(Math.atan2(s.x - j.x, j.z - s.z)) + 360) % 360)}`; }
+        li.append(nombre, dato);
       }
       lista.append(li);
     }
-    $('cuantos').textContent = `Encontraste ${ganados.cuantos} de ${OBJETOS.length}`; abrir('dObjetos');
+    $('cuantos').textContent = `Encontraste ${ganados.cuantos} de ${total()}`; abrir('dObjetos');
   };
   $('bObjetos').onclick = abrirObjetos; marcarGanados();
   let seguro = 0; const bReiniciar = $('bReiniciar');
@@ -573,30 +579,32 @@ async function iniciar() {
   };
   // Dónde queda cada vehículo a la vista: se lo acomoda cuando el pueblo ya está cargado ahí
   const acomodar = (s: (typeof objetos.sitios)[number]) => {
-    if (s.id === 'lancha') { const m = amarre(); s.x = m.x; s.z = m.z; s.puesto = true; return; }
+    if (enElAgua(s.x, s.z)) { s.puesto = true; return; }
     if (Math.hypot(s.x - j.x, s.z - j.z) > 220 || !hayCasas || !chunks.datosEn(s.x - 25, s.z - 25, s.x + 25, s.z + 25)) return;
     s.puesto = true;
-    if (s.id === 'auto') { if (!autoManejo.puesto) autoManejo.estacionar(s.x, s.z, 0); s.x = autoManejo.auto.x; s.z = autoManejo.auto.z; return; }
-    const d = j.claro(s.x, s.z); s.x = d.x; s.z = d.z;
-    if (s.id === 'bici') { if (!biciManejo.puesto) biciManejo.estacionar(s.x, s.z, 0, true); s.x = biciManejo.auto.x; s.z = biciManejo.auto.z; }
-    else if (s.id === 'escoba' || s.id === 'hipogrifo') montura(s.id)!.dejar(s.x, s.z, 0);
+    if (s.da === 'auto' && s.propio) { if (!autoManejo.puesto) autoManejo.estacionar(s.x, s.z, 0, true); s.x = autoManejo.auto.x; s.z = autoManejo.auto.z; return; }
+    const d = j.claro(s.x, s.z); s.x = d.x; s.z = d.z; if (!s.propio) return;
+    if (s.da === 'bici') { if (!biciManejo.puesto) biciManejo.estacionar(s.x, s.z, 0, true); s.x = biciManejo.auto.x; s.z = biciManejo.auto.z; }
+    else if (s.da === 'escoba' || s.da === 'hipogrifo') montura(s.da)!.dejar(s.x, s.z, 0);
   };
   /** Los objetos del mapa: se muestran y, al pasar caminando, quedan para siempre. */
   const buscar = (dt: number, t: number) => {
     for (const s of objetos.sitios) if (!s.puesto) acomodar(s);
     objetos.actualizar(j.x, j.z, t, (id) => ganados.tiene(id));
     for (const [id, traje] of [['volar', trajes.traje], ['parca', trajes.parca]] as const) { // flotando, esperando dueño
-      if (ganados.tiene(id) || (pedida && j.modo === 'volar') || !dt) continue; // con dt 0 las cuentas del traje quedan en NaN para siempre
-      const s = objetos.sitios.find((q) => q.id === id)!, ver = Math.hypot(s.x - j.x, s.z - j.z) < 300;
+      const s = objetos.sitios.find((q) => q.da === id);
+      if (!s || ganados.tiene(id) || (pedida && j.modo === 'volar') || !dt) continue; // con dt 0 las cuentas del traje quedan en NaN para siempre
+      const ver = Math.hypot(s.x - j.x, s.z - j.z) < 300;
       traje.grupo.visible = ver; if (id === 'parca') traje.polvo.visible = ver;
       if (ver) traje.actualizar(s.x, relieve.altura(s.x, s.z) + chunks.escalon(s.x, s.z) + 1.75, s.z, Math.atan2(s.x - j.x, s.z - j.z), 0, 0, dt);
     }
     if (j.modo !== 'caminar' || carga.tapado) return;
     for (const s of objetos.sitios) {
-      if (!s.puesto || ganados.tiene(s.id) || Math.hypot(s.x - j.x, s.z - j.z) > s.radio || (s.id !== 'lancha' && Math.abs(j.suelo() - j.suelo(s.x, s.z)) > 4)) continue;
-      ganados.encontrar(s.id); marcarGanados();
-      if (s.id === 'volar' || s.id === 'parca') { const traje = s.id === 'volar' ? trajes.traje : trajes.parca; traje.grupo.visible = false; traje.volver(); if (s.id === 'parca') trajes.parca.polvo.visible = false; }
-      avisar(`¡Encontraste: ${s.nombre}! ${matchMedia('(pointer: coarse)').matches ? 'Usalo desde los botones de arriba' : `Usalo con la tecla ${s.tecla}`} · ${ganados.cuantos} de ${OBJETOS.length}`);
+      const o = fichaDe(s.da), agua = enElAgua(s.x, s.z);
+      if (!s.puesto || ganados.tiene(s.da) || Math.hypot(s.x - j.x, s.z - j.z) > (agua ? 9 : o.radio) || (!agua && Math.abs(j.suelo() - j.suelo(s.x, s.z)) > 4)) continue; // al agua no se entra: se junta desde la orilla
+      ganados.encontrar(s.da); marcarGanados();
+      if (s.da === 'volar' || s.da === 'parca') { const traje = s.da === 'volar' ? trajes.traje : trajes.parca; traje.grupo.visible = false; traje.volver(); if (s.da === 'parca') trajes.parca.polvo.visible = false; }
+      avisar(`¡Encontraste: ${o.nombre}! ${matchMedia('(pointer: coarse)').matches ? 'Usalo desde los botones de arriba' : `Usalo con la tecla ${o.tecla}`} · ${ganados.cuantos} de ${total()}`);
     }
   };
   $('bMapa').onclick = abrirMapa; $('bAjustes').onclick = $('bAjustes0').onclick = () => abrir('dAjustes'); $('bAyuda').onclick = () => abrir('dAyuda'); $('bAcerca').onclick = () => abrir('dAcerca'); $('bCopiar').onclick = copiar;

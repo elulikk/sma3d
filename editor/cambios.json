@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.29.0", "fecha": "2027-01-01", "titulo": "Pickups",
+    "cambios": [
+      "El botón de la estrella muestra los pickups: lo que el jugador junta para tener cada vehículo.",
+      "Cada uno se ve en el mapa, se elige, se mueve con las flechas y en «Da» se cambia lo que entrega.",
+      "Podés agregar, duplicar y borrar. Se guardan y se publican como el resto de los cambios."
+    ]
+  },
+  {
     "version": "0.28.0", "fecha": "2026-12-27", "titulo": "Un solo lado",
     "cambios": [
       "En calles, caminos y arroyos podés correr el borde de un lado sin mover el otro.",

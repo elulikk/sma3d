@@ -7,6 +7,7 @@ import { lado } from '../src/cercos';
 import { contornoMudado, marco } from '../src/mudanza';
 import { aCasa, aMundo, contorno } from '../src/propias';
 import { TOLERANCIA, type Frente, type Inicio } from '../src/ediciones';
+import type { Recogible } from '../src/recogibles';
 import type { Pegado } from '../src/pegado';
 import type { CartelEsquina } from '../src/esquinas';
 import type { Marca } from '../src/marcas';
@@ -47,6 +48,8 @@ export const conMarca = (ed: Ediciones, m: Marca): Ediciones => ({ ...ed, marcas
 export function sinMarca(ed: Ediciones, id: string): Ediciones { const { marcas = [], ...n } = ed, l = marcas.filter((m) => m.id !== id); return l.length ? { ...n, marcas: l } : n; }
 
 /** Cambia dónde empieza el jugador; con null vuelve al de siempre. */
+/** La lista entera de pickups; null, los de siempre. */
+export function conRecogibles(ed: Ediciones, l: Recogible[] | null): Ediciones { const { recogibles: _, ...n } = ed; return l ? { ...n, recogibles: l } : n; }
 export function conInicio(ed: Ediciones, inicio: Inicio | null): Ediciones { const { inicio: _, ...n } = ed; return inicio ? { ...n, inicio } : n; }
 
 /** Pone o cambia algo pegado a una pared. */

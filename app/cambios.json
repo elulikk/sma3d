@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.158.0", "fecha": "2027-01-01", "titulo": "Todo en la plaza",
+    "cambios": [
+      "Los ocho pickups están juntos en la plaza San Martín, alrededor de donde aterrizás.",
+      "Desde el editor ahora se pueden mover, agregar, borrar y elegir qué vehículo da cada uno.",
+      "Lo que ya habías encontrado sigue siendo tuyo."
+    ]
+  },
+  {
     "version": "0.157.0",
     "fecha": "2027-01-01",
     "titulo": "A buscar los objetos",

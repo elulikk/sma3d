@@ -15,6 +15,7 @@ import type { TipoCerco } from './cercos';
 import { datosSanos, type Pegado } from './pegado';
 import { esquinaSana, type CartelEsquina } from './esquinas';
 import { despintar, marcaSana, triangulos, type Marca } from './marcas';
+import { TOPE_RECOGIBLES, recogibleSano, type Recogible } from './recogibles';
 import { contornoMudado, llevar, marco, type Traslado } from './mudanza';
 
 /*
@@ -44,7 +45,7 @@ export interface Cosa { id: string; clase: 'objeto' | 'arbol'; tipo: string; cap
  */
 export interface Cerco { id: string; casa?: string; en?: Lugar; cerrado?: boolean; puntos: Lugar[]; sin?: number[]; huecos?: [number, number, number][]; porton?: { lado: number; en: number; ancho: number; hoja?: boolean }; tipo: TipoCerco; alto: number; color: string }
 const TIPOS_CERCO: Record<TipoCerco, 1> = { tablas: 1, bajas: 1, testeros: 1, alambre: 1, tela: 1, ligustro: 1, reja: 1, piedra: 1, revoque: 1, chapa: 1, horizontales: 1, tapial: 1 };
-/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`; 6: trae `caminos`; 7: trae `pegados`; 8: trae `veredas`; 9: trae `calles`; 10: trae `cauces` o `arroyos`; 11: alguna calle con `nodos`; 12: trae `inicio`; 13: trae `marcas`; 14: trae `carteles`; 15: alguna calle con `vereda`; 16: algún borde movido de un solo lado (`lados`, `corre`, `veredaIzq`, `veredaDer`). Sin ninguno se guarda como 1, igual que antes. */
+/** `formato` 2: trae `cercos`; 3: trae `casas`, las armadas con el editor; 4: algún edificio con `lugar` o `fuera`; 5: alguno con `copia`; 6: trae `caminos`; 7: trae `pegados`; 8: trae `veredas`; 9: trae `calles`; 10: trae `cauces` o `arroyos`; 11: alguna calle con `nodos`; 12: trae `inicio`; 13: trae `marcas`; 14: trae `carteles`; 15: alguna calle con `vereda`; 16: algún borde movido de un solo lado (`lados`, `corre`, `veredaIzq`, `veredaDer`); 17: trae `recogibles`. Sin ninguno se guarda como 1, igual que antes. */
 /** `en`: dónde estaba al venir. `copia`: es uno nuevo, igual a ese edificio; su clave empieza con la del original. */
 export interface Cambiado { en: Lugar; nombre?: string; copia?: string; cambios: CambioEdificio }
 /** La baldosa de una vereda (una textura de veredas.json). `en`: el medio de su cuadrado. */
@@ -53,7 +54,7 @@ export interface Vereda { en: Lugar; baldosa: string }
 export interface Inicio { en: Lugar; giro: number; cabeceo: number; alto: number; modo?: 'caminar' | 'bici' | 'volar' }
 /** San Martín y Curruhuinca, frente a la YPF, mirando al centro. */
 export const INICIO: Inicio = { en: [912, 365], giro: (-233 * Math.PI) / 180, cabeceo: (-3 * Math.PI) / 180, alto: 3.3 };
-export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16; /** Los carteles de esquina que se movieron, cambiaron, borraron o son nuevos. */ carteles?: CartelEsquina[]; /** Lo pintado en la calle que se movió, se borró o es nuevo. */ marcas?: Marca[]; /** Si falta, INICIO. */ inicio?: Inicio; /** Tramos de arroyo corridos o con otro ancho. */ cauces?: Cauces; /** Los arroyos dibujados. */ arroyos?: ArroyoPropio[]; /** Las cuadras del mapa con otro ancho u otro piso. */ calles?: Calles; veredas?: Record<string, Vereda>; /** Lo pegado a las paredes. */ pegados?: Pegado[]; caminos?: CaminoPropio[]; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
+export interface Ediciones { formato: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17; /** Los pickups; si falta, los de siempre (recogibles.ts). Vacío, no hay ninguno. */ recogibles?: Recogible[]; /** Los carteles de esquina que se movieron, cambiaron, borraron o son nuevos. */ carteles?: CartelEsquina[]; /** Lo pintado en la calle que se movió, se borró o es nuevo. */ marcas?: Marca[]; /** Si falta, INICIO. */ inicio?: Inicio; /** Tramos de arroyo corridos o con otro ancho. */ cauces?: Cauces; /** Los arroyos dibujados. */ arroyos?: ArroyoPropio[]; /** Las cuadras del mapa con otro ancho u otro piso. */ calles?: Calles; veredas?: Record<string, Vereda>; /** Lo pegado a las paredes. */ pegados?: Pegado[]; caminos?: CaminoPropio[]; casas?: CasaPropia[]; edificios: Record<string, Cambiado>; cosas: Cosa[]; cercos?: Cerco[] }
 
 export const VACIAS: Ediciones = { formato: 1, edificios: {}, cosas: [] };
 /** Si el mapa queda como vino. El inicio no cambia nada del mapa. */
@@ -67,7 +68,7 @@ const CAPAS: Capa3[] = ['puestos', 'calle', 'arbolado'];
 export function validar(x: unknown): Ediciones {
   const mal = (q: string): never => { throw new Error(`ediciones.json: ${q}`); }, objeto = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
   const num = (v: unknown, a = -20000, b = 20000) => typeof v === 'number' && v >= a && v <= b, lugar = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every((n) => num(n));
-  if (!objeto(x) || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16].includes(x.formato)) return mal('formato desconocido');
+  if (!objeto(x) || ![1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17].includes(x.formato)) return mal('formato desconocido');
   if (!objeto(x.edificios) || !Array.isArray(x.cosas)) return mal('faltan `edificios` o `cosas`');
   const color = (v: unknown) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v), de = (l: readonly string[]) => (v: unknown) => l.includes(v as string);
   const claves: Record<keyof CambioEdificio, (v: unknown) => boolean> = {
@@ -148,6 +149,7 @@ export function validar(x: unknown): Ediciones {
   if (x.carteles !== undefined && !Array.isArray(x.carteles)) return mal('`carteles`');
   for (const c of x.carteles ?? []) { if (!objeto(c) || typeof c.id !== 'string' || vistos.has(c.id)) return mal(`cartel ${objeto(c) ? c.id : '?'}`); vistos.add(c.id); if (!esquinaSana(c)) return mal(`cartel ${c.id}`); }
   // 'bici' ya no existe, pero puede venir en un mapa guardado antes: se acepta y no propone ningún modo
+  if (x.recogibles !== undefined && (!Array.isArray(x.recogibles) || x.recogibles.length > TOPE_RECOGIBLES || !x.recogibles.every(recogibleSano) || new Set(x.recogibles.map((q: Recogible) => q.id)).size !== x.recogibles.length)) return mal('`recogibles`');
   if (x.inicio !== undefined && !(objeto(x.inicio) && lugar(x.inicio.en) && num(x.inicio.giro, -100, 100) && num(x.inicio.cabeceo, -1.55, 1.55) && num(x.inicio.alto, 2, 3000) && (x.inicio.modo === undefined || de(['caminar', 'bici', 'volar'])(x.inicio.modo)))) return mal('`inicio`');
   return x as unknown as Ediciones;
 }
