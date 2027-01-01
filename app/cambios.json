@@ -1,5 +1,13 @@
 [
   {
+    "version": "0.170.1",
+    "fecha": "2027-01-01",
+    "titulo": "Iluminación «Simple» con reflejos",
+    "cambios": [
+      "Con Iluminación en «Simple» y los Reflejos prendidos, las paredes con ventanas vuelven a dibujarse bien."
+    ]
+  },
+  {
     "version": "0.170.0",
     "fecha": "2027-01-01",
     "titulo": "La plaza San Martín, renovada",

@@ -125,7 +125,7 @@ const VIDRIO = `
     #else
     float vidrio = clamp((sampledDiffuseColor.b - sampledDiffuseColor.r * 1.08) / (sampledDiffuseColor.b + sampledDiffuseColor.r + .02) * 9., 0., 1.);
     #endif
-    if (vidrio > 0.) {
+    if (vidrio > 0.) { // sin vLuzRayo: con la luz simple no existe
       vec3 v = transformDirectionByInverseViewMatrix(-normalize(vViewPosition), viewMatrix), n = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix); // la cara lisa: el bisel del relieve, mirando arriba, dejaba motitas de sol
       vec2 q = fract(sin(floor(vMapUv * vec2(2., 1.)) * mat2(12.99, 78.23, 39.35, 11.14)) * 4375.85) - .5; vec3 e = reflect(v, normalize(n + q.xyx * .05)); // cada paño, apenas torcido: no reflejan todos lo mismo
       float roce = 1. - max(dot(-v, n), 0.), a = atan(e.z, e.x), techos = .13 + .05 * sin(a * 7.) * sin(a * 3.1 + 1.) + .03 * sin(a * 31.);
@@ -133,9 +133,9 @@ const VIDRIO = `
       vec3 r = mix(enfrente, luzFondo(e), smoothstep(techos - .02, techos + .02, e.y));
       vec3 c = mix(outgoingLight * .45, r, .1 + .85 * pow(roce, 4.)) + vec3(1., .88, .68) * horaDir * pow(max(dot(e, horaLuz), 0.), 900.) * 12. * step(0., dot(n, horaLuz)) * luzSoleado * max(0., 1. - climA.x * 1.5);
       if (horaCielo.z > 0.) { // de noche, algunas ventanas con luz: siempre las mismas de cada pared
-        vec3 pw = cameraPosition + vLuzRayo, cara = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix); vec2 en = fract(vMapUv); // la cara lisa: con el relieve cambiaría en los bordes
+        vec3 rayo = (vec4(-vViewPosition, 0.) * viewMatrix).xyz, pw = cameraPosition + rayo, cara = transformNormalByInverseViewMatrix(nonPerturbedNormal, viewMatrix); vec2 en = fract(vMapUv); // la cara lisa: con el relieve cambiaría en los bordes
         float az = fract(sin(dot(vec3(floor(vMapUv), floor(dot(pw, cara) * .31 + dot(floor(cara.xz * 8. + .5), vec2(7., 13.)))), vec3(12.99, 78.23, 37.72))) * 43758.55), cual = fract(az * 131.);
-        float cortina = cual < .55 ? .8 + .2 * sin(en.x * 90.) * smoothstep(60., 15., -vLuzRayo.y + length(vLuzRayo)) : .35 + .75 * smoothstep(.1, .8, en.y); // corrida, o el cuarto alumbrado desde el techo
+        float cortina = cual < .55 ? .8 + .2 * sin(en.x * 90.) * smoothstep(60., 15., -rayo.y + length(rayo)) : .35 + .75 * smoothstep(.1, .8, en.y); // corrida, o el cuarto alumbrado desde el techo
         c += mix(vec3(1., .46, .14), vec3(1., .66, .33), fract(az * 57.)) * horaCielo.z * step(az, horaCielo.w) * (.09 + .15 * fract(az * 313.)) * cortina;
       }
       outgoingLight = mix(outgoingLight, c, vidrio); luzDirecta = mix(luzDirecta, .8, vidrio);
