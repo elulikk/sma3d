@@ -468,9 +468,9 @@ if __name__ == "__main__":      # con "veredas" como argumento, rehace solo los 
     casas_todas = edificios + [p for _, p in faltantes()] + [Polygon(np.array(e["anillos"][0]).reshape(-1, 2) + (ox, oy)).buffer(0) for e in dibujados]
     a = puntuales(separar(a, centro, casas_todas, prohibido, puertas, postes_xy, dibujados)); puntos = shapely.points(a[:, 0], a[:, 1])
 
-    # los troncos que quedaron en una dársena (DARSENAS, zona.py) se corren 3 m hacia la plaza: siguen detrás del cordón nuevo
-    q = shapely.contains(shapely.union_all([Polygon(d).buffer(.4) for d in DARSENAS]), puntos); a[q, 0] += 2.76; a[q, 1] += 1.17; puntos = shapely.points(a[:, 0], a[:, 1])
-    print("corridos de una dársena:", int(q.sum()))
+    # los troncos que quedaron en una dársena (DARSENAS, zona.py) se sacan: corridos atrás del cordón caían sobre la baldosa, sin su cuadrado de tierra
+    q = shapely.contains(shapely.union_all([Polygon(d).buffer(.4) for d in DARSENAS]), puntos); a = a[~q]; puntos = puntos[~q]
+    print("sacados de una dársena:", int(q.sum()))
 
     # ---------- teselas: ver el formato en app/src/arboles.ts
     x, y, alto, copa, tipo, podado = a[:, 0], a[:, 1], np.clip(np.round(a[:, 2] * 2), 1, 127) + 128 * a[:, 4], np.clip(np.round(a[:, 3] * 4), 1, 31), a[:, 5].astype(int), a[:, 6].astype(int)
