@@ -14,12 +14,12 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 10 | 1 |
 | 9 | 4 |
 | 8 | 4 |
-| 7 | 13 |
+| 7 | 15 |
 | 6 | 14 |
 | 5 | 35 |
 | 4 | 1 |
-| 3 | 42 |
-| 2 | 323 |
+| 3 | 41 |
+| 2 | 322 |
 
 | Nivel | Edificio | Dónde | Notas |
 |---|---|---|---|
@@ -39,6 +39,8 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 7 | Deco Store | Eduardo Elordi (E 321, N 399) |  |
 | 7 | Parques Nacionales, Eduardo Elordi y Perito Moreno | Eduardo Elordi (E 361, N 420) |  |
 | 7 | MAG Tecnología | Eduardo Elordi (E 391, N 316) |  |
+| 7 | Local de Nuts (Pura Patagonia) | Eduardo Elordi (E 419, N 131) |  |
+| 7 | Travesía | Eduardo Elordi (E 431, N 137) |  |
 | 7 | Cardón | Eduardo Elordi (E 483, N 144) |  |
 | 7 | Intendencia del Parque Lanín, frente a la plaza | Emilio Frei (E 7, N 38) |  |
 | 7 | Comisaría 23 | Manuel Belgrano (E 219, N 283) |  |
@@ -113,7 +115,6 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 3 | Sin nombre (836905448) | Capitán Adolfo Drury (E 258, N 6) |  |
 | 3 | Sin nombre (836846998) | Capitán Adolfo Drury (E 293, N -19) |  |
 | 3 | Sin nombre (815953933) | Eduardo Elordi (E 412, N 120) |  |
-| 3 | Pura Patagonia | Eduardo Elordi (E 419, N 131) |  |
 | 3 | Sin nombre (836846970) | Eduardo Elordi (E 508, N 165) |  |
 | 3 | Sin nombre (815761709) | Eduardo Elordi (E 523, N 163) |  |
 | 3 | Sin nombre (836638821) | Emilio Frei (E -17, N 119) |  |
@@ -271,7 +272,6 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 2 | Sin nombre (947824222-elordi) | Eduardo Elordi (E 404, N 359) |  |
 | 2 | Sin nombre (4000011754) | Eduardo Elordi (E 409, N 336) |  |
 | 2 | Sin nombre (947824222-fondo) | Eduardo Elordi (E 413, N 365) |  |
-| 2 | Travesía | Eduardo Elordi (E 431, N 137) |  |
 | 2 | Sin nombre (836847002) | Eduardo Elordi (E 436, N 96) |  |
 | 2 | Sin nombre (836846978) | Eduardo Elordi (E 440, N 49) |  |
 | 2 | Negra María | Eduardo Elordi (E 441, N 115) |  |
