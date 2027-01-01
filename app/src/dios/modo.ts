@@ -15,7 +15,7 @@ const crear = <K extends keyof HTMLElementTagNameMap>(tipo: K, clase = '', ...de
 const icono = (id: string) => { const s = crear('span'); s.innerHTML = `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`; return s.firstElementChild!; };
 
 interface Afuera extends Omit<Lugar, 'dano' | 'sonido' | 'edificios' | 'destello'> {
-  render: T.WebGLRenderer; camara: T.PerspectiveCamera; lienzo: HTMLElement; boton: HTMLElement; lugar: HTMLElement; /** La barra de la parca. */ barra: HTMLElement; /** Metros de risco sobre el terreno. */ enRisco(x: number, z: number): number; huellas: string; jugando(): boolean; rumbo(): number;
+  render: T.WebGLRenderer; camara: T.PerspectiveCamera; lienzo: HTMLElement; lugar: HTMLElement; /** La barra de la parca. */ barra: HTMLElement; /** Metros de risco sobre el terreno. */ enRisco(x: number, z: number): number; huellas: string; jugando(): boolean; rumbo(): number;
   /** Las casas de afuera del casco y los edificios especiales: llegan después. */ otras(): number[][];
   /** Congela la imagen mientras se preparan los sombreadores nuevos. */ tapar(): void; /** Se apretó «Reconstruir todo». */ reconstruido(): void;
 }
@@ -28,7 +28,7 @@ export class ModoDios {
   private rehacer = crear('button', 'rehacer', 'Reconstruir todo');
 
   constructor(private a: Afuera) {
-    this.dano = new Dano(a.render); this.destello.id = 'destello'; a.lienzo.after(this.destello); a.boton.onclick = () => { this.alternar(); a.boton.blur(); }; this.armarPanel(); this.armarBarra();
+    this.dano = new Dano(a.render); this.destello.id = 'destello'; a.lienzo.after(this.destello); this.armarPanel(); this.armarBarra();
     let x = 0, y = 0, cuando = 0; const l = a.lienzo;
     l.addEventListener('pointerdown', (e) => { x = e.clientX; y = e.clientY; cuando = e.timeStamp; });
     l.addEventListener('pointermove', (e) => { this.raton.set(e.clientX, e.clientY); this.hayRaton = e.pointerType === 'mouse'; });
@@ -77,7 +77,7 @@ export class ModoDios {
   private guardar() { if (this.abierto || this.parca) return; if (this.mira) this.mira.visible = false; if (this.d && !this.d.hay) { this.a.tapar(); this.dano.prender(false); } }
 
   alternar(si = !this.abierto) {
-    if (si === this.abierto || !this.a.jugando()) return; this.abierto = si; this.a.lugar.hidden = !si; this.a.boton.setAttribute('aria-pressed', String(si)); document.body.classList.toggle('dios', si);
+    if (si === this.abierto || !this.a.jugando()) return; this.abierto = si; this.a.lugar.hidden = !si; document.body.classList.toggle('dios', si);
     if (si) {
       document.exitPointerLock?.(); this.alistar();
       this.a.avisar('Elegí un poder y tocá dónde. Para mirar, arrastrá');

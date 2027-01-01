@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.165.0",
+    "fecha": "2027-01-01",
+    "titulo": "Sin botón de modo dios",
+    "cambios": [
+      "Se sacó el botón de modo dios. En la compu se sigue abriendo y cerrando con la tecla P; en el celular ya no está.",
+      "La parca conserva su barra de poderes."
+    ]
+  },
+  {
     "version": "0.164.0",
     "fecha": "2027-01-01",
     "titulo": "Bolas de plasma",

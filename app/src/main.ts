@@ -589,7 +589,7 @@ async function iniciar() {
     else if (k === 'KeyV') { ajustes.poner('velocidadLibre', !ajustes.valores.velocidadLibre); avisar(ajustes.valores.velocidadLibre ? 'Sin velocidad máxima: con Shift seguís acelerando' : 'Velocidad máxima según la altura'); }
   }, (e) => { if (dios?.rueda(e)) return true; if (j.modo !== 'caminar' || !ajustes.valores.camaraPie) return false; camaraPie.acercar(e.deltaY < 0 ? 1 / 1.15 : 1.15); return true; });
   dios = new ModoDios({
-    render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, ruina: (x, z, r) => derrumbe.ruina(x, z, r), huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), boton: $('bDios'), lugar: $('dios'), barra: $('poderesParca'), enRisco,
+    render, camara, relieve, lagos: mundo.lagos, ruido, alturas: texturaAlturas(relieve), version: __VERSION__, ruina: (x, z, r) => derrumbe.ruina(x, z, r), huellas: dato('huellas.json'), ojo: camara.position, avisar, lienzo: $('lienzo'), lugar: $('dios'), barra: $('poderesParca'), enRisco,
     jugando: () => jugando && !carga.tapado, rumbo: () => Math.atan2(-Math.cos(j.giro), -Math.sin(j.giro)), sombras: () => motor.sombrasViejas(), nublar: (si) => clima.elegir(si ? 'nublado' : ajustes.valores.clima), apoyar: () => { for (const f of alCortar) f(); },
     otras: () => { const l = casas?.todas ?? []; if (l.length !== otras.n) otras = { n: l.length, a: [...l.map((c) => c.anillo), ...indice.hitos.edificios.map((e) => e.anillos[0].map((v, i) => v + indice.hitos.origen[i % 2]))] }; return otras.a; },
     tapar: () => { carga.que = 'el modo dios'; carga.cambio(['sombras']); }, reconstruido: () => derrumbe.borrar(),
