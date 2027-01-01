@@ -136,7 +136,7 @@ export class Sitio {
       }
       if (clase < 0 || (clase === CLASE.lote && esPatio(x, y))) return false;
     }
-    let vigor = clase === CLASE.borde ? suave(0.22, 0.8, parte) : clase === CLASE.umbria ? 0.16 : 1;
+    let vigor = clase === CLASE.borde ? suave(0.22, 0.8, parte) : clase === CLASE.umbria ? 0.4 : 1;
     if (clase === CLASE.terreno) {
       if (this.asfalto.some((l) => dentro(l, x, y))) return false;
       const { tramos } = this;

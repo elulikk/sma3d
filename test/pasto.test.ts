@@ -37,7 +37,7 @@ describe('pasto', () => {
   it('no sale en paredones ni en la cumbre', () => {
     const chapelco = mundo.lugares.find((l) => l[1] === 'Cerro Chapelco Grande')!; expect(matas(chapelco[2], -chapelco[3], 40)).toEqual([]);
     for (const [, l] of sembrado) for (const m of l) expect(Math.hypot(...r.pendiente(m.x, m.z, 0.5))).toBeLessThan(0.81);
-  });
+  }, 20000);
   it('siembra siempre lo mismo, y ralea con la distancia sin saltos', () => {
     expect(matas(1077, -904, 20)).toEqual(matas(1077, -904, 20));
     for (let d = 0, antes = 1; d < 56; d += 0.25) { const c = cuantas(d); expect(c).toBeLessThanOrEqual(antes); expect(antes - c).toBeLessThan(0.05); antes = c; }

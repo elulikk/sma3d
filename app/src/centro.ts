@@ -15,7 +15,7 @@ import { Mapa, RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './no
 export interface DatosSuelo {
   origen: [number, number];
   veredas: { id: string; eje: [number, number]; desde: [number, number]; v: number[]; borde?: number[]; /** La baldosa que falta en los cuadrados de tierra: se dibuja cuando no hay árboles. */ tapa?: number[]; /** La textura puesta con el editor, en vez de la del catálogo. */ baldosa?: string }[];
-  cordon: number[]; pasto: number[]; lote: number[]; cebra: number[]; /** Piso de una plaza tupida: tierra y hojas, con poco pasto. */ umbria?: number[];
+  cordon: number[]; pasto: number[]; lote: number[]; cebra: number[]; /** Piso de una plaza tupida: césped de sombra, algo más ralo. */ umbria?: number[];
 }
 /** texturas/veredas.json: qué piso lleva cada vereda. Se edita a mano (ver texturas/LEEME.md). */
 export interface CatalogoVeredas {
@@ -163,7 +163,7 @@ export function cajaDe(a: number[]) {
 export type Terna = [number[], number[], number];
 export const PASTO: Terna = [[0.135, 0.175, 0.06], [0.07, 0.1, 0.03], 2.1];
 export const LOTE: Terna = [[0.2, 0.19, 0.1], [0.1, 0.125, 0.045], 3.3];
-export const UMBRIA: Terna = [[0.095, 0.095, 0.045], [0.05, 0.045, 0.025], 2.7];
+export const UMBRIA: Terna = [[0.12, 0.155, 0.052], [0.062, 0.087, 0.028], 2.7]; // césped de sombra: poco más oscuro que PASTO, o el paño se ve recortado
 /** Briznas vistas de arriba, en grises (herramientas/textura_cesped.py): el piso se ve de pasto aunque las matas no estén. Va con el ajuste de relieve. */
 export const CESPED = new Mapa('cesped.webp');
 /** GLSL: manchones más claros, más oscuros y medio secos. La misma cuenta en el piso y en las matas. */

@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.150.0",
+    "fecha": "2027-01-01",
+    "titulo": "Pasto parejo en las plazas",
+    "cambios": [
+      "Debajo de los árboles de las plazas ya no aparecen paños de tierra recortados: ahora es césped de sombra.",
+      "Las puntas del pasto brillan menos y se notan menos los triángulos."
+    ]
+  },
+  {
     "version": "0.149.0",
     "fecha": "2027-01-01",
     "titulo": "Caminar en tercera persona",

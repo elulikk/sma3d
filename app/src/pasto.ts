@@ -32,7 +32,7 @@ export function* sembrar(suelos: Suelos, i: number, j: number, datos: DatosChunk
     if (k % 128 === 127) yield;
     // Sucesión que cubre parejo desde el principio: dibujar las primeras matas es ralear sin dejar claros
     const a1 = azarDe(k, h1 * 91), a2 = azarDe(k + 0.5, h2 * 57), a3 = resto(a1 * 77.7 + a2 * 13.3);
-    const x = x0 + resto(h1 + k * 0.7548776662466927 + a1 * 0.012) * L, z = z0 + resto(h2 + k * 0.5698402909980532 + a2 * 0.012) * L;
+    const x = Math.fround(x0 + resto(h1 + k * 0.7548776662466927 + a1 * 0.012) * L), z = Math.fround(z0 + resto(h2 + k * 0.5698402909980532 + a2 * 0.012) * L); // como queda guardada: en un filo, la cuenta es la de lo que se dibuja
     if (!sitio.en(x, z)) continue;
     const { clase, piso } = sitio, vigor = clase === CLASE.terreno ? sitio.vigor * (1 - suave(1500, 1750, piso)) : sitio.vigor; // arriba de los últimos árboles es piedra y nieve
     if (vigor < 0.02 + a3 * 0.6 || (clase === CLASE.terreno && esPiedra(x, z))) continue;
@@ -219,7 +219,7 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
         vec3 transformed = aPos.xyz + vec3(corre.x, h * alto - (1. - h) * .03 - dot(corre, aNor.xy) / max(.3, objectNormal.y), corre.y);
         if (tam < .02) transformed = vec3(0., -1e5, 0.);
         // Al pie, el color del piso un poco más oscuro; en la punta, más claro, unas más verdes y otras más secas. De lejos queda el del piso
-        vec3 punta = suelo.rgb * mix(vec3(1.35, 1.5, 1.05), vec3(1.75, 1.6, 1.3), smoothstep(.55, 1., tono));
+        vec3 punta = suelo.rgb * mix(vec3(1.22, 1.34, 1.0), vec3(1.5, 1.42, 1.18), smoothstep(.55, 1., tono));
         punta = mix(punta, dot(suelo.rgb, vec3(.35, .5, .15)) * vec3(2.5, 2.1, 1.15), step(.93, fract(azar * 7.7 + tono * 3.1)) * .8); // alguna brizna seca
         vPasto = mix(mix(suelo.rgb * .3, punta * 1.06, smoothstep(0., .8, h)), suelo.rgb, smoothstep(${num(NIVEL.alcance * 0.55)}, ${num(NIVEL.alcance * 0.95)}, dist)) * (.76 + .48 * azar);`)
       .replace('#include <project_vertex>', 'vec4 mvPosition = viewMatrix * vec4(transformed, 1.); gl_Position = projectionMatrix * mvPosition;')
