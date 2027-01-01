@@ -1,6 +1,7 @@
 import * as T from 'three';
 import type { Lago, Relieve } from './relieve';
 import { CELDA, type Grilla } from './cordillera';
+import { TOR_CIELO_GLSL } from './tormentaCielo';
 import { SALPICA_GLSL, SALPICA_U } from './salpicadura';
 import { CLIMA_U } from './clima';
 import { VIENTO_GLSL, VIENTO_U } from './viento';
@@ -41,7 +42,7 @@ export function crearCielo(ruido: T.Texture) {
     vertexShader: 'varying vec3 d; void main(){ d = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position, 1.); gl_Position = p.xyww; }',
     fragmentShader: `varying vec3 d; uniform vec3 sol, bruma; uniform float t;
       #ifdef CIELO
-      uniform sampler2D tRui; uniform int pasos; ${CIELO_GLSL}${NIEBLA_GLSL}${NUBES_GLSL}${ASTROS_GLSL}
+      uniform sampler2D tRui; uniform int pasos; ${CIELO_GLSL}${NIEBLA_GLSL}${NUBES_GLSL}${ASTROS_GLSL}${TOR_CIELO_GLSL}
       void main(){
         vec3 v = normalize(d), c = luzFondo(v) + horaAstros(v) * (1. - climA.x); vec4 n = vec4(0.);
         #ifdef NUBES
@@ -51,12 +52,13 @@ export function crearCielo(ruido: T.Texture) {
         #ifdef NUBES
         if (climA.x > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, climCapa(v, t), smoothstep(.1, .95, climA.x));
         #endif
+        if (horaTor.x > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, torCielo(v), horaTor.x);
         gl_FragColor.rgb = lejVelo(gl_FragColor.rgb, cameraPosition.y, v * 5000.); // desde adentro de la niebla, el horizonte también
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }
       #else
-      ${CIELO_GLSL}${ASTROS_GLSL}
+      ${CIELO_GLSL}${ASTROS_GLSL}${TOR_CIELO_GLSL}
       float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
       void main(){
@@ -70,6 +72,7 @@ export function crearCielo(ruido: T.Texture) {
         c = mix(c, vec3(.93, .95, .97) * mix(horaAmb, horaNube, .5), smoothstep(.53, .82, f) * smoothstep(.02, .25, y) * .75);
         #endif
         gl_FragColor = vec4(mix(c, vec3(.5, .56, .62) * (.85 + .2 * y) * (1. - .3 * climA.y) * horaAmb, climA.x), 1.);
+        if (horaTor.x > 0.) gl_FragColor.rgb = mix(gl_FragColor.rgb, torCielo(v), horaTor.x);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }

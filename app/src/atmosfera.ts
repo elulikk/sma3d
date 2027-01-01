@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { TOR_GLSL } from './tormentaCielo';
 
 export const SOL_FIJO = new T.Vector3(-0.55, 0.62, -0.56).normalize(); // tarde de verano: el sol al noroeste
 /** Dónde está el sol, y de dónde viene la luz directa (de noche, la luna). Los mueve hora.ts; el que los mire en un sombreador los ve moverse. */
@@ -19,16 +20,17 @@ export const CIELO_FIJO = { horizonte: v3(CIELO.horizonte), cenit: v3(CIELO.ceni
 export type Colores = Pick<typeof CIELO, 'horizonte' | 'cenit' | 'halo'>;
 
 /** Color del cielo despejado, sin el disco del sol ni nubes. `v` de largo 1; abajo del horizonte sigue el color del horizonte. */
-export const CIELO_GLSL = `
+export const CIELO_GLSL = `${TOR_GLSL}
   uniform vec4 climA; // ver clima.ts: nublado, lluvia, mojado, charcos
   uniform vec3 horaSol, horaLuz, horaCenit, horaHoriz, horaHalo, horaDir, horaAmb, horaNube; uniform vec4 horaCielo, lejA; // ver hora.ts. lejA: niebla por metro, sombra de las nubes, reloj, calma de la mañana
   // Cielo tapado: gris parejo, apenas más claro arriba
-  vec3 climGris(vec3 v){ return vec3(.47, .52, .575) * (.74 + .4 * max(v.y, 0.)) * (1. - .34 * climA.y) * horaAmb; }
+  vec3 climGris(vec3 v){ return vec3(.47, .52, .575) * (.74 + .4 * max(v.y, 0.)) * (1. - .34 * climA.y) * horaAmb * (1. - .93 * horaTor.x); }
   vec3 luzFondo(vec3 v){
     float y = max(v.y, 0.), s = dot(v, horaSol), h = exp(-y * ${f(CIELO.caida)}), m = max(s, 0.);
     vec3 c = mix(horaCenit, horaHoriz, h) * (.86 + .14 * s * s);
     c += horaHalo * (pow(m, 6.) * .1 + pow(m, 40.) * .16) * (.55 + .45 * h);
-    return climA.x > 0. ? mix(c, climGris(v), climA.x) : c;
+    if (climA.x > 0.) c = mix(c, climGris(v), climA.x);
+    return horaTor.x > 0. ? mix(c, torFondo(v), horaTor.x) : c;
   }`;
 export function cieloBase(x: number, y: number, z: number, c: Colores = CIELO, sol = SOL_FIJO): [number, number, number] {
   const s = x * sol.x + y * sol.y + z * sol.z, h = Math.exp(-Math.max(y, 0) * CIELO.caida), m = Math.max(s, 0), b = (m ** 6 * 0.1 + m ** 40 * 0.16) * (0.55 + 0.45 * h);
@@ -121,7 +123,7 @@ export const NUBES_GLSL = `
     // Hilachas altas
     vec2 q = v.xz / (y + .05); float alta = textureLod(tRui, vec2(q.x * .9 + q.y * .3, q.y * .16 - q.x * .05) * .32 + t * 2e-5, 0.).g * .6 + textureLod(tRui, q.yx * vec2(.13, .5) + .2, 0.).r * .4;
     float w = smoothstep(.5, .85, alta) * .4 * (1. - r.a) * smoothstep(.03, .3, v.y);
-    return (r + vec4(vec3(.95, .98, 1.02) * mix(horaAmb, horaNube, .6) * w, w)) * smoothstep(.0, .06, v.y);
+    return (r + vec4(vec3(.95, .98, 1.02) * mix(horaAmb, horaNube, .6) * w, w)) * smoothstep(.0, .06, v.y) * (1. - horaTor.x);
   }
   // La capa baja y despareja de los días grises
   vec3 climCapa(vec3 v, float t){

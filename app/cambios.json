@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.167.0",
+    "fecha": "2027-01-01",
+    "titulo": "La parca trae la tormenta",
+    "cambios": [
+      "Al pasar a la parca se cierra el cielo: nubes negras que se revuelven, relámpagos, poca luz y las luces del pueblo prendidas. Al salir vuelve de a poco la hora y el clima que tenías.",
+      "Suena metal mientras volás como la parca («Dragged Through Hellfire», de Zander Noriega). Entra y sale con fundido; el volumen se cambia o se apaga en Ajustes → Música de la parca."
+    ]
+  },
+  {
     "version": "0.166.0",
     "fecha": "2027-01-01",
     "titulo": "Sin costuras a lo lejos",
