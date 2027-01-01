@@ -427,7 +427,7 @@ def pintar(o, u, n, s0, s1):
     if franja.distance(pintado) < .3:                   # ni encimadas en los quiebres
         return False
     pintado = pintado.union(franja)
-    capas["cebra"] += tapa(franja, .015)
+    capas["cebra"] += tapa(franja, .004)     # pintura: con más, la oclusión ambiental la toma por un escalón y la rodea de sombra
     return True
 
 por_regla = list(bocas())

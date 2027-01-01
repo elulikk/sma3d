@@ -15,7 +15,7 @@ export type Barra = [costado: number, desde: number, hasta: number, ancho: numbe
 export interface Pintada { en: Lugar; giro: number; barras: Barra[] }
 /** Una marca cambiada. `de`: el rectángulo de la que venía en el mapa, que no se pinta; sin él, es nueva. `a`: cómo queda; null, se borró. */
 export interface Marca { id: string; tipo: TipoMarca; de?: { en: Lugar; giro: number; largo: number; ancho: number }; a: Pintada | null }
-const ALTO = 0.015, PASO = 0.5, HOLGURA = 0.12, r2 = (v: number) => Math.round(v * 100) / 100;
+const ALTO = 0.004, PASO = 0.5, HOLGURA = 0.12, r2 = (v: number) => Math.round(v * 100) / 100;
 
 /** Las barras de una marca pareja. `ancho`: metros de calle que cruza una senda. */
 export function barrasDe(tipo: TipoMarca, largo: number, ancho = 8): Barra[] {
