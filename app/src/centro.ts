@@ -5,6 +5,8 @@ import { marcar } from './dios/dano';
 import { seguirArbolado } from './calle';
 import { dentroDe } from './relieve';
 import { RIPIO } from './ripio';
+import { ajustes } from './ajustes';
+import { bordesDe, geometriaCanto, geometriaHojas, porCuadros } from './cordones';
 import { ASFALTO_U, CORDON, GRANO_GLSL, cantos } from './asfalto';
 import { Mapa, RELIEVE_RIPIO, RIPIO_N, darRelieve, shaderConRelieve } from './normales';
 
@@ -38,6 +40,13 @@ export class MaterialesSuelo {
   readonly capas: Record<'cordon' | 'pasto' | 'lote' | 'cebra' | 'umbria', T.Material>;
   readonly borde: T.Material;
   private pisos = new Map<string, T.Material>();
+  /** El canto del cordón y las hojas caídas (cordones.ts). */
+  readonly canto = new T.MeshLambertMaterial({ vertexColors: true });
+  readonly hojas = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  /** Por dónde va la calle (x, z del mundo): ahí se apoyan las hojas. */
+  suelo: (x: number, z: number) => number = () => -Infinity;
+  /** Un triángulo de cada uno: para dejar listos sus sombreadores antes de que haga falta el primero. */
+  readonly muestra = new T.Group();
   private cargador = new T.TextureLoader();
   constructor(readonly catalogo: CatalogoVeredas, ruido: T.Texture, ripio: T.Texture, private version: string) {
     this.borde = bordeDeTierra(ruido, ripio);
@@ -47,7 +56,11 @@ export class MaterialesSuelo {
       lote: granulado(ruido, ...LOTE, 'cesped', true),
       cebra: pintura(ruido), umbria: granulado(ruido, ...UMBRIA, 'cesped'),
     };
-    marcar([this.borde, ...Object.values(this.capas)], 'DANO_SUELO');
+    marcar([this.borde, ...Object.values(this.capas), this.canto, this.hojas], 'DANO_SUELO');
+    for (const m of [this.canto, this.hojas]) {
+      const g = new T.BufferGeometry(); for (const a of ['position', 'normal', 'color']) g.setAttribute(a, new T.BufferAttribute(new Float32Array(9), 3));
+      const o = new T.Mesh(g, m); o.receiveShadow = true; this.muestra.add(o);
+    }
   }
   vereda(nombre: string) {
     let m = this.pisos.get(nombre);
@@ -100,6 +113,7 @@ export class Suelo {
       this.grupo.add(new T.Mesh(g, m.capas[capa]));
     }
     this.grupo.traverse((o) => (o.receiveShadow = true));
+    if (d.cordon.length) this.grupo.add(cantoYHojas(d, m));
   }
 
   private geometria(v: number[]) {
@@ -118,6 +132,21 @@ export class Suelo {
     return null;
   }
   soltar() { this.olvidar(); this.grupo.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); }
+}
+
+/** Se arma recién cuando el cuadrado queda cerca (ver `acercar` en normales.ts): lejos no se ve, y así no pesa. */
+function cantoYHojas(d: DatosSuelo, m: MaterialesSuelo) {
+  const g = new T.Group(); g.visible = false; g.userData.soloCerca = true;
+  g.userData.armar = () => {
+    const mas = ajustes.preajuste === 'superultra', dedo = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches, densidad = mas ? 8 : dedo ? 3 : 5;
+    for (const q of porCuadros(bordesDe(d.cordon, d.origen))) {
+      for (const [geo, material, hasta, sombra] of [[geometriaCanto(q.bordes), m.canto, dedo ? 40 : 60, mas], [geometriaHojas(q.bordes, densidad, m.suelo), m.hojas, mas ? 60 : dedo ? 25 : 38, false]] as const) {
+        const o = new T.Mesh(geo.translate(-q.x, -q.y, -q.z), material), lod = new T.LOD(); o.receiveShadow = true; o.castShadow = sombra;
+        lod.position.set(q.x, q.y, q.z); lod.addLevel(o, 0); lod.addLevel(new T.Object3D(), hasta + 17); g.add(lod); // 17: del medio del cuadro a su esquina
+      }
+    }
+  };
+  return g;
 }
 
 /** Donde llega una senda peatonal el cordón baja en rampa: metros hacia adentro, parte del alto que queda en el filo, y por número de manzana esos tramos del contorno. */

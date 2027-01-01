@@ -16,7 +16,7 @@ v = np.where(borde < 3, .36 + fino * .02, v * (1 - .08 * np.exp(-borde / 8)))
 im = np.stack([v * 1.02, v, v * .95], -1)
 Image.fromarray((np.clip(im, 0, 1) * 255).astype("uint8")).save(RAIZ / "app/public/texturas/veredas/comun.jpg", quality=88)
 hundida = r.uniform(-.8, .8, (3, K, K))[:, y // L, x // L]      # cada baldosa asentada un poco distinta: alto e inclinación
-guardar_normal(RAIZ / "app/public/texturas/veredas/comun-n.jpg", np.where(borde < 3, -3, np.minimum(0, borde / 4 - 2) + fino * .3 + hundida[0] + hundida[1] * (x % L) / L * 4 + hundida[2] * (y % L) / L * 4), calidad=70)
+guardar_normal(RAIZ / "app/public/texturas/veredas/comun-n.jpg", np.where(borde < 3, -8, -5 * (1 - np.clip((borde - 3) / 11, 0, 1)) ** 2 + fino * .45 + manchas * .4 + hundida[0] + hundida[1] * (x % L) / L * 6 + hundida[2] * (y % L) / L * 6), calidad=68)
 
 # Laja irregular, típica del centro: piedras grandes y planas con junta fina y oscura (2,4 m por imagen)
 from scipy.spatial import cKDTree

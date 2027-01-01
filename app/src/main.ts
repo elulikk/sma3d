@@ -198,10 +198,12 @@ async function iniciar() {
   carga.etapa('armar', 0.4); await respirar();
   const ruido = texturaRuido(), granito = cargarGranito(__VERSION__);
   const capa = new Capa(conArboles(await ediciones), indice, (x, z) => chunks.escalon(x, z) > 0, (x, z) => relieve.base(x, z));
+  const materialesSuelo = new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__);
   const materialesCasas = new MaterialesEdificios(catalogoEdificios, __VERSION__);
-  const chunks: Chunks = new Chunks(indice, null, new MaterialesSuelo(catalogo, ruido, ripio, __VERSION__), materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => {
+  const chunks: Chunks = new Chunks(indice, null, materialesSuelo, materialesCasas, granito, (x, z) => relieve.altura(x, z), async (k, h) => {
     const d = await bajarChunk(k, h); try { return relieve.piso(capa.chunk(k, d)); } catch (e) { console.warn('ediciones', k, e); return relieve.piso(d); } // un cambio que no se puede armar no deja el cuadrado pelado
   }); chunks.rampas = relieve.rampas;
+  materialesSuelo.suelo = (x, z) => relieve.altura(x, z);
   chunks.alistar = (g) => portero.preparar(g);
   const propias = new Propias(materialesCasas, (x, z) => relieve.natural(x, z), (x, z) => chunks.escalon(x, z), terreno.material); propias.editar(capa.ed.casas ?? []);
   const traerEdificio = async (id: string, en: [number, number]) => { const k = capa.cuadradoDe(en), d = await bajarChunk(k, indice.chunks[k].huella), e = d.edificios.find((q) => q.id === id); return e ? { e, origen: d.origen } : null; };
@@ -823,7 +825,7 @@ async function iniciar() {
     if (jugando) leviatan.paso(dt, t, { x: j.x, z: j.z, alto });
     vidaLejana(dt);
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, personaje.grupo, objetos.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, salto.grupo, escoba.grupo, escoba.suelta, hipogrifo.grupo, hipogrifo.suelta, ...dios!.preparar, ...[humo?.objeto, ventanas, focos, autos?.objeto].filter((o) => !!o)]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([materialesSuelo.muestra, pajaros.grupo, leviatan.grupo, personaje.grupo, objetos.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, salto.grupo, escoba.grupo, escoba.suelta, hipogrifo.grupo, hipogrifo.suelta, ...dios!.preparar, ...[humo?.objeto, ventanas, focos, autos?.objeto].filter((o) => !!o)]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta

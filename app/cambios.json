@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.172.0",
+    "fecha": "2027-01-01",
+    "titulo": "Veredas de cerca y hojas de otoño",
+    "cambios": [
+      "Los cordones tienen volumen: canto biselado, que asoma apenas sobre la vereda, en piezas con sus juntas.",
+      "Las baldosas comunes con las juntas más hondas y los bordes redondeados, que toman luz y sombra. El color es el mismo.",
+      "Hojas de otoño sueltas en las calles, juntadas contra el cordón, y alguna en la vereda.",
+      "Se ven con el Relieve de cerca prendido (calidad Media o más). En Superultra hay más hojas y el cordón da sombra."
+    ]
+  },
+  {
     "version": "0.171.0",
     "fecha": "2027-01-01",
     "titulo": "La carga espera a que esté todo",

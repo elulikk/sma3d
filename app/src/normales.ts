@@ -51,6 +51,7 @@ export function acercar(grupo: T.Object3D, cerca: boolean) {
   if ((grupo.userData.relieve ?? 0) === estado) return;
   grupo.userData.relieve = estado;
   grupo.traverse((o) => {
+    if (o.userData.soloCerca) { if (estado) { (o.userData.armar as (() => void) | undefined)?.(); delete o.userData.armar; } o.visible = !!estado; return; }
     if (!(o instanceof T.Mesh)) return;
     const comun = comunes.get(o.material) ?? o.material, g = gemelos.get(comun);
     if (!g) return;
