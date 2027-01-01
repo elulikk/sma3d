@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.144.0",
+    "fecha": "2027-01-01",
+    "titulo": "Parada de taxi y cebras limpias",
+    "cambios": [
+      "Frente a Pampero, la vereda de la plaza Sarmiento se mete unos metros y deja lugar para los taxis.",
+      "Las sendas peatonales y las marcas de la calle van a ras del asfalto, para que no hagan sombra a su alrededor."
+    ]
+  },
+  {
     "version": "0.143.0",
     "fecha": "2027-01-01",
     "titulo": "Más real",
