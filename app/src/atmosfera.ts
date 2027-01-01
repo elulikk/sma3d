@@ -21,7 +21,7 @@ export type Colores = Pick<typeof CIELO, 'horizonte' | 'cenit' | 'halo'>;
 /** Color del cielo despejado, sin el disco del sol ni nubes. `v` de largo 1; abajo del horizonte sigue el color del horizonte. */
 export const CIELO_GLSL = `
   uniform vec4 climA; // ver clima.ts: nublado, lluvia, mojado, charcos
-  uniform vec3 horaSol, horaLuz, horaCenit, horaHoriz, horaHalo, horaDir, horaAmb, horaNube; uniform vec4 horaCielo; // ver hora.ts
+  uniform vec3 horaSol, horaLuz, horaCenit, horaHoriz, horaHalo, horaDir, horaAmb, horaNube; uniform vec4 horaCielo, lejA; // ver hora.ts. lejA: niebla por metro, sombra de las nubes, reloj, calma de la mañana
   // Cielo tapado: gris parejo, apenas más claro arriba
   vec3 climGris(vec3 v){ return vec3(.47, .52, .575) * (.74 + .4 * max(v.y, 0.)) * (1. - .34 * climA.y) * horaAmb; }
   vec3 luzFondo(vec3 v){
@@ -65,21 +65,40 @@ export const LUZ_GLSL = `
   }`;
 
 /**
- * Bruma con profundidad y altura, igual para todos los materiales: más espesa en el valle que en las cumbres, se come primero el azul de lo
- * que está lejos y le suma el color que tiene el cielo en esa dirección (tibio hacia el sol, celeste a sus espaldas).
+ * Niebla de la mañana: una capa pegada al fondo del valle (a la altura del lago y poco más), en manchones que se corren despacio. La densidad
+ * la pone render.ts según la hora y el clima; con `lejA.x` en cero no cuesta nada.
  */
-export const AIRE_GLSL = `${CIELO_GLSL}
+export const NIEBLA_GLSL = `
+  float lejRuido(vec2 p){ vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec4 h = fract(sin(mod(vec4(0., 1., 57., 58.) + dot(i, vec2(1., 57.)), 6283.)) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+  // \`c\`: lo que se ve; \`ojo\`: altura del que mira; \`rayo\`: de ahí al punto
+  vec3 lejVelo(vec3 c, float ojo, vec3 rayo){
+    if (lejA.x <= 0.) return c;
+    float d = length(rayo), o = max(ojo - 640., -10.), q = max(ojo + rayo.y - 640., -10.), a = exp(-o / 38.), capa = abs(q - o) < 1. ? a : (a - exp(-q / 38.)) * 38. / (q - o);
+    vec2 p = cameraPosition.xz + rayo.xz * clamp((o - 12.) / max(o - q, 1.), .35, .9) + lejA.z * vec2(1.6, 1.); // el manchón, donde el rayo entra a la capa
+    float n = lejRuido(p / 420.) * .65 + lejRuido(p / 130.) * .35, f = min(.88, 1. - exp(-d * capa * lejA.x * (.15 + 2.2 * n * n)));
+    if (f < .004) return c;
+    vec3 v = rayo / max(d, 1e-3), blanco = mix(luzFondo(normalize(vec3(v.x, .03, v.z))), vec3(.72, .75, .8) * horaAmb, .6) + horaHalo * pow(max(dot(v, horaSol), 0.), 6.) * .16;
+    return mix(c, blanco, f);
+  }`;
+
+/**
+ * Perspectiva aérea, igual para todos los materiales. El aire limpio se come primero el azul de lo que está lejos y le suma el color que tiene
+ * el cielo en esa dirección: a media distancia todo se ve azulado, y a lo lejos pálido. Es más denso abajo, en el valle, que en las cumbres.
+ */
+export const AIRE_GLSL = `${CIELO_GLSL}${NIEBLA_GLSL}
   // \`ojo\`: altura del que mira; \`rayo\`: de ahí al punto, en metros. Devuelve cuánto pasa de cada color.
   vec3 luzPasaAire(float ojo, vec3 rayo){
-    float d = length(rayo); d = min(d, 18000.) + max(d - 18000., 0.) * .4; float k = rayo.y / 1100., capa = exp(-max(ojo - 640., -200.) / 1100.) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
-    float lejos = d / 42000.; // más allá del mapa el aire se cierra más despacio, así se ve la cordillera
+    float d = length(rayo); d = min(d, 18000.) + max(d - 18000., 0.) * .4; float k = rayo.y / 1500., capa = exp(-max(ojo - 640., -200.) / 1500.) * (abs(k) < .001 ? 1. : (1. - exp(-k)) / k);
+    float kb = rayo.y / 320., baja = exp(-max(ojo - 640., -60.) / 320.) * (abs(kb) < .001 ? 1. : (1. - exp(-kb)) / kb); // la bruma del fondo del valle
+    float lejos = d / 44000.; // más allá del mapa el aire se cierra más despacio, así se ve la cordillera
     float gris = 0.;
     if (climA.x > 0.) gris = d * (climA.x * climA.x * 5e-5 + climA.y * 4.2e-4) + min(d, 1600.) * .0035 * smoothstep(230., 620., ojo + rayo.y - 640.) * smoothstep(.55, 1., climA.x) * (.3 + .7 * climA.y); // y las nubes bajas se comen los cerros
-    return exp(-(d * capa * vec3(1.15, 1.6, 2.5) * 1e-5 + lejos * lejos * lejos + gris));
+    return exp(-(min(d * capa, 60000.) * vec3(1.6, 2.8, 5.3) * 1e-5 + min(d * baja, 12000.) * 1.2e-5 + lejos * lejos * lejos + gris));
   }
   vec3 luzAire(vec3 c, float ojo, vec3 rayo){
     vec3 v = normalize(rayo); v.y = clamp(v.y, .015, mix(.12, .6, climA.x));
-    return mix(luzFondo(normalize(v)) * .96, c, luzPasaAire(ojo, rayo));
+    vec3 pasa = luzPasaAire(ojo, rayo), azul = mix(vec3(.66, .89, 1.22), vec3(1.), max(climA.x, smoothstep(.22, .85, 1. - pasa.g)));
+    return lejVelo(mix(luzFondo(normalize(v)) * .96 * azul, c, pasa), ojo, rayo);
   }`;
 
 /** Nubes de buen tiempo: una capa de 90 m de espesor recorrida en \`N\` pasos, con la base pareja, la cresta despareja y el lado del sol más claro. */

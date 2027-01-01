@@ -18,6 +18,7 @@ export const HORA_U = {
   horaDir: { value: v() }, horaAmb: { value: v() }, horaNube: { value: v() },
   horaSh: { value: fija.coefficients.map((c) => c.clone()) },
   horaCielo: { value: new T.Vector4(0, 0, 0, 0) }, // estrellas, cuánto giraron, luces prendidas, parte de las ventanas con luz
+  lejA: { value: new T.Vector4() }, // niebla por metro, sombra de las nubes, reloj, calma: lo pone render.ts
 };
 
 /** Según la altura del sol, en grados: cenit, horizonte, halo, luz directa, y cuánto se aclara la imagen (los ojos se acostumbran). */
@@ -51,6 +52,7 @@ export class Hora {
   relieve?: Relieve;
   /** Cuánto del sol llega adonde está el que mira, 0 a 1: los cerros lo tapan de a poco. */ aca = 1;
   claridad = 1; altura = 0;
+  /** Cuánta niebla de mañana toca a esta hora, de 0 a 1. */ niebla = 0;
   private era = false; private cuenta = 0; private quiere = 1; private hecha = v(9); private hechaAca = 9; private salto = true; private meta = fija.coefficients.map((c) => c.clone());
 
   /** Si la luz no es la de siempre. */
@@ -66,7 +68,7 @@ export class Hora {
     if (this.modo === 'real') { const d = new Date(ahora - 3 * 3600000); this.hora = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600 + d.getUTCMilliseconds() / 3.6e6; }
     else if (this.modo === 'acelerado') this.hora = (this.hora + (dt * 24) / (this.dura * 60)) % 24;
     const p = posicionSol(this.fecha(ahora), this.hora), alto = p.alto > -0.026 ? p.alto + refraccion(p.alto) : p.alto + 0.0098, g = alto / G, c = colores(g), nube = colores(g + 2.5).directa;
-    this.altura = g; SOL.set(...direccion(p.rumbo, alto));
+    this.altura = g; this.niebla = this.hora < 13 ? suave(-9, -2, g) * (1 - suave(11, 27, g)) : 0; SOL.set(...direccion(p.rumbo, alto));
     const luna = g < -0.6, fuerza = luna ? suave(3, 11, -g) : 1, directa = luna ? LUNA.map((q) => q * fuerza) : c.directa; LUZ.copy(SOL).multiplyScalar(luna ? -1 : 1);
     const u = HORA_U; u.horaCenit.value.fromArray(c.cenit); u.horaHoriz.value.fromArray(c.horizonte); u.horaHalo.value.fromArray(c.halo); u.horaDir.value.fromArray(directa); u.horaNube.value.fromArray(nube.map((q, i) => q + (luna ? directa[i] * 0.6 : 0)));
     u.horaAmb.value.fromArray([0, 1, 2].map((i) => (c.cenit[i] + c.horizonte[i]) / (CIELO.cenit[i] + CIELO.horizonte[i])));
@@ -84,7 +86,7 @@ export class Hora {
     this.cuenta++; this.salto = false;
   }
   private volver() {
-    this.era = false; this.salto = true; this.aca = this.claridad = 1; const u = HORA_U; SOL.copy(SOL_FIJO); LUZ.copy(SOL_FIJO); u.horaCenit.value.fromArray(CIELO.cenit); u.horaHoriz.value.fromArray(CIELO.horizonte); u.horaHalo.value.fromArray(CIELO.halo);
+    this.era = false; this.salto = true; this.aca = this.claridad = 1; this.niebla = 0; const u = HORA_U; SOL.copy(SOL_FIJO); LUZ.copy(SOL_FIJO); u.horaCenit.value.fromArray(CIELO.cenit); u.horaHoriz.value.fromArray(CIELO.horizonte); u.horaHalo.value.fromArray(CIELO.halo);
     for (const q of [u.horaDir, u.horaAmb, u.horaNube]) q.value.setScalar(1); u.horaSh.value.forEach((q, i) => q.copy(fija.coefficients[i])); u.horaCielo.value.set(0, 0, 0, 0);
   }
 }

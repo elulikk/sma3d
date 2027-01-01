@@ -44,6 +44,11 @@ export interface Valores {
   /** Resplandor de lo muy claro. */ brillo: boolean;
   /** Bruma a lo lejos. */ bruma: boolean;
   /** Nubes en el cielo. */ nubes: boolean;
+  /** Las sombras de las nubes pasando por los cerros y el pueblo. */ sombrasNubes: boolean;
+  /** Niebla en el valle a la mañana. */ niebla: boolean;
+  /** Humo de las chimeneas. */ humo: boolean;
+  /** Ventanas y focos de calle que de noche se ven de lejos. */ lucesLejanas: boolean;
+  /** Autos andando por las calles, vistos de lejos. */ autosLejanos: boolean;
   /** Qué tiempo hace. */ clima: 'despejado' | 'nublado' | 'lluvia' | 'cambiante';
   /** De dónde sale la hora. */ modoHora: 'fija' | 'mano' | 'real' | 'acelerado';
   /** 0 a 24. */ horaDelDia: number;
@@ -70,27 +75,27 @@ export const distanciasArboles = (k: number): Distancias => ({ arbolesCerca: Mat
 
 const PREAJUSTES: Record<'papa' | 'baja' | 'media' | 'alta' | 'ultra' | 'superultra', Omit<Calidad, keyof Distancias>> = {
   papa: { // todo lo que se puede apagar, apagado
-    resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, caminos: false, vueloTerceraPersona: false, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false,
+    resolucion: 0.5, suavizado: false, calidadRender: 'baja', sombras: 0, alcanceSombras: 80, relieve: false, caminos: false, vueloTerceraPersona: false, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: false, nubes: false, sombrasNubes: false, niebla: false, humo: false, lucesLejanas: false, autosLejanos: false,
     edificios: 120, edificiosLejanos: false, detalleCasas: false, arboles: 0, arbolesFotos: false, arbolesRealistas: false, arbolesUltra: false, bosqueLejano: false, orillas: false, riscos: false, arbustos: 0, pasto: 0, viento: 0, efectosClima: 0, efectosHora: 0, pajaros: false, banderines: false, calle: false, lineasRuta: 1, alambrados: false,
   },
   baja: {
-    resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, caminos: true, vueloTerceraPersona: true, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true,
+    resolucion: 0.65, suavizado: true, calidadRender: 'baja', sombras: 0, alcanceSombras: 120, relieve: false, caminos: true, vueloTerceraPersona: true, propulsores: false, salpicaduras: false, agua: 'baja', reflejos: false, oclusion: false, brillo: false, bruma: true, nubes: true, sombrasNubes: true, niebla: true, humo: true, lucesLejanas: true, autosLejanos: true,
     edificios: 160, edificiosLejanos: true, detalleCasas: false, arboles: 0.4, arbolesFotos: true, arbolesRealistas: false, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 0.4, pasto: 0, viento: 0.7, efectosClima: 1, efectosHora: 1, pajaros: true, banderines: true, calle: true, lineasRuta: 1, alambrados: true,
   },
   media: {
-    resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    resolucion: 0.85, suavizado: true, calidadRender: 'media', sombras: 2048, alcanceSombras: 200, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true, sombrasNubes: true, niebla: true, humo: true, lucesLejanas: true, autosLejanos: true,
     edificios: 240, edificiosLejanos: true, detalleCasas: true, arboles: 0.6, arbolesFotos: true, arbolesRealistas: true, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 0.5, pasto: 0.5, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
   alta: {
-    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true, sombrasNubes: true, niebla: true, humo: true, lucesLejanas: true, autosLejanos: true,
     edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1, arbolesFotos: true, arbolesRealistas: true, arbolesUltra: false, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
   ultra: {
-    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    resolucion: 1, suavizado: true, calidadRender: 'alta', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true, sombrasNubes: true, niebla: true, humo: true, lucesLejanas: true, autosLejanos: true,
     edificios: 360, edificiosLejanos: true, detalleCasas: true, arboles: 1.2, arbolesFotos: true, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
   superultra: { // lo pesado va acá, sin cargarles nada a los demás
-    resolucion: 1, suavizado: true, calidadRender: 'maxima', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true,
+    resolucion: 1, suavizado: true, calidadRender: 'maxima', sombras: 4096, alcanceSombras: 260, relieve: true, caminos: true, vueloTerceraPersona: true, propulsores: true, salpicaduras: true, agua: 'alta', reflejos: true, oclusion: true, brillo: true, bruma: true, nubes: true, sombrasNubes: true, niebla: true, humo: true, lucesLejanas: true, autosLejanos: true,
     edificios: 480, edificiosLejanos: true, detalleCasas: true, arboles: 1.6, arbolesFotos: true, arbolesRealistas: true, arbolesUltra: true, bosqueLejano: true, orillas: true, riscos: true, arbustos: 1, pasto: 1, viento: 1, efectosClima: 2, efectosHora: 2, pajaros: true, banderines: true, calle: true, lineasRuta: 2, alambrados: true,
   },
 };
@@ -135,6 +140,11 @@ export const CONTROLES: Control[] = [
   { clave: 'brillo', grupo: 'Efectos', nombre: 'Resplandor', tipo: 'si' },
   { clave: 'bruma', grupo: 'Efectos', nombre: 'Bruma a lo lejos', tipo: 'si' },
   { clave: 'nubes', grupo: 'Efectos', nombre: 'Nubes', tipo: 'si' },
+  { clave: 'sombrasNubes', grupo: 'Efectos', nombre: 'Sombras de las nubes', ayuda: 'Pasan por los cerros y el pueblo', tipo: 'si' },
+  { clave: 'niebla', grupo: 'Ambiente', nombre: 'Niebla de la mañana', ayuda: 'En el valle y el lago, cuando la hora se mueve', tipo: 'si' },
+  { clave: 'humo', grupo: 'Paisaje', nombre: 'Humo de las chimeneas', tipo: 'si' },
+  { clave: 'lucesLejanas', grupo: 'Paisaje', nombre: 'Luces de noche a lo lejos', ayuda: 'Ventanas y focos de las calles', tipo: 'si' },
+  { clave: 'autosLejanos', grupo: 'Paisaje', nombre: 'Autos a lo lejos', ayuda: 'Van por las calles; de cerca no aparecen', tipo: 'si' },
   { clave: 'edificios', grupo: 'Paisaje', nombre: 'Edificios con detalle', ayuda: 'Hasta qué distancia', tipo: 'rango', min: 120, max: 600, paso: 20, decir: metros },
   { clave: 'edificiosLejanos', grupo: 'Paisaje', nombre: 'Edificios lejanos', ayuda: 'Volúmenes a la distancia y casas simples de los barrios', tipo: 'si' },
   { clave: 'detalleCasas', grupo: 'Paisaje', nombre: 'Ventanas y texturas en los barrios', ayuda: 'En las casas simples', tipo: 'si' },

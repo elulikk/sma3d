@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.161.0",
+    "fecha": "2027-01-01",
+    "titulo": "A lo lejos, más real",
+    "cambios": [
+      "Lo lejano se ve azulado y pálido según la distancia y la altura, en vez de una bruma pareja.",
+      "Las sombras de las nubes pasan por los cerros y el pueblo, y los cerros de la cordillera se hacen sombra entre ellos según la hora.",
+      "El lago Lácar refleja mejor los cerros, también los de más allá del mapa, y se calma a la mañana.",
+      "A la mañana temprano hay niebla en el valle y sobre el lago (con la hora «A mano», «Real» o «Acelerada»).",
+      "Humo en las chimeneas, autos andando por las calles vistos de lejos y, de noche, las casas y las calles encendidas.",
+      "Todo se puede apagar por separado en Ajustes."
+    ]
+  },
+  {
     "version": "0.160.0",
     "fecha": "2027-01-01",
     "titulo": "Árboles que no saltan",

@@ -8,6 +8,8 @@ import { Carga } from './carga';
 import { cerrarIntro } from './intro';
 import { viento } from './viento';
 import { HORA_U, hora } from './hora';
+import { SOL } from './atmosfera';
+import { reflejarCordillera } from './ambiente';
 import { enHoras } from './sol';
 import { Pajaros } from './pajaros';
 import { SonidoAmbiente, distanciaAlAgua, distanciaAlArroyo, mezcla } from './ambienteSonido';
@@ -90,7 +92,8 @@ import { crearCordillera } from './cordillera';
 import { Barrera, SONIDO } from './velocidad';
 import { Sonido } from './dios/sonido';
 import type { Estilo } from './jugador';
-import { Motor, calidadRender, efectosRender } from './render';
+import { Motor, DE_LEJOS, calidadRender, efectosRender } from './render';
+import { crearAutos, crearHumo, escalaPuntos, humoSegun, lucesDeCalle, lucesDeCasas } from './lejos';
 import { conectarPantalla } from './pantalla';
 import { vigilarVersiones } from './actualizar';
 import { ajustes } from './ajustes';
@@ -222,11 +225,32 @@ async function iniciar() {
   ajustes.registrar('vueloTerceraPersona', (v) => { vueloTerceraPersona = v; }); ajustes.registrar('propulsores', (si) => { for (const q of todosTrajes) q.propulsores(si); });
   let cordillera: T.Group | undefined, pidiendoCordillera = false; // llega después: no demora el arranque
   ajustes.registrar('cordillera', (si) => {
-    if (cordillera) { cordillera.visible = si; terreno.borde.visible = !si; } if (!si || cordillera || pidiendoCordillera) return; pidiendoCordillera = true;
-    pedidos.seguir(traer(dato('cordillera.z')).then(async (b) => new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()))).then((b) => cola.hacer(0, () => { cordillera = crearCordillera(b, relieve); cordillera.visible = ajustes.valores.cordillera; terreno.borde.visible = !cordillera.visible; escena.add(cordillera); }))
+    if (cordillera) { cordillera.visible = si; terreno.borde.visible = !si; reflejarCordillera(agua.material, si ? cordillera.userData.grilla : undefined); } if (!si || cordillera || pidiendoCordillera) return; pidiendoCordillera = true;
+    pedidos.seguir(traer(dato('cordillera.z')).then(async (b) => new Uint8Array(await new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer()))).then((b) => cola.hacer(0, () => { cordillera = crearCordillera(b, relieve); cordillera.visible = ajustes.valores.cordillera; terreno.borde.visible = !cordillera.visible; escena.add(cordillera); reflejarCordillera(agua.material, cordillera.visible ? cordillera.userData.grilla : undefined); }))
       .catch((e) => { pidiendoCordillera = false; console.warn('cordillera', e); }); // si falta, queda el borde de siempre
   });
 
+  // ---------- lo que se ve a lo lejos (lejos.ts): humo, luces de noche y autos
+  const celu = matchMedia('(pointer: coarse)').matches;
+  let humo: ReturnType<typeof crearHumo> | undefined, ventanas: T.Points | undefined, focos: T.Points | undefined, autos: ReturnType<typeof crearAutos> | undefined;
+  const armarDeLejos = () => { // cada cosa, la primera vez que hace falta
+    const a = ajustes.valores;
+    if (a.humo && !humo && casas) { humo = crearHumo(casas.todas, celu ? 150 : 700, celu ? 4 : 6); escena.add(humo.objeto); }
+    if (a.lucesLejanas && !ventanas && casas) { ventanas = lucesDeCasas(casas.todas); escena.add(ventanas); }
+    if (a.lucesLejanas && !focos) { focos = lucesDeCalle(mundo.vias, (x, z) => relieve.altura(x, z)); escena.add(focos); }
+    if (a.autosLejanos && !autos) { autos = crearAutos(mundo.vias, celu ? 48 : 260, (x, z) => relieve.altura(x, z) + 0.05); escena.add(autos.objeto); }
+  };
+  const vidaLejana = (dt: number) => {
+    const a = ajustes.valores, noche = a.lucesLejanas && HORA_U.horaCielo.value.z > 0.01, parte = celu || calidadRender() === 'maxima' ? 1 : 0.5; // en Superultra, el doble
+    armarDeLejos();
+    if (humo) { humo.limitar(parte); humo.actualizar(dt, viento.velocidad, a.humo ? humoSegun(hora.viva ? hora.hora : 18, CLIMA_U.climA.value.y) : 0); }
+    if (ventanas) ventanas.visible = noche; if (focos) focos.visible = noche;
+    if (autos) { autos.objeto.visible = a.autosLejanos; if (a.autosLejanos) { autos.limitar(parte); autos.actualizar(dt, camara.position); } }
+    escalaPuntos(render.getPixelRatio());
+    if (cordillera?.visible && hora.efectos) cordillera.userData.sombrear(SOL);
+  };
+  ajustes.registrar('niebla', (v) => { DE_LEJOS.niebla = v; }); ajustes.registrar('sombrasNubes', (v) => { DE_LEJOS.sombrasNubes = v; });
+  for (const c of ['humo', 'lucesLejanas', 'autosLejanos'] as const) ajustes.registrar(c, () => {}); // se leen en cada cuadro
   const suelos = new Suelos(relieve, conNuevos, indice, (x, z) => chunks.escalon(x, z), datosArroyos.huecos, datosRutas), datosEn: Chunks['datosEn'] = (...c) => (hayCasas ? chunks.datosEn(...c) : null);
   if (propias.planos.length) suelos.sumarCasas((capa.ed.casas ?? []).map((c) => contorno(c).flatMap(([u, v]) => aMundo(c, u, v))));
   if (mudas.length) suelos.sumarCasas(mudas.flatMap((m) => (m.es ? [m.es] : [])));
@@ -746,8 +770,9 @@ async function iniciar() {
     if (jugando) { if (siembra) pasto.actualizar(camara, alto, t); } else if (plaza) pasto.preparar(salida.x, salida.z, t);
     if (siembra && maleza?.actualizar(camara, alto, t)) motor.sombrasViejas(2); // en el mapa más grueso una mata no llega a un píxel
     if (jugando) leviatan.paso(dt, t, { x: j.x, z: j.z, alto });
+    vidaLejana(dt);
     arroyos.actualizar(camara.position, t, __VERSION__); agua.material.uniforms.t.value = t; (cielo.material as T.ShaderMaterial).uniforms.t.value = t;
-    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, salto.grupo, escoba.grupo, escoba.suelta, hipogrifo.grupo, hipogrifo.suelta, ...dios!.preparar]); } // aparecen más tarde: que no estrenen sombreador jugando
+    if (carga.tapado && jugando) { pajaros.alistar(); portero.preparar([pajaros.grupo, leviatan.grupo, ...figuras, salpica.malla, ...autoManejo.preparar, ...biciManejo.preparar, barco.grupo, salto.grupo, escoba.grupo, escoba.suelta, hipogrifo.grupo, hipogrifo.suelta, ...dios!.preparar, ...[humo?.objeto, ventanas, focos, autos?.objeto].filter((o) => !!o)]); } // aparecen más tarde: que no estrenen sombreador jugando
     graficos.paso(jugando && !carga.tapado ? ms : 0, carga.borrador);
     motor.dibujar(escena, camara, alto);
     cola.empezar(cola.cargando ? 25 : jugando ? 3 : 8); portero.seguir(); cola.correr(); // lo que tardó el dibujo no cuenta

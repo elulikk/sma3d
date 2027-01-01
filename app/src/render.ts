@@ -51,6 +51,9 @@ export function efectosRender(cambios: Partial<Efectos> = {}): Efectos {
   return { ...efectos };
 }
 
+/** Lo de lejos que se apaga desde Ajustes (main.ts). */
+export const DE_LEJOS = { niebla: true, sombrasNubes: true };
+
 /* ---------- Sombras: tres luces iguales, cada una con su mapa; el sombreador usa la primera y busca en los mapas del más fino al más grueso. */
 const SOMBRAS = `
 #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1
@@ -109,6 +112,7 @@ const AL_SOL = 'if (receiveShadow && horaAsoma > .002 && directLight.color.r > .
 /** Las luces de un material de hojas: la sombra corta de arriba, y también en las caras que no miran al sol, que dejan pasar la luz. */
 export const lucesDeHojas = () => T.ShaderChunk.lights_fragment_begin.replace(AL_SOL, 'if (receiveShadow && horaAsoma > .002 && directLight.color.r > .002) luzSoleado = sombraHoja();\n    if (false) {');
 const TAPADO = new T.Color().setRGB(0.42, 0.47, 0.52); // horizonte de un día gris, en `baja`
+const NIEBLA = new T.Color().setRGB(0.72, 0.75, 0.8); // la de la mañana, en `baja`
 const JUNTAR = 20; // cuadros
 const LARGO = 3200; // metros de punta a punta que ve cada mapa a lo largo del rayo de sol
 
@@ -176,6 +180,19 @@ function parchar() {
   const C = T.ShaderChunk as Record<string, string>;
   if (C.shadowmap_pars_fragment.includes('luzSombra')) return;
   C.shadowmap_pars_fragment += VIENTO_GLSL + SOMBRAS.replaceAll('LARGO_SOL', LARGO.toFixed(1));
+  // Lo que le resta sol a cada punto desde lejos, calculado por vértice: las sombras de las nubes que pasan y, en la cordillera, la de sus propios cerros
+  const conSol = 'defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG )';
+  C.fog_pars_vertex += `\n#if ${conSol}\n varying float vLejSol;\n uniform vec4 lejA; uniform vec3 horaLuz;\n #ifdef CORDILLERA\n attribute float soleado;\n #endif
+  float lejRuidoV(vec2 p){ vec2 i = floor(p), f = p - i; f *= f * (3. - 2. * f); vec4 h = fract(sin(mod(vec4(0., 1., 57., 58.) + dot(i, vec2(1., 57.)), 6283.)) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }\n#endif\n`;
+  C.fog_vertex += `\n#if ${conSol}
+    vLejSol = 1.;
+    #ifdef CORDILLERA
+    vLejSol = soleado;
+    #endif
+    if (lejA.y > 0.) { vec3 lp = (vec4(mvPosition.xyz, 0.) * viewMatrix).xyz + cameraPosition; vec2 lq = (lp.xz + horaLuz.xz / max(horaLuz.y, .3) * (2140. - lp.y) + lejA.z * vec2(7., 4.)) / 1100.; // donde su rayo de sol cruza las nubes, que corren como las del cielo
+      vLejSol *= 1. - lejA.y * smoothstep(.5, .68, lejRuidoV(lq) * .66 + lejRuidoV(lq * 2.9) * .34); }
+  #endif\n`;
+  C.fog_pars_fragment += `\n#if ${conSol}\n varying float vLejSol;\n#endif\n`;
   compartir({ ...VIENTO_U, ...ENTORNO_U, ...CLIMA_U, ...HORA_U, ...REAL_U, ...FAROL_U });
   const antes = C.lights_fragment_begin, desde = '#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )';
   if (!antes.includes(desde)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
@@ -194,7 +211,15 @@ function parchar() {
     #endif
   #endif
   ${C.tonemapping_fragment}`;
-  C.fog_fragment = `#if ! ( ${honda} )\n${C.fog_fragment}\n#endif`;
+  // La bruma liviana de `baja`, que al menos vaya azulando: cada color con su distancia
+  const simple = 'gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor, fogFactor );';
+  if (!C.fog_fragment.includes(simple)) throw new Error('three cambió fog_fragment: revisar render.ts');
+  C.fog_fragment = `#if ! ( ${honda} )\n${C.fog_fragment.replace(simple, `
+    #ifdef FOG_EXP2
+    vec3 lejF = 1. - exp(-fogDensity * fogDensity * vFogDepth * vFogDepth * vec3(.7, 1., 1.6)); gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor * mix(vec3(.84, .95, 1.12), vec3(1.), lejF.g), lejF);
+    #else
+    ${simple}
+    #endif`)}\n#endif`;
   // En lo opaco, la transparencia no se usa: ahí va qué parte de la luz es directa, para que la oclusión del posproceso oscurezca solo la ambiente.
   // Derecho a la pantalla (TONE_MAPPING) no: ahí la transparencia se vería
   const conLuz = '( defined( LAMBERT ) || defined( STANDARD ) || defined( PHONG ) )';
@@ -241,6 +266,8 @@ function parchar() {
   const plana = '#if ( NUM_HEMI_LIGHTS > 0 )';
   if (!antes.includes(plana)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
   C.lights_pars_begin += LUZ_GLSL;
+  const unSol = 'getDirectionalLightInfo( directionalLight, directLight );';
+  if (!antes.includes(unSol)) throw new Error('three cambió lights_fragment_begin: revisar render.ts');
   C.lights_fragment_begin = antes.replace(plana, `#if NUM_HEMI_LIGHTS == 0
     vec3 luzHacia = transformNormalByInverseViewMatrix( geometryNormal, viewMatrix );
     irradiance += climA.x > 0. ? mix(luzCielo(luzHacia), mix(vec3(.62, .62, .6), vec3(1.78, 1.92, 2.08), .5 + .5 * luzHacia.y) * (1. - .3 * climA.y) * horaAmb, climA.x) : luzCielo(luzHacia); // tapado: pareja, de todos lados
@@ -248,7 +275,12 @@ function parchar() {
   #endif
   ${plana}`).replace(desde, `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 1 && defined( RE_Direct )
     getDirectionalLightInfo( directionalLights[ 0 ], directLight );
-    float luzSoleado = 1., horaAsoma = horaCerro(cameraPosition.xz + vLuzRayo.xz); // lo que está detrás de un cerro no mira los otros mapas
+    float luzSoleado = 1.;
+    #ifdef CORDILLERA
+    float horaAsoma = 1.; // más allá del mapa: su sombra viene calculada por vértice
+    #else
+    float horaAsoma = horaCerro(cameraPosition.xz + vLuzRayo.xz); // lo que está detrás de un cerro no mira los otros mapas
+    #endif
     vec3 luzCara = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); // la cara tal cual, sin el relieve de la textura
     ${AL_SOL}
       if (dot(luzCara, directLight.direction) < 0.) luzCara = -luzCara;
@@ -256,10 +288,10 @@ function parchar() {
       luzSoleado = luzSombra(vienCara * sqrt(1. - pow2(dot(luzCara, directLight.direction))), vienSombra(vLuzRayo, vienCara));
     }
     if (horaSol.y < -.02) luzSoleado = mix(.55, 1., luzSoleado); // la luna recorta apenas: una sombra dura a esa luz parece una pared pintada a la mitad
-    luzSoleado *= horaAsoma; directLight.color *= luzSoleado;
+    luzSoleado *= horaAsoma; directLight.color *= luzSoleado * vLejSol;
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
   #elif ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
-    float luzSoleado = 1.;`);
+    float luzSoleado = 1.;`).replace(unSol, `${unSol} directLight.color *= vLejSol;`);
 }
 
 export class Motor {
@@ -326,12 +358,14 @@ export class Motor {
   /** Una vez por cuadro. `sol`: cuánto dejan pasar las nubes, de 0 a 1. Lo demás sale de `CLIMA_U` y de la hora. */
   nublar(sol = this.sol) {
     const { x: gris, y: llueve } = CLIMA_U.climA.value, d = HORA_U.horaDir.value, a = HORA_U.horaAmb.value, fuerza = Math.max(d.x, d.y, d.z), simple = nivel === 'baja'; this.sol = sol;
+    const lej = HORA_U.lejA.value, calma = DE_LEJOS.niebla ? hora.niebla : 0;
+    lej.set(efectos.bruma ? (calma * (1 - 0.7 * llueve)) / 750 : 0, DE_LEJOS.sombrasNubes && efectos.nubes ? 0.66 * (1 - Math.min(1, Math.max(0, (gris - 0.1) / 0.6))) * Math.min(1, Math.max(0, HORA_U.horaSol.value.y / 0.12)) : 0, (performance.now() / 1000) % 100000, calma);
     this.luz.color.copy(SOL_COLOR); if (hora.viva && fuerza > 0) { this.luz.color.r *= d.x / fuerza; this.luz.color.g *= d.y / fuerza; this.luz.color.b *= d.z / fuerza; }
     this.luz.intensity = (simple ? 3.1 : nivel === 'maxima' ? SOL_ALTO * SOL_REAL : SOL_ALTO) * sol * fuerza * (hora.viva && !this.finos ? hora.aca : 1); // sin el mapa de los cerros, se tapa para todo a la vez
     this.pos.claridad = (1 + 0.12 * gris) * hora.claridad * OSCURO; this.render.toneMappingExposure = (simple ? 1.05 : 1.17) * hora.claridad * OSCURO; prenderFaroles(!this.pos.hace);
     if (!simple) return;
     this.plana.intensity = 1.85 + 1.9 * gris - 0.5 * llueve; this.plana.color.set(0xbcd6ea).lerp(TAPADO, gris * 0.7); this.plana.groundColor.set(0xc2b69c);
-    this.simple.color.copy(BRUMA).lerp(TAPADO, gris).multiplyScalar(1 - 0.25 * llueve); this.simple.density = 0.000072 + 0.00004 * gris + 0.0008 * llueve;
+    this.simple.color.copy(BRUMA).lerp(TAPADO, gris).lerp(NIEBLA, lej.x * 350).multiplyScalar(1 - 0.25 * llueve); this.simple.density = 0.000072 + 0.00004 * gris + 0.0008 * llueve + lej.x * 0.11;
     if (hora.viva) for (const c of [this.plana.color, this.plana.groundColor, this.simple.color]) { c.r *= a.x; c.g *= a.y; c.b *= a.z; }
   }
   /** Si cada lugar tiene su propia sombra de los cerros. */
