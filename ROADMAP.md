@@ -554,6 +554,9 @@ Sobre Elordi, frente a Pampero (`DARSENAS` en `herramientas/zona.py`). Largo y h
 ### Armadura de vuelo (v0.159.0, hecho)
 - Modelo con esqueleto en el modo vuelo, comprimido de 46 MB a 284 KB (`herramientas/traje.mjs`, `app/src/trajeModelo.ts`).
 
+### La cuadra de San Martín al 779 (v0.168, en curso)
+- Faltan PST, Kplay y Tierra Sureña, el edificio de Pantera y la esquina del kiosco.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

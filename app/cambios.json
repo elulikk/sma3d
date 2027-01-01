@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.168.0",
+    "fecha": "2027-01-01",
+    "titulo": "La cuadra de San Martín al 779",
+    "cambios": [
+      "Tío Paco rehecho: el mirador sobre postes rojos en la esquina, las macetas verdes, las tres buhardillas y la chapa roja.",
+      "Annaviva y Open Sports con su balcón calado, las ménsulas de madera y el alero.",
+      "El edificio de la Farmacia Lácar con sus tres miradores, y las casas de PST.",
+      "Enfrente, la casa de piedra con ARTE MAPUCHE pintado en la calle y el edificio turquesa.",
+      "La vereda de esa cuadra quedó ancha, con canteros de rosales, canastos, farol y carteles."
+    ]
+  },
+  {
     "version": "0.167.0",
     "fecha": "2027-01-01",
     "titulo": "La parca trae la tormenta",
