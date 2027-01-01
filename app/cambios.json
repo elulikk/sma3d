@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.169.0",
+    "fecha": "2027-01-01",
+    "titulo": "La cuadra de San Martín al 779, completa",
+    "cambios": [
+      "PST, Kplay y Tierra Sureña como tres casas, con sus carteles, los bancos y el poste de madera.",
+      "El edificio de Pantera, con el gran alero de madera, la terraza vidriada, las pérgolas y el mural.",
+      "El kiosco de la esquina de Pérez: el frontón vidriado, la puerta en la ochava bajo el balcón de madera, la señal de calles y los rosales."
+    ]
+  },
+  {
     "version": "0.168.0",
     "fecha": "2027-01-01",
     "titulo": "La cuadra de San Martín al 779",
