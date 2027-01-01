@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.148.0",
+    "fecha": "2027-01-01",
+    "titulo": "El suelo del pueblo, más nítido",
+    "cambios": [
+      "El terreno del pueblo y sus alrededores usa una foto satelital mucho más detallada, la misma que se ve en la versión de Unreal.",
+      "Ya no aparecen los manchones claros de tierra entre las casas, y el pasto toma el mismo color que el suelo."
+    ]
+  },
+  {
     "version": "0.147.0",
     "fecha": "2027-01-01",
     "titulo": "El pueblo se escucha",

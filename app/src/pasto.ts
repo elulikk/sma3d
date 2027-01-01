@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { FOTO_GLSL, FOTO_U } from './fotoSuelo';
 import { cola } from './cola';
 import { VIENTO_GLSL } from './viento';
 import { LOTE, MANCHONES, PASTO, UMBRIA, type Terna } from './centro';
@@ -182,10 +183,10 @@ const granulado = ([a, b, metros]: Terna) => `mix(${vec(b)}, ${vec(a)}, smoothst
 function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], satelite: T.Texture, ruido: T.Texture) {
   const m = new T.MeshLambertMaterial({ side: T.DoubleSide }); m.defines = { ...m.defines, FINO: '' }; // ver render.ts
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, uniformes, { tSat: { value: satelite }, tRui: { value: ruido }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) } });
+    Object.assign(s.uniforms, uniformes, FOTO_U, { tSat: { value: satelite }, tRui: { value: ruido }, zona: { value: new T.Vector3(r.x0, r.z0, r.lado) } });
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
         attribute vec4 hoja, aPos, aDat, aNor; uniform float densidad; ${VIENTO_GLSL} uniform vec3 zona; uniform sampler2D tSat, tRui;
-        varying vec3 vPasto; ${MANCHONES}
+        varying vec3 vPasto; ${MANCHONES}${FOTO_GLSL}
         // El color del relieve de cerca (terreno.ts), sin roca ni calles. En a, cuánto pasto aguanta: nada sobre techos y suelo pelado
         vec4 relieve(vec2 pie) {
           vec3 suelo = texture2D(tSat, (pie - zona.xy) / zona.z).rgb;
@@ -196,7 +197,9 @@ function crearMaterial(uniformes: Record<string, T.IUniform>, r: Suelos['r'], sa
           float claro = smoothstep(.2, .42, dot(suelo, vec3(.3, .5, .2)));
           suelo = mix(suelo, vec3(.23, .2, .135) * (.75 + g1.g * .5), claro * .85 * (1. - smoothstep(1000., 1200., aPos.y)));
           float negro = 1. - smoothstep(.02, .1, dot(suelo, vec3(.3, .5, .2)));
-          return vec4(mix(suelo, vec3(.095, .105, .05) * (.7 + g1.b * .6), negro * .85), 1. - claro);
+          suelo = mix(suelo, vec3(.095, .105, .05) * (.7 + g1.b * .6), negro * .85);
+          vec4 foto = fotoSuelo(pie);
+          return vec4(mix(suelo, foto.rgb, foto.a), 1. - claro);
         }`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(aNor.x, sqrt(max(0., 1. - dot(aNor.xy, aNor.xy))), aNor.y);') // la del piso: se ilumina igual que él
       .replace('#include <begin_vertex>', `

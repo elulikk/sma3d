@@ -4,9 +4,9 @@ import { Mapa } from './normales';
  * Asfalto de cerca (texturas de herramientas/textura_asfalto.py): piedritas, parches, grietas selladas, manchas de aceite y desgaste.
  * Dónde pisan las ruedas, dónde se estaciona y dónde hay parches lo pinta vias.ts. Existe solo con el relieve prendido.
  */
-export const GRANO = new Mapa('asfalto-n.jpg'), MARCAS = new Mapa('asfalto-m.jpg');
-export const pedirAsfalto = (version: string) => { GRANO.pedir(version); MARCAS.pedir(version); };
-export const ASFALTO_U = { tAsf: GRANO.textura, tAsfM: MARCAS.textura, cuantoA: GRANO.cuanto, cuantoM: MARCAS.cuanto };
+export const GRANO = new Mapa('asfalto-n.jpg');
+export const pedirAsfalto = (version: string) => { GRANO.pedir(version); };
+export const ASFALTO_U = { tAsf: GRANO.textura, cuantoA: GRANO.cuanto };
 
 /** GLSL, para usar también en cordones y sendas: grano (xy, inclinación; z, claridad: 1 = igual). `giro` cambia la muestra para que no se repita. */
 export const GRANO_GLSL = `
@@ -16,13 +16,12 @@ export const GRANO_GLSL = `
   #endif`;
 export const ASFALTO = `${GRANO_GLSL}
   #ifdef CON_RELIEVE
-  uniform sampler2D tAsfM; uniform float cuantoM;
   // calle: lo que pinta vias.ts. g1 y g2: ruido de 7 y de 61 m
   void asfalto(inout vec3 c, inout vec3 n, vec2 p, float dist, vec3 calle, vec3 g1, vec3 g2) {
     vec2 u = p / 2., ux = dFdx(u), uy = dFdy(u), m = p / 14. + g2.xy * .03, mx = dFdx(m), my = dFdy(m); float ab = fwidth(calle.b);
     float k = smoothstep(.5, .85, calle.r) * cuantoA * (1. - smoothstep(35., 80., dist));
     if (k < .01) return;
-    vec3 g = granoDe(u, ux, uy), marca = textureGrad(tAsfM, m, mx, my).rgb * cuantoM; float cerca = 1. - smoothstep(18., 45., dist);
+    vec3 g = granoDe(u, ux, uy), marca = textureGrad(tPisos, vec3(m, CAPA_MARCAS), mx, my).rgb * cuantoP; float cerca = 1. - smoothstep(18., 45., dist);
     float hormigon = smoothstep(.55, .7, calle.g); // en el hormigón, c ya trae el color y las juntas (terreno.ts), y verde y azul no son desgaste
     float parche = smoothstep(.62 - ab, .62 + ab, calle.b) * (1. - hormigon), borde = (1. - smoothstep(.0, .14 + ab, abs(calle.b - .62))) * step(.4, calle.b) * (1. - hormigon);
     float pisan = min(1., calle.g / .42) * (1. - parche) * (1. - hormigon), estaciona = smoothstep(.12, .28, calle.b) * (1. - smoothstep(.32, .45, calle.b)) * (1. - hormigon);

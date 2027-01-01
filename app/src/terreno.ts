@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { FOTO_GLSL, FOTO_U } from './fotoSuelo';
 import { marcar } from './dios/dano';
 import type { Relieve } from './relieve';
 import { CaminosMalla } from './caminosMalla';
@@ -183,7 +184,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
   const tNor = { value: texturaNormales(r) }, tRui = { value: texturaRuido() }; // afuera: el sombreador se vuelve a armar al cambiar ajustes
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, MANTO, {
-      tSat: { value: satelite }, tNor, tRui, tRip: { value: ripio }, ...PISOS_U, ...ASFALTO_U,
+      tSat: { value: satelite }, tNor, tRui, tRip: { value: ripio }, ...PISOS_U, ...ASFALTO_U, ...FOTO_U,
       tV0: { value: vias.lejos.textura }, tV1: { value: vias.medio.textura }, tV2: { value: vias.cerca.textura },
       v1: { value: vias.medio.caja }, v2: { value: vias.cerca.caja },
       zona: { value: new T.Vector4(r.x0, r.z0, r.lado, r.n) },
@@ -198,7 +199,7 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         uniform sampler2D tSat, tNor, tRui, tV0, tV1, tV2;
         uniform vec3 v1, v2; uniform vec4 zona;
         ${RIPIO}${PISOS_GLSL}${RELIEVE_PISOS}${ASFALTO}
-        ${MANTO_GLSL}
+        ${MANTO_GLSL}${FOTO_GLSL}
         // Cuánto pesa una ventana: 1 adentro, se apaga llegando al borde
         float peso(vec2 u){ vec2 d = min(u, 1. - u); return smoothstep(0., .06, min(d.x, d.y)); }`)
       .replace('#include <map_fragment>', `
@@ -223,6 +224,9 @@ function crearMaterial(r: Relieve, satelite: T.Texture, vias: Vias, ripio: T.Tex
         // Y las sombras de los árboles, que en el satélite salen negras, a tono de pasto
         float negro = (1. - smoothstep(.02, .1, dot(suelo, vec3(.3, .5, .2)))) * (1. - smoothstep(30., 260., dist));
         suelo = mix(suelo, vec3(.095, .105, .05) * (.7 + g1.b * .6), negro * .85);
+        // En el pueblo y alrededores, la foto que se ve en Unreal: sin los retoques de arriba, solo el grano de cerca
+        vec4 foto = fotoSuelo(vMundo.xz);
+        suelo = mix(suelo, foto.rgb * (1. + grano * cerca * .5), foto.a); lejano = mix(lejano, foto.rgb, foto.a);
         // Laderas empinadas: asoma la roca
         float roca = smoothstep(.72, .55, nMundo.y) * smoothstep(.35, .65, g2.b * .6 + g1.g * .4) * cerca;
         suelo = mix(suelo, vec3(.19, .18, .165) * (.7 + g1.b * .6), roca * .7);

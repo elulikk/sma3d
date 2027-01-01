@@ -2,6 +2,7 @@ import * as T from 'three';
 import { ARBOLES_SUBIDA, CERCOS_SUBIDA } from './subida';
 import { COSAS_PLAZA, FUERA_PLAZA } from './plazaSanMartin';
 import { cola, pedidos, respirar, traer } from './cola';
+import { cargarFotoSuelo } from './fotoSuelo';
 import { abrirAparte, imagenes, ponerPortero } from './portero';
 import { Carga } from './carga';
 import { cerrarIntro } from './intro';
@@ -160,6 +161,7 @@ async function iniciar() {
   const relieve = new Relieve(alturas, mundo.n, mundo.paso, mundo.x0, mundo.y1), datosArroyos = conOrillas(conArroyos(arroyosCrudos, hechas, conCaminos(mundo, hechas.caminos ?? []), (x, y) => relieve.base(x, -y)), conCaminos(mundo, hechas.caminos ?? []).vias, indice.manzanas, ocupado, (x, y) => relieve.base(x, -y)); relieve.conIsla().levantar(datosArroyos.puentes.flatMap((p) => p.rampa ?? []), datosArroyos.huecos);
   const satelite = new T.CanvasTexture(imagen);
   satelite.flipY = false; satelite.colorSpace = T.SRGBColorSpace; satelite.anisotropy = 8;
+  void cargarFotoSuelo(CHICA, __VERSION__); // el suelo del pueblo, como en Unreal
   ajustes.registrar('bosqueLejano', usarManto); // antes del terreno: apagado, ni se baja
   // antes de armar el terreno y de sembrar o plantar nada: dónde es piedra. Si no llega, la montaña queda como la muestra el satélite
   await pedidos.seguir(traer(dato('pedregal.z')).then((b) => new Response(b.stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer())).then((b) => ponerPedregal(b, relieve.x0, relieve.z0, relieve.lado)).catch((e) => console.warn('pedregal', e));
