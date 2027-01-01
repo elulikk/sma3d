@@ -557,6 +557,9 @@ Sobre Elordi, frente a Pampero (`DARSENAS` en `herramientas/zona.py`). Largo y h
 ### La cuadra de San Martín al 779 (v0.169)
 - Medidas a ojo; los fondos de los edificios son volúmenes simples. El mural es un dibujo propio.
 
+### La plaza San Martín (v0.170)
+- Especies, lugares y medidas a ojo, por capturas de 2016. Faltan la feria de techo azul como se ve hoy y los bancos claros y oscuros por separado.
+
 ### Avenida San Martín (v0.10, hecho)
 85 edificios definidos a mano en `texturas/edificios.json`, mirando fotos de Mapillary (Kaart_Local, 17/2/2025) y Commons. Las medidas de alto y el fondo de cada uno siguen siendo estimados. Sin foto útil: 815761702, 815761705, 815761688 y los que están al este de Perito Moreno y hacia la costanera.
 

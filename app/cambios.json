@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.170.0",
+    "fecha": "2027-01-01",
+    "titulo": "La plaza San Martín, renovada",
+    "cambios": [
+      "El redondel de la plaza con adoquines grises y rojizos, el anillo claro y las entradas de losas.",
+      "El monumento con su cantero de granito y rosales blancos, la grada blanca y los tres mástiles sobre su base curva.",
+      "Los árboles de alrededor puestos por especie: araucarias, pinos, cipreses y árboles de copa ancha, dejando ver la torre.",
+      "Faroles altos alrededor del redondel."
+    ]
+  },
+  {
     "version": "0.169.0",
     "fecha": "2027-01-01",
     "titulo": "La cuadra de San Martín al 779, completa",
