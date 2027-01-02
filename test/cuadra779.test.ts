@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CUADRA, OCHAVA, PLANTAS, cuadra779 } from '../app/src/cuadra779';
+import { CUADRA, PLANTAS, cuadra779 } from '../app/src/cuadra779';
 import { PLANTAS as ENFRENTE, cuadra779enfrente } from '../app/src/cuadra779enfrente';
 import { PLANTAS as PEREZ, cuadra779b } from '../app/src/cuadra779b';
 import { PLANTAS as PANTERA, cuadra779c } from '../app/src/cuadra779c';
@@ -10,11 +10,6 @@ import { aMundo } from '../app/src/singulares';
 
 const fichas = JSON.parse(readFileSync(new URL('../app/public/texturas/edificios.json', import.meta.url), 'utf-8')).edificios;
 describe('la cuadra de San Martín al 779', () => {
-  it('la puerta de Tío Paco mira en diagonal al cruce de Drury', () => {
-    const [a, b] = OCHAVA, medio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [e, n] = aMundo(CUADRA, medio[0], medio[1]), [fe, fn] = aMundo(CUADRA, medio[0] - 1, medio[1] + 1);
-    // el cruce (209.6 / 217.5, 60) queda al noreste de la ochava
-    expect(fe - e).toBeGreaterThan(0); expect(fn - n).toBeGreaterThan(0);
-  });
   it('la puerta del kiosco mira en diagonal al cruce de Pérez', () => {
     const [a, b] = OCHAVA_KIOSCO, medio = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], [e, n] = aMundo(CUADRA, medio[0], medio[1]), [fe, fn] = aMundo(CUADRA, medio[0] + 1, medio[1] + 1);
     // el cruce (99.7, 4.9) queda al oeste-sudoeste de la punta, y la ochava mira hacia afuera y hacia la avenida

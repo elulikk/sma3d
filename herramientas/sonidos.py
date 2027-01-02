@@ -22,7 +22,7 @@ CAPAS = {
     'grillos': (522298, 6, 40, 'highpass=f=1500,lowpass=f=9000'),  # Defelozedd94
     'viento': (444921, 2, 60, 'highpass=f=60'),             # NomadApe, viento entre árboles
     'lago': (489388, 2, 50, 'highpass=f=80'),               # halsound13, olas en la playa del lago
-    'arroyo': (608141, 5, 40, 'highpass=f=150'),            # EminYILDIRIM, río
+    'arroyo': (454283, 27, 60, 'highpass=f=70'),           # kyles, arroyo ancho sobre piedras
     'lluvia': (574864, 6, 40, 'highpass=f=100,lowpass=f=9000'),    # TRP
     'pueblo': (119934, 2, 38, 'highpass=f=90'),             # ftpalad, plaza de pueblo
     'avion': (437922, 10, 14, 'highpass=f=50,lowpass=f=6000'),   # jet por dentro (lo usa saltoVista.ts)

@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.173.0",
+    "fecha": "2027-01-01",
+    "titulo": "Un arroyo que corre, y Tío Paco de vuelta",
+    "cambios": [
+      "El arroyo suena con otra grabación: agua ancha corriendo sobre las piedras, pareja.",
+      "Tío Paco vuelve a ser como antes, con su galería de madera sobre la avenida, las jardineras, las mesas y las banderas."
+    ]
+  },
+  {
     "version": "0.172.0",
     "fecha": "2027-01-01",
     "titulo": "Veredas de cerca y hojas de otoño",

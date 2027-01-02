@@ -7,112 +7,28 @@ import { Piezas } from './piezas';
 import type { Lugar, Obra, Punto, Suelo } from './singulares';
 import { azarDe } from './suelos';
 
-// La cuadra de Av. San Martín entre Rosas y Capitán Drury, vereda de los números 779: Tío Paco en la esquina (madera, chapa roja y el mirador sobre postes),
+// La cuadra de Av. San Martín entre Rosas y Capitán Drury, vereda de los números 779: en la esquina Tío Paco (que no se arma acá: sale de su ficha),
 // la galería de Annaviva y Open Sports (balcón calado y alero de madera), el edificio de tres pisos con miradores de la Farmacia Lácar. Plantas de OpenStreetMap con el frente corrido 3 m hacia adentro (la vereda real ronda los 6 m); alturas, anchos y colores salen de capturas de calle,
-// solo miradas, y son estimados. Origen en la ochava de Drury, mirando a la avenida: x corre hacia Rosas, z es negativa hacia adentro. El cordón está en z ≈ 2,6.
+// solo miradas, y son estimados. Origen en la esquina de Drury, mirando a la avenida: x corre hacia Rosas, z es negativa hacia adentro. El cordón está en z ≈ 2,6.
 export const CUADRA: Lugar = { en: [211.1, 51.6], frente: 337 };
 /** La línea de edificación. */
 const F = -3;
 export const PLANTAS: Record<string, Punto[]> = {
-  '815953956': [[14.1, F], [14.2, -17.5], [2.6, -17.7], [2.5, -5.9], [5.4, F]],
   '815953957': [[14.1, F], [35.5, F], [35.5, -19.7], [14.1, -19.9]],
   '815953958': [[35.5, F], [53.2, F], [53.5, -19.6], [49.3, -19.6], [49.3, -22.4], [35.5, -23.1]],
 };
-/** La puerta de Tío Paco, en la ochava: sus dos puntas. */
-export const OCHAVA: [Punto, Punto] = [[2.5, -5.9], [5.4, F]];
+const BLANCO = 0xf1eee6, VIDRIO = 0x2e3c46, CORTINA = 0xc4c6c0, MARCO_MADERA = 0x8a5a34, FIERRO = 0x2a2d30;
 
-const BLANCO = 0xf1eee6, VIDRIO = 0x2e3c46, CORTINA = 0xc4c6c0, ROJO = 0xa83a2e, VERDE = 0x2f8a72, MARCO_MADERA = 0x8a5a34, FIERRO = 0x2a2d30;
-
-export function cuadra779(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: Record<'paco' | 'os' | 'lacar', number> } {
-  const { g, f, m, piso, pega, barra, vano, cornisa, dosAguas, muro, tramo, tri } = maqueta(suelo, { alero: 0x6e452a, canto: 0x2c2f33, marco: BLANCO, vidrio: VIDRIO, techo: '#93392f' });
+export function cuadra779(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y: Record<'os' | 'lacar', number> } {
+  const { g, f, m, piso, pega, barra, vano, cornisa, dosAguas, muro } = maqueta(suelo, { alero: 0x6e452a, canto: 0x2c2f33, marco: BLANCO, vidrio: VIDRIO, techo: '#93392f' });
   const p = new Piezas();
-  const y = { paco: piso([2.5, 14.1, -17.6, F]) - 0.03, os: piso([14.1, 35.5, -19.8, F]) - 0.03, lacar: piso([35.5, 53.2, -22, F]) - 0.03 };
+  const y = { os: piso([14.1, 35.5, -19.8, F]) - 0.03, lacar: piso([35.5, 53.2, -22, F]) - 0.03 };
   /** Un prisma de planta cualquiera (para las ochavas). */
   const prisma = (que: string, color: string, planta: Punto[], y0: number, y1: number) => m.suma(que, new T.ExtrudeGeometry(new T.Shape(planta.map(([x, z]) => new T.Vector2(x, -z))), { depth: y1 - y0, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, y0, 0), color);
-  const pote = (x: number, h: number, z: number, r = 0.22) => { g.suma('pintado', new T.CylinderGeometry(r, r * 0.72, r * 1.5, 10).translate(x, h, z), VERDE); f.suma('pintado', new T.CylinderGeometry(r * 1.12, r * 1.12, 0.06, 10).translate(x, h + r * 0.75, z), 0x277560); };
   const mata = (x: number, h: number, z: number, r: number, color = 0x4d6b31, flor = 0) => {
     g.suma('pintado', new T.IcosahedronGeometry(r, 1).scale(1, 0.8, 1).translate(x, h, z), color);
     if (flor) for (let i = 0; i < 7; i++) f.suma('pintado', new T.IcosahedronGeometry(r * 0.17, 0).translate(x + (azarDe(i, x * 10) - 0.5) * r * 1.7, h + azarDe(i, z * 10) * r * 0.75, z + (azarDe(i + 7, x * 10) - 0.3) * r * 1.4), flor);
   };
-
-  // ================= Tío Paco (779, la esquina)
-  {
-    const b = y.paco, ALTO_PB = 3.05, ALTO = 5.5, planta = PLANTAS['815953956'];
-    prisma('madera', '#b4733f', planta, b - 1, b + ALTO_PB);
-    prisma('tablas', '#d3ab74', planta, b + ALTO_PB, b + ALTO);
-    // zócalo oscuro y la faja verde entre las dos maderas
-    for (const [z0, z1, h] of [[b - 0.6, b + 0.35, 0x2a231e], [b + ALTO_PB - 0.06, b + ALTO_PB + 0.06, 0x35553c]]) { pega(g, h, 's', F, 9.75, z0, 8.7, z1 - z0, 0.05); pega(g, h, 'o', 2.5, -11.8, z0, 11.8, z1 - z0, 0.05); tramo(g, h, ...OCHAVA, z0, z1 - z0, 0.05); }
-    // techo de chapa roja a dos aguas, cumbrera a lo largo de la avenida
-    dosAguas([2.4, 14.2, -11, F], 'x', b + ALTO, 0.55, 0.45, 'tablas', '#d3ab74');
-    muro('tablas', '#a97a4a', [2.5, 14.2, -17.6, -11], b + ALTO - 0.2, b + ALTO); m.bloque('chapa', '#93392f', [2.3, 14.3, -17.8, -11], b + ALTO, b + ALTO + 0.12);
-    // tres buhardillas con hastial blanco, ventana de paños y jardinera
-    for (const u of [6.1, 9.2, 12.3]) {
-      muro('tablas', '#d9b37c', [u - 0.95, u + 0.95, -4.4, F + 0.06], b + ALTO - 0.1, b + ALTO + 0.55);
-      dosAguas([u - 0.95, u + 0.95, -4.8, F + 0.06], 'z', b + ALTO + 0.55, 0.85, 0.3, 'tablas', '#d9b37c');
-      for (const s of [-1, 1]) barra(g, BLANCO, [u + s * 1.25, b + ALTO + 0.42, F + 0.4], [u, b + ALTO + 1.5, F + 0.4], 0.09);
-      barra(f, BLANCO, [u, b + ALTO + 1.45, F + 0.4], [u, b + ALTO + 1.85, F + 0.4], 0.07);
-      vano('s', F + 0.08, u, b + 3.9, 1.2, 1.7, 3); for (const h of [4.45, 5.05]) pega(f, BLANCO, 's', F + 0.08, u, b + h, 1.2, 0.05, 0.04, 0.06);
-      pega(g, VERDE, 's', F + 0.08, u, b + 3.55, 1.45, 0.26, 0.26); for (let i = 0; i < 5; i++) mata(u - 0.55 + i * 0.27, b + 3.86, F + 0.3, 0.13, i % 2 ? 0x587a35 : 0x6d5a2c, 0xc9473a);
-      if (u < 12) m.bloque('chapa', '#93392f', [u + 0.9, u + 2.2, F - 0.1, F + 0.4], b + ALTO - 0.16, b + ALTO - 0.04);
-    }
-    // el alero de chapa sobre las ventanas de abajo, con su canto rojo
-    const alero = (x0: number, x1: number) => {
-      const h = b + ALTO_PB + 0.5, sale = 1.15, cae = 0.6;
-      tri('chapa', '#9a3f33', [[x0, h, F], [x0, h - cae, F + sale], [x1, h - cae, F + sale], [x0, h, F], [x1, h - cae, F + sale], [x1, h, F]]);
-      barra(g, ROJO, [x0, h - cae, F + sale], [x1, h - cae, F + sale], 0.08); for (const x of [x0, x1]) barra(g, ROJO, [x, h, F], [x, h - cae, F + sale], 0.06);
-      for (let x = x0 + 0.2; x < x1; x += 1.6) barra(f, MARCO_MADERA, [x, h - cae - 0.55, F], [x, h - cae, F + 0.75], 0.08);
-    };
-    alero(6.6, 14.1);
-    // ventanas blancas de paños, en parejas, con postigos de madera entre medio
-    const ventana = (l: 's' | 'o', at: number, u: number, ancho: number) => { vano(l, at, u, b + 0.98, ancho, 1.4, Math.round(ancho / 0.55)); pega(f, BLANCO, l, at, u, b + 1.75, ancho, 0.06, 0.05, 0.05); pega(g, BLANCO, l, at, u, b + 0.82, ancho + 0.25, 0.1, 0.14); };
-    for (const u of [8, 10.5, 13.05]) ventana('s', F, u, 1.75);
-    for (const u of [9.25, 11.77]) pega(g, 0x9a5a2c, 's', F, u, b + 0.4, 0.5, 2.2, 0.07);
-    for (const z of [-8, -11.2, -14.6]) { ventana('o', 2.5, z, 1.7); vano('o', 2.5, z, b + 3.75, 1.2, 1.3, 2); }
-    // la ochava: la puerta blanca en arco, dos ventanitas y el nombre
-    const [a, c] = OCHAVA, dx = c[0] - a[0], dz = c[1] - a[1];
-    tramo(g, BLANCO, a, c, b - 0.02, 2.45, 0.08, 0, 0.36, 0.64); tramo(g, 0x6a3c22, a, c, b, 2.3, 0.1, 0, 0.38, 0.62); tramo(g, VIDRIO, a, c, b + 1.25, 0.85, 0.12, 0, 0.41, 0.59);
-    for (const [u0, u1] of [[0.08, 0.26], [0.74, 0.92]]) { tramo(g, BLANCO, a, c, b + 0.93, 1.5, 0.06, 0, u0, u1); tramo(g, VIDRIO, a, c, b + 1, 1.36, 0.08, 0, u0 + 0.02, u1 - 0.02); tramo(f, BLANCO, a, c, b + 1.65, 0.05, 0.1, 0, u0, u1); }
-    const en = (u: number): T.Vector3Tuple => [a[0] + dx * u, b + ALTO_PB + 0.4, a[1] + dz * u];
-    for (const u of [0.2, 0.8]) { const [x, h, z] = en(u); g.incluir(ADORNOS['farol-pared'].modelo({ base: 2 }), new T.Matrix4().makeRotationY(-Math.PI / 4).setPosition(x - 0.04, h - ALTO_PB - 0.4, z + 0.04)); }
-
-    // ---------- el mirador sobre postes rojos, que sale de la ochava hasta cerca del cordón
-    const x0 = 1.2, x1 = 6.9, z0 = -4.4, z1 = 1.35, piso2 = b + 3.15;
-    g.caja('pintado', x1 - x0, 0.22, z1 - z0, (x0 + x1) / 2, piso2, (z0 + z1) / 2, 0x8f5a33);
-    for (const [w, d, x, z] of [[x1 - x0 + 0.12, 0.1, (x0 + x1) / 2, z1], [0.1, z1 - z0, x0, (z0 + z1) / 2], [0.1, z1 - F, x1, (z1 + F) / 2]]) {
-      g.caja('pintado', w, 0.1, d, x, piso2 + 0.22, z, ROJO); g.caja('pintado', w, 0.1, d, x, piso2 - 0.5, z, ROJO); g.caja('pintado', w * 0.99, 0.4, d * 0.5, x, piso2 - 0.4, z, 0x7c4a2a);
-    }
-    for (let x = x0 + 0.15; x < x1; x += 0.2) for (const s of [-1, 1]) barra(f, 0xd39a58, [x - s * 0.14, piso2 - 0.4, z1 + 0.04], [x + s * 0.14, piso2, z1 + 0.04], 0.025);
-    const postes: Punto[] = [[x0 + 0.35, z1 - 0.15], [x1 - 0.3, z1 - 0.15], [x0 + 0.15, -2.6], [x1 - 0.3, -1]];
-    for (const [x, z] of postes) {
-      const s = suelo(x, z) + 0.1; barra(g, ROJO, [x, s, z], [x, piso2, z], 0.2); barra(g, 0x8f5a33, [x + 0.14, s, z], [x + 0.14, piso2, z], 0.07); g.caja('pintado', 0.3, 0.3, 0.3, x, s - 0.1, z, 0x4a3326);
-      for (const dir of [-1, 1]) for (let i = 0; i < 4; i++) barra(f, BLANCO, [x, piso2 - 0.5 - (3 - i) * 0.22, z + 0.02], [x + dir * (0.18 + i * 0.17), piso2 - 0.5, z + 0.02], 0.04);
-    }
-    // baranda de madera, macetas verdes colgadas y los remates verdes
-    const baranda = (p0: Punto, p1: Punto) => {
-      const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), n = Math.round(l / 0.17);
-      barra(g, 0xa86c3c, [p0[0], piso2 + 1.3, p0[1]], [p1[0], piso2 + 1.3, p1[1]], 0.1); barra(g, 0x8f5a33, [p0[0], piso2 + 0.45, p0[1]], [p1[0], piso2 + 0.45, p1[1]], 0.06);
-      for (let i = 0; i <= n; i++) { const x = p0[0] + ((p1[0] - p0[0]) * i) / n, z = p0[1] + ((p1[1] - p0[1]) * i) / n; barra(i % 6 ? f : g, 0xc08a50, [x, piso2 + 0.2, z], [x, piso2 + (i % 6 ? 1.3 : 1.55), z], i % 6 ? 0.05 : 0.14); }
-    };
-    baranda([x0, z1], [x1, z1]); baranda([x0, z0], [x0, z1]); baranda([x1, F], [x1, z1]);
-    for (let x = x0 + 0.35; x < x1; x += 1.02) { pote(x, piso2 + 0.85, z1 + 0.24); barra(f, FIERRO, [x, piso2 + 1.3, z1], [x, piso2 + 1.02, z1 + 0.22], 0.02); }
-    for (let z = -2; z < z1 - 0.4; z += 1.05) pote(x0 - 0.24, piso2 + 0.85, z);
-    for (const x of [x0 + 0.1, x1 - 0.1]) { g.suma('pintado', new T.CylinderGeometry(0.16, 0.24, 0.6, 6).translate(x, piso2 + 1.85, z1), 0x3d9b55); g.suma('pintado', new T.ConeGeometry(0.34, 0.18, 6).translate(x, piso2 + 2.24, z1), 0x2f7a42); }
-    // el asta de ciervo sobre el mirador
-    for (const s of [-1, 1]) { const base: T.Vector3Tuple = [3.4, piso2 + 1.55, z1], m1: T.Vector3Tuple = [3.4 + s * 0.45, piso2 + 2.2, z1], m2: T.Vector3Tuple = [3.4 + s * 0.75, piso2 + 2.75, z1]; barra(g, 0xd9cbb0, base, m1, 0.07); barra(g, 0xd9cbb0, m1, m2, 0.06); barra(f, 0xd9cbb0, m1, [m1[0] - s * 0.1, m1[1] + 0.5, z1], 0.045); barra(f, 0xd9cbb0, m2, [m2[0] + s * 0.35, m2[1] + 0.15, z1], 0.035); barra(f, 0xd9cbb0, m2, [m2[0] - s * 0.05, m2[1] + 0.4, z1], 0.035); }
-    // el arbusto en su barril bajo el mirador
-    g.suma('pintado', new T.CylinderGeometry(0.3, 0.24, 0.62, 10).translate(5.7, suelo(5.7, -1.7) + 0.45, -1.7), 0x3f7a4a); for (let i = 0; i < 4; i++) mata(5.7, suelo(5.7, -1.7) + 0.95 + i * 0.3, -1.7, 0.4 - i * 0.07, i % 2 ? 0x3f5a2c : 0x4c6a34);
-    // la vallita blanca de la vereda, los bolardos verdes y el cerco vivo alto
-    const vallita = (p0: Punto, p1: Punto) => {
-      const l = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), n = Math.round(l / 0.75);
-      for (let i = 0; i <= n; i++) {
-        const q = (k: number, h: number): T.Vector3Tuple => { const x = p0[0] + ((p1[0] - p0[0]) * k) / n, z = p0[1] + ((p1[1] - p0[1]) * k) / n; return [x, suelo(x, z) + 0.17 + h, z]; };
-        barra(g, BLANCO, q(i, 0), q(i, 0.52), 0.05); if (i < n) for (const [h, k] of [[0.46, 0.26], [0.14, 0.14]]) { barra(f, BLANCO, q(i, h), q(i + 0.5, k), 0.03); barra(f, BLANCO, q(i + 0.5, k), q(i + 1, h), 0.03); }
-      }
-    };
-    vallita([1.35, 1.75], [7.1, 1.75]); vallita([7.1, 1.75], [7.1, 0.2]);
-    for (const [x, z] of [[0.9, 0.2], [1.0, -1.3], [1.3, 1.5], [0.7, -3.2], [0.65, -5]]) g.incluir(ADORNOS.bolardo.modelo({ color: '#2f8a52' }), new T.Matrix4().makeTranslation(x, suelo(x, z) + 0.15, z));
-    g.incluir(ADORNOS['seto-variado'].modelo({ largo: 2.6, ancho: 0.95, alto: 1.9, color: '#6a6b2c', fondo: '#8a4526' }), new T.Matrix4().makeTranslation(12.4, suelo(12.4, 1.3) + 0.15, 1.3));
-  }
 
   // ================= Annaviva y Open Sports (un mismo frente de madera clara)
   {
@@ -207,7 +123,7 @@ export function cuadra779(suelo: Suelo): Obra & { fotos: Fotos; piso: Piezas; y:
   // ================= la vereda: baldosa, canteros de rosales, canastos, farol, tótem y parada
   const L = (x0: number, x1: number, z0: number, z1: number): Pano => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
   const BALDOSA = 0xa89c8e;
-  for (const q of [L(5.4, 101, F, 2.45), [[2.5, -5.9], [5.4, F], [5.1, 2.45], [0.75, 0]] as Pano, [[0.35, -17.7], [2.6, -17.7], [2.5, -5.9], [0.75, 0]] as Pano]) tendido(p, BALDOSA, suelo, q, 0.17, 1.5);
+  for (const q of [L(14.1, 101, F, 2.45), [[3.8, 0.03], [14.1, 0.06], [14.1, 2.45], [5.1, 2.45]] as Pano, [[0.75, 0], [3.8, 0.03], [5.1, 2.45], [3, 1.27]] as Pano]) tendido(p, BALDOSA, suelo, q, 0.17, 1.5);
   for (let x = 5.4; x <= 101; x += 0.6) tendido(p, 0x8c8175, suelo, L(x, x + 0.025, F, 2.45), 0.173, 1.5);
   for (let z = F + 0.6; z < 2.4; z += 0.6) tendido(p, 0x8c8175, suelo, L(5.4, 101, z, z + 0.025), 0.173, 2.5);
   // canteros contra el cordón, con pasto y rosales
@@ -247,7 +163,7 @@ function calado(): T.CanvasTexture {
 }
 
 /** Letreros en letras comunes (ningún logo) y el calado del balcón. */
-export function cartelesCuadra779(y: Record<'paco' | 'os' | 'lacar', number>): T.Group {
+export function cartelesCuadra779(y: Record<'os' | 'lacar', number>): T.Group {
   const g = new T.Group();
   const hoja = (texto: string, ancho: number, alto: number, fondo: string | null, letra: string, fuente: string, x: number, h: number, z: number, giro = 0) => {
     const l = document.createElement('canvas'); l.width = 512; l.height = Math.round((512 * alto) / ancho); const c = l.getContext('2d')!;
@@ -256,9 +172,7 @@ export function cartelesCuadra779(y: Record<'paco' | 'os' | 'lacar', number>): T
     const map = new T.CanvasTexture(l); map.colorSpace = T.SRGBColorSpace; map.anisotropy = 8;
     const q = new T.Mesh(new T.PlaneGeometry(ancho, alto), new T.MeshLambertMaterial({ map, transparent: !fondo, alphaTest: fondo ? 0 : 0.4 })); q.position.set(x, h, z); q.rotation.y = giro; g.add(q);
   };
-  const SANS = '700 # Arial, sans-serif', SERIF = '700 # Georgia, serif', CURSIVA = 'italic 700 # Georgia, serif';
-  // Tío Paco, en la ochava
-  hoja('Tío Paco', 1.7, 0.42, '#f0ece2', '#2f5a44', CURSIVA, 3.86, y.paco + 2.72, -4.34, -Math.PI / 4);
+  const SANS = '700 # Arial, sans-serif', SERIF = '700 # Georgia, serif';
   // Annaviva y Open Sports
   hoja('ANNAVIVA', 1.55, 0.4, '#8a5a34', '#f3e2c0', SERIF, 15.22, y.os + 2.86, -2.84);
   hoja('opensports', 3.4, 0.62, null, '#ffffff', 'italic 800 # Arial, sans-serif', 31.6, y.os + 3.12, -1.52);

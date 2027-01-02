@@ -172,6 +172,14 @@ PATIOS = {
         ("cantero-madera", -2.6, 3.3, 0, dict(largo=2.8)), ("cantero-madera", 1.4, 3.3, 0, dict(largo=2.8)),
     ]),
     "Riche Patagonia, la puerta": dict(centro=(228.55, 56.8), mira=281, cosas=[("farol-pared", -2.3, 0.05, 0, None), ("farol-pared", 2.3, 0.05, 0, None)]),
+    "Tío Paco, sobre la avenida": dict(centro=(202.85, 48.1), mira=337, cosas=[
+        *[("poste-galeria", s, 1.0, 0, None) for s in (-4.6, -1.55, 1.55, 4.6)], *[("jardinera-pared", s, 1.1, 0, dict(con="hojas", base=3.25, largo=1.2)) for s in (-3.1, 0, 3.1)],
+        ("mesa-bar", -3.1, 1.25, 0, None), ("mesa-bar", 3.1, 1.25, 0, None),      # la vereda tiene 2,3 m; sobre Drury, nada
+    ]),
+    "Tío Paco, la puerta": dict(centro=(209.9, 49.55), mira=14, cosas=[
+        ("poste-galeria", 2.1, 1.0, 0, None), ("astas", 0, 0.56, 0, dict(base=5.75)),
+        ("bolardo", 1.5, 1.3, 0, None),      # del otro lado la pared da casi al asfalto
+    ]),
     "Registro Civil, sobre la avenida": dict(centro=(190.6, 64.7), mira=157, cosas=[("cartelera", 2.6, 2.4, 0, None)]),
     "Turismo, sobre la avenida": dict(centro=(154.5, 51.7), mira=158, cosas=[
         ("murete", 3.2, 2.7, 0, dict(largo=9)),

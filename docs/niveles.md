@@ -12,11 +12,11 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | Nivel | Cuántos |
 |---|---|
 | 10 | 1 |
-| 9 | 11 |
+| 9 | 10 |
 | 8 | 5 |
 | 7 | 15 |
 | 6 | 14 |
-| 5 | 30 |
+| 5 | 31 |
 | 4 | 1 |
 | 3 | 41 |
 | 2 | 319 |
@@ -30,7 +30,6 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 9 | PST, Kplay y Tierra Sureña | Brigadier General Juan Manuel de Rosas (E 157, N 16) | cuadra779b.ts |
 | 9 | Farmacia Lácar del Centro | Brigadier General Juan Manuel de Rosas (E 175, N 20) | cuadra779.ts |
 | 9 | Annaviva y Open Sports | Brigadier General Juan Manuel de Rosas (E 193, N 31) | cuadra779.ts |
-| 9 | Tío Paco | Brigadier General Juan Manuel de Rosas (E 208, N 40) | cuadra779.ts, de capturas de calle; medidas a ojo |
 | 9 | Mamuschka | Manuel Belgrano (E 308, N 120) |  |
 | 9 | El Regional | Manuel Belgrano (E 337, N 129) |  |
 | 9 | Vieja Deli | Miguel A. Camino (E -442, N -375) | aprobada por el usuario |
@@ -99,6 +98,7 @@ Se arma con `python herramientas/niveles.py`: no editar este archivo a mano. Los
 | 5 | Sin nombre (4000011923) | Teniente General Roca (E 652, N 409) |  |
 | 5 | Sin nombre (4000010991) | Teniente General Roca (E 664, N 413) |  |
 | 5 | Sin nombre (4000015265) | Teniente General Roca (E 684, N 380) |  |
+| 5 | Tío Paco | Brigadier General Juan Manuel de Rosas (E 208, N 42) |  |
 | 4 | Terminal de Ómnibus | Plataforma 1 (E -343, N -342) | sin detalle, sobre satélite |
 | 3 | Secretaría de Turismo | Arturo Illia (E 152, N 56) | faltan letras, toldo y canteros |
 | 3 | Sin nombre (836631012) | Arturo Illia (E 222, N 82) |  |
